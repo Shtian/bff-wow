@@ -52,6 +52,19 @@
 
 
 
+
+## 2.23.0
+<sub>2026-11-28</sub>
+
+- *(minor)*
+  Horde flyers ride a wind rider
+
+  On a Horde character, friends on a flight path in the Camp now ride a wind rider instead of a griffin, scorpion tail and all.
+- *(minor)*
+  Camp figures are more detailed, and sleepers now breathe
+
+  Every figure has a shaded hood and tunic, hair under the hood, a gold clasp, a belt and boots, still in their class colour. An offline friend lies on their back under a quilt, seen from the side, and breathes, with the z's rising from their head.
+
 ## 2.22.0
 <sub>2026-11-28</sub>
 
