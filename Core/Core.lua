@@ -404,7 +404,7 @@ local function petCanCue(self)
   return aloneByTheFire(self) and self.feedState:isSettled()
 end
 
-local function petNews(self, entries)
+local function petNews(self, entries, cue)
   if not petCanCue(self) then return end
   for _, entry in ipairs(entries) do
     if entry.own and entry.kind == "death" then
@@ -413,6 +413,7 @@ local function petNews(self, entries)
       self.listener("petCue", PET_NEWS[entry.kind])
     end
   end
+  if cue then self.listener("petCue", cue) end
 end
 
 local function checkGoals(self, quiet)
@@ -421,17 +422,59 @@ local function checkGoals(self, quiet)
   if #reached > 0 then announce(self, self.feedState:goalsReached(reached)) end
 end
 
+local function ownCharacter(self, guid)
+  return self.ledger:own().characters[guid]
+end
+
+local OWN_CHANGES = {
+  character = {
+    movesGoals = true,
+    entries = function(self, change) return self.feedState:ownChanged(change.before, change.guid) end,
+    camp = function(self, change)
+      if not change.before then return end
+      self.pocket:practised(self.ledger:memberId(), change.before.professions, ownCharacter(self, change.guid).professions)
+    end,
+    quietGoals = function(self, change)
+      return ns.Goals.professionsFirstKnown(change.before, ownCharacter(self, change.guid))
+    end,
+  },
+  catch = {
+    movesGoals = true,
+    entries = function(self, change) return self.feedState:ownCaught(change.rareHeld) end,
+    camp = function(self) self.pocket:caught(self.ledger:memberId()) end,
+  },
+  clear = { movesGoals = true },
+  listedRareKill = { movesGoals = true, petCue = "star" },
+  unlistedRareKill = { movesGoals = true },
+  look = {},
+  main = {},
+  displayName = {},
+  spare = {},
+  reaction = {},
+  playTimes = {},
+  bffVersion = {},
+}
+
+local function ownChanged(self, kind, urgency, change)
+  local how = OWN_CHANGES[kind]
+  change = change or {}
+  local entries = self.db.crew and how.entries and how.entries(self, change) or {}
+  if how.camp then how.camp(self, change) end
+  self.pocket:animate(entries)
+  petNews(self, entries, how.petCue)
+  self.gossip:ownChanged(#entries > 0 and "now" or urgency)
+  if how.movesGoals then checkGoals(self, how.quietGoals and how.quietGoals(self, change)) end
+  self.listener("changed")
+end
+
 local function writePlayTimes(self)
   if not (self.playTimesDue and self.ledger:own()) then return false end
   self.playTimesDue = false
   return self.ledger:setPlayTimes(self.playTracker:summary())
 end
 
-local function sharePlayTimes(self, otherChange)
-  if writePlayTimes(self) and not otherChange then
-    self.gossip:ownChanged("later")
-    self.listener("changed")
-  end
+local function sharePlayTimes(self)
+  if writePlayTimes(self) then ownChanged(self, "playTimes", "later") end
 end
 
 local function sendOwnNow(self)
@@ -453,17 +496,11 @@ function Core:updateOwn(character)
   if type(character) == "table" then leaveOtherSlots(self, character.guid) end
   local versionChanged = self.whatsNewState.version ~= nil and self.ledger:writeOwn({ bff = self.whatsNewState.version })
   local changed, before = self.ledger:updateOwn(character)
-  if versionChanged and not changed then self.gossip:ownChanged("later") end
-  sharePlayTimes(self, changed)
+  local timesChanged = writePlayTimes(self)
   if changed then
-    local entries = self.db.crew and self.feedState:ownChanged(before, character.guid) or {}
-    self.pocket:animate(entries)
-    petNews(self, entries)
-    local after = self.ledger:own().characters[character.guid]
-    if before then self.pocket:practised(self.ledger:memberId(), before.professions, after.professions) end
-    self.gossip:ownChanged(#entries > 0 and "now" or ns.Gossip.urgency(before, character))
-    checkGoals(self, ns.Goals.professionsFirstKnown(before, self.ledger:own().characters[character.guid]))
-    self.listener("changed")
+    ownChanged(self, "character", ns.Gossip.urgency(before, character), { before = before, guid = character.guid })
+  elseif timesChanged or versionChanged then
+    ownChanged(self, timesChanged and "playTimes" or "bffVersion", "later")
   end
 end
 
@@ -502,11 +539,8 @@ function Core:encounterEnded(encounter)
   if not self.db.crew then return nil, "noCrew" end
   local members = partyMembers(self, encounter.party)
   local now = self.now()
-  local changed = self.ledger:changeOwn(function(record) return ns.Clears.add(record, name, now, members) end)
-  if changed then
-    self.gossip:ownChanged("now")
-    checkGoals(self)
-    self.listener("changed")
+  if self.ledger:changeOwn(function(record) return ns.Clears.add(record, name, now, members) end) then
+    ownChanged(self, "clear", "now")
   end
   return name
 end
@@ -535,17 +569,9 @@ end
 function Core:caught(loot)
   if not self.ledger:own() then return false end
   local now, character = self.now(), self.ledger:playing()
-  local had = ns.Catches.rareHeld(self.ledger:own())
+  local rareHeld = ns.Catches.rareHeld(self.ledger:own())
   local changed = self.ledger:changeOwn(function(record) return ns.Catches.add(record, loot, now, character) end)
-  if changed then
-    local entries = self.db.crew and self.feedState:ownCaught(had) or {}
-    self.pocket:caught(self.ledger:memberId())
-    self.pocket:animate(entries)
-    petNews(self, entries)
-    self.gossip:ownChanged(#entries > 0 and "now" or "later")
-    checkGoals(self)
-    self.listener("changed")
-  end
+  if changed then ownChanged(self, "catch", "later", { rareHeld = rareHeld }) end
   return changed
 end
 
@@ -558,11 +584,11 @@ function Core:rareKilled(kill)
     return changed
   end)
   if not changed then return false, reason end
-  local known = ns.Rares.byId(kill.npcId) ~= nil
-  self.gossip:ownChanged(known and "now" or "later")
-  if known and petCanCue(self) then self.listener("petCue", "star") end
-  checkGoals(self)
-  self.listener("changed")
+  if ns.Rares.byId(kill.npcId) then
+    ownChanged(self, "listedRareKill", "now")
+  else
+    ownChanged(self, "unlistedRareKill", "later")
+  end
   return true
 end
 
@@ -1131,8 +1157,7 @@ function Core:react(key)
   key, reason, attached = self.feedState:react(key)
   if not key then return false, reason end
   self.ledger:addReaction(key)
-  self.gossip:ownChanged("now")
-  self.listener("changed")
+  ownChanged(self, "reaction", "now")
   if ns.Reactions.forKind(key.kind) ~= "cheer" then playReaction(self, attached) end
   return true
 end
@@ -1154,8 +1179,7 @@ function Core:spares()
 end
 
 local function ownWrite(self)
-  self.gossip:ownChanged("now")
-  self.listener("changed")
+  ownChanged(self, "spare", "now")
 end
 
 -- WoW: bindType is the 14th return of C_Item.GetItemInfo.
@@ -2116,8 +2140,7 @@ function Core:setDisplayName(displayName)
   if not name then return nil, "invalidName" end
   if name ~= self.ledger:displayName() then
     self.ledger:writeOwn({ displayName = name })
-    sendOwnNow(self)
-    self.listener("changed")
+    ownChanged(self, "displayName", "now")
   end
   return true
 end
@@ -2147,8 +2170,7 @@ function Core:setLook(look)
   if look.pet ~= nil then pet = chosenKey(look.pet) end
   if hat ~= oldHat or pet ~= oldPet then
     self.ledger:writeOwn({ look = (hat or pet) and { hat = hat, pet = pet } or false })
-    sendOwnNow(self)
-    self.listener("changed")
+    ownChanged(self, "look", "now")
   end
   return true
 end
@@ -2160,10 +2182,7 @@ function Core:setMain(guid)
       return nil, "unknownCharacter"
     end
   end
-  if self.ledger:writeOwn({ main = guid or false }) then
-    sendOwnNow(self)
-    self.listener("changed")
-  end
+  if self.ledger:writeOwn({ main = guid or false }) then ownChanged(self, "main", "now") end
   return true
 end
 
