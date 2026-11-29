@@ -42,6 +42,21 @@ local function serverIdsLine(ruleset)
     orNone(ruleset.serverId), seen, yesNo(ruleset.provisional))
 end
 
+local CARD_KINDS = { "hint", "ask", "offer" }
+
+local function addNoCrewLines(lines, ruleset)
+  lines[#lines + 1] = "Crew from before Rulesets waiting unplaced: " .. yesNo(ruleset.unplacedCrew)
+  local card = ns.core:elsewhere()
+  local shown = false
+  for _, kind in ipairs(CARD_KINDS) do
+    if card[kind] then
+      lines[#lines + 1] = ("No-Crew card %s: %s"):format(kind, card[kind])
+      shown = true
+    end
+  end
+  if not shown then lines[#lines + 1] = "No-Crew card: none" end
+end
+
 function Report.text()
   local gameVersion, build, _, interface = GetBuildInfo()
   local forever = WOW_PROJECT_CAMELOT ~= nil and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
@@ -60,6 +75,9 @@ function Report.text()
     "Ruleset repair this session: " .. orNone(ruleset.repair),
     ("Crew: %s · other Members known: %d · peers in the channel: %d"):format(
       yesNo(crew), crew and ns.core:rosterCounts().members or 0, link.peers),
+  }
+  if not crew then addNoCrewLines(lines, ruleset) end
+  for _, line in ipairs({
     "Link: " .. (link.up and "up" or ("down (%s)"):format(link.reason or "not started")),
     "Last join failure: " .. lastJoinFailure(),
     channelGeneration(crew),
@@ -67,7 +85,7 @@ function Report.text()
       link.instance or "no", yesNo(link.lockdown)),
     "",
     ("Sync log, oldest first (%d lines):"):format(#log),
-  }
+  }) do lines[#lines + 1] = line end
   for _, line in ipairs(log) do lines[#lines + 1] = line end
   return table.concat(lines, "\n")
 end

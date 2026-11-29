@@ -314,9 +314,6 @@ function Core.new(deps)
       opened.key, opened.slot.provisional and " (provisional)" or "")
   end
   bindSlot(self, opened.slot, self.initialLogin)
-  if opened.placed and self.facts.serverId then
-    self.ledger:keepCharacters(ns.Slots.belongsHere(self.db, self.facts.serverId))
-  end
   self.whatsNewState = ns.WhatsNew.new(self.account, deps.version, deps.changelog, fresh)
   self.generationFrom = "saved"
   self:raiseGeneration(true)
@@ -1474,6 +1471,7 @@ function Core:ruleset()
     serverId = self.facts.serverId,
     serverIds = serverIds,
     name = entry.name,
+    unplacedCrew = ns.Slots.waiting(self.account),
     provisional = self.db.provisional == true,
     repair = self.rulesetRepair,
   }
@@ -1598,15 +1596,16 @@ local function validName(name)
   return name
 end
 
-local function nameInLeftCrew(self, code)
+local function nameInEarlierCrew(self, code)
   code = code and ns.CrewCode.normalise(code)
   if not code then return nil end
   local id, wasLeft = ns.Slots.withCode(self.account, self.rulesetKey, code)
-  return wasLeft and validName(ns.Slots.ownDisplayName(self.account.crews[id])) or nil
+  if not wasLeft then id = ns.Slots.waitingWithCode(self.account, code) end
+  return id and validName(ns.Slots.ownDisplayName(self.account.crews[id])) or nil
 end
 
 function Core:displayName(code)
-  return nameInLeftCrew(self, code) or self.ledger:displayName()
+  return nameInEarlierCrew(self, code) or self.ledger:displayName()
 end
 
 local function nameOrCurrent(self, displayName)
@@ -1667,9 +1666,9 @@ local function cardAnswer(self, answer)
   return result
 end
 
-local function takeSlot(self, id, how)
+local function takeSlot(self, id, how, displayName)
   switchSlot(self, id)
-  if self.facts.serverId then self.ledger:keepCharacters(ns.Slots.belongsHere(self.db, self.facts.serverId)) end
+  if displayName and displayName ~= self.ledger:displayName() then self.ledger:writeOwn({ displayName = displayName }) end
   self:raiseGeneration(true)
   sendOwnNow(self)
   traceRuleset(self, how)
@@ -1700,7 +1699,15 @@ function Core:startFresh()
   end)
 end
 
-local stepOut
+local stepOut, switchBlocked
+
+local function joinWaiting(self, id, name)
+  local blocked = self.db.crew and switchBlocked(self)
+  if blocked then return nil, blocked end
+  local _, replaced = ns.Slots.placeWaiting(self.account, self.rulesetKey, id, guidOf(self))
+  local how = "placed the Crew saved before Rulesets here (joined its code%s)"
+  return takeSlot(self, id, how:format(replaced and ", replacing the Crew joined under a new Member id" or ""), name)
+end
 
 function Core:startCrew(displayName)
   local name = nameOrCurrent(self, displayName)
@@ -1716,6 +1723,8 @@ function Core:joinCrew(code, displayName)
   local current = self.db.crew
   local name = nameOrCurrent(self, displayName)
   if not name then return nil, "invalidName" end
+  local waiting = ns.Slots.waitingWithCode(self.account, code)
+  if waiting then return joinWaiting(self, waiting, name) end
   if not current or current.code ~= code then
     local id, wasLeft = ns.Slots.withCode(self.account, self.rulesetKey, code)
     if id and not wasLeft then return self:switchCrew(id) end
@@ -1800,7 +1809,7 @@ local function alsoInLine(rows)
   return #others > 0 and "Also in: " .. table.concat(others, "; ") or nil
 end
 
-local function switchBlocked(self)
+function switchBlocked(self)
   if self.db.crew and self.db.crew.leaving then return "leaving", STILL_LEAVING end
   if self.lockdown() then return "lockdown", LOCKED end
   return nil

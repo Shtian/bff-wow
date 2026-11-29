@@ -1,6 +1,7 @@
 local load = require("tests.load")
 
 local NORMAL = { realmName = "", recordId = 15, faction = "Alliance", serverId = "6939", name = "Normal" }
+local NORMAL_6855 = { realmName = "", recordId = 15, faction = "Alliance", serverId = "6855", name = "Normal" }
 local NORMAL_HORDE = { realmName = "", recordId = 15, faction = "Horde", serverId = "6939", name = "Normal" }
 local PVP = { realmName = "", recordId = 14, faction = "Alliance", serverId = "6856", name = "PvP" }
 local OUTLAND = { realmName = "Outland", recordId = 8, faction = "Alliance", serverId = "6939" }
@@ -116,11 +117,11 @@ describe("A Crew saved before Rulesets", function()
       assert.is_false(ann.core:ruleset().provisional)
     end)
 
-    it("tells an alt on another Ruleset where the Crew is without asking, and names its Ruleset later", function()
+    it("asks an alt on another Ruleset, and names the Crew's Ruleset once it's placed there", function()
       local ann, _, code = savedCrew({ bobOffline = true })
       on(ann, PVP, character("6856", "Pvpann"))
       assert.is_nil(ann.core:crew())
-      assert.same({ hint = hint("Ann's Ruleset") }, ann.core:elsewhere())
+      assert.same({ ask = ASK }, ann.core:elsewhere())
       on(ann, NORMAL, character("6939", "Ann"))
       assert.equal(code, ann.core:crew().code)
       on(ann, PVP, character("6856", "Pvpann"))
@@ -145,7 +146,73 @@ describe("A Crew saved before Rulesets", function()
       local ann = savedCrew({ bobOffline = true, alts = { character("6944", "Rpann") } })
       on(ann, RP, character("6944", "Rpann"))
       assert.is_nil(ann.core:crew())
-      assert.same({ hint = hint("Ann's Ruleset") }, ann.core:elsewhere())
+      assert.same({ ask = ASK }, ann.core:elsewhere())
+    end)
+
+    it("says where it is when your Character on its server ID is known on another Ruleset", function()
+      local ann = savedCrew({ bobOffline = true })
+      on(ann, NORMAL_6855, character("6855", "Ann"))
+      assert(ann.core:startFresh())
+      assert(ann.core:startCrew("Ann"))
+      on(ann, NORMAL, character("6939", "Second"))
+      on(ann, PVP, character("6856", "Pvpann"))
+      assert.same({
+        hint = SEPARATE .. " Your Crews are on Normal (Alliance) and Ann's Ruleset, so log in a Character there to see them."
+          .. " You can also start or join another Crew here.",
+      }, ann.core:elsewhere())
+    end)
+
+    it("asks on another server ID of the same Ruleset, and It's here keeps your Member id", function()
+      local ann, bob, code, annId = savedCrew({ bobOffline = true })
+      on(ann, NORMAL_6855, character("6855", "Newann"))
+      assert.is_nil(ann.core:crew())
+      assert.same({ ask = ASK }, ann.core:elsewhere())
+      assert.equal(code, ann.core:placeCrewHere().code)
+      ann:noteMemberId()
+      assert.equal(annId, ann.memberId)
+      bob:login()
+      net:run(30)
+      assert.same(sorted({ annId, bob.memberId }), memberIds(bob))
+    end)
+
+    it("is placed here with your Member id when you join its code", function()
+      local ann, bob, code, annId = savedCrew({ bobOffline = true })
+      on(ann, NORMAL_6855, character("6855", "Newann"))
+      local lines = {}
+      ann.core:setTrace(function(line)
+        if line:match("^ruleset") then lines[#lines + 1] = line end
+      end)
+      assert.equal("Ann", ann.core:displayName(code))
+      ann:join(code)
+      assert.equal(annId, ann.memberId)
+      assert.same({ "Player-6855-Newann", "Player-6939-Ann" }, guidsIn(ownRow(ann)))
+      assert.same({ "ruleset mode:15:Alliance placed the Crew saved before Rulesets here (joined its code)" }, lines)
+      assert.same({}, ann.core:elsewhere())
+      bob:login()
+      net:run(30)
+      assert.same(sorted({ annId, bob.memberId }), memberIds(bob))
+      on(ann, NORMAL_6855, character("6855", "Newann"))
+      assert.equal(code, ann.core:crew().code)
+    end)
+
+    it("replaces the Crew you joined under a new Member id when you join its code again", function()
+      local ann, bob, code, annId = savedCrew({ bobOffline = true })
+      on(ann, NORMAL_6855, character("6855", "Newann"))
+      local waiting
+      for _, slot in pairs(ann.db.crews) do
+        if slot.ruleset == nil then waiting = slot end
+      end
+      waiting.crew.code = "HIDDEN"
+      ann:join(code)
+      assert.are_not.equal(annId, ann.memberId)
+      waiting.crew.code = code
+      ann:join(code)
+      assert.equal(annId, ann.memberId)
+      assert.equal(1, #ann.core:crews().list)
+      bob:login()
+      net:run(30)
+      assert.equal(code, ann.core:crew().code)
+      assert.truthy(ann:rowFor(bob))
     end)
 
     it("goes where your Main is when you're alone in the Crew", function()
@@ -153,7 +220,7 @@ describe("A Crew saved before Rulesets", function()
         main = "Player-6939-Ann" })
       on(ann, PVP, character("6856", "Pvpann"))
       assert.is_nil(ann.core:crew())
-      assert.same({ hint = hint("Ann's Ruleset") }, ann.core:elsewhere())
+      assert.same({ ask = ASK }, ann.core:elsewhere())
       on(ann, NORMAL, character("6939", "Second"))
       assert.equal(code, ann.core:crew().code)
       assert.is_true(ann.core:ruleset().provisional)
@@ -322,9 +389,6 @@ describe("A Crew saved before Rulesets", function()
 
     it("won't place or start fresh in a Crew, or with nothing to ask about", function()
       local ann = savedCrew({ bobOffline = true })
-      on(ann, PVP, character("6856", "Pvpann"))
-      assert.same({ nil, "notWaiting" }, { ann.core:placeCrewHere() })
-      assert.same({ nil, "notWaiting" }, { ann.core:startFresh() })
       on(ann, NORMAL, character("6939", "Ann"))
       assert.same({ nil, "inCrew" }, { ann.core:placeCrewHere() })
       assert.same({ nil, "inCrew" }, { ann.core:startFresh() })
@@ -395,20 +459,10 @@ describe("A Crew saved before Rulesets", function()
   end)
 
   describe("pruning your Characters", function()
-    it("drops other Rulesets' Characters when it's placed, for your friends too", function()
-      local ann, bob = savedCrew({ alts = { character("6856", "Pvpann") }, main = "Player-6856-Pvpann" })
-      assert.same({ "Player-6856-Pvpann", "Player-6939-Ann" }, guidsIn(bob:rowFor(ann)))
+    it("keeps your Characters on other server IDs when it's placed", function()
+      local ann = savedCrew({ bobOffline = true, alts = { character("6855", "Otherann") } })
       on(ann, NORMAL, character("6939", "Ann"))
-      assert.same({ "Player-6939-Ann" }, guidsIn(ownRow(ann)))
-      assert.is_false(ownRow(ann).mainSet)
-      net:run(30)
-      assert.same({ "Player-6939-Ann" }, guidsIn(bob:rowFor(ann)))
-    end)
-
-    it("keeps Characters on a friend's server", function()
-      local ann = savedCrew({ bobOffline = true, alts = { character("6939", "Horde") } })
-      on(ann, NORMAL, character("6939", "Ann"))
-      assert.same({ "Player-6939-Ann", "Player-6939-Horde" }, guidsIn(ownRow(ann)))
+      assert.same({ "Player-6855-Otherann", "Player-6939-Ann" }, guidsIn(ownRow(ann)))
     end)
 
     it("drops a Character from another Crew's view of you once you play it elsewhere", function()

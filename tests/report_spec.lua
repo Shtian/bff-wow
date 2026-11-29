@@ -20,6 +20,7 @@ local function report(options)
     end,
     rosterCounts = function() return { members = 2 } end,
     joinFailure = function() return options.failure end,
+    elsewhere = function() return options.elsewhere or {} end,
     ruleset = function()
       return options.ruleset or {
         key = "mode:15:Alliance", recordId = 15, faction = "Alliance", serverId = "6939",
@@ -96,6 +97,22 @@ describe("/bff report", function()
     assert.truthy(text:find("Ruleset: default · realm name: none · record ID: none · faction: none · name: none",
       1, true))
     assert.truthy(text:find("Server ID: none · seen: none · provisional: no", 1, true))
+  end)
+
+  it("without a Crew, says whether a Crew from before Rulesets waits unplaced, and the no-Crew card", function()
+    local ruleset = { key = "mode:15:Alliance", serverId = "6855", serverIds = { "6855" }, provisional = false,
+      unplacedCrew = true }
+    local text = report({ crew = false, ruleset = ruleset, elsewhere = { ask = "Is this where your Crew is?" } })
+    assert.truthy(text:find("Crew: no · other Members known: 0 · peers in the channel: 1\n"
+      .. "Crew from before Rulesets waiting unplaced: yes\n"
+      .. "No-Crew card ask: Is this where your Crew is?\nLink: up", 1, true))
+    ruleset.unplacedCrew = false
+    text = report({ crew = false, ruleset = ruleset, elsewhere = { hint = "Your Crew is on PvP.", offer = "Bring it." } })
+    assert.truthy(text:find("Crew from before Rulesets waiting unplaced: no\n"
+      .. "No-Crew card hint: Your Crew is on PvP.\nNo-Crew card offer: Bring it.\nLink:", 1, true))
+    text = report({ crew = false, ruleset = ruleset })
+    assert.truthy(text:find("No-Crew card: none\nLink:", 1, true))
+    assert.falsy(report():find("No-Crew card", 1, true))
   end)
 
   it("gives the realm name on a game that has realms", function()

@@ -82,15 +82,15 @@ describe("A Crew per Ruleset and faction", function()
       local ann = startedOn(NORMAL)
       assert.same({
         key = "mode:15:Alliance", recordId = 15, faction = "Alliance", serverId = "6939", serverIds = { "6939" },
-        name = "Normal", provisional = false,
+        name = "Normal", provisional = false, unplacedCrew = false,
       }, ann.core:ruleset())
       on(ann, { realmName = "Stormrage", faction = "Horde", serverId = "1084" })
       assert.same({
         key = "realm:Stormrage:Horde", realmName = "Stormrage", faction = "Horde", serverId = "1084",
-        serverIds = { "1084" }, provisional = false,
+        serverIds = { "1084" }, provisional = false, unplacedCrew = false,
       }, ann.core:ruleset())
       on(ann, nil)
-      assert.same({ key = "default", serverIds = {}, provisional = false }, ann.core:ruleset())
+      assert.same({ key = "default", serverIds = {}, provisional = false, unplacedCrew = false }, ann.core:ruleset())
     end)
   end)
 
