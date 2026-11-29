@@ -406,6 +406,11 @@ function layer() {
   return {
     px,
     set(u, r, ch) { px.set(u + "," + r, ch); return this; },
+    line(u0, r0, u1, r1, ch) {
+      const n = Math.max(Math.abs(u1 - u0), Math.abs(r1 - r0));
+      for (let k = 0; k <= n; k++) this.set(Math.round(u0 + ((u1 - u0) * k) / (n || 1)), Math.round(r0 + ((r1 - r0) * k) / (n || 1)), ch);
+      return this;
+    },
     art(rows, u0, r0, swap = {}) {
       rows.forEach((line, i) => [...line].forEach((ch, j) => {
         if (ch !== ".") this.set(u0 + j, r0 + rows.length - 1 - i, swap[ch] || ch);
@@ -425,13 +430,13 @@ function layer() {
 }
 
 // A layer as a sprite grid, top row first, and where its bottom-left sits.
-function asSprite(l) {
+function asSprite(l, pal = WORK_PAL) {
   const cells = [...l.px].map(([k, ch]) => [...k.split(",").map(Number), ch]);
   const us = cells.map((c) => c[0]), rs = cells.map((c) => c[1]);
   const u = Math.min(...us), row = Math.min(...rs);
   const w = Math.max(...us) - u + 1, h = Math.max(...rs) - row + 1;
   const grid = Array.from({ length: h }, () => Array(w).fill(null));
-  for (const [cu, cr, ch] of cells) grid[h - 1 - (cr - row)][cu - u] = WORK_PAL[ch];
+  for (const [cu, cr, ch] of cells) grid[h - 1 - (cr - row)][cu - u] = pal[ch];
   return { grid, u, row };
 }
 
@@ -585,10 +590,10 @@ function merge(...layers) {
   for (const part of layers) for (const [k, ch] of part.px) l.px.set(k, ch);
   return l;
 }
-function named(prefix) {
+function named(prefix, pal = WORK_PAL) {
   const looks = new Map();
   return (l) => {
-    const look = JSON.stringify(asSprite(l).grid);
+    const look = JSON.stringify(asSprite(l, pal).grid);
     if (!looks.has(look)) looks.set(look, prefix + (looks.size + 1));
     return [looks.get(look), l];
   };
@@ -771,6 +776,460 @@ const WORK_FRAMES = Object.fromEntries(Object.entries(WORK_POSES).map(([pose, [d
   WORK_REACH[pose] = { fore: max - (FIGURE_COLUMNS - 1), aft: -min };
   return [pose, frames];
 }));
+const POCKET_W = 112, POCKET_MAX_W = 304, POCKET_STEP = 32, POCKET_H = 34;
+
+// Fighting, one animation per class (#343), chosen in a prototype
+// (prototypes/camp-combat.html on the t3/prototype-class-combat-animations
+// branch) over one per kind of fighter. Drawn as the prototype drew it, at
+// its range of 8 (the foe is FIGHT_TARGET, a column the fire's way), in a
+// figure's columns and rows as the professions are, and written to
+// CampSheet.fighting by class in the same frames, with three more things a
+// frame can say: dx, how many columns toward the fire the body stands (the
+// rogue's ambush); lift, how many rows up it is (the warrior's jump); and
+// alpha, the figure's, its head piece's and its pet's (0 while the rogue
+// has vanished, 0.5 on the tick either side). And two more slots: fill,
+// over the figure at partial alpha (the ice block's fill, which the
+// prototype drew behind it to imitate that), and crown, where a head
+// mark goes, so it rises over a head piece as they do.
+const FIGHT_PAL = {
+  ...PAL, c: "#d8f0ff", i: "#b6e38a", g: "#2c7a3a", V: "#9a5ce0", I: "#d6b4ff", q: "#4a2470", E: "#d42a2a",
+  e: "#f2a868", j: "#b4c0f7", J: "#8e9be6", k: "#7480d6", n: "#5a62b8",
+};
+const FIGHT_RANGE = 8;
+const FIGHT_TARGET = FIGURE_COLUMNS - 1 + FIGHT_RANGE;
+const FIGHT_TOP = POCKET_H - 1;
+const FIGHT_SLOTS = ["back", "node", "held", "fleck", "find", "fill", "crown"];
+const WEAPONS = {
+  sword: [
+    [[0, 0, "a"], [-1, 1, "G"], [0, 1, "G"], [1, 1, "G"], [0, 2, "Z"], [0, 3, "Z"], [0, 4, "N"], [0, 5, "N"], [0, 6, "W"]],
+    [[0, 0, "a"], [1, 1, "G"], [2, 0, "G"], [0, 2, "G"], [2, 2, "Z"], [3, 3, "Z"], [4, 4, "N"], [5, 5, "W"]],
+  ],
+  hammer: [
+    [[0, 0, "a"], [0, 1, "A"], [0, 2, "A"], [0, 3, "A"], [-1, 4, "G"], [0, 4, "Z"], [1, 4, "Z"], [2, 4, "t"], [-1, 5, "N"], [0, 5, "Z"], [1, 5, "Z"], [2, 5, "G"]],
+    [[0, 0, "a"], [1, 1, "A"], [2, 2, "A"], [3, 3, "A"], [3, 5, "N"], [4, 4, "Z"], [5, 3, "G"], [4, 5, "Z"], [5, 4, "Z"], [4, 6, "G"], [5, 5, "Z"], [6, 4, "t"]],
+  ],
+  dagger: [
+    [[0, 0, "a"], [-1, 1, "G"], [0, 1, "G"], [1, 1, "G"], [0, 2, "Z"], [0, 3, "N"]],
+    [[0, 0, "a"], [1, 1, "G"], [2, 0, "G"], [0, 2, "G"], [2, 2, "Z"], [3, 3, "N"]],
+  ],
+};
+const weapon = (name, hand, dir) => tool(WEAPONS[name][0], WEAPONS[name][1], hand, dir);
+function fight(body, extra) { return { body, ...extra }; }
+function smoke(u, r, k, c, fade = "t") {
+  const l = layer();
+  for (const [du, dr] of CLOUD[Math.min(k, CLOUD.length - 1)]) l.set(u + du, r + k + dr, k < 3 ? c : fade);
+  return l;
+}
+function burst(u, r, k, c1, c2, c3) {
+  const l = layer();
+  if (k === 0) l.set(u, r, c1).set(u + 1, r, c2).set(u - 1, r, c2).set(u, r + 1, c2).set(u, r - 1, c2);
+  if (k === 1) {
+    l.set(u, r, c2);
+    for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) l.set(u + a, r + b, c2);
+    for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) l.set(u + a, r + b, c1);
+  }
+  if (k === 2) for (const [a, b] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]]) l.set(u + a, r + b, c3);
+  return l;
+}
+const SLASH = () => layer().set(12, 17, "N").set(14, 16, "W").set(15, 14, "W").set(16, 12, "Y").set(17, 11, "Y");
+const SHADOW = ["I", "V", "q"];
+const NATURE = ["i", "L", "g"];
+function orb(p, u, r, [c1, c2, c3]) {
+  const l = layer();
+  if (p < 2) l.set(u, r, c1);
+  else if (p < 4) l.set(u, r, c1).set(u + 1, r, c2).set(u - 1, r, c2).set(u, r + 1, c2).set(u, r - 1, c2);
+  else {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) l.set(u + i, r + j, c2);
+    l.set(u, r, c1);
+    if (p % 2) l.set(u + 2, r + 1, c3).set(u - 2, r - 1, c3);
+    else l.set(u - 2, r + 1, c3).set(u + 2, r - 1, c3);
+  }
+  return l;
+}
+
+const SHIELD = ["ZZZZZ", "ZrGrZ", "ZGGGZ", "ZrGrZ", ".ZrZ.", "..Z.."];
+const shield = (r0) => layer().art(SHIELD, -1, r0).outline();
+const WARRIOR_FOR = 16;
+function warrior(t) {
+  const p = t % WARRIOR_FOR, shout = Math.floor(t / WARRIOR_FOR) % 3 === 2;
+  let f;
+  if (p < 3) f = fight("raise", { held: weapon("sword", [10, 12], [p < 2 ? -1 : 0, 1]) });
+  else if (p === 3) f = fight("raise", { lift: 1, held: weapon("sword", [10, 12], [1, 1]) });
+  else if (p === 4) f = fight("strike", { held: weapon("sword", [10, 9], [1, 0]), fleck: SLASH() });
+  else if (p < 8) {
+    const k = p - 5;
+    f = fight("strike", { held: weapon("sword", [10, 9], [1, -1]), find: merge(smoke(15, 3, k, "T"), smoke(18, 3, k, "T")) });
+    if (k === 0) f.find = merge(f.find, burst(17, 5, 0, "W", "Y"));
+  } else if (shout && p < 13) {
+    const arcs = layer();
+    for (let k = 0; k <= (p - 8) % 3; k++) {
+      const u = 13 + 2 * k, c = k ? "Y" : "W";
+      arcs.set(u + 1, 12, c);
+      for (let d = 1; d <= k + 1; d++) arcs.set(u, 12 + d, c).set(u, 12 - d, c);
+    }
+    return fight("hop", { node: shield(12), held: weapon("sword", [9, 15], [1, 1]), find: arcs });
+  } else f = fight("strike", { held: weapon("sword", [10, 9], [1, 1]) });
+  f.node = shield(5);
+  return f;
+}
+
+const STAB = [
+  { dir: [1, 1] }, { dir: [1, 1] }, { dir: [1, 0], dx: 1, hit: 0 }, { dir: [1, 0] }, { dir: [1, 0], dx: 1, hit: 1 }, { dir: [1, 0] },
+  ...Array(6).fill({ dir: [1, 1] }),
+];
+const ROGUE_FOR = 18;
+const offhand = (dx = 0) => weapon("dagger", [2 + dx, 6], [-1, 0]);
+const CRIT = ["Y", "Y", "Y", ".", "Y"];
+function stabs(t) {
+  const s = STAB[t % STAB.length], dx = s.dx || 0;
+  const f = fight("strike", { dx, held: weapon("dagger", [10 + dx, 9], s.dir), node: offhand() });
+  if (s.hit === 0) f.find = burst(16, 9, 0, "W", "Y");
+  if (s.hit === 1) f.find = burst(16, 8, 0, "W", "Y");
+  return f;
+}
+function rogue(t) {
+  const p = t % ROGUE_FOR;
+  if (Math.floor(t / ROGUE_FOR) % 2 === 0) return stabs(t);
+  if (p < 2) return fight("strike", { held: weapon("dagger", [10, 9], [1, 1]), node: offhand() });
+  if (p < 5) return fight("stand", { alpha: p > 2 ? 0.5 : 1, find: merge(smoke(4, 4, p - 2, "Z", "T"), smoke(8, 6, p - 2, "Z", "T")) });
+  if (p < 8) return fight("stand", { alpha: 0, find: smoke(6, 7, p - 2, "Z", "T") });
+  if (p < 11) {
+    const f = fight("strike", { dx: 4, alpha: p === 8 ? 0.5 : 1, held: weapon("dagger", [14, 9], [1, 0]), node: weapon("dagger", [6, 6], [-1, 0]) });
+    if (p >= 9) f.find = merge(burst(20, 9, p - 9, "W", "Y", "O"), layer().art(CRIT, 21, 13));
+    return f;
+  }
+  const dx = Math.max(0, 4 - Math.min(4, Math.floor((p - 11) / 2) + 1));
+  return fight("strike", { dx, held: weapon("dagger", [10 + dx, 9], [1, 1]), node: offhand(dx) });
+}
+
+const HAMMER_SWING = [
+  { body: "raise", hand: [10, 12], dir: [0, 1] }, { body: "raise", hand: [10, 12], dir: [0, 1] },
+  { body: "raise", hand: [10, 12], dir: [1, 1] }, { body: "strike", hand: [10, 9], dir: [1, 0], slash: true },
+  { body: "strike", hand: [10, 9], dir: [1, -1], hit: 0 }, { body: "strike", hand: [10, 9], dir: [1, -1], hit: 1 },
+  { body: "raise", hand: [10, 12], dir: [1, 1] },
+  ...Array(5).fill({ body: "strike", hand: [10, 9], dir: [1, 1] }),
+];
+const CROWN = ["G.G.G", "GYGYG", "GEGFG", "GGGGG"];
+const CROWNED_FOR = HAMMER_SWING.length * 2;
+const PALADIN_FOR = HAMMER_SWING.length * 3;
+const PULSE = [0, 1, 2, 3, 4, 3, 2, 1];
+const PULSE_FOR = PULSE.length * 2;
+const VEIN_RAMP = ["r", "R", "O", "G", "Y", "W"];
+const STONE_SEEDS = [];
+for (let r = -0.5, row = 0; r <= 5; r += 1.8, row++) {
+  for (let u = -4 + (row % 2) * 1.7; u <= 15; u += 3.4) STONE_SEEDS.push([u + ((row * 7 + u * 3) % 3) * 0.3, r]);
+}
+const VEINS = (() => {
+  const cells = [], cu = 5.5, cr = 2.2, ru = 9.5, rr = 3;
+  for (let u = -5; u <= 16; u++) for (let r = 0; r <= 5; r++) {
+    const e = ((u + 0.5 - cu) / ru) ** 2 + ((r + 0.5 - cr) / rr) ** 2;
+    if (e > 1) continue;
+    const d = STONE_SEEDS.map(([su, sr]) => Math.hypot(u + 0.5 - su, (r + 0.5 - sr) * 1.9)).sort((a, b) => a - b);
+    if (d[1] - d[0] < 0.95) cells.push([u, r, e]);
+  }
+  return cells;
+})();
+// The consecration's glints repeat with its pulse, so it is PULSE_FOR
+// sprites and not one a tick.
+function consecration(t) {
+  const l = layer(), q = t % PULSE_FOR, beat = PULSE[Math.floor(q / 2)];
+  for (const [u, r, e] of VEINS) {
+    const level = beat + 1 - Math.round(e * 3) + ((u * 7 + r * 3 + q) % 11 === 0 ? 1 : 0);
+    if (level >= 0) l.set(u, r, VEIN_RAMP[Math.min(VEIN_RAMP.length - 1, level)]);
+  }
+  return l;
+}
+function paladin(t) {
+  const s = HAMMER_SWING[t % HAMMER_SWING.length];
+  const f = fight(s.body, { held: weapon("hammer", s.hand, s.dir), back: consecration(t) });
+  if (s.slash) f.fleck = SLASH();
+  if (s.hit === 0) f.find = burst(18, 8, 0, "W", "G");
+  if (s.hit === 1) f.find = layer().set(20, 10, "G").set(19, 5, "O").set(21, 7, "G");
+  const k = t % PALADIN_FOR;
+  if (k < CROWNED_FOR) {
+    const bob = (t >> 2) % 2, crown = layer().art(CROWN, 4, 17 + bob).outline();
+    if (k < 3) {
+      for (const [du, dr] of [[-1, 1], [0, 1], [1, 1], [-1, 0], [1, 0]]) crown.set(6 + du * (4 + k), 19 + bob + dr * (3 + k), k % 2 ? "Y" : "W");
+      for (const du of [-1, 1]) crown.set(6 + du * 5, 19 + bob, "I");
+    }
+    f.crown = crown;
+  }
+  return f;
+}
+
+const BOW_FOR = 15;
+const HUNTER_FOR = BOW_FOR * 3;
+function bow(drawn) {
+  const l = layer().set(13, 8, "a").set(13, 9, "a").set(13, 10, "a").set(13, 11, "A").set(12, 12, "A").set(11, 13, "A")
+    .set(13, 7, "A").set(12, 6, "A").set(11, 5, "A").outline();
+  if (drawn) l.line(11, 13, 8, 9, "N").line(8, 9, 11, 5, "N");
+  else l.line(11, 12, 11, 6, "N");
+  return l.set(11, 9, "S").set(12, 9, "S");
+}
+function arrow(head, row, slope) {
+  const l = layer();
+  for (let k = 0; k < 5; k++) l.set(head - k, row - Math.round((k * slope) / 3), k === 0 ? "Z" : k === 4 ? "E" : "A");
+  return l.outline();
+}
+function hunter(t) {
+  const p = t % BOW_FOR, multi = Math.floor(t / BOW_FOR) % 3 === 2;
+  const f = fight("strike", { held: bow(p >= 2 && p <= 4) });
+  if (p >= 1 && p <= 4) f.fleck = arrow(p === 1 ? 12 : 14, 9, 0);
+  const steps = Math.max(1, Math.ceil((FIGHT_TARGET - 15) / 4)), fly = p - 5;
+  if (fly >= 0 && fly < steps) {
+    const head = 15 + 4 * fly, d = Math.round((head - 15) / 4);
+    f.find = multi ? merge(arrow(head, 9, 0), arrow(head - 1, 9 + d + 1, -1), arrow(head - 1, 9 - d - 1, 1)) : arrow(head, 9, 0);
+  }
+  if (fly >= steps && fly < steps + 2) {
+    const k = fly - steps;
+    f.find = burst(FIGHT_TARGET, 9, k, "W", "Y", "O");
+    if (multi) f.find = merge(f.find, burst(FIGHT_TARGET - 1, 13, k, "W", "Y"), burst(FIGHT_TARGET - 1, 5, k, "W", "Y"));
+  }
+  return f;
+}
+
+const MAGE_FOR = 20;
+function inPoly(u, r, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [ui, ri] = pts[i], [uj, rj] = pts[j];
+    if ((ri > r) !== (rj > r) && u < ((uj - ui) * (r - ri)) / (rj - ri) + ui) inside = !inside;
+  }
+  return inside;
+}
+const CRYSTAL = [[-1.5, 1.5], [12.5, 1.5], [13.5, 11], [11.5, 18], [6.5, 22.5], [0.5, 19], [-1.5, 12]];
+const SHARDS = [[[-4.5, 1.5], [-0.5, 1.5], [-1, 7], [-3.5, 10]], [[11.5, 1.5], [15.5, 1.5], [15.5, 6], [14.5, 10.5]]];
+const FACETS = [[3, 3, 1, 18], [6, 3, 7, 22], [10, 3, 12, 17]];
+const FACES = ["j", "J", "k", "n"];
+function faceOf(u, r) {
+  let face = 0;
+  for (const [u0, r0, u1, r1] of FACETS) if (u > u0 + ((u1 - u0) * (r - r0)) / (r1 - r0)) face++;
+  return face;
+}
+function crystal(fill, rim, pts, top, keep, faces) {
+  const cells = [];
+  for (let u = -6; u <= 17; u++) for (let r = 2; r <= top; r++) if (inPoly(u + 0.5, r + 0.5, pts) && keep(u, r)) cells.push([u, r]);
+  const has = new Set(cells.map(([u, r]) => u + "," + r));
+  for (const [u, r] of cells) {
+    const face = faces ? faceOf(u, r) : (u + r) % 2 + 1;
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !has.has(u + a + "," + (r + b)))) rim.set(u, r, face < 2 ? "c" : "F");
+    else {
+      fill.set(u, r, FACES[face]);
+      if ((u * 2 + r) % 9 === 0) rim.set(u, r, face < 2 ? "c" : "j");
+    }
+  }
+  for (const [u, r] of cells) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+    const ice = [CRYSTAL, ...SHARDS].some((q) => inPoly(u + a + 0.5, r + b + 0.5, q));
+    if (!has.has(u + a + "," + (r + b)) && !ice && r + b >= 2) rim.set(u + a, r + b, "K");
+  }
+  return has;
+}
+function iceBlock(p) {
+  const fill = layer(), rim = layer();
+  if (p >= 18) {
+    const k = p - 17;
+    for (const [du, dr] of [[-1, 1], [1, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [0, 1], [0.5, 1.4]]) {
+      const u = Math.round(5 + du * (8 + 2 * k)), r = Math.round(10 + dr * (6 + 2 * k));
+      rim.set(u, r, k % 2 ? "F" : "c").set(u + 1, r, "J");
+    }
+    return fight("stand", { find: rim });
+  }
+  const top = p === 0 ? 9 : 23, broken = p >= 16;
+  const keep = (u, r) => !broken || (u * 3 + r * 5) % (p === 16 ? 9 : 4) !== 0;
+  for (const pts of SHARDS) crystal(fill, rim, pts, top, keep, false);
+  const inside = crystal(fill, rim, CRYSTAL, top, keep, true);
+  if (p > 0) for (const [u0, r0, u1, r1] of FACETS) {
+    const n = Math.max(Math.abs(u1 - u0), Math.abs(r1 - r0));
+    for (let k = 0; k <= n; k++) {
+      const u = Math.round(u0 + ((u1 - u0) * k) / n), r = Math.round(r0 + ((r1 - r0) * k) / n);
+      if (inside.has(u + "," + r) && (k % 3 || r > 15)) rim.set(u, r, "c");
+    }
+  }
+  const g = ((p - 1) % 8) * 2;
+  if (!broken && p > 0) for (let k = 0; k < 3; k++) if (inside.has(g + k + "," + (20 - g - k))) rim.set(g + k, 20 - g - k, "W");
+  if (broken) rim.line(3, 15, 6, 10, "W").line(6, 10, 4, 6, "W").line(6, 10, 10, 8, "W");
+  return fight("stand", { fill, find: rim });
+}
+function mage(t) {
+  const p = t % MAGE_FOR;
+  if (Math.floor(t / MAGE_FOR) % 3 === 2) return iceBlock(p);
+  const f = fight(p < 7 ? "hop" : p < 14 ? "strike" : "stand");
+  if (p < 7) {
+    const s = Math.min(3, Math.floor(p / 2) + 1), l = layer(), [cu, cr] = [6, 18];
+    for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) l.set(cu + i - (s >> 1), cr + j - (s >> 1), (i + j + p) % 3 ? "O" : "Y");
+    l.set(cu, cr, "W").outline();
+    f.find = p % 2 ? l.set(cu - 1, cr + s, "R") : l.set(cu + 1, cr + s, "R");
+  }
+  const steps = Math.max(1, Math.ceil((FIGHT_TARGET - 13) / 3)), fly = p - 7;
+  if (fly >= 0 && fly < steps) {
+    const head = 13 + 3 * fly, l = layer();
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) l.set(head + i - 1, 9 + j - 1, (i + j) % 2 ? "O" : "Y");
+    f.find = l.set(head, 9, "W").outline().set(head - 2, 9, "O").set(head - 3, 10, "R").set(head - 4, 9, "R").set(head - 5, 10 + (head % 2), "t");
+  }
+  if (fly >= steps && fly < steps + 4) {
+    const k = fly - steps;
+    f.find = k < 3
+      ? merge(burst(FIGHT_TARGET, 9, k, "W", "O", "R"), burst(FIGHT_TARGET, 9, Math.max(0, k - 1), "Y", "O", "R"))
+      : merge(smoke(FIGHT_TARGET - 1, 9, 3, "T"), smoke(FIGHT_TARGET + 1, 10, 4, "T"));
+  }
+  return f;
+}
+
+const WARLOCK_FOR = 20;
+const DOT_FOR = 6;
+function boltHead(head, r, [c1, c2, c3]) {
+  const l = layer().set(head, r, c1).set(head + 1, r, c1).set(head, r + 1, c1).set(head + 1, r + 1, c1).outline();
+  const w = head % 2 ? 1 : 0;
+  return l.set(head - 1, r + w, c2).set(head - 2, r + 1 - w, c2).set(head - 3, r + w, c3);
+}
+function warlock(t) {
+  const p = t % WARLOCK_FOR, f = fight(p < 12 ? "strike" : "stand");
+  if (p < 6) {
+    const a = p % 4;
+    f.fleck = orb(p, 12, 9, SHADOW).set(12 + [2, 0, -2, 0][a], 9 + [0, 2, 0, -2][a], "q");
+  }
+  const steps = Math.max(1, Math.ceil((FIGHT_TARGET - 13) / 2)), fly = p - 6;
+  if (fly >= 0 && fly < steps) f.find = boltHead(13 + 2 * fly, 9, SHADOW);
+  if (fly >= steps && fly < steps + 3) f.find = burst(FIGHT_TARGET, 9, fly - steps, "I", "V", "q");
+  const dot = (p + WARLOCK_FOR - (6 + steps + 2)) % WARLOCK_FOR;
+  if ((dot < 12 && p >= 6 + steps + 1) || p < 4) {
+    const motes = layer();
+    for (const [du, k] of [[-1, 0], [1, 3], [0, 6]]) motes.set(FIGHT_TARGET + du, 7 + ((t + k) % DOT_FOR), (t + k) % 3 ? "V" : "q");
+    f.node = motes;
+  }
+  return f;
+}
+
+const PRIEST_FOR = 20;
+function priest(t) {
+  const p = t % PRIEST_FOR;
+  if (Math.floor(t / PRIEST_FOR) % 3 === 2) {
+    const f = fight(p < 4 ? "raise" : "stand");
+    if (p >= 2 && p < 14) {
+      const bubble = layer();
+      for (let a = 0; a < 40; a++) {
+        const th = (a / 40) * Math.PI * 2, u = Math.round(5.5 + 8 * Math.cos(th)), r = Math.round(9.5 + 9 * Math.sin(th));
+        if (r < 3) continue;
+        if ((a + p) % 5 === 0) bubble.set(u, r, "W");
+        else if ((a + p) % 2 === 0) bubble.set(u, r, "F");
+      }
+      f.back = bubble;
+    }
+    return f;
+  }
+  const f = fight(p < 8 ? "raise" : "stand");
+  if (p < 6) f.fleck = layer().set(10, 14, p % 2 ? "W" : "Y").set(9 + (p % 3), 15 + (p % 2), "Y").set(11, 13 + (p % 2), "G");
+  if (p === 6 || p === 7) {
+    const beam = layer();
+    for (let r = 3; r <= FIGHT_TOP; r++) {
+      beam.set(FIGHT_TARGET, r, "W").set(FIGHT_TARGET + 1, r, p === 6 ? "W" : "Y");
+      if (r % 3 === p % 3) beam.set(FIGHT_TARGET - 1, r, "Y");
+      else beam.set(FIGHT_TARGET + 2, r, "G");
+    }
+    f.find = beam;
+  }
+  if (p >= 7 && p < 10) f.node = burst(FIGHT_TARGET, 4, p - 7, "W", "Y", "G").line(FIGHT_TARGET - 3, 3, FIGHT_TARGET + 3, 3, "G");
+  return f;
+}
+
+const SHAMAN_FOR = 18;
+const TOTEM = ["N.....N", ".N...N.", ".NaAaN.", "..eBe..", "..BaB..", "AaaAaaA", ".AaAaA.", "..BBB..", "..aAa..", ".BBBBB."];
+function zigzag(from, to, seed) {
+  const l = layer(), pts = [[from, 9]];
+  for (let u = from + 2; u < to; u += 2) pts.push([u, 9 + (((u + seed) >> 1) % 3) - 1 + ((u + seed) % 4 === 0 ? 1 : 0)]);
+  pts.push([to, 9]);
+  for (let k = 1; k < pts.length; k++) {
+    const [a, b] = pts[k - 1], [c, d] = pts[k];
+    l.line(a, b + 1, c, d + 1, "F").line(a, b - 1, c, d - 1, "f");
+  }
+  for (let k = 1; k < pts.length; k++) {
+    const [a, b] = pts[k - 1], [c, d] = pts[k];
+    l.line(a, b, c, d, "W");
+  }
+  return l;
+}
+function shaman(t) {
+  const p = t % SHAMAN_FOR, f = fight(p >= 10 ? "stand" : "strike");
+  f.back = layer().art(TOTEM, -8, 3, { e: t % 3 ? "Y" : "O" }).outline()
+    .set(-5, 13, t % 2 ? "Y" : "O").set(-5, 14 + (t % 2), t % 3 ? "O" : "R");
+  if (p < 4) {
+    const k = p % 2;
+    f.fleck = layer().set(12, 9 + k, "W").set(13 - k, 11, "F").set(12 + k, 7, "F").set(14, 9 - k, "c");
+  }
+  if (p === 4 || p === 5) f.find = zigzag(12, FIGHT_TARGET, p);
+  if (p === 6) f.find = layer().line(12, 9, FIGHT_TARGET, 9, "f");
+  if (p >= 5 && p < 8) f.node = burst(FIGHT_TARGET, 9, p - 5, "W", "F", "f");
+  return f;
+}
+
+const DRUID_FOR = 20;
+function druid(t) {
+  const p = t % DRUID_FOR;
+  if (Math.floor(t / DRUID_FOR) % 2 === 1) {
+    const f = fight(p < 8 ? "raise" : "stand");
+    if (p < 5) f.fleck = layer().set(10, 14, p % 2 ? "c" : "F").set(11, 15, "c");
+    if (p === 5 || p === 6) {
+      const beam = layer();
+      for (let r = 4; r <= FIGHT_TOP; r++) beam.set(FIGHT_TARGET, r, (r + p) % 3 ? "c" : "F");
+      f.find = beam;
+    }
+    if (p >= 6) {
+      const motes = layer();
+      for (const [du, k] of [[-1, 0], [1, 2], [0, 4]]) motes.set(FIGHT_TARGET + du, 6 + ((p + k) % 5), (p + k) % 2 ? "F" : "c");
+      f.node = motes;
+    }
+    return f;
+  }
+  const steps = Math.max(1, Math.ceil((FIGHT_TARGET - 13) / 2)), fly = p - 6;
+  const f = fight(fly >= steps + 4 ? "stand" : "strike");
+  if (p < 6) f.fleck = orb(p, 12, 9, NATURE);
+  if (fly >= 0 && fly < steps) {
+    const head = 13 + 2 * fly;
+    f.find = layer().set(head, 9, "i").set(head + 1, 9, "L").set(head, 10, "L").set(head + 1, 10, "i").outline()
+      .set(head - 2, 9 + (fly % 2), "g").set(head - 4, 10 - (fly % 2), "i");
+  }
+  if (fly >= steps && fly < steps + 4) {
+    const k = fly - steps, leaves = layer();
+    for (const [du, dr] of [[-2, 2], [2, 1], [-1, -1], [1, 3], [3, -2]]) {
+      leaves.set(FIGHT_TARGET + du + (k > 1 ? Math.sign(du) : 0), 9 + dr - k, (du + k) % 2 ? "i" : "L");
+    }
+    f.find = leaves;
+  }
+  return f;
+}
+
+const FIGHTS = {
+  WARRIOR: [warrior, WARRIOR_FOR * 3], ROGUE: [rogue, ROGUE_FOR * 2], PALADIN: [paladin, PALADIN_FOR * 4],
+  HUNTER: [hunter, HUNTER_FOR], MAGE: [mage, MAGE_FOR * 3], WARLOCK: [warlock, WARLOCK_FOR * 3],
+  PRIEST: [priest, PRIEST_FOR * 3], SHAMAN: [shaman, SHAMAN_FOR], DRUID: [druid, DRUID_FOR * 2],
+};
+const FIGHT_SPRITES = new Map();
+const FIGHT_REACH = {};
+const FIGHT_FRAMES = Object.fromEntries(Object.entries(FIGHTS).map(([cls, [draw, ticks]]) => {
+  const prefix = "fight" + cls[0] + cls.slice(1).toLowerCase();
+  const names = Object.fromEntries(FIGHT_SLOTS.map((slot) => [slot, named(prefix + slot[0].toUpperCase() + slot.slice(1), FIGHT_PAL)]));
+  let min = 0, max = FIGURE_COLUMNS - 1;
+  const frames = [];
+  for (let t = 0; t < ticks; t++) {
+    const drawn = draw(t), frame = { body: drawn.body, dx: drawn.dx || 0, lift: drawn.lift || 0, alpha: drawn.alpha ?? 1 };
+    max = Math.max(max, FIGURE_COLUMNS - 1 + frame.dx);
+    for (const slot of FIGHT_SLOTS) {
+      if (!drawn[slot] || !drawn[slot].px.size) continue;
+      const [name] = names[slot](drawn[slot]);
+      const { grid, u, row } = asSprite(drawn[slot], FIGHT_PAL);
+      const known = FIGHT_SPRITES.get(name);
+      if (known && JSON.stringify(known) !== JSON.stringify(grid)) throw new Error(`${name} has two looks`);
+      FIGHT_SPRITES.set(name, grid);
+      frame[slot] = [name, u, row];
+      min = Math.min(min, u);
+      max = Math.max(max, u + grid[0].length - 1);
+    }
+    frames.push(frame);
+  }
+  FIGHT_REACH[cls] = { fore: max - (FIGURE_COLUMNS - 1), aft: -min };
+  return [cls, frames];
+}));
+
 // An anvil at a crafter's feet.
 const ANVIL = outlined(["ZZZZZZZZZ", "TZZZZZZZt", ".TTTTTtt.", "...TTt...", "..TTTTt..", ".TTTTTTt."]);
 // A doorway of stone behind a figure in a dungeon, and a raid's with a
@@ -1281,6 +1740,7 @@ const SPRITES = [
   ["strikeCloth", cloth(STAND_STRIKE, CLOTH)], ["strike", skin(STAND_STRIKE)],
   ["jumpCloth", cloth(STAND_JUMP, CLOTH)], ["jump", skin(STAND_JUMP)],
   ...WORK_SPRITES,
+  ...FIGHT_SPRITES,
 ];
 
 function hex(color) {
@@ -1528,7 +1988,6 @@ function withSnow(back, snow, day) {
 // them. POCKET_W, POCKET_MAX_W, POCKET_STEP and POCKET_H are Core's
 // pocketColumns, pocketMaxColumns, pocketStep and pocketRows
 // (Core/Camp.lua).
-const POCKET_W = 112, POCKET_MAX_W = 304, POCKET_STEP = 32, POCKET_H = 34;
 const POCKET_BAND = 36, POCKET_FILE_W = 512, POCKET_FILE_H = 256;
 const POCKET_WIDTHS = [];
 for (let w = POCKET_W; w <= POCKET_MAX_W; w += POCKET_STEP) POCKET_WIDTHS.push(w);
@@ -1876,6 +2335,15 @@ ${Object.keys(PETS).map((key) => `    ${key} = { awake = "${petSprite(key)}", id
 ${Object.entries(WORK_FRAMES).map(([pose, frames]) => `    ${pose} = {
       reach = { fore = ${WORK_REACH[pose].fore}, aft = ${WORK_REACH[pose].aft} },
 ${frames.map((frame) => `      { body = "${frame.body}"${WORK_SLOTS.filter((slot) => frame[slot]).map((slot) => {
+    const [name, u, row] = frame[slot];
+    return `, ${slot} = { "${name}", ${u}, ${row} }`;
+  }).join("")} },`).join("\n")}
+    },`).join("\n")}
+  },
+  fighting = {
+${Object.entries(FIGHT_FRAMES).map(([cls, frames]) => `    ${cls} = {
+      reach = { fore = ${FIGHT_REACH[cls].fore}, aft = ${FIGHT_REACH[cls].aft} },
+${frames.map((frame) => `      { body = "${frame.body}"${["dx", "lift", "alpha"].filter((key) => frame[key] !== (key === "alpha" ? 1 : 0)).map((key) => `, ${key} = ${frame[key]}`).join("")}${FIGHT_SLOTS.filter((slot) => frame[slot]).map((slot) => {
     const [name, u, row] = frame[slot];
     return `, ${slot} = { "${name}", ${u}, ${row} }`;
   }).join("")} },`).join("\n")}

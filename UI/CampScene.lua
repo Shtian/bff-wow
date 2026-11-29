@@ -89,17 +89,26 @@ local POSE = {
     horde = { back = { "windRider", -6, -7, true }, front = { "windRiderWing", -4, -4, true },
       flap = "windRiderWingUp" } },
 }
-local WORKING = { stagger = 3, slots = { "back", "node", "held", "fleck", "find" },
-  overFigure = { "node", "held", "fleck", "find" },
+local WORKING = { stagger = 3, slots = { "back", "node", "held", "fleck", "find", "fill", "crown" },
+  overFigure = { "node", "held", "fleck", "find", "fill", "crown" },
   inHand = { held = true, fleck = true } }
-local HELD_TOP = {}
-for pose, frames in pairs(Sheet.working) do
-  POSE[pose] = { standing = true }
+local FIGHT = { pose = { standing = true }, fillAlpha = 0.6, headTop = ROW.standing + Sheet.sprites.stand[4] }
+local HELD_TOP, CROWN_TOP = {}, {}
+local function topOf(frames, slot)
   local top = 0
   for _, frame in ipairs(frames) do
-    if frame.held then top = math.max(top, frame.held[3] + Sheet.sprites[frame.held[1]][4]) end
+    local part = frame[slot]
+    if part then top = math.max(top, part[3] + Sheet.sprites[part[1]][4]) end
   end
-  HELD_TOP[pose] = top
+  return top
+end
+for pose, frames in pairs(Sheet.working) do
+  POSE[pose] = { standing = true }
+  HELD_TOP[frames] = topOf(frames, "held")
+end
+for _, frames in pairs(Sheet.fighting) do
+  HELD_TOP[frames] = topOf(frames, "held")
+  CROWN_TOP[frames] = topOf(frames, "crown")
 end
 local DOORWAY = { rim = 4 }
 local FLAP_TICKS = 3
@@ -595,20 +604,32 @@ local function hideWork(parts)
   for _, slot in ipairs(WORKING.overFigure) do parts[slot]:Hide() end
 end
 
+local function framesOf(actor)
+  return actor.fight and Sheet.fighting[actor.fight] or Sheet.working[actor.pose]
+end
+
+local function poseOf(actor)
+  if actor.fight and Sheet.fighting[actor.fight] then return FIGHT.pose end
+  return POSE[actor.pose] or {}
+end
+
 local function workFrame(actor, f)
-  local frames = Sheet.working[actor.pose]
+  local frames = framesOf(actor)
   return frames[(f + math.floor(math.abs(actor.x) / WORKING.stagger)) % #frames + 1]
 end
 
-local function drawWork(scene, parts, actor, frame, hop)
+local function drawWork(scene, parts, actor, frame, hop, crownLift)
   for _, slot in ipairs(WORKING.slots) do
     local part = frame[slot]
     if part and not (hop and WORKING.inHand[slot]) then
-      placeBeside(scene, parts[slot], actor, part[1], part[2], part[3], actor.x > 0)
+      local row = part[3]
+      if slot == "crown" then row = markRow(scene, part[1], row + crownLift) end
+      placeBeside(scene, parts[slot], actor, part[1], part[2], row, actor.x > 0)
     else
       parts[slot]:Hide()
     end
   end
+  parts.fill:SetAlpha(FIGHT.fillAlpha)
 end
 
 local function bodyFor(work, hop, standing)
@@ -616,8 +637,8 @@ local function bodyFor(work, hop, standing)
   return (hop or standing) and "hop" or "seated"
 end
 
-local function restingBody(pose)
-  local frames = Sheet.working[pose]
+local function restingBody(actor)
+  local frames = framesOf(actor)
   return frames and frames[1].body or "seated"
 end
 
@@ -835,9 +856,9 @@ end
 
 local function restingTop(actor)
   if actor.pose == "asleep" then return ROW.asleep + Sheet.sprites.asleep[4] + SLEEP[3].row + Sheet.sprites.sleep3[4] end
-  local pose = POSE[actor.pose] or {}
+  local pose = poseOf(actor)
   local row = (pose.standing and ROW.standing or ROW.seated) + (pose.lift or 0)
-  local body = restingBody(actor.pose)
+  local body = restingBody(actor)
   local hat = hatPlace(actor.hat, headRow(row, body))
   return math.max(row + Sheet.sprites[body][4], hat and hat.top or 0)
 end
@@ -851,6 +872,9 @@ local function drawActor(scene, parts, actor, f)
   local welcomed = not walkedIn and actor.pose ~= "asleep" and playing(scene, "welcome", actor.memberId) ~= nil
   local dead = actor.pose ~= "asleep" and playing(scene, "death", actor.memberId) ~= nil
   parts.snow:Hide()
+  parts.hat:SetAlpha(1)
+  parts.pet:SetAlpha(1)
+  parts.alt:SetAlpha(1)
   drawPet(scene, parts, actor, f, dead or actor.form ~= nil or (walkedIn and walkedIn < WALK_FOR))
   if walkedIn or welcomed then
     x, top, hatTop = drawArrival(scene, parts, actor, f, walkedIn)
@@ -868,11 +892,15 @@ local function drawActor(scene, parts, actor, f)
     end
     parts.skin:SetAlpha(alpha)
   elseif actor.pose ~= "asleep" then
-    local pose = not dead and POSE[actor.pose] or {}
+    local pose = not dead and poseOf(actor) or {}
     local mount = scene.horde and pose.horde or pose
     local standing = pose.standing == true
     local hop = not dead and celebrating(scene, actor, f)
+    local work = not dead and framesOf(actor) and workFrame(actor, f)
+    local moved = work and not hop and work.dx or 0
+    x = x + (x > 0 and -moved or moved)
     local row = (standing and ROW.standing or ROW.seated) + (pose.lift or 0) + (hop and ROW.hop - ROW.seated or 0)
+      + (work and not hop and work.lift or 0)
     if standing or pose.lift then
       parts.seat:Hide()
     else
@@ -880,7 +908,6 @@ local function drawActor(scene, parts, actor, f)
       put(scene, parts.seat, x + OFFSET.seat, ROW.seat)
     end
     parts.back:SetAlpha(1)
-    local work = not dead and Sheet.working[actor.pose] and workFrame(actor, f)
     local body = bodyFor(work, hop, standing)
     if dead then
       body = "skeleton"
@@ -910,14 +937,21 @@ local function drawActor(scene, parts, actor, f)
     else
       parts.front:Hide()
     end
-    if work then drawWork(scene, parts, actor, work, hop) else hideWork(parts) end
+    local crownLift = (hatTop or top) - FIGHT.headTop
+    if work then drawWork(scene, parts, actor, work, hop, crownLift) else hideWork(parts) end
     drawCheer(scene, parts, actor, top, not dead and hopping(scene, actor))
     local marked = drawAnimations(scene, parts, actor, f, row, markTop, pose.away)
     if actor.onAlt and not dead and not marked then
       drawAlt(scene, parts, actor, math.max(markTop, partTop(pose.tool, row) - ALT.row, partTop(mount.back, row) - ALT.row,
-        (work and HELD_TOP[actor.pose] or 0) - ALT.row))
+        (work and HELD_TOP[framesOf(actor)] or 0) - ALT.row, (work and CROWN_TOP[framesOf(actor)] or 0) + crownLift - ALT.row))
     else
       parts.alt:Hide()
+    end
+    local seen = work and not hop and work.alpha
+    if seen then
+      for _, part in ipairs({ parts.cloth, parts.skin, parts.hat, parts.pet, parts.alt }) do
+        part:SetAlpha(part:GetAlpha() * seen)
+      end
     end
   else
     parts.seat:Hide()
@@ -1713,6 +1747,8 @@ function CampScene.new(parent, options)
         held = texture(band.art, "ARTWORK", 4),
         fleck = texture(band.art, "ARTWORK", 5),
         find = texture(band.art, "ARTWORK", 6),
+        fill = texture(band.art, "ARTWORK", 4),
+        crown = texture(band.art, "ARTWORK", 5),
         pond = texture(band.art, "ARTWORK", -2),
         pondJoin = texture(band.art, "ARTWORK", -2),
         ripple = texture(band.art, "ARTWORK", -1),

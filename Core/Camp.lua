@@ -37,6 +37,17 @@ local LAYOUT = {
     cooking = { fore = 7, aft = 0 },
     firstAid = { fore = 7, aft = 6 },
   },
+  fighting = {
+    WARRIOR = { fore = 9, aft = 2 },
+    ROGUE = { fore = 11, aft = 2 },
+    PALADIN = { fore = 10, aft = 3 },
+    HUNTER = { fore = 10, aft = 0 },
+    MAGE = { fore = 11, aft = 7 },
+    WARLOCK = { fore = 11, aft = 0 },
+    PRIEST = { fore = 11, aft = 2 },
+    SHAMAN = { fore = 11, aft = 9 },
+    DRUID = { fore = 12, aft = 0 },
+  },
   formFore = 3,
   formAft = 3,
   formTrot = 4,
@@ -575,6 +586,8 @@ function Camp.pocket(rows, entries, now, doing, bedrolls, maxColumns, group, sho
       if working then return working.fore, working.aft end
       local form = forms[row.memberId]
       if form then return LAYOUT.formFore, LAYOUT.formAft + (TROTS[form] and LAYOUT.formTrot or 0) end
+      local fight = pose == "fighting" and LAYOUT.fighting[row.classFilename]
+      if fight then return fight.fore, fight.aft end
     end,
     together = function(row)
       local key = seatKey(row)
@@ -616,6 +629,9 @@ function Camp.pocket(rows, entries, now, doing, bedrolls, maxColumns, group, sho
       actor.group = group[actor.memberId]
       actor.form = forms[actor.memberId]
       actor.trots = actor.form and TROTS[actor.form] or nil
+      if actor.pose == "fighting" and not actor.form and LAYOUT.fighting[actor.classFilename] then
+        actor.fight = actor.classFilename
+      end
       if actor.pose == "adventuring" then
         actor.raid = RAIDS[actor.instance] or nil
         actor.status = "in " .. actor.instance

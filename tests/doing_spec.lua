@@ -767,6 +767,88 @@ describe("What a Member is doing", function()
     end)
   end)
 
+  describe("fighting", function()
+    local function fightOf(viewer, client)
+      local actor = actorFor(viewer.core:pocketCamp(), client)
+      return actor and actor.fight
+    end
+
+    it("fights as the class of the Character shown, yours and a Member's", function()
+      local net, clients = crew({ "Ann", "Bob" })
+      local a, b = clients[1], clients[2]
+      a:play({ classFilename = "MAGE" })
+      b:play({ classFilename = "PALADIN", level = 11 })
+      net:run(15)
+      assert.is_nil(fightOf(a, a))
+      local mark = #net.wire
+      a.core:doing({ combat = true })
+      b.core:doing({ combat = true })
+      net:run(3)
+      assert.equal("MAGE", fightOf(a, a))
+      assert.equal("PALADIN", fightOf(a, b))
+      assert.equal("PALADIN", fightOf(b, b))
+      local sent = doings(net, mark, "Bob")
+      assert.same({ 1, "fighting" }, { #sent, sent[1].doing })
+    end)
+
+    it("keeps the still blade for a class it has no fight for", function()
+      local _, clients = crew({ "Ann", "Bob" })
+      local a = clients[1]
+      a:play({ classFilename = "DEATHKNIGHT" })
+      a.core:doing({ combat = true })
+      assert.same({ "fighting", "fighting" }, shown(a, a))
+      assert.is_nil(fightOf(a, a))
+    end)
+
+    it("shows a form over the class's fight", function()
+      local net, clients = crew({ "Ann", "Bob" })
+      local a, b = clients[1], clients[2]
+      b:play({ classFilename = "DRUID", level = 11 })
+      b.core:doing({ combat = true, form = "bear" })
+      net:run(15)
+      local bob = actorFor(a.core:pocketCamp(), b)
+      assert.same({ "fighting", "bear" }, { bob.pose, bob.form })
+      assert.is_nil(bob.fight)
+      b.core:doing({ combat = true })
+      net:run(160)
+      assert.equal("DRUID", fightOf(a, b))
+    end)
+
+    it("gives each class's fight its room: clear of the fire and of its neighbours, on both sides", function()
+      local names = { "Ann", "Bob", "Cid", "Dee", "Eve", "Fay" }
+      local classes = { "SHAMAN", "MAGE", "DRUID", "ROGUE", "PALADIN", "PRIEST" }
+      local net, clients, ns = crew(names)
+      local a = clients[1]
+      local layout = ns.Core.CAMP_LAYOUT
+      a.core:setPocketCampColumns(layout.pocketMaxColumns)
+      for i, client in ipairs(clients) do
+        client:play({ classFilename = classes[i], level = 11 })
+        client.core:doing({ combat = true })
+      end
+      net:run(30)
+      local view = a.core:pocketCamp()
+      assert.equal(#names, #view.actors)
+      local function span(actor)
+        local room = layout.fighting[actor.fight] or { fore = 0, aft = 0 }
+        if actor.x > 0 then return actor.x - room.fore, actor.x + actor.width + room.aft end
+        return actor.x - room.aft, actor.x + actor.width + room.fore
+      end
+      local half, sides = view.columns / 2, {}
+      for i, actor in ipairs(view.actors) do
+        assert.equal(classes[i], actor.fight)
+        sides[actor.x > 0] = true
+        local from, to = span(actor)
+        assert.is_true(from >= -half and to <= half)
+        assert.is_true(to <= -layout.fire or from >= layout.fire)
+        for j = i + 1, #view.actors do
+          local otherFrom, otherTo = span(view.actors[j])
+          assert.is_true(to <= otherFrom or otherTo <= from)
+        end
+      end
+      assert.same({ [true] = true, [false] = true }, sides)
+    end)
+  end)
+
   describe("with the rest of the Pocket Camp", function()
     it("gives way to an instance, whatever was said before going in", function()
       local net, clients = crew({ "Ann", "Bob" })
