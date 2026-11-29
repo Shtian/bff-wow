@@ -259,14 +259,6 @@ local function crewServerIds(slot, now)
   return serverId and { [serverId] = true } or {}
 end
 
-function Slots.belongsHere(slot, serverId)
-  local others = othersServerIds(slot)
-  return function(guid)
-    local id = Slots.serverIdOf(guid)
-    return id == nil or id == serverId or others[id] == true
-  end
-end
-
 local function unplacedIds(db)
   local ids = {}
   for _, id in ipairs(sortedKeys(db.crews)) do
@@ -301,7 +293,7 @@ local function place(db, key, id)
   return slot
 end
 
-local function placeWaiting(db, key, facts, now)
+local function placeByServerId(db, key, facts, now)
   if #db.rulesets[key].crews > 0 then return false end
   for _, id in ipairs(unplacedIds(db)) do
     local places, provisional = placeable(db.crews[id], key, facts, now)
@@ -341,7 +333,7 @@ function Slots.open(db, facts, random, now)
   local repaired = repair(db, key, facts)
   local entry = shaped(db, db.rulesets[key])
   recordFacts(entry, facts)
-  local placed = placeWaiting(db, key, facts, now)
+  local placed = placeByServerId(db, key, facts, now)
   local id = chosen(entry, facts.guid)
   if id then
     Slots.use(db, key, id, facts.guid)
@@ -473,27 +465,59 @@ local function offered(db, key)
   return nil
 end
 
-local function reachableServerIds(slot, now)
+local function serverIdsElsewhere(db, key)
+  local ids = {}
+  for other, entry in pairs(db.rulesets) do
+    if other ~= key and type(entry) == "table" then
+      for _, id in ipairs(tableOr(entry.serverIds)) do ids[id] = true end
+    end
+  end
+  for _, id in ipairs(tableOr(db.rulesets[key].serverIds)) do ids[id] = nil end
+  return ids
+end
+
+local function reachableServerIds(db, key, slot, now)
   local own = ownRecord(slot)
+  local elsewhere = serverIdsElsewhere(db, key)
   local reachable = {}
   for serverId in pairs(crewServerIds(slot, now)) do
     for guid in pairs(own and own.characters or {}) do
-      if Slots.serverIdOf(guid) == serverId then reachable[serverId] = true end
+      if elsewhere[serverId] and Slots.serverIdOf(guid) == serverId then reachable[serverId] = true end
     end
   end
   return reachable
 end
 
-local function waitingCrew(db, now)
+local function waitingId(db, code)
   for _, id in ipairs(unplacedIds(db)) do
-    local slot = db.crews[id]
-    if hasCrew(slot) then return id, slot, reachableServerIds(slot, now) end
+    local crew = db.crews[id].crew
+    if type(crew) == "table" and (code == nil or crew.code == code) then return id end
   end
   return nil
 end
 
+local function waitingCrew(db, key, now)
+  local id = waitingId(db)
+  if not id then return nil end
+  local slot = db.crews[id]
+  return id, slot, reachableServerIds(db, key, slot, now)
+end
+
+function Slots.waiting(db)
+  return waitingId(db) ~= nil
+end
+
+function Slots.waitingWithCode(db, code)
+  return waitingId(db, code)
+end
+
+function Slots.placeWaiting(db, key, id, guid)
+  place(db, key, id)
+  return Slots.use(db, key, id, guid)
+end
+
 local function askedAbout(db, key, now)
-  local id, _, serverIds = waitingCrew(db, now)
+  local id, _, serverIds = waitingCrew(db, key, now)
   if not id or next(serverIds) or db.rulesets[key].declined then return nil end
   return id
 end
@@ -508,7 +532,7 @@ function Slots.elsewhere(db, key, now)
   for _, other in ipairs(firstPerRuleset(otherCrews(db, key))) do
     crews[#crews + 1] = crewAt(other.entry, other.slot)
   end
-  local id, slot, serverIds = waitingCrew(db, now)
+  local id, slot, serverIds = waitingCrew(db, key, now)
   if id and next(serverIds) then crews[#crews + 1] = { character = latestName(slot, serverIds) } end
   return {
     crews = crews,
@@ -520,8 +544,7 @@ end
 function Slots.placeHere(db, key, now, guid)
   local id = askedAbout(db, key, now)
   if not id then return nil end
-  place(db, key, id)
-  return Slots.use(db, key, id, guid), id
+  return Slots.placeWaiting(db, key, id, guid), id
 end
 
 function Slots.decline(db, key, now)
