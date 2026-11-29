@@ -8,14 +8,13 @@
     "caption": "Keep up with your friends in WoW: Forever, even when you play at different times.",
     "shots": [
       {
-        "file": "pocket.png",
+        "file": "rendered/pocket.png",
         "crop": [
-          0,
-          0,
-          634,
-          215
-        ],
-        "pixelated": true
+          2517,
+          1418,
+          886,
+          325
+        ]
       }
     ]
   },
@@ -26,21 +25,21 @@
     "caption": "Log in to every ding, death and new character your friends had since you last played.",
     "shots": [
       {
-        "file": "away.jpg",
+        "file": "rendered/away.png",
         "crop": [
-          650,
-          150,
-          620,
-          540
+          1300,
+          300,
+          1240,
+          1080
         ]
       },
       {
-        "file": "toast.jpg",
+        "file": "rendered/toast.png",
         "crop": [
-          800,
-          132,
-          320,
-          102
+          1540,
+          252,
+          760,
+          246
         ]
       }
     ]
@@ -52,14 +51,13 @@
     "caption": "Keep your friends with you while you play: each one shown fighting, fishing, crafting or resting, with a gold star for every ding.",
     "shots": [
       {
-        "file": "pocket.png",
+        "file": "rendered/pocket.png",
         "crop": [
-          0,
-          0,
-          634,
-          215
-        ],
-        "pixelated": true
+          2517,
+          1418,
+          886,
+          325
+        ]
       }
     ]
   },
@@ -70,12 +68,12 @@
     "caption": "Your friends around one campfire: awake while they play, asleep while they don’t, with a grave for each recent death.",
     "shots": [
       {
-        "file": "camp.jpg",
+        "file": "rendered/camp.png",
         "crop": [
-          584,
-          62,
-          936,
-          218
+          1168,
+          124,
+          1872,
+          436
         ]
       }
     ]
@@ -87,12 +85,12 @@
     "caption": "Every friend's characters, levels and whereabouts, and when each was last seen.",
     "shots": [
       {
-        "file": "roster.jpg",
+        "file": "rendered/roster.png",
         "crop": [
-          540,
-          24,
-          1020,
-          700
+          1080,
+          48,
+          2040,
+          1400
         ]
       }
     ]
@@ -104,12 +102,12 @@
     "caption": "One click sends a cheer for a ding, respects for a death, or a welcome for someone new.",
     "shots": [
       {
-        "file": "feed.jpg",
+        "file": "rendered/feed.png",
         "crop": [
-          540,
-          24,
-          1020,
-          700
+          1080,
+          48,
+          2040,
+          1400
         ]
       }
     ]
@@ -121,12 +119,12 @@
     "caption": "Goals the whole crew works towards, and the trophies you earn along the way. Nobody is ranked.",
     "shots": [
       {
-        "file": "goals.jpg",
+        "file": "rendered/goals.png",
         "crop": [
-          540,
-          24,
-          1020,
-          700
+          1080,
+          48,
+          2040,
+          1400
         ]
       }
     ]
@@ -138,12 +136,12 @@
     "caption": "Offer an item to your friends. Whoever claims it first gets it by in‑game mail.",
     "shots": [
       {
-        "file": "spares.jpg",
+        "file": "rendered/spares.png",
         "crop": [
-          540,
-          24,
-          1020,
-          700
+          1080,
+          48,
+          2040,
+          1400
         ]
       }
     ]
@@ -155,12 +153,12 @@
     "caption": "A heatmap of the hours each friend usually plays, in your own time zone.",
     "shots": [
       {
-        "file": "when.jpg",
+        "file": "rendered/when.png",
         "crop": [
-          540,
-          24,
-          1020,
-          700
+          1080,
+          48,
+          2040,
+          1400
         ]
       }
     ]
@@ -172,12 +170,12 @@
     "caption": "Every friend’s professions and skill in one grid, so you know who to ask for a craft.",
     "shots": [
       {
-        "file": "professions.jpg",
+        "file": "rendered/professions.png",
         "crop": [
-          548,
-          44,
-          1000,
-          680
+          1096,
+          88,
+          2000,
+          1360
         ]
       }
     ]
@@ -189,12 +187,12 @@
     "caption": "See which friends are close to your level, and the dungeons you can run together.",
     "shots": [
       {
-        "file": "together.jpg",
+        "file": "rendered/together.png",
         "crop": [
-          548,
-          44,
-          1000,
-          680
+          1096,
+          88,
+          2000,
+          1360
         ]
       }
     ]

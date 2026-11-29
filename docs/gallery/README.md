@@ -2,12 +2,28 @@
 
 The CurseForge gallery and the README banner, all in one look: the game's own scenery behind, the addon's dark window and gold, the icon's teal as a thin accent, Cinzel titles and Archivo Narrow text. The rules are in the brand register of `DESIGN.md`.
 
-1. Put in-game screenshots in `shots/`, named as in `slides.json`: `away.jpg`, `toast.jpg`, `pocket.png`, `camp.jpg`, `roster.jpg`, `feed.jpg`, `goals.jpg`, `spares.jpg`, `when.jpg`, `professions.jpg` and `together.jpg`. WoW saves JPGs; any format a browser reads works if `slides.json` names it.
+The addon in every slide is drawn from its own code, not screenshotted, so a change to the UI shows up on the next render. In-game screenshots only give the scenery behind it.
+
+1. `npm run gallery:panel` writes the shots to `shots/rendered/<id>.png` (gitignored: they're 4K, so render them rather than commit them; see "Rendered shots" below).
 2. `npm run gallery` writes `out/<id>.png`: 1920×1080 for the gallery, 1600×520 for the README banner. `npm run gallery -- 02` renders only the slides whose id starts with `02`.
 
-A missing screenshot stops the render. To preview the layout before you have them all, run `npm run gallery -- --draft`: missing shots become dashed placeholders, and those slides get a red DRAFT stamp so they can't be uploaded by mistake.
+A missing shot stops the render. To preview the layout before you have them all, run `npm run gallery -- --draft`: missing shots become dashed placeholders, and those slides get a red DRAFT stamp so they can't be uploaded by mistake.
 
-## Taking screenshots
+## Rendered shots
+
+`panel/scenes.lua` loads the whole addon against an emulated WoW client (`panel/wow.lua`, the frame API and layout; `panel/api.lua`, the game API), starts a Crew and the simulated Members from `Dev/Sim.lua`, plays a short story (an away session, Spares, a dungeon clear, a rare, a goal, cheers) and records what each scene draws. `panel/page.html` draws that over the scene's scenery screenshot at 2× (3840×2160), blurring the scenery under the frame so the old in-game frame doesn't show through. So crops in `slides.json` for rendered shots are in 2× pixels; the render prints each frame's box to crop around.
+
+1. `brew install luajit ffmpeg` once, and `npm ci`.
+2. Put the game's Friz Quadrata in `panel/fonts/FRIZQT__.TTF` (gitignored: it's Blizzard's). Take it from the game's CASC storage with a tool such as wow.export. Arial Narrow comes from macOS. Without the font, `npm run gallery:panel -- --draft` uses a stand-in.
+3. `npm run gallery:panel` (about 30 s), or `npm run gallery:panel -- feed` for the scenes whose id starts with that.
+4. Change what's shown in `panel/scenes.lua`: the story steps (each a `Dev/Sim.lua` action or a Core call), and one entry per scene with its scenery, where the frame sits on it, and the old frame to cover. Item names and icons are looked up on Wowhead once and kept in `panel/items.lua`; game icons are downloaded to `panel/build/`.
+
+A texture the page has no art for prints `no art for …`: add a stand-in to `Icons.STAND_INS` in `panel/icons.lua`, or a drawing to `BUILTIN` in `panel/page.html`.
+
+## Taking scenery screenshots
+
+Only needed for new scenery. The panel tabs, the Camp band, While you were away, the toasts and the Pocket Camp are drawn over these at the spots set in `panel/scenes.lua`, so a retaken screenshot needs its frame at the same spot, or a new spot there.
+
 
 - Full screen at native resolution, with a scenic spot behind the panel. That screenshot is the slide's background, only lightly softened, so pick a place worth seeing.
 - Raise the UI scale a step or two. A frame is never enlarged past 1.4x, so a bigger panel in the capture means bigger, sharper text in the image.
