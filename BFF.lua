@@ -185,12 +185,13 @@ end
 
 local function start(isInitialLogin)
   BFF_DB = BFF_DB or {}
-  BFF_CharacterDB = BFF_CharacterDB or {}
+  local ruleset = ns.Ruleset.read()
+  BFF_CharacterDB = ns.CharacterFile.claim(BFF_CharacterDB, ruleset.guid)
   syncLog:restore(BFF_CharacterDB.syncLog,
     ("-- earlier sessions above · this one began %s --"):format(date("%Y-%m-%d %H:%M:%S")))
   ns.core = ns.Core.new({
     db = BFF_DB,
-    ruleset = ns.Ruleset.read(),
+    ruleset = ruleset,
     now = GetServerTime,
     random = math.random,
     link = ns.ChannelLink,

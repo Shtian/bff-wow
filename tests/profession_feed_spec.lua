@@ -62,6 +62,19 @@ local function events(client, name)
 end
 
 describe("Profession Feed entries", function()
+  it("bring no news when a new Character takes a deleted Character's name", function()
+    local net, clients = crew({ "Ann", "Bob" })
+    local a, b = clients[1], clients[2]
+    a:play({ lastName = "Stormgaard", professions = { alchemy(150), cooking(75) } })
+    net:run(5)
+    local before = texts(b)
+
+    a:play({ guid = "Player-0-AnnAgain", level = 1, professions = { tailoring(1) } })
+    net:run(5)
+
+    assert.same(before, texts(b))
+  end)
+
   it("tell the Crew a Character picked up a profession, with its icon and a Cheer", function()
     local net, clients = crew({ "Ann", "Bob" }, { alchemy(1) })
     local a, b = clients[1], clients[2]
