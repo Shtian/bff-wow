@@ -101,14 +101,15 @@ function Ledger:keepCharacters(keeps)
   end)
 end
 
-local function sameNameOnServer(a, b)
-  return a.name == b.name and a.lastName == b.lastName
-    and ns.Slots.serverIdOf(a.guid) == ns.Slots.serverIdOf(b.guid)
+local function sameFullNameOnServer(a, b)
+  local serverId = ns.Slots.serverIdOf(a.guid)
+  return a.lastName ~= nil and serverId ~= nil
+    and a.name == b.name and a.lastName == b.lastName and serverId == ns.Slots.serverIdOf(b.guid)
 end
 
 local function dropTakenName(record, character)
   for guid, other in pairs(record.characters) do
-    if guid ~= character.guid and sameNameOnServer(other, character) then
+    if guid ~= character.guid and sameFullNameOnServer(character, other) then
       record.characters[guid] = nil
       if record.main == guid then record.main = nil end
     end

@@ -170,6 +170,16 @@ describe("Your own Character", function()
     assert.same({}, rows[1].alts)
   end)
 
+  it("keeps a Character it can't tell apart without a last name", function()
+    local deps = newDeps()
+    local core = load().Core.new(deps)
+    core:updateOwn(character())
+    deps.clock = deps.clock + 60
+    core:updateOwn(character({ guid = "Player-1-0000BBBB", level = 5 }))
+
+    assert.same({ { name = "Thrallbane", classFilename = "WARRIOR", level = 24 } }, alts(core:rows()[1]))
+  end)
+
   it("leaves no Main when the deleted Character was the Main", function()
     local deps = newDeps()
     local core = load().Core.new(deps)

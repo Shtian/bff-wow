@@ -56,7 +56,7 @@ Core is created with:
 
 Inputs:
 
-- `updateOwn(character)`: the current state of the Character being played, from Snapshot. A GUID not seen before that has the same first and last name as an own Character on the same server (GUID's server part) took a deleted Character's name: that Character is dropped (and the Main with it, if it was the Main).
+- `updateOwn(character)`: the current state of the Character being played, from Snapshot. A GUID not seen before that has the same first and last name as an own Character with the same server id in its GUID took a deleted Character's name (without a last name or server id read, nothing is dropped): that Character is dropped (and the Main with it, if it was the Main).
 - `tick()`: once a second. Core decides what is due (reply delays, debounced sends, heartbeat, online timeouts, pruning), and counts the second towards Play times.
 - `received(string, from)`, `up()`, `down()`, `gone(name)`, `sendFailed(name)`, `joinFailed(kind)` and `channelBroken()`: the incoming half of the link port. `fromKnownMember(string)`: whether a message is from another Member whose record is held and who isn't removed (a Member who left counts), which the channel link asks about a stranger's whisper.
 - `bagsUpdated()`: on each `BAG_UPDATE_DELAYED`, never before the first of a session. Core checks where each own Spare's item is (ADR 0004).
@@ -192,7 +192,7 @@ Every file starts with `local _, ns = ...` and attaches itself to `ns`, the addo
 
 - **Runner:** busted under LuaJIT, linted with luacheck.
 - **The interface is the test surface.** Tests create Cores and check `rows()`, the While you were away summary, Feed entries, and the recorded listener events and sent messages. They never look inside `db`, Ledger or Gossip.
-- **Pure, stateless helper files may be tested directly**, table-style, as `codec_spec` does for Codec, `text_spec` for Text, `spare_rules_spec` for SpareRules, `commands_spec` for Commands, `professions_spec` for reading professions and `catches_spec` for reading the loot window, `deaths_spec` for which deaths count and counting each once. Anything with state or lifecycle in Core is tested through Core; the game-facing files below are tested through their own interfaces.
+- **Pure, stateless helper files may be tested directly**, table-style, as `codec_spec` does for Codec, `text_spec` for Text, `spare_rules_spec` for SpareRules, `commands_spec` for Commands, `professions_spec` for reading professions and `catches_spec` for reading the loot window, `deaths_spec` for which deaths count and counting each once, `character_file_spec` for tying `BFF_CharacterDB` to its Character. Anything with state or lifecycle in Core is tested through Core; the game-facing files below are tested through their own interfaces.
 - **Fake network** (`Dev/FakeNet.lua`):
   - One shared virtual clock and scheduler, so every run plays out the same way.
   - Each simulated client is a real Core with a fake link and its own `db`.
