@@ -85,10 +85,22 @@ local POSE = {
   resting = { back = { "innSign", -1, -1, true } },
   afk = { away = true },
   flying = { lift = 9, back = { "griffin", -4, -7, true }, front = { "griffinWing", -6, -3, true },
-    flap = "griffinWingUp",
-    horde = { back = { "windRider", -6, -7, true }, front = { "windRiderWing", -4, -4, true },
-      flap = "windRiderWingUp" } },
+    horde = { back = { "windRider", -6, -7, true }, front = { "windRiderWing", -4, -4, true } } },
 }
+local WINGBEAT = { { "WingUp", 1 }, { "WingHigh", 2 }, { "WingUp", 1 }, { "Wing", 1 }, { "WingDown", 2, 1 },
+  { "Wing", 1, 1 } }
+local WING_DOWN_ROW = -6
+local function wingbeat(mount, prefix)
+  local dx, dy = mount.front[2], mount.front[3]
+  mount.beat = {}
+  for _, stroke in ipairs(WINGBEAT) do
+    local suffix, ticks, rise = stroke[1], stroke[2], stroke[3] or 0
+    local wing = { prefix .. suffix, dx, suffix == "WingDown" and WING_DOWN_ROW or dy, true }
+    for _ = 1, ticks do table.insert(mount.beat, { wing = wing, rise = rise }) end
+  end
+end
+wingbeat(POSE.flying, "griffin")
+wingbeat(POSE.flying.horde, "windRider")
 local WORKING = { stagger = 3, slots = { "back", "node", "held", "fleck", "find", "fill", "crown" },
   overFigure = { "node", "held", "fleck", "find", "fill", "crown" },
   inHand = { held = true, fleck = true } }
@@ -111,7 +123,6 @@ for _, frames in pairs(Sheet.fighting) do
   CROWN_TOP[frames] = topOf(frames, "crown")
 end
 local DOORWAY = { rim = 4 }
-local FLAP_TICKS = 3
 local STAR = { x = 3, rise = 3 }
 local QUEST = { x = 3 }
 local HI = { x = 1, row = 1 }
@@ -900,8 +911,9 @@ local function drawActor(scene, parts, actor, f)
     local work = frames and workFrame(actor, f)
     local moved = work and not hop and work.dx or 0
     x = x + (x > 0 and -moved or moved)
+    local beat = mount.beat and mount.beat[(f + math.floor(math.abs(actor.x) / WORKING.stagger)) % #mount.beat + 1]
     local row = (standing and ROW.standing or ROW.seated) + (pose.lift or 0) + (hop and ROW.hop - ROW.seated or 0)
-      + (work and not hop and work.lift or 0)
+      + (work and not hop and work.lift or 0) + (beat and beat.rise or 0)
     if standing or pose.lift then
       parts.seat:Hide()
     else
@@ -933,8 +945,7 @@ local function drawActor(scene, parts, actor, f)
       parts.back:Hide()
     end
     if mount.front then
-      local flapping = mount.flap and math.floor(f / FLAP_TICKS) % 3 == 0
-      posePart(scene, parts.front, actor, mount.front, row, flapping and mount.flap or nil)
+      posePart(scene, parts.front, actor, beat and beat.wing or mount.front, row)
     else
       parts.front:Hide()
     end
