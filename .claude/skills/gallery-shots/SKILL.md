@@ -1,12 +1,12 @@
 ---
 name: gallery-shots
-description: Retake the README and CurseForge gallery screenshots with the user, one shot at a time.
+description: Retake the scenery screenshots behind the README and CurseForge gallery slides with the user, one shot at a time.
 disable-model-invocation: true
 ---
 
 # Gallery shots
 
-The user plays on another machine and sends each screenshot as a chat attachment. You place it, crop it, render its slide, and direct the next shot. `docs/gallery/README.md` is the source of truth for the pipeline, what each shot needs and how to crop: read it first.
+The addon in every slide is rendered from code by `npm run gallery:panel`; in-game screenshots are only the scenery behind it. Use this skill for new scenery. The user plays on another machine and sends each screenshot as a chat attachment. You place it, set its spot in `docs/gallery/panel/scenes.lua`, render its shot and slide, and direct the next one. `docs/gallery/README.md` is the source of truth for the pipeline: read it first. For a change to what a slide shows (content, not scenery), edit the story in `scenes.lua` instead: no screenshots needed.
 
 ## Steps
 
@@ -15,7 +15,7 @@ The user plays on another machine and sends each screenshot as a chat attachment
 3. **Shot loop.** For one shot at a time:
    1. Direct it: the tab or popup to open, what should be on screen for the slide's `title` and `caption`, and how to get it (README notes, `/bffdev`). End your turn and wait for the attachment.
    2. Read the screenshot. Copy it to `docs/gallery/shots/<file>` and recompress it: `sips -s format jpeg -s formatOptions 85 <file>`.
-   3. Set its `crop` in `slides.json` from the panel's pixel bounds in the screenshot. A later panel tab taken with the panel unmoved reuses the previous crop.
+   3. Set the scene's spot and cover in `scenes.lua` from the frame's pixel bounds in the screenshot, then `npm run gallery:panel -- <scene>` and set the slide's `crop` (2× pixels) around the box it prints. A later panel tab taken with the panel unmoved reuses the previous spot.
    4. Render the slide (`npm run gallery -- <id>`; run `npm ci` first if a module is missing) and Read the PNG. The shot is done when the panel is sharp, nothing but scenery sits around it, and the content shows what the caption claims. Otherwise re-crop, or ask for a retake and say what to change.
    5. Report the shot in a line or two and direct the next one in the same message.
 4. **Thin data.** When the sim can't fill a tab, fix `Dev/Sim.lua` (pushed to a branch the user pulls on the game machine) and ask for a retake after `/reload` and a restart of the sim. Its data passes the same validation as real data: check the Core module's validator before adding fields.

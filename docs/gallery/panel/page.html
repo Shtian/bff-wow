@@ -1,0 +1,284 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Panel render</title>
+<link rel="stylesheet" href="build/fonts.css">
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head><body>
+<canvas id="c"></canvas>
+<script src="build/art.js"></script>
+<script>
+const cv = document.getElementById("c");
+const ctx = cv.getContext("2d");
+const DPR = window.devicePixelRatio || 1;
+const images = {};
+const fontBox = {};
+const warned = new Set();
+
+function warn(text) {
+  if (warned.has(text)) return;
+  warned.add(text);
+  console.warn(text);
+}
+
+function loadImage(src) {
+  return new Promise((ok) => {
+    const i = new Image();
+    i.onload = () => ok(i);
+    i.onerror = () => ok(null);
+    i.src = src;
+  });
+}
+
+async function setup() {
+  for (const [key, src] of Object.entries(ART)) images[key] = await loadImage(src);
+  for (const family of ["friz", "narrow", "tiny5"]) {
+    await document.fonts.load(`100px "bff-${family}"`);
+    ctx.font = `1000px "bff-${family}"`;
+    const m = ctx.measureText("Hg");
+    fontBox[family] = { ascent: m.fontBoundingBoxAscent / 1000, descent: m.fontBoundingBoxDescent / 1000 };
+  }
+}
+
+function keyOf(file, atlas) {
+  if (atlas) {
+    const cls = atlas.match(/^classicon-(\w+)$/);
+    if (cls) return "icon:classicon_" + cls[1];
+    return "atlas:" + atlas;
+  }
+  if (typeof file === "number") return "fileid:" + file;
+  const path = String(file).replace(/\//g, "\\");
+  const media = path.match(/AddOns\\BFF\\Media\\([^\\.]+)/i);
+  if (media) return "media:" + media[1];
+  const icon = path.match(/^Interface\\Icons\\(.+)$/i);
+  if (icon) return "icon:" + icon[1].toLowerCase();
+  return "ui:" + path.toLowerCase();
+}
+
+const rgba = (c, a = 1) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${(c[3] ?? 1) * a})`;
+
+function withClip(op, draw) {
+  ctx.save();
+  if (op.clip) {
+    ctx.beginPath();
+    ctx.rect(op.clip.x, op.clip.y, op.clip.w, op.clip.h);
+    ctx.clip();
+  }
+  ctx.globalAlpha = op.alpha ?? 1;
+  draw();
+  ctx.restore();
+}
+
+const BUILTIN = {
+  "ui:interface\\buttons\\white8x8": (b, tint) => { ctx.fillStyle = tint; ctx.fillRect(b.x, b.y, b.w, b.h); },
+  "ui:interface\\buttons\\ui-stopbutton": (b, tint) => {
+    ctx.strokeStyle = tint; ctx.lineWidth = Math.max(1.2, b.w * 0.14); ctx.lineCap = "round";
+    const p = b.w * 0.3;
+    ctx.beginPath();
+    ctx.moveTo(b.x + p, b.y + p); ctx.lineTo(b.x + b.w - p, b.y + b.h - p);
+    ctx.moveTo(b.x + b.w - p, b.y + p); ctx.lineTo(b.x + p, b.y + b.h - p);
+    ctx.stroke();
+  },
+  "ui:interface\\chatframe\\ui-chatim-sizegrabber-up": (b) => {
+    ctx.strokeStyle = "rgba(200,200,200,0.75)"; ctx.lineWidth = 1;
+    for (let i = 1; i <= 3; i++) {
+      const d = (b.w / 4) * i;
+      ctx.beginPath(); ctx.moveTo(b.x + b.w - d, b.y + b.h - 1); ctx.lineTo(b.x + b.w - 1, b.y + b.h - d); ctx.stroke();
+    }
+  },
+};
+
+function tintOf(op) {
+  const c = op.color || [1, 1, 1, 1];
+  const vc = op.vc || [1, 1, 1];
+  return [c[0] * vc[0], c[1] * vc[1], c[2] * vc[2], c[3] ?? 1];
+}
+
+function drawImageOp(op, img) {
+  const b = op.box;
+  const W = Math.max(1, Math.round(b.w * DPR)), H = Math.max(1, Math.round(b.h * DPR));
+  const off = document.createElement("canvas");
+  off.width = W; off.height = H;
+  const o = off.getContext("2d");
+  o.imageSmoothingEnabled = !(op.filter === "NEAREST" || op.filter === "TRILINEAR" && false);
+  if (op.filter === "NEAREST") o.imageSmoothingEnabled = false;
+  const [l, r, t, bt] = op.tc || [0, 1, 0, 1];
+  const sx = Math.min(l, r) * img.width, sw = Math.abs(r - l) * img.width;
+  const sy = Math.min(t, bt) * img.height, sh = Math.abs(bt - t) * img.height;
+  o.save();
+  o.translate(r < l ? W : 0, bt < t ? H : 0);
+  o.scale(r < l ? -1 : 1, bt < t ? -1 : 1);
+  if (op.desaturated) o.filter = "grayscale(1)";
+  if (sw > 0 && sh > 0) o.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+  o.restore();
+  const tint = tintOf(op);
+  if (tint[0] !== 1 || tint[1] !== 1 || tint[2] !== 1) {
+    o.globalCompositeOperation = "multiply";
+    o.fillStyle = rgba([tint[0], tint[1], tint[2], 1]);
+    o.fillRect(0, 0, W, H);
+    o.globalCompositeOperation = "destination-in";
+    o.save();
+    o.translate(r < l ? W : 0, bt < t ? H : 0);
+    o.scale(r < l ? -1 : 1, bt < t ? -1 : 1);
+    if (sw > 0 && sh > 0) o.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+    o.restore();
+  }
+  if (op.gradient) {
+    o.globalCompositeOperation = "multiply";
+    o.fillStyle = gradientFill(op.gradient, o, 0, 0, W, H, true);
+    o.fillRect(0, 0, W, H);
+  }
+  return off;
+}
+
+function drawTiled(op, img) {
+  const b = op.box;
+  const [l, r, t, bt] = op.tc || [0, 1, 0, 1];
+  const tileW = b.w / (r - l), tileH = b.h / (bt - t);
+  const W = Math.max(1, Math.round(tileW * DPR)), H = Math.max(1, Math.round(tileH * DPR));
+  const tile = document.createElement("canvas");
+  tile.width = W; tile.height = H;
+  const o = tile.getContext("2d");
+  o.imageSmoothingEnabled = op.filter !== "NEAREST";
+  o.drawImage(img, 0, 0, W, H);
+  const tint = tintOf(op);
+  o.globalCompositeOperation = "multiply";
+  o.fillStyle = rgba([tint[0], tint[1], tint[2], 1]);
+  o.fillRect(0, 0, W, H);
+  o.globalCompositeOperation = "destination-in";
+  o.drawImage(img, 0, 0, W, H);
+  const pattern = ctx.createPattern(tile, "repeat");
+  pattern.setTransform(new DOMMatrix([1 / DPR, 0, 0, 1 / DPR, b.x - l * tileW, b.y - t * tileH]));
+  ctx.globalAlpha *= tint[3];
+  ctx.fillStyle = pattern;
+  ctx.fillRect(b.x, b.y, b.w, b.h);
+}
+
+function gradientFill(g, c, x, y, w, h, opaque) {
+  const horizontal = g.orientation === "HORIZONTAL";
+  const grad = horizontal ? c.createLinearGradient(x, 0, x + w, 0) : c.createLinearGradient(0, y + h, 0, y);
+  grad.addColorStop(0, rgba(opaque ? [...g.from.slice(0, 3), 1] : g.from));
+  grad.addColorStop(1, rgba(opaque ? [...g.to.slice(0, 3), 1] : g.to));
+  return grad;
+}
+
+function drawTexture(op) {
+  const b = op.box;
+  withClip(op, () => {
+    if (op.blend === "ADD") ctx.globalCompositeOperation = "lighter";
+    if (op.rotation) {
+      ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
+      ctx.rotate(-op.rotation);
+      ctx.translate(-(b.x + b.w / 2), -(b.y + b.h / 2));
+    }
+    if (op.mask && /TempPortraitAlphaMask/i.test(op.mask)) {
+      ctx.beginPath();
+      ctx.ellipse(b.x + b.w / 2, b.y + b.h / 2, b.w / 2, b.h / 2, 0, 0, Math.PI * 2);
+      ctx.clip();
+    }
+    if (op.color && !op.file) {
+      if (op.gradient) {
+        ctx.fillStyle = gradientFill(op.gradient, ctx, b.x, b.y, b.w, b.h);
+      } else {
+        ctx.fillStyle = rgba(tintOf(op));
+      }
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      return;
+    }
+    const key = keyOf(op.file, op.atlas);
+    if (BUILTIN[key]) {
+      if (op.gradient) { ctx.fillStyle = gradientFill(op.gradient, ctx, b.x, b.y, b.w, b.h); ctx.fillRect(b.x, b.y, b.w, b.h); return; }
+      BUILTIN[key](b, rgba(tintOf(op)));
+      return;
+    }
+    if (!op.file && op.gradient) {
+      ctx.fillStyle = gradientFill(op.gradient, ctx, b.x, b.y, b.w, b.h);
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      return;
+    }
+    const img = images[key];
+    if (!img) { warn(`no art for ${key}`); return; }
+    if (op.tiled) { drawTiled(op, img); return; }
+    ctx.drawImage(drawImageOp(op, img), b.x, b.y, b.w, b.h);
+  });
+}
+
+function fontOf(op) { return `${op.size}px "bff-${op.font}"`; }
+
+function drawText(op) {
+  const b = op.box;
+  const lh = op.lineHeight, n = op.lines.length;
+  const total = n * lh + (n - 1) * op.spacing;
+  let top = b.y;
+  if (op.justifyV === "MIDDLE") top = b.y + (b.h - total) / 2;
+  else if (op.justifyV === "BOTTOM") top = b.y + b.h - total;
+  const fb = fontBox[op.font] || { ascent: 0.8, descent: 0.2 };
+  const asc = fb.ascent * op.size, desc = fb.descent * op.size;
+  const outline = /OUTLINE/.test(op.flags || "");
+  withClip(op, () => {
+    ctx.font = fontOf(op);
+    ctx.fontKerning = "none";
+    ctx.textBaseline = "alphabetic";
+    op.lines.forEach((runs, i) => {
+      const width = runs.reduce((s, r) => s + r.width, 0);
+      let x = b.x;
+      if (op.justifyH === "CENTER") x = b.x + (b.w - width) / 2;
+      else if (op.justifyH === "RIGHT") x = b.x + b.w - width;
+      const lineTop = top + i * (lh + op.spacing);
+      const baseline = lineTop + (lh - (asc + desc)) / 2 + asc;
+      for (const run of runs) {
+        if (run.text) {
+          if (op.shadow) {
+            ctx.fillStyle = rgba(op.shadow.color || [0, 0, 0, 1]);
+            ctx.fillText(run.text, x + op.shadow.offset[0], baseline - op.shadow.offset[1]);
+          }
+          if (outline) {
+            ctx.strokeStyle = "rgba(0,0,0,0.9)"; ctx.lineWidth = /THICK/.test(op.flags) ? 3 : 2; ctx.lineJoin = "round";
+            ctx.strokeText(run.text, x, baseline);
+          }
+          ctx.fillStyle = rgba(run.color || [1, 1, 1, 1]);
+          ctx.fillText(run.text, x, baseline);
+        } else if (run.icon || run.atlas) {
+          const h = run.h || op.size, w = run.w || h;
+          const img = images[keyOf(run.icon, run.atlas)];
+          const y = lineTop + (lh - h) / 2 - (run.oy || 0);
+          if (img) {
+            let [l, r, t, bt] = [0, 1, 0, 1];
+            if (run.tc && run.tw) [l, r, t, bt] = [run.tc[0] / run.tw, run.tc[1] / run.tw, run.tc[2] / run.th, run.tc[3] / run.th];
+            ctx.drawImage(img, l * img.width, t * img.height, (r - l) * img.width, (bt - t) * img.height, x + (run.ox || 0), y, w, h);
+          } else warn(`no art for ${keyOf(run.icon, run.atlas)}`);
+        }
+        x += run.width;
+      }
+    });
+  });
+}
+
+window.drawScene = async (scene, scenery) => {
+  cv.width = SCREEN.w * DPR; cv.height = SCREEN.h * DPR;
+  cv.style.width = SCREEN.w + "px"; cv.style.height = SCREEN.h + "px";
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, SCREEN.w, SCREEN.h);
+  if (scenery) {
+    const img = await loadImage(scenery);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, SCREEN.w, SCREEN.h);
+    if (scene.box) {
+      ctx.save();
+      ctx.beginPath();
+      for (const b of [scene.box, scene.cover].filter(Boolean)) ctx.rect(b.x, b.y, b.w, b.h);
+      ctx.clip();
+      ctx.filter = "blur(24px)";
+      ctx.drawImage(img, 0, 0, SCREEN.w, SCREEN.h);
+      ctx.restore();
+    }
+  }
+  for (const op of scene.draw) {
+    if (op.kind === "text") drawText(op); else drawTexture(op);
+  }
+};
+window.ready = setup();
+</script>
+</body></html>

@@ -33,7 +33,7 @@ const prepared = slides.map((slide) => {
 const missing = [...new Set(prepared.flatMap((p) => p.missing))];
 if (missing.length && !draft) {
   console.error(`Missing screenshots in docs/gallery/shots/: ${missing.join(", ")}`);
-  console.error("Add them, or pass --draft to render placeholders stamped DRAFT.");
+  console.error("Render the rendered/ ones with npm run gallery:panel; add the rest, or pass --draft to render placeholders stamped DRAFT.");
   process.exit(1);
 }
 

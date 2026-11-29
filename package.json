@@ -6,7 +6,8 @@
   "repository": "github:Shtian/bff-wow",
   "scripts": {
     "gallery": "node docs/gallery/render.mjs",
-    "gallery:pocket": "node docs/gallery/pocket/render.mjs"
+    "gallery:pocket": "node docs/gallery/pocket/render.mjs",
+    "gallery:panel": "node docs/gallery/panel/render.mjs"
   },
   "devDependencies": {
     "@varlock/bumpy": "1.19.0",

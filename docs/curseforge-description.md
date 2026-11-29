@@ -14,11 +14,12 @@ That's it. Type `/bff` or click the minimap button to open the panel.
 
 ### The Pocket Camp: a campfire on screen
 
-A small pixel campfire you can keep on screen while you play, with every friend who's online sitting around it, you included. Players asked for it in the comments here.
+A small pixel campfire you can keep on screen while you play, with every friend who's online sitting around it, you included.
 
-- **See what everyone's doing right now:** fighting, fishing, crafting, gathering, flying, shopping at the auction house, resting at an inn, AFK, or standing in a dungeon doorway. Druids and shamans show up in their forms.
+- **See what everyone's doing right now:** fighting, fishing, crafting, gathering, flying, shopping at the auction house, resting at an inn, AFK, or standing in a dungeon doorway. Druids and shamans show up in their forms, every class fights in its own way, and flyers ride a griffin or a wind rider.
 - **Watch the news happen:** a ding gets a gold star, a max level bursts into sparks, a death turns into a skeleton, and a crew goal makes the fire flare purple.
 - **Hover a friend** to see their character, level and zone. Click the Camp to open BFF, and drag it anywhere.
+- **Make it yours:** resize it, fade its backdrop, and choose whether it stays, fades or hides in combat. It follows the game's day and night, and dresses up for the seasons.
 
 It's on by default; turn it off in Settings if you'd rather not have it.
 
@@ -32,7 +33,7 @@ When you log in, see every level-up (ding), death and new character your friends
 
 ### Gather round the fire
 
-The Camp is a small pixel campsite at the top of the panel. Friends who are online sit by the fire and the rest sleep in bedrolls. A recent death leaves a grave, paying respects puts a flower on it, and a fresh max level gets a spark.
+The Camp is a small pixel campsite at the top of the panel. Friends who are online sit by the fire and the rest sleep in bedrolls. A recent death leaves a grave, paying respects puts a flower on it, and a fresh max level gets a spark. Give your figure a hat or a helmet and a pet, and the whole crew sees it. No pet yet? While you're the only one in your crew, a stray may wander in for a nap: click it to keep it.
 
 ![Gather round the fire](https://raw.githubusercontent.com/Shtian/bff-wow/main/docs/gallery/out/03-camp.png)
 
@@ -50,7 +51,7 @@ One click sends a cheer for a ding, respects for a death, or a welcome for someo
 
 ### Level up together
 
-Goals the whole crew works towards, like everyone reaching level 60, and trophies for what you do together, like clearing a dungeon or a raid. Nobody is ranked.
+Goals the whole crew works towards, like everyone reaching level 60, and trophies for what you do together, like clearing a dungeon or a raid, or slaying a rare. Nobody is ranked.
 
 ![Level up together](https://raw.githubusercontent.com/Shtian/bff-wow/main/docs/gallery/out/06-goals.png)
 
@@ -102,7 +103,7 @@ A field guide of the crew's fishing catches. Every type of fish is filled in by 
 Yes. Everyone in the crew needs it installed, and everyone joins with the same crew code.
 
 **Do we need to be in the same guild?**
-No. You do need to be on the same ruleset and faction: WoW's chat doesn't cross factions or rulesets. BFF keeps a separate crew for each ruleset and faction you play on, and your settings are shared by all of them.
+No. You do need to be on the same ruleset and faction: WoW's chat doesn't cross factions or rulesets. A crew belongs to one ruleset and faction, and your settings are shared by all your crews.
 
 **How does my news reach a friend who's offline?**
 BFF has no server, so news travels between players who are online at the same time. Any crew member who has your news passes it on, even if you're offline. A crew whose members are never online together won't see each other's news.
@@ -114,7 +115,7 @@ WoW blocks addon messages in combat, dungeons and raids, so BFF waits until you 
 Only people with your crew code. There's no owner, kick or ban. To hide someone just for yourself, use Remove. To shut someone out, start a new crew and share the new code with the others. You can also turn on **Appear offline** in Settings to stop sharing for a while.
 
 **I can't join a crew, or nothing happens.**
-BFF uses one of your character's custom chat channels, and WoW allows about 10. If you're at the cap, leave a channel and `/reload`. BFF works with one crew at a time.
+BFF uses one of your character's custom chat channels, and WoW allows about 10. If you're at the cap, leave a channel and `/reload`.
 
 **Can I be in more than one crew?**
 Yes, even on the same ruleset and faction. You play with one at a time: each character remembers its crew, and you switch from the crew menu at the top of the panel (or Settings → Your Crews). Switching never makes you look like you left. The other crews just see you as offline. You can't switch in combat or instances, since WoW blocks addon messages there.
