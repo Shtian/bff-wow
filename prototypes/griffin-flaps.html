@@ -1,0 +1,398 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Question: how should the griffin's wing flap in the Camp's flying pose?
+  Today (CampScene POSE.flying, FLAP_TICKS 3) the near wing swaps griffinWing for griffinWingUp, which lifts
+  the tip one row, for 3 ticks in 9. It reads as a twitch more than a wingbeat.
+  Five takes, switch with the bar at the bottom, ← / →, or ?variant=A..E:
+    A  Today: glide / tip up, 3 ticks in 9. The baseline.
+    B  Full wingbeat: up, high, up, glide, down, glide, looping ~1.3 s; the griffin and rider rise a row on the
+       down-stroke. Two new wing sprites and a bob. Mount: switch with the bar or ?mount=horde for the wind rider.
+    C  Beat and glide: three quick beats, then a long glide where the griffin sinks a row, and the beats lift it back.
+    D  Both wings: B's beat plus the far wing, darker, behind the rider, so the up-stroke shows a pair over the back.
+    E  Deeper lift: today's rhythm with a high frame in the middle of the lift. One new sprite, no bob.
+  Grids use camp-art.mjs's rules: fill-only grids, outlined in K, painted from PAL, mirrored right of the fire.
+  Verdict: B for both mounts, with the high frame pivoting at the shoulder (the root stays as in glide, only the
+  outer wing swings up). Open ?variant=B and ?variant=B&mount=horde.
+  Run: open the file in a browser.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Griffin wing flaps</title>
+<style>
+  :root { --bg:#14131c; --panel:#1d1c28; --text:#e8e6e3; --muted:#adabb8; --gold:#ffd14a; --line:#2f2d3d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, sans-serif; padding:16px 16px 96px; }
+  h1 { font-size:18px; margin:0 0 4px; color:var(--gold); font-weight:600; }
+  .sub { color:var(--muted); margin:0 0 16px; max-width:70ch; }
+  .row { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px; max-width:100%; overflow:auto; }
+  .card h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 8px; font-weight:600; }
+  canvas { image-rendering: pixelated; display:block; max-width:100%; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
+  .controls button { background:#2a2838; color:var(--text); border:1px solid #3d3a50; border-radius:4px; padding:4px 10px; cursor:pointer; font:inherit; }
+  .controls button[aria-pressed="true"] { background:var(--gold); color:#1a1408; border-color:var(--gold); }
+  pre { margin:0; font:12px/1.5 ui-monospace, Menlo, monospace; color:var(--muted); white-space:pre-wrap; }
+  pre b { color:var(--text); font-weight:600; }
+  .bad { color:#ff8a6a; } .ok { color:#7fd47f; }
+  #pitch { color:var(--text); max-width:62ch; margin:0 0 8px; }
+  .switcher { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); display:flex; align-items:center; gap:4px;
+    background:#fff; color:#111; border-radius:999px; padding:4px; box-shadow:0 6px 24px rgba(0,0,0,.5); z-index:10; font:600 13px system-ui; }
+  .switcher button { border:0; background:#111; color:#fff; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:16px; }
+  .switcher span { padding:0 12px; white-space:nowrap; }
+</style>
+</head>
+<body>
+<h1>Griffin wing flaps</h1>
+<p class="sub">PROTOTYPE. The Camp's flying pose at 6 ticks a second, each take on the wingbeat. Left of the fire faces right, right of the fire is mirrored and 4 ticks behind, a seated friend for scale.</p>
+<p id="pitch"></p>
+<div class="controls" id="controls"></div>
+<div class="row">
+  <div class="card"><h2>Camp band</h2><canvas id="scene"></canvas></div>
+  <div class="card"><h2>State</h2><pre id="state"></pre></div>
+</div>
+<div class="row" style="margin-top:16px">
+  <div class="card"><h2>Frames, 8×, ticks under each (current one outlined)</h2><canvas id="strip"></canvas></div>
+</div>
+<div class="row" style="margin-top:16px">
+  <div class="card"><h2>All takes side by side, game size ×3</h2><canvas id="lineup"></canvas></div>
+</div>
+<div class="switcher" role="toolbar" aria-label="Variant">
+  <button id="prev" aria-label="Previous variant">←</button><span id="label"></span><button id="next" aria-label="Next variant">→</button>
+</div>
+
+<script>
+const PAL = {
+  K: "#0b0a12", S: "#e8b890", s: "#b98465", W: "#fff3c4", Y: "#ffe9a0", G: "#ffd14a", O: "#f0a21c",
+  R: "#c9481c", B: "#5a3a24", b: "#3a2518", T: "#8c8796", t: "#5d5966", L: "#70e370", P: "#f2b8d0",
+  Z: "#adabb8", F: "#7fc4ee", f: "#3f7fb8", N: "#ece8d8", A: "#c89a5a", a: "#8f6a3a", r: "#5a1620",
+  p: "#e98f80", h: "#5e3b22", H: "#86562f",
+};
+const FAR_PAL = { ...PAL, N: "#b4ae9f", Z: "#7a7586" };
+const CLOTH = { 1: "#ffffff", 2: "#cccccc", 3: "#999999", 4: "#6b6b6b" };
+
+function outlined(rows) {
+  const w = rows[0].length + 2, h = rows.length + 2;
+  const at = (x, y) => (rows[y - 1] && rows[y - 1][x - 1] && rows[y - 1][x - 1] !== "." ? rows[y - 1][x - 1] : null);
+  const out = [];
+  for (let y = 0; y < h; y++) {
+    let line = "";
+    for (let x = 0; x < w; x++) {
+      const own = at(x, y);
+      if (own) { line += own; continue; }
+      let near = false;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (at(x + i, y + j)) near = true;
+      line += near ? "K" : ".";
+    }
+    out.push(line);
+  }
+  return out;
+}
+const paint = (rows, palette) => rows.map((row) => [...row].map((ch) => palette[ch] || null));
+
+const SIT = [
+  "....KKKK....", "...K1112K...", "..K111223K..", "..K2hHhh3K..", "..KSKSSKsK..", "..KpSSSspK..", "...K2332K...",
+  "..K12GG23K..", ".K11244233K.", ".KSBBGBBBsK.", ".KK122233KK.", "..KBbKKBbK..", "..KKK..KKK..",
+];
+const FIRE = [
+  [".....R.....", "....RR.....", "....ROR..R.", "...ROOR.RR.", ".R.ROOORRR.", ".RRROGGORR.", ".RROOGGOOR.", "RROOGYYGOOR", "ROOGGYYGGOR", "ROGGYYYYGOR", ".ROGYYWYGO.", "..ROGGGGO.."],
+  [".........R.", "..R..R.....", "..RR.RR....", ".RORROR..R.", ".ROORROR.R.", ".ROOOOORRR.", ".ROGGOOGOR.", "RROGYGOGOOR", "ROOGYYGGGOR", "ROGGYYYYGOR", ".ROGYWYYGO.", "..ROGGGGO.."],
+  ["...R.......", "...RR...R..", "..RORR..R..", "..ROOR.RR..", ".RROOORRO..", ".ROOGOOROR.", ".ROGGGOOOR.", "RROGGYGGOOR", "ROOGYYYGGOR", "ROGGYYYYGOR", ".ROGYYWYGO.", "..ROGGGGO.."],
+];
+const LOGS = ["..BB.......BB..", ".BBBBb...bBBBB.", "bbBBBBBBBBBBBbb", "..bbbbbbbbbbb.."];
+const SEAT = ["BBBBBBBBBBBBBB", "bbbbbbbbbbbbbb", "bbbbbbbbbbbbbb"];
+
+// Today's griffin body, from scripts/camp-art.mjs.
+const GRIFFIN = [
+  "...............NNNNN..", "................NKNOO.", "................NNNOR.", "...............NNNNN..", "................NNNN..",
+  "......AAAAAAAAAaNNNN..", ".aaa.AAAAAAAAAAAaNNA..", "a...aAAAAAAAAAAAAAAA..", "a....AAAaAAAAAAAAAA...", ".a..aAAa.....aAAAa....",
+  "..aa.AAa......OO......", ".....AAAa.....OOO.....",
+];
+
+// Wing frames: 17 fill columns, the root on the right at the griffin's shoulder, the tip on the left.
+// top is the figure row of the grid's top fill row (0 = the rider's feet), so the outlined dy is top - height.
+const WING = {
+  glide: { top: 2, rows: ["NNNNNNNNNNNNNNNNN", "...ZNNNNNNNNNNNNN", "......ZNNNNNZNNNN", ".........ZNNNNNNN", "............ZNNNN"] },
+  up: { top: 3, rows: ["NNNN.............", "ZNNNNNNNN........", "...ZNNNNNNNNNNNNN", "......ZNNNNNZNNNN", ".........ZNNNNNNN", "............ZNNNN"] },
+  high: { top: 8, rows: [
+    "N................", "ZN...............", ".ZNN.............", ".ZNNNN...........", "..ZNNNNN.........", "..ZNNNNNNN.......",
+    "...ZNNZNNNNNNNNNN", ".....ZNNNZNNNNNNN", ".......ZNNNNZNNNN", ".........ZNNNNNNN", "............ZNNNN",
+  ] },
+  down: { top: 1, rows: [
+    ".......NNNNNNNNNN", "....NNNNNNNNNNNNN", ".NNNNNNNNNZNNNNN.", "NNNNNNZNNNNNN....", "NNNZNNNNN........",
+    ".ZNNZ............", "..Z..............",
+  ] },
+};
+const WR_PAL = {
+  ...PAL, A: "#d39a48", a: "#9a6428", N: "#f0d398", B: "#7a4a26", b: "#4a2c16", E: "#ffd14a", H: "#ece8d8",
+  W: "#fff3c4", t: "#6e3626", u: "#a8644c", p: "#d8a08a", M: "#c4aab0", m: "#866a72",
+};
+const WR_FAR_PAL = { ...WR_PAL, A: "#a87a3a", a: "#7a5020", M: "#9a8288", m: "#62505a", H: "#b8b4a8" };
+
+// Today's wind rider body, from scripts/camp-art.mjs.
+const WIND_RIDER = [
+  "..uttu..................", ".ut..tu.................", "ut...pp.................", "tu...pp.................",
+  "ut....W...........H..H..", "tu...............bHBBH..", "ut..............bBBBBAA.", ".tu............bBBBBAEAN",
+  ".ut............bBBBBAANN", "..tu..........bBBBBBBNWK", "...ut.AAAAAAAAbBBBBBBNN.", "....tAAAAAAAAAAbBBBBb...",
+  "....aAAAAAAAAAAAAa......", "...aaAAANNNNNNAAAAA.....", ".aaAAa.aNNNNNa.AAA......", "aWa...........aAW.......",
+  "W...............W.......",
+];
+// Bat wing frames: 15 fill columns, the wrist claw (H) on the right, the tip on the left; glide and up are today's.
+const WR_WING = {
+  glide: { top: 0, rows: ["aAAAAAAAAAAAAAH", ".MMMMMMMMAMMAM.", "...mMMMMAMMAMM.", ".....m.mA.mA.m."] },
+  up: { top: 3, rows: ["M..............", "MA.............", "mMA............", ".mMAA..........", "..mMMAAAAAAAAAH", "....mMMAMMAMM..", "......m.mA.m..."] },
+  high: { top: 6, rows: [
+    "a..............", "MA.............", "mMA............", ".mMAA..........", "..mMMAA........", "...mMAMAA......",
+    "....mMMMAAAAAAH", ".....mMMMAMMAM.", ".......mMAMMAM.", "........mA.mAm.",
+  ] },
+  down: { top: 0, rows: [
+    "........mMMAAAH", ".....mMMAMAAA..", "...mMMAMAAA....", ".mMMAAA........", "mMAA...........", "AA.............",
+  ] },
+};
+
+const MOUNTS = {
+  griffin: { name: "Griffin", prefix: "griffin", body: { rows: GRIFFIN, dx: -4, dy: -7 }, wings: WING, wingDx: -6, pal: PAL, farPal: FAR_PAL },
+  horde: { name: "Wind rider", prefix: "windRider", body: { rows: WIND_RIDER, dx: -6, dy: -7 }, wings: WR_WING, wingDx: -4, pal: WR_PAL, farPal: WR_FAR_PAL },
+};
+for (const m of Object.values(MOUNTS)) {
+  m.BODY = { sprite: paint(outlined(m.body.rows), m.pal), dx: m.body.dx, dy: m.body.dy };
+  m.NEAR = {}; m.FAR = {};
+  for (const [k, w] of Object.entries(m.wings)) {
+    m.NEAR[k] = { sprite: paint(outlined(w.rows), m.pal), dx: m.wingDx, dy: w.top - w.rows.length, name: k };
+    m.FAR[k] = { sprite: paint(outlined(w.rows), m.farPal), dx: m.wingDx + 2, dy: w.top - w.rows.length + 3, name: k };
+  }
+}
+const SPRITE_SUFFIX = { glide: "Wing", up: "WingUp", high: "WingHigh", down: "WingDown" };
+
+const BEAT = [["up", 1], ["high", 2], ["up", 1], ["glide", 1], ["down", 2, 1], ["glide", 1, 1]];
+const VARIANTS = {
+  A: { name: "Today", pitch: "Today's flap: the tip lifts a row for 3 ticks in 9. Cheap, but it reads as a twitch rather than a wingbeat; the wing never goes down.",
+    seq: [["up", 3], ["glide", 6]], wings: ["glide", "up"] },
+  B: { name: "Full wingbeat", pitch: "A whole stroke, looping: the wing rises past the rider's back, comes level, pushes down under the belly, and the griffin and rider rise a row on the down-stroke. Busy, but it reads as flying at a glance.",
+    seq: BEAT, wings: ["glide", "up", "high", "down"], bob: true },
+  C: { name: "Beat and glide", pitch: "Three quick beats lift the griffin a row, then it glides with the wing level and sinks back. Calmer in a band of several animated figures, and the glide makes the beats read.",
+    seq: [...BEAT, ...BEAT, ...BEAT.map(([w, t]) => [w, t, 1]), ["glide", 10, 1], ["glide", 14, 0]],
+    wings: ["glide", "up", "high", "down"], bob: true },
+  D: { name: "Both wings", pitch: "B's wingbeat with the far wing too, a shade darker and behind the rider, so on the up-stroke a pair of wings rises over the back. Needs a part behind the figure and four more sprites.",
+    seq: BEAT, far: true, wings: ["glide", "up", "high", "down"], bob: true },
+  E: { name: "Deeper lift", pitch: "Today's rhythm and rest, but the lift goes up, high, up, so the wing sweeps instead of ticking. One new sprite, no bob, no down-stroke.",
+    seq: [["up", 1], ["high", 2], ["up", 1], ["glide", 6]], wings: ["glide", "up", "high"] },
+};
+</script>
+
+<script>
+const KEYS = Object.keys(VARIANTS);
+const FIGURE_W = 12, ROW = { seat: 3, seated: 4, logs: 3, fire: 5 }, LIFT = 9, BAND_ROWS = 40, COLS = 150;
+const ROOM = { fore: 8, aft: 6 };
+const CLASSES = [["Warrior", "#c69b6d"], ["Paladin", "#f48cba"], ["Hunter", "#aad372"], ["Mage", "#3fc7eb"]];
+const BACKDROPS = { night: { sky: "#141528", ground: "#1e1c2a", glow: "rgba(240,162,28,.10)" }, day: { sky: "#6f9fc9", ground: "#3f5a33", glow: "rgba(240,162,28,0)" } };
+const params = new URLSearchParams(location.search);
+let variant = KEYS.includes(params.get("variant")) ? params.get("variant") : "A";
+let mount = params.get("mount") === "horde" ? "horde" : "griffin";
+let scale = 4, backdrop = "night", playing = true, speed = 1, tick = 0, klass = 0;
+
+function mul(a, b) {
+  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [x, y] = [p(a), p(b)];
+  return "#" + x.map((v, i) => Math.round((v * y[i]) / 255).toString(16).padStart(2, "0")).join("");
+}
+const tinted = (rows, tint) => rows.map((row) => [...row].map((ch) => (CLOTH[ch] ? mul(CLOTH[ch], tint) : null)));
+const SKIN = paint(SIT, PAL);
+const mirror = (sprite) => sprite.map((row) => [...row].reverse());
+const width = (s) => s[0].length, height = (s) => s.length;
+
+function frames(v) {
+  const out = [];
+  v.seq.forEach(([wing, ticks, bob = 0]) => { for (let i = 0; i < ticks; i++) out.push({ wing, bob: v.bob ? bob : 0 }); });
+  return out;
+}
+const frameAt = (v, t) => { const fs = frames(v); return fs[((t % fs.length) + fs.length) % fs.length]; };
+
+function partsFor(v, fr) {
+  const parts = [];
+  const m = MOUNTS[mount];
+  if (v.far) parts.push({ layer: "behind", ...m.FAR[fr.wing] });
+  parts.push({ layer: "back", ...m.BODY });
+  parts.push({ layer: "front", ...m.NEAR[fr.wing] });
+  return parts;
+}
+
+function blit(ctx, sprite, col, rowFromBottom, unit, base = BAND_ROWS) {
+  const h = height(sprite);
+  sprite.forEach((line, y) => line.forEach((c, x) => {
+    if (!c) return;
+    ctx.fillStyle = c;
+    ctx.fillRect((col + x) * unit, (base - rowFromBottom - h + y) * unit, unit, unit);
+  }));
+}
+
+function drawFlyer(ctx, unit, x, row, mirrored, v, fr, tint, base) {
+  row += fr.bob;
+  const place = (p) => {
+    const s = mirrored ? mirror(p.sprite) : p.sprite;
+    const dx = mirrored ? FIGURE_W - p.dx - width(p.sprite) : p.dx;
+    blit(ctx, s, x + dx, row + p.dy, unit, base);
+  };
+  const parts = partsFor(v, fr);
+  parts.filter((p) => p.layer !== "front").forEach(place);
+  blit(ctx, mirrored ? mirror(tinted(SIT, tint)) : tinted(SIT, tint), x, row, unit, base);
+  blit(ctx, mirrored ? mirror(SKIN) : SKIN, x, row, unit, base);
+  parts.filter((p) => p.layer === "front").forEach(place);
+}
+
+function drawSeated(ctx, unit, x, mirrored, tint) {
+  blit(ctx, paint(SEAT, PAL), x - 1, ROW.seat, unit);
+  blit(ctx, mirrored ? mirror(tinted(SIT, tint)) : tinted(SIT, tint), x, ROW.seated, unit);
+  blit(ctx, mirrored ? mirror(SKIN) : SKIN, x, ROW.seated, unit);
+}
+
+function drawBand(ctx, unit, v, cols) {
+  const b = BACKDROPS[backdrop];
+  ctx.fillStyle = b.sky; ctx.fillRect(0, 0, cols * unit, BAND_ROWS * unit);
+  ctx.fillStyle = b.ground; ctx.fillRect(0, (BAND_ROWS - 6) * unit, cols * unit, 6 * unit);
+  const fire = Math.floor(cols / 2);
+  const g = ctx.createRadialGradient(fire * unit, (BAND_ROWS - 6) * unit, 0, fire * unit, (BAND_ROWS - 6) * unit, 40 * unit);
+  g.addColorStop(0, b.glow); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, cols * unit, BAND_ROWS * unit);
+  blit(ctx, paint(LOGS, PAL), fire - 7, ROW.logs, unit);
+  blit(ctx, paint(FIRE[Math.floor(tick / 2) % 3], PAL), fire - 5, ROW.fire, unit);
+  const near = 8, gap = 8, row = ROW.seated + LIFT;
+  drawFlyer(ctx, unit, fire - near - FIGURE_W - ROOM.fore, row, false, v, frameAt(v, tick), CLASSES[klass][1]);
+  drawSeated(ctx, unit, fire - near - FIGURE_W - ROOM.fore - ROOM.aft - gap - FIGURE_W, false, CLASSES[(klass + 2) % 4][1]);
+  drawFlyer(ctx, unit, fire + near + ROOM.fore, row, true, v, frameAt(v, tick + 4), CLASSES[(klass + 1) % 4][1]);
+  drawSeated(ctx, unit, fire + near + ROOM.fore + FIGURE_W + ROOM.aft + gap, true, CLASSES[(klass + 3) % 4][1]);
+}
+
+function extents(v) {
+  let left = 0, right = FIGURE_W, top = height(SIT), bottom = 0;
+  for (const fr of frames(v)) for (const p of partsFor(v, fr)) {
+    left = Math.min(left, p.dx); right = Math.max(right, p.dx + width(p.sprite));
+    top = Math.max(top, p.dy + height(p.sprite) + fr.bob); bottom = Math.min(bottom, p.dy + fr.bob);
+  }
+  return { aft: -left, fore: right - FIGURE_W, top, bottom };
+}
+
+function distinct(v) {
+  const seen = [];
+  for (const [wing, ticks, bob = 0] of v.seq) {
+    const last = seen[seen.length - 1];
+    if (last && last.wing === wing && last.bob === (v.bob ? bob : 0)) last.ticks += ticks;
+    else seen.push({ wing, ticks, bob: v.bob ? bob : 0 });
+  }
+  return seen;
+}
+
+function render() {
+  const v = VARIANTS[variant];
+  const scene = document.getElementById("scene");
+  scene.width = COLS * scale; scene.height = BAND_ROWS * scale;
+  drawBand(scene.getContext("2d"), scale, v, COLS);
+
+  const strip = document.getElementById("strip"), Z = 8, pad = 2;
+  const ext = extents(v), steps = distinct(v);
+  const w = ext.aft + ext.fore + FIGURE_W, h = ext.top - ext.bottom;
+  strip.width = (steps.length * (w + pad) + pad) * Z; strip.height = (h + pad * 2 + 3) * Z;
+  const sc = strip.getContext("2d");
+  sc.fillStyle = BACKDROPS[backdrop].sky; sc.fillRect(0, 0, strip.width, strip.height);
+  const fs = frames(v), now = tick % fs.length;
+  let at = 0;
+  steps.forEach((st, i) => {
+    const ox = pad + i * (w + pad) + ext.aft;
+    const base = pad + ext.top;
+    drawFlyer(sc, Z, ox, 0, false, v, { wing: st.wing, bob: st.bob }, CLASSES[klass][1], base);
+    if (now >= at && now < at + st.ticks) {
+      sc.strokeStyle = "#ffd14a"; sc.lineWidth = 2;
+      sc.strokeRect((ox - ext.aft - 1) * Z + 1, Z, (w + 2) * Z - 2, (h + pad) * Z);
+    }
+    sc.fillStyle = "#adabb8"; sc.font = `${Math.round(Z * 1.6)}px ui-monospace, monospace`;
+    sc.fillText(`${st.wing} ×${st.ticks}${st.bob ? " +1" : ""}`, (ox - ext.aft) * Z, (h + pad * 2 + 2) * Z);
+    at += st.ticks;
+  });
+
+  const lineup = document.getElementById("lineup"), L = 3, cols = 80;
+  lineup.width = cols * L * 2; lineup.height = BAND_ROWS * L * Math.ceil(KEYS.length / 2);
+  const lc = lineup.getContext("2d");
+  KEYS.forEach((k, i) => {
+    lc.save(); lc.translate((i % 2) * cols * L, Math.floor(i / 2) * BAND_ROWS * L);
+    lc.beginPath(); lc.rect(0, 0, cols * L, BAND_ROWS * L); lc.clip();
+    lc.translate(-35 * L, 0);
+    drawBand(lc, L, VARIANTS[k], cols + 70);
+    lc.restore();
+    lc.fillStyle = "#ffd14a"; lc.font = "bold 13px system-ui";
+    lc.fillText(`${k}  ${VARIANTS[k].name}`, (i % 2) * cols * L + 6, Math.floor(i / 2) * BAND_ROWS * L + 16);
+  });
+
+  const fr = frameAt(v, tick);
+  const mark = (n, max) => (n > max ? `<span class="bad">${n} (room ${max}, +${n - max})</span>` : `<span class="ok">${n} (room ${max})</span>`);
+  const headTop = height(SIT);
+  const lua = distinct(v).map((s) => `{ "${s.wing}", ${s.ticks}${s.bob ? ", 1" : ""} }`).join(", ");
+  document.getElementById("state").innerHTML = [
+    `<b>variant</b>   ${variant} · ${v.name}`,
+    `<b>tick</b>      ${now + 1} of ${fs.length} (${(fs.length / 6).toFixed(1)} s cycle, 6 fps${speed !== 1 ? `, shown at ×${speed}` : ""})`,
+    `<b>frame</b>     wing ${fr.wing}${fr.bob ? ", raised a row" : ""}`,
+    ``,
+    `<b>mount</b>     ${MOUNTS[mount].name}${mount === "horde" ? " (scene.horde)" : ""}`,
+    `<b>sprites</b>   ${v.wings.map((w) => MOUNTS[mount].prefix + SPRITE_SUFFIX[w]).join(", ")}${v.far ? ", + " + v.wings.length + " far-wing frames" : ""}`,
+    `<b>bob</b>       ${v.bob ? "mount, rider and marks move a row" : "none"}`,
+    ``,
+    `<b>room</b>  (Core.CAMP_LAYOUT mountFore / mountAft)`,
+    `  fore  ${mark(ext.fore, ROOM.fore)}`,
+    `  aft   ${mark(ext.aft, ROOM.aft)}`,
+    `<b>height</b> above rider's feet`,
+    `  ${ext.top > headTop ? `<span class="bad">${ext.top} rows, over the head (${headTop})</span>` : `<span class="ok">${ext.top} rows, under the head (${headTop})</span>`}`,
+    `<b>lowest</b>  ${ext.bottom} (mount legs -7)`,
+    ``,
+    `<b>sketch</b>  flap = { ${lua} }`,
+  ].join("\n");
+
+  document.getElementById("label").textContent = `${variant} (${v.name})`;
+  document.getElementById("pitch").textContent = v.pitch;
+}
+
+function setVariant(k) {
+  variant = k;
+  const u = new URL(location.href); u.searchParams.set("variant", k); history.replaceState(null, "", u);
+  render();
+}
+const step = (d) => setVariant(KEYS[(KEYS.indexOf(variant) + d + KEYS.length) % KEYS.length]);
+document.getElementById("prev").onclick = () => step(-1);
+document.getElementById("next").onclick = () => step(1);
+addEventListener("keydown", (e) => {
+  if (e.target.closest("input, textarea, [contenteditable]")) return;
+  if (e.key === "ArrowLeft") step(-1);
+  if (e.key === "ArrowRight") step(1);
+  if (e.key === " ") { e.preventDefault(); playing = !playing; syncAll(); render(); }
+  if (e.key === "." && !playing) { tick++; render(); }
+});
+
+const controls = document.getElementById("controls");
+const syncs = [];
+const syncAll = () => syncs.forEach((s) => s());
+function toggle(label, get, set) {
+  const b = document.createElement("button");
+  const sync = () => { b.textContent = label(); b.setAttribute("aria-pressed", String(get())); };
+  b.onclick = () => { set(); syncAll(); render(); };
+  syncs.push(sync); sync(); controls.append(b);
+}
+toggle(() => `Scale ×${scale}`, () => false, () => { scale = scale === 4 ? 2 : scale === 2 ? 3 : 4; });
+toggle(() => `Mount: ${MOUNTS[mount].name}`, () => mount === "horde", () => {
+  mount = mount === "griffin" ? "horde" : "griffin";
+  const u = new URL(location.href); u.searchParams.set("mount", mount); history.replaceState(null, "", u);
+});
+toggle(() => (backdrop === "night" ? "Night" : "Day"), () => backdrop === "day", () => { backdrop = backdrop === "night" ? "day" : "night"; });
+toggle(() => (playing ? "Playing (space)" : "Paused (space, . steps)"), () => !playing, () => { playing = !playing; });
+toggle(() => (speed === 1 ? "Speed ×1" : "Speed ×¼"), () => speed !== 1, () => { speed = speed === 1 ? 0.25 : 1; });
+toggle(() => `Rider: ${CLASSES[klass][0]}`, () => false, () => { klass = (klass + 1) % 4; });
+
+let last = performance.now(), acc = 0;
+function loop(now) {
+  acc += (now - last) * speed; last = now;
+  if (playing && acc >= 1000 / 6) { tick += Math.floor(acc / (1000 / 6)); acc %= 1000 / 6; render(); }
+  if (!playing) acc = 0;
+  requestAnimationFrame(loop);
+}
+render();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
