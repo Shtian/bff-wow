@@ -430,7 +430,7 @@ local OWN_CHANGES = {
   character = {
     movesGoals = true,
     entries = function(self, change) return self.feedState:ownChanged(change.before, change.guid) end,
-    camp = function(self, change)
+    pocket = function(self, change)
       if not change.before then return end
       self.pocket:practised(self.ledger:memberId(), change.before.professions, ownCharacter(self, change.guid).professions)
     end,
@@ -441,10 +441,10 @@ local OWN_CHANGES = {
   catch = {
     movesGoals = true,
     entries = function(self, change) return self.feedState:ownCaught(change.rareHeld) end,
-    camp = function(self) self.pocket:caught(self.ledger:memberId()) end,
+    pocket = function(self) self.pocket:caught(self.ledger:memberId()) end,
   },
   clear = { movesGoals = true },
-  listedRareKill = { movesGoals = true, petCue = "star" },
+  rareKill = { movesGoals = true, petCue = "star" },
   unlistedRareKill = { movesGoals = true },
   look = {},
   main = {},
@@ -456,14 +456,14 @@ local OWN_CHANGES = {
 }
 
 local function ownChanged(self, kind, urgency, change)
-  local how = OWN_CHANGES[kind]
+  local rules = OWN_CHANGES[kind]
   change = change or {}
-  local entries = self.db.crew and how.entries and how.entries(self, change) or {}
-  if how.camp then how.camp(self, change) end
+  local entries = self.db.crew and rules.entries and rules.entries(self, change) or {}
+  if rules.pocket then rules.pocket(self, change) end
   self.pocket:animate(entries)
-  petNews(self, entries, how.petCue)
+  petNews(self, entries, rules.petCue)
   self.gossip:ownChanged(#entries > 0 and "now" or urgency)
-  if how.movesGoals then checkGoals(self, how.quietGoals and how.quietGoals(self, change)) end
+  if rules.movesGoals then checkGoals(self, rules.quietGoals and rules.quietGoals(self, change)) end
   self.listener("changed")
 end
 
@@ -585,7 +585,7 @@ function Core:rareKilled(kill)
   end)
   if not changed then return false, reason end
   if ns.Rares.byId(kill.npcId) then
-    ownChanged(self, "listedRareKill", "now")
+    ownChanged(self, "rareKill", "now")
   else
     ownChanged(self, "unlistedRareKill", "later")
   end
@@ -1178,14 +1178,10 @@ function Core:spares()
   return view
 end
 
-local function ownWrite(self)
-  ownChanged(self, "spare", "now")
-end
-
 -- WoW: bindType is the 14th return of C_Item.GetItemInfo.
 function Core:postSpare(link, level, inBags)
   local id, reason = self.spareLife:post(link, level, inBags)
-  if id then ownWrite(self) end
+  if id then ownChanged(self, "spare", "now") end
   return id, reason
 end
 
@@ -1195,30 +1191,30 @@ end
 
 function Core:withdrawSpare(id)
   local ok, reason = self.spareLife:withdraw(id)
-  if ok then ownWrite(self) end
+  if ok then ownChanged(self, "spare", "now") end
   return ok, reason
 end
 
 function Core:giveSpare(id, expected)
   local ok, reason = self.spareLife:give(id, expected)
-  if ok then ownWrite(self) end
+  if ok then ownChanged(self, "spare", "now") end
   return ok, reason
 end
 
 -- WoW: the bags read as empty until the first BAG_UPDATE_DELAYED of a session.
 function Core:bagsUpdated()
-  if self.spareLife:bagsUpdated(function() ownWrite(self) end) then self.listener("changed") end
+  if self.spareLife:bagsUpdated(function() ownChanged(self, "spare", "now") end) then self.listener("changed") end
 end
 
 function Core:claimSpare(owner, id, guid)
   local ok, reason = self.spareLife:claim(owner, id, guid)
-  if ok then ownWrite(self) end
+  if ok then ownChanged(self, "spare", "now") end
   return ok, reason
 end
 
 function Core:withdrawClaim(owner, id)
   local ok, reason = self.spareLife:withdrawClaim(owner, id)
-  if ok then ownWrite(self) end
+  if ok then ownChanged(self, "spare", "now") end
   return ok, reason
 end
 
