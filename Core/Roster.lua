@@ -153,16 +153,117 @@ local function sorter(order)
   end
 end
 
+local function newestPlayed(record)
+  local newest = -math.huge
+  for _, character in pairs(record.characters) do
+    if character.lastPlayed > newest then newest = character.lastPlayed end
+  end
+  return newest
+end
+
+local function ownFirstThenLatest(own, records)
+  local newest = {}
+  for _, record in ipairs(records) do newest[record] = newestPlayed(record) end
+  return function(a, b)
+    if (a == own) ~= (b == own) then return a == own end
+    if newest[a] ~= newest[b] then return newest[a] > newest[b] end
+    return a.id < b.id
+  end
+end
+
+local function linkedBySharedCharacters(records)
+  local leader, owner = {}, {}
+  local function find(record)
+    while leader[record] ~= record do record = leader[record] end
+    return record
+  end
+  for _, record in ipairs(records) do
+    leader[record] = record
+    for guid in pairs(record.characters) do
+      local other = owner[guid]
+      if other then
+        leader[find(other)] = find(record)
+      else
+        owner[guid] = record
+      end
+    end
+  end
+  return find
+end
+
+local function membersOf(records, own)
+  local find = linkedBySharedCharacters(records)
+  local members, recordsOf = {}, {}
+  for _, record in ipairs(records) do
+    local leader = find(record)
+    local memberRecords = recordsOf[leader]
+    if not memberRecords then
+      memberRecords = {}
+      recordsOf[leader] = memberRecords
+      members[#members + 1] = memberRecords
+    end
+    memberRecords[#memberRecords + 1] = record
+  end
+  local ownRecords, others = nil, {}
+  for _, memberRecords in ipairs(members) do
+    table.sort(memberRecords, ownFirstThenLatest(own, memberRecords))
+    if memberRecords[1] == own then
+      ownRecords = memberRecords
+    else
+      others[#others + 1] = memberRecords
+    end
+  end
+  return ownRecords, others
+end
+
+local function foldedRecord(memberRecords)
+  local chosen = memberRecords[1]
+  if #memberRecords == 1 then return chosen end
+  local characters = {}
+  for _, record in ipairs(memberRecords) do
+    for guid, character in pairs(record.characters) do
+      local held = characters[guid]
+      if not held or character.lastPlayed > held.lastPlayed then characters[guid] = character end
+    end
+  end
+  return setmetatable({ characters = characters }, { __index = chosen })
+end
+
+local function presenceOf(memberRecords, online)
+  local presence
+  for _, record in ipairs(memberRecords) do
+    local heard = online[record.id]
+    if heard == "heard" then return heard end
+    presence = presence or heard
+  end
+  return presence
+end
+
+local function shownRecords(ledger, own)
+  local records = { own }
+  for _, record in ledger:records() do
+    if record ~= own and not record.left then records[#records + 1] = record end
+  end
+  return records
+end
+
 local function buildRows(ledger, now)
   local own = ledger:own()
   local online = Roster.online(ledger, now)
+  local ownRecords, otherMembers = membersOf(shownRecords(ledger, own), own)
   local hiddenTotal = 0
-  local ownRow
-  if own then
-    local characters, hidden = visibleCharacters(own, now)
+  local function visible(record)
+    local characters, hidden = visibleCharacters(record, now)
     hiddenTotal = hiddenTotal + hidden
+    return characters
+  end
+
+  local ownRow
+  if ownRecords then
+    local record = foldedRecord(ownRecords)
+    local characters = visible(record)
     if #characters > 0 then
-      ownRow = rowFor(own, characters, "heard", nil, now)
+      ownRow = rowFor(record, characters, "heard", nil, now)
       ownRow.own = true
       ownRow.lastSeenText = nil
     end
@@ -170,17 +271,15 @@ local function buildRows(ledger, now)
   local yourLevel = ownRow and ownRow.level
 
   local others = {}
-  for _, record in ledger:records() do
-    if record ~= own and not record.left then
-      local characters, hidden = visibleCharacters(record, now)
-      hiddenTotal = hiddenTotal + hidden
-      if #characters > 0 then
-        local row = rowFor(record, characters, online[record.id], yourLevel, now)
-        local via = ledger:via(record.id)
-        local relay = via and ledger:record(via)
-        row.via = relay and relay.displayName or nil
-        others[#others + 1] = row
-      end
+  for _, memberRecords in ipairs(otherMembers) do
+    local record = foldedRecord(memberRecords)
+    local characters = visible(record)
+    if #characters > 0 then
+      local row = rowFor(record, characters, presenceOf(memberRecords, online), yourLevel, now)
+      local via = ledger:via(record.id)
+      local relay = via and ledger:record(via)
+      row.via = relay and relay.displayName or nil
+      others[#others + 1] = row
     end
   end
   return ownRow, others, hiddenTotal

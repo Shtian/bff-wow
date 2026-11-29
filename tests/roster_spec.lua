@@ -468,4 +468,142 @@ describe("Roster", function()
       assert.same({ nil, "unknownMember" }, { a.core:readdMember("nobody") })
     end)
   end)
+
+  describe("one person on two installs", function()
+    local function viewing()
+      local net, clients, ns = crew({ "Ann" })
+      local core = clients[1].core
+      local view = { core = core }
+      function view.played(name, level, ago)
+        return character(name, level, { lastPlayed = net:now() - ago })
+      end
+      function view.receive(id, characters, extra, from)
+        local record = { id = id, version = net:now(), displayName = id, characters = {} }
+        for _, c in ipairs(characters) do record.characters[c.guid] = c end
+        for k, v in pairs(extra or {}) do record[k] = v end
+        core:received(ns.Codec.encode({ type = "DATA", from = from or "relay000", records = { record } }))
+      end
+      function view.others(order)
+        local result = {}
+        for _, row in ipairs(core:rows(order)) do
+          if not row.own then result[#result + 1] = row end
+        end
+        return result
+      end
+      return view
+    end
+
+    local function levelsOf(row)
+      local result = { [row.name] = row.level }
+      for _, alt in ipairs(row.alts) do result[alt.name] = alt.level end
+      return result
+    end
+
+    it("shows two records with the same Characters as one row, the latest record's name, each Character's newest copy", function()
+      local view = viewing()
+      view.receive("home0000", { view.played("Cat", 10, 2 * DAY), view.played("Catalt", 3, 5 * DAY) })
+      view.receive("away0000", { view.played("Cat", 8, 4 * DAY), view.played("Catalt", 4, 1 * DAY) })
+      local rows = view.others()
+      assert.equal(1, #rows)
+      assert.equal("away0000", rows[1].memberId)
+      assert.equal("away0000", rows[1].displayName)
+      assert.same({ Cat = 10, Catalt = 4 }, levelsOf(rows[1]))
+      assert.equal("Catalt", rows[1].name)
+    end)
+
+    it("keeps the chosen record's Main when it's among the merged Characters", function()
+      local view = viewing()
+      view.receive("home0000", { view.played("Cat", 10, 2 * DAY) })
+      view.receive("away0000", { view.played("Cat", 8, 4 * DAY), view.played("Catalt", 4, DAY) }, { main = "Player-0-Cat" })
+      local row = view.others()[1]
+      assert.equal("Cat", row.name)
+      assert.equal(10, row.level)
+      assert.is_true(row.mainSet)
+    end)
+
+    it("picks the lower Member id when both records were played at the same time", function()
+      local view = viewing()
+      view.receive("bbbb0000", { view.played("Cat", 10, DAY) })
+      view.receive("aaaa0000", { view.played("Cat", 10, DAY) })
+      local rows = view.others()
+      assert.equal(1, #rows)
+      assert.equal("aaaa0000", rows[1].memberId)
+    end)
+
+    it("shows only your own row when your record shares a Character, with the other record's extra Characters", function()
+      local view = viewing()
+      local own = view.core:rows()[1].memberId
+      view.receive("away0000", { view.played("Ann", 8, DAY), view.played("Annalt", 4, DAY) })
+      local rows = view.core:rows()
+      assert.equal(1, #rows)
+      assert.is_true(rows[1].own)
+      assert.equal(own, rows[1].memberId)
+      assert.same({ Ann = 10, Annalt = 4 }, levelsOf(rows[1]))
+    end)
+
+    it("folds records that share Characters in a chain", function()
+      local view = viewing()
+      view.receive("aaaa0000", { view.played("Cat", 10, 3 * DAY), view.played("Catalt", 3, 3 * DAY) })
+      view.receive("bbbb0000", { view.played("Catalt", 4, 2 * DAY), view.played("Catmage", 5, 2 * DAY) })
+      view.receive("cccc0000", { view.played("Catmage", 6, DAY) })
+      local rows = view.others()
+      assert.equal(1, #rows)
+      assert.equal("cccc0000", rows[1].memberId)
+      assert.same({ Cat = 10, Catalt = 4, Catmage = 6 }, levelsOf(rows[1]))
+    end)
+
+    it("shows the row online when any record in it is", function()
+      local view = viewing()
+      view.receive("home0000", { view.played("Cat", 10, 0) })
+      view.receive("away0000", { view.played("Cat", 8, DAY) }, nil, "away0000")
+      local rows = view.others()
+      assert.equal(1, #rows)
+      assert.equal("home0000", rows[1].memberId)
+      assert.is_true(rows[1].online)
+      assert.is_false(rows[1].quiet)
+    end)
+
+    it("doesn't fold anything into a record that left", function()
+      local view = viewing()
+      view.receive("home0000", { view.played("Cat", 10, DAY) })
+      view.receive("gone0000", { view.played("Cat", 12, 0), view.played("Catalt", 4, 0) }, { left = true })
+      local rows = view.others()
+      assert.equal(1, #rows)
+      assert.equal("home0000", rows[1].memberId)
+      assert.same({ Cat = 10 }, levelsOf(rows[1]))
+    end)
+
+    it("leaves Members with no shared Characters as they are", function()
+      local view = viewing()
+      view.receive("aaaa0000", { view.played("Cat", 10, DAY), view.played("Catalt", 3, 2 * DAY) }, { main = "Player-0-Catalt" })
+      view.receive("bbbb0000", { view.played("Bob", 12, 3 * DAY) })
+      local rows = view.others("name")
+      assert.equal(2, #rows)
+      assert.same({ "aaaa0000", "bbbb0000" }, { rows[1].memberId, rows[2].memberId })
+      assert.equal("Catalt", rows[1].name)
+      assert.is_true(rows[1].mainSet)
+      assert.same({ "Cat" }, altNames(rows[1]))
+      assert.equal("Bob", rows[2].name)
+    end)
+
+    it("counts a Member on two installs once, and their Characters hidden once", function()
+      local view = viewing()
+      view.receive("home0000", { view.played("Cat", 10, DAY), view.played("Catold", 2, 40 * DAY) })
+      view.receive("away0000", {
+        view.played("Cat", 8, 2 * DAY), view.played("Catold", 2, 45 * DAY), view.played("Catalt", 4, 3 * DAY),
+      })
+      view.receive("bbbb0000", { view.played("Bob", 12, DAY) })
+      local counts = view.core:rosterCounts()
+      assert.equal(2, counts.members)
+      assert.equal(1, counts.hidden)
+    end)
+
+    it("doesn't count a Character hidden when another record played it lately", function()
+      local view = viewing()
+      view.receive("home0000", { view.played("Cat", 10, DAY), view.played("Catalt", 3, 40 * DAY) })
+      view.receive("away0000", { view.played("Catalt", 4, 2 * DAY) })
+      assert.equal(0, view.core:rosterCounts().hidden)
+      assert.same({ Cat = 10, Catalt = 4 }, levelsOf(view.others()[1]))
+    end)
+  end)
 end)
