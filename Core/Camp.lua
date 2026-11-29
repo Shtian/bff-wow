@@ -415,6 +415,9 @@ local FORM_STATUS = {
   seal = "in aquatic form", moonkin = "in moonkin form",
 }
 local TROTS = { wolf = true, travel = true }
+local function fightRoom(pose, form, classFilename)
+  return pose == "fighting" and not form and LAYOUT.fighting[classFilename] or nil
+end
 local FORM_POSES = { seated = true, fighting = true }
 
 local GROUP = {}
@@ -586,7 +589,7 @@ function Camp.pocket(rows, entries, now, doing, bedrolls, maxColumns, group, sho
       if working then return working.fore, working.aft end
       local form = forms[row.memberId]
       if form then return LAYOUT.formFore, LAYOUT.formAft + (TROTS[form] and LAYOUT.formTrot or 0) end
-      local fight = pose == "fighting" and LAYOUT.fighting[row.classFilename]
+      local fight = fightRoom(pose, nil, row.classFilename)
       if fight then return fight.fore, fight.aft end
     end,
     together = function(row)
@@ -629,9 +632,7 @@ function Camp.pocket(rows, entries, now, doing, bedrolls, maxColumns, group, sho
       actor.group = group[actor.memberId]
       actor.form = forms[actor.memberId]
       actor.trots = actor.form and TROTS[actor.form] or nil
-      if actor.pose == "fighting" and not actor.form and LAYOUT.fighting[actor.classFilename] then
-        actor.fight = actor.classFilename
-      end
+      if fightRoom(actor.pose, actor.form, actor.classFilename) then actor.fight = actor.classFilename end
       if actor.pose == "adventuring" then
         actor.raid = RAIDS[actor.instance] or nil
         actor.status = "in " .. actor.instance

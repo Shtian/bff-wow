@@ -776,6 +776,8 @@ const WORK_FRAMES = Object.fromEntries(Object.entries(WORK_POSES).map(([pose, [d
   WORK_REACH[pose] = { fore: max - (FIGURE_COLUMNS - 1), aft: -min };
   return [pose, frames];
 }));
+// The Pocket Camp's widths and rows: Core's pocketColumns,
+// pocketMaxColumns, pocketStep and pocketRows (Core/Camp.lua).
 const POCKET_W = 112, POCKET_MAX_W = 304, POCKET_STEP = 32, POCKET_H = 34;
 
 // Fighting, one animation per class (#343), chosen in a prototype
@@ -786,8 +788,8 @@ const POCKET_W = 112, POCKET_MAX_W = 304, POCKET_STEP = 32, POCKET_H = 34;
 // CampSheet.fighting by class in the same frames, with three more things a
 // frame can say: dx, how many columns toward the fire the body stands (the
 // rogue's ambush); lift, how many rows up it is (the warrior's jump); and
-// alpha, the figure's, its head piece's and its pet's (0 while the rogue
-// has vanished, 0.5 on the tick either side). And two more slots: fill,
+// alpha, the figure's, its head piece's, its pet's and ALT's (0 for the
+// 3 ticks the rogue has vanished, 0.5 on the 2 before and the 1 after). And two more slots: fill,
 // over the figure at partial alpha (the ice block's fill, which the
 // prototype drew behind it to imitate that), and crown, where a head
 // mark goes, so it rises over a head piece as they do.
@@ -911,7 +913,7 @@ const HAMMER_SWING = [
 ];
 const CROWN = ["G.G.G", "GYGYG", "GEGFG", "GGGGG"];
 const CROWNED_FOR = HAMMER_SWING.length * 2;
-const PALADIN_FOR = HAMMER_SWING.length * 3;
+const CROWN_EVERY = HAMMER_SWING.length * 3;
 const PULSE = [0, 1, 2, 3, 4, 3, 2, 1];
 const PULSE_FOR = PULSE.length * 2;
 const VEIN_RAMP = ["r", "R", "O", "G", "Y", "W"];
@@ -945,7 +947,7 @@ function paladin(t) {
   if (s.slash) f.fleck = SLASH();
   if (s.hit === 0) f.find = burst(18, 8, 0, "W", "G");
   if (s.hit === 1) f.find = layer().set(20, 10, "G").set(19, 5, "O").set(21, 7, "G");
-  const k = t % PALADIN_FOR;
+  const k = t % CROWN_EVERY;
   if (k < CROWNED_FOR) {
     const bob = (t >> 2) % 2, crown = layer().art(CROWN, 4, 17 + bob).outline();
     if (k < 3) {
@@ -958,7 +960,6 @@ function paladin(t) {
 }
 
 const BOW_FOR = 15;
-const HUNTER_FOR = BOW_FOR * 3;
 function bow(drawn) {
   const l = layer().set(13, 8, "a").set(13, 9, "a").set(13, 10, "a").set(13, 11, "A").set(12, 12, "A").set(11, 13, "A")
     .set(13, 7, "A").set(12, 6, "A").set(11, 5, "A").outline();
@@ -1199,8 +1200,8 @@ function druid(t) {
 }
 
 const FIGHTS = {
-  WARRIOR: [warrior, WARRIOR_FOR * 3], ROGUE: [rogue, ROGUE_FOR * 2], PALADIN: [paladin, PALADIN_FOR * 4],
-  HUNTER: [hunter, HUNTER_FOR], MAGE: [mage, MAGE_FOR * 3], WARLOCK: [warlock, WARLOCK_FOR * 3],
+  WARRIOR: [warrior, WARRIOR_FOR * 3], ROGUE: [rogue, ROGUE_FOR * 2], PALADIN: [paladin, CROWN_EVERY * 4],
+  HUNTER: [hunter, BOW_FOR * 3], MAGE: [mage, MAGE_FOR * 3], WARLOCK: [warlock, WARLOCK_FOR * 3],
   PRIEST: [priest, PRIEST_FOR * 3], SHAMAN: [shaman, SHAMAN_FOR], DRUID: [druid, DRUID_FOR * 2],
 };
 const FIGHT_SPRITES = new Map();
@@ -1985,9 +1986,7 @@ function withSnow(back, snow, day) {
 // to POCKET_MAX_W, top to bottom, each POCKET_BAND rows high with its art
 // at the band's bottom and the fire on column POCKET_FILE_W / 2. A wider
 // band is the narrowest's ends with a stretch of solid middle between
-// them. POCKET_W, POCKET_MAX_W, POCKET_STEP and POCKET_H are Core's
-// pocketColumns, pocketMaxColumns, pocketStep and pocketRows
-// (Core/Camp.lua).
+// them. POCKET_W and the rest are with the fights, which need POCKET_H.
 const POCKET_BAND = 36, POCKET_FILE_W = 512, POCKET_FILE_H = 256;
 const POCKET_WIDTHS = [];
 for (let w = POCKET_W; w <= POCKET_MAX_W; w += POCKET_STEP) POCKET_WIDTHS.push(w);

@@ -896,7 +896,8 @@ local function drawActor(scene, parts, actor, f)
     local mount = scene.horde and pose.horde or pose
     local standing = pose.standing == true
     local hop = not dead and celebrating(scene, actor, f)
-    local work = not dead and framesOf(actor) and workFrame(actor, f)
+    local frames = not dead and framesOf(actor)
+    local work = frames and workFrame(actor, f)
     local moved = work and not hop and work.dx or 0
     x = x + (x > 0 and -moved or moved)
     local row = (standing and ROW.standing or ROW.seated) + (pose.lift or 0) + (hop and ROW.hop - ROW.seated or 0)
@@ -943,14 +944,14 @@ local function drawActor(scene, parts, actor, f)
     local marked = drawAnimations(scene, parts, actor, f, row, markTop, pose.away)
     if actor.onAlt and not dead and not marked then
       drawAlt(scene, parts, actor, math.max(markTop, partTop(pose.tool, row) - ALT.row, partTop(mount.back, row) - ALT.row,
-        (work and HELD_TOP[framesOf(actor)] or 0) - ALT.row, (work and CROWN_TOP[framesOf(actor)] or 0) + crownLift - ALT.row))
+        (work and HELD_TOP[frames] or 0) - ALT.row, (work and CROWN_TOP[frames] or 0) + crownLift - ALT.row))
     else
       parts.alt:Hide()
     end
-    local seen = work and not hop and work.alpha
-    if seen then
+    local fade = work and not hop and work.alpha
+    if fade then
       for _, part in ipairs({ parts.cloth, parts.skin, parts.hat, parts.pet, parts.alt }) do
-        part:SetAlpha(part:GetAlpha() * seen)
+        part:SetAlpha(part:GetAlpha() * fade)
       end
     end
   else

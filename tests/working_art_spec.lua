@@ -88,6 +88,7 @@ describe("The Camp's fight art", function()
       for i, frame in ipairs(frames) do
         local at = class .. " " .. i
         assert.is_true(BODIES[frame.body], at)
+        assert.is_truthy(Sheet.sprites[frame.body], at)
         assert.is_truthy(Sheet.sprites[frame.body .. "Cloth"], at)
         assert.is_true((frame.alpha or 1) >= 0 and (frame.alpha or 1) <= 1, at)
         for _, slot in ipairs(FIGHT_SLOTS) do
@@ -121,7 +122,7 @@ describe("The Camp's fight art", function()
     assert.equal(layout.pocketRows, top)
   end)
 
-  it("hides the rogue as it vanishes, fading it the tick either side, and moves it toward the fire to ambush", function()
+  it("hides the rogue as it vanishes, fading it on the ticks around that, and moves it toward the fire to ambush", function()
     local alphas, furthest = {}, 0
     for _, frame in ipairs(sheet().fighting.ROGUE) do
       if frame.alpha then alphas[#alphas + 1] = frame.alpha end
