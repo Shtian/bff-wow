@@ -75,6 +75,16 @@ local CUP_SPARKLE_EVERY = 18
 local CUP_SPARKLE_FOR = 4
 local CUP_SPARKLES = { { -9, 24 }, { 5, 21 } }
 local OFFSET = { seat = -1, flower = 2, seatedSpark = 9, asleepSpark = 11 }
+local WINGBEAT = { { "WingUp", 1 }, { "WingHigh", 2 }, { "WingUp", 1 }, { "Wing", 1 }, { "WingDown", 2, 1, low = true },
+  { "Wing", 1, 1 } }
+local function wingbeat(prefix, dx, row, lowRow)
+  local beat = {}
+  for _, stroke in ipairs(WINGBEAT) do
+    local wing = { prefix .. stroke[1], dx, stroke.low and lowRow or row, true }
+    for _ = 1, stroke[2] do table.insert(beat, { wing = wing, rise = stroke[3] or 0 }) end
+  end
+  return beat
+end
 local POSE = {
   adventuring = { standing = true, tool = { "torch", 6, 11 } },
   fighting = { standing = true, tool = { "blade", 6, 12 } },
@@ -84,23 +94,9 @@ local POSE = {
   auction = { front = { "coins", 8, -2, true } },
   resting = { back = { "innSign", -1, -1, true } },
   afk = { away = true },
-  flying = { lift = 9, back = { "griffin", -4, -7, true }, front = { "griffinWing", -6, -3, true },
-    horde = { back = { "windRider", -6, -7, true }, front = { "windRiderWing", -4, -4, true } } },
+  flying = { lift = 9, back = { "griffin", -4, -7, true }, beat = wingbeat("griffin", -6, -3, -6),
+    horde = { back = { "windRider", -6, -7, true }, beat = wingbeat("windRider", -4, -4, -6) } },
 }
-local WINGBEAT = { { "WingUp", 1 }, { "WingHigh", 2 }, { "WingUp", 1 }, { "Wing", 1 }, { "WingDown", 2, 1 },
-  { "Wing", 1, 1 } }
-local WING_DOWN_ROW = -6
-local function wingbeat(mount, prefix)
-  local dx, dy = mount.front[2], mount.front[3]
-  mount.beat = {}
-  for _, stroke in ipairs(WINGBEAT) do
-    local suffix, ticks, rise = stroke[1], stroke[2], stroke[3] or 0
-    local wing = { prefix .. suffix, dx, suffix == "WingDown" and WING_DOWN_ROW or dy, true }
-    for _ = 1, ticks do table.insert(mount.beat, { wing = wing, rise = rise }) end
-  end
-end
-wingbeat(POSE.flying, "griffin")
-wingbeat(POSE.flying.horde, "windRider")
 local WORKING = { stagger = 3, slots = { "back", "node", "held", "fleck", "find", "fill", "crown" },
   overFigure = { "node", "held", "fleck", "find", "fill", "crown" },
   inHand = { held = true, fleck = true } }
@@ -624,9 +620,12 @@ local function poseOf(actor)
   return POSE[actor.pose] or {}
 end
 
-local function workFrame(actor, f)
-  local frames = framesOf(actor)
+local function staggeredFrame(frames, actor, f)
   return frames[(f + math.floor(math.abs(actor.x) / WORKING.stagger)) % #frames + 1]
+end
+
+local function workFrame(actor, f)
+  return staggeredFrame(framesOf(actor), actor, f)
 end
 
 local function drawWork(scene, parts, actor, frame, hop, crownLift)
@@ -911,7 +910,7 @@ local function drawActor(scene, parts, actor, f)
     local work = frames and workFrame(actor, f)
     local moved = work and not hop and work.dx or 0
     x = x + (x > 0 and -moved or moved)
-    local beat = mount.beat and mount.beat[(f + math.floor(math.abs(actor.x) / WORKING.stagger)) % #mount.beat + 1]
+    local beat = mount.beat and staggeredFrame(mount.beat, actor, f)
     local row = (standing and ROW.standing or ROW.seated) + (pose.lift or 0) + (hop and ROW.hop - ROW.seated or 0)
       + (work and not hop and work.lift or 0) + (beat and beat.rise or 0)
     if standing or pose.lift then
@@ -944,8 +943,9 @@ local function drawActor(scene, parts, actor, f)
     else
       parts.back:Hide()
     end
-    if mount.front then
-      posePart(scene, parts.front, actor, beat and beat.wing or mount.front, row)
+    local front = beat and beat.wing or mount.front
+    if front then
+      posePart(scene, parts.front, actor, front, row)
     else
       parts.front:Hide()
     end

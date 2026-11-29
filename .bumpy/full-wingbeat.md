@@ -1,5 +1,5 @@
 ---
-bff: patch
+bff: minor
 ---
 
 Flying friends' mounts beat their wings in the Camp
