@@ -15,10 +15,10 @@
       "publishCommand": "scripts/package.sh {{version}}",
       "skipNpmPublish": true,
       // Only shipped files need a bump file: the .toc, Lua and XML outside
-      // tests/, Dev/ and scripts/, and .pkgmeta (it pins the bundled libraries).
+      // tests/, Dev/, scripts/ and docs/, and .pkgmeta (it pins the bundled libraries).
       "changedFilePatterns": [
         "*.{toc,lua,xml}",
-        "!(tests|Dev|scripts|node_modules)/**/*.{lua,xml}",
+        "!(tests|Dev|scripts|docs|node_modules)/**/*.{lua,xml}",
         ".pkgmeta"
       ]
     }

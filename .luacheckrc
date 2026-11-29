@@ -151,3 +151,4 @@ files["Game/"] = { std = "lua51+wow+libstub" }
 files["UI/"] = { std = "lua51+wow+libstub" }
 files["Dev/"] = { std = "lua51+wow" }
 files["tests/"] = { std = "lua51+busted" }
+files["docs/gallery/pocket/"] = { std = "lua51", globals = { "CreateFrame", "GetTime", "RAID_CLASS_COLORS" } }

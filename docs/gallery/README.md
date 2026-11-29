@@ -33,6 +33,14 @@ Each entry in `slides.json` has:
 
 `width` and `height` default to 1920×1080. Keep product terms lowercase in captions ("crew", "characters"); the reader doesn't know them yet.
 
+## The Pocket Camp animation
+
+`out/pocket-camp.webp` (the README) and `out/pocket-camp.gif` (the CurseForge description, and the README's fallback) are drawn from the addon's own code, not recorded in game. `pocket/timeline.lua` runs `Camp.pocket` and `UI/CampScene.lua` against a stub of the WoW frame API and records every texture, scene by scene; `pocket/page.html` draws those from `Media/` over a blurred crop of `shots/away.jpg`. So new poses, animations and season art show up on the next render.
+
+1. `brew install luajit ffmpeg webp` once, and `npm ci`.
+2. `npm run gallery:pocket` writes both files (about a minute). `npm run gallery:pocket -- --stills 30,120` writes only those frames, to `pocket/build/stills/`, to check a scene.
+3. Change what's shown in `pocket/timeline.lua`: one function per scene, each a few `show` (who's online and what they're doing) and `hold` (for how long) calls. Keep the text to a title per scene; the camp should speak for itself.
+
 ## The listing's text
 
 The CurseForge description lives in [`docs/curseforge-description.md`](../curseforge-description.md). CurseForge doesn't read it from the repo: paste it into the project's description (Markdown) after changing it. Its images load from `out/` on `main`, so commit and merge new renders before pasting.

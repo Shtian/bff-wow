@@ -10,7 +10,7 @@ The user plays on another machine and sends each screenshot as a chat attachment
 
 ## Steps
 
-1. **Scope.** Read `docs/gallery/slides.json`. Ask with AskUserQuestion: retake every shot, or pick slides (multiSelect, options named by slide id and title). The Pocket Camp animation (`out/pocket-camp.webp`/`.gif`) is made outside this pipeline: leave it alone. Done when you hold an ordered list of shot files. Order it as `slides.json` does, with the panel tabs back to back so they share one panel position.
+1. **Scope.** Read `docs/gallery/slides.json`. Ask with AskUserQuestion: retake every shot, or pick slides (multiSelect, options named by slide id and title). The Pocket Camp animation (`out/pocket-camp.webp`/`.gif`) is rendered from code by `npm run gallery:pocket` (README, "The Pocket Camp animation"), not from shots: leave it alone. Done when you hold an ordered list of shot files. Order it as `slides.json` does, with the panel tabs back to back so they share one panel position.
 2. **Setup brief.** One message with the README's rules for every shot (1920×1080 full screen, scenic spot, UI scale up, Start sim in `/bffdev`), plus: send each screenshot here as an attachment.
 3. **Shot loop.** For one shot at a time:
    1. Direct it: the tab or popup to open, what should be on screen for the slide's `title` and `caption`, and how to get it (README notes, `/bffdev`). End your turn and wait for the attachment.
