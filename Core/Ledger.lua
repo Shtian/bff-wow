@@ -123,7 +123,7 @@ function Ledger:updateOwn(character)
 
   local record = ownRecord(self)
   local saved = record.characters[character.guid]
-  if saved == nil then dropTakenName(record, character) end
+  if self.playingGuid ~= character.guid then dropTakenName(record, character) end
   local changed = saved == nil or self.playingGuid ~= character.guid
   local fields = {}
   for _, field in ipairs(CHARACTER_FIELDS) do

@@ -170,6 +170,24 @@ describe("Your own Character", function()
     assert.same({}, rows[1].alts)
   end)
 
+  it("drops a deleted Character on logging into the one that took its name", function()
+    local db = {}
+    local deps = newDeps(db)
+    local core = load().Core.new(deps)
+    core:updateOwn(character({ lastName = "Stormgaard" }))
+    deps.clock = deps.clock + 60
+    core:updateOwn(character({ guid = "Player-1-0000BBBB", classFilename = "MAGE", level = 1 }))
+    assert.equal(1, #core:rows()[1].alts)
+
+    local relog = newDeps(db)
+    relog.clock = deps.clock + 60
+    local again = load().Core.new(relog)
+    again:updateOwn(character({ guid = "Player-1-0000BBBB", lastName = "Stormgaard", classFilename = "MAGE", level = 1 }))
+
+    assert.equal("MAGE", again:rows()[1].classFilename)
+    assert.same({}, again:rows()[1].alts)
+  end)
+
   it("keeps a Character it can't tell apart without a last name", function()
     local deps = newDeps()
     local core = load().Core.new(deps)

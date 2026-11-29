@@ -56,7 +56,7 @@ Core is created with:
 
 Inputs:
 
-- `updateOwn(character)`: the current state of the Character being played, from Snapshot. A GUID not seen before that has the same first and last name as an own Character with the same server id in its GUID took a deleted Character's name (without a last name or server id read, nothing is dropped): that Character is dropped (and the Main with it, if it was the Main).
+- `updateOwn(character)`: the current state of the Character being played, from Snapshot. On logging into a Character, any other own Character with the same first and last name and the same server id in its GUID must have been deleted for the name to be taken again (without a last name or server id read, nothing is dropped): that Character is dropped (and the Main with it, if it was the Main).
 - `tick()`: once a second. Core decides what is due (reply delays, debounced sends, heartbeat, online timeouts, pruning), and counts the second towards Play times.
 - `received(string, from)`, `up()`, `down()`, `gone(name)`, `sendFailed(name)`, `joinFailed(kind)` and `channelBroken()`: the incoming half of the link port. `fromKnownMember(string)`: whether a message is from another Member whose record is held and who isn't removed (a Member who left counts), which the channel link asks about a stranger's whisper.
 - `bagsUpdated()`: on each `BAG_UPDATE_DELAYED`, never before the first of a session. Core checks where each own Spare's item is (ADR 0004).
