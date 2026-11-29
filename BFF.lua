@@ -185,7 +185,9 @@ end
 
 local function start(isInitialLogin)
   BFF_DB = BFF_DB or {}
-  BFF_CharacterDB = BFF_CharacterDB or {}
+  local guid = UnitGUID("player")
+  if issecretvalue and issecretvalue(guid) then guid = nil end
+  BFF_CharacterDB = ns.CharacterFile.claim(BFF_CharacterDB, guid)
   syncLog:restore(BFF_CharacterDB.syncLog,
     ("-- earlier sessions above · this one began %s --"):format(date("%Y-%m-%d %H:%M:%S")))
   ns.core = ns.Core.new({

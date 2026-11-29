@@ -144,14 +144,60 @@ describe("Your own Character", function()
     local core = load().Core.new(deps)
     core:updateOwn(character())
     deps.clock = deps.clock + 60
-    core:updateOwn(character({ name = "Thrallbane", guid = "Player-1-0000BBBB", level = 5 }))
+    core:updateOwn(character({ name = "Healbot", guid = "Player-1-0000BBBB", level = 5 }))
     deps.clock = deps.clock + 60
     core:updateOwn(character({ name = "Renamed" }))
 
     local rows = core:rows()
     assert.equal("Renamed", rows[1].name)
     assert.equal(24, rows[1].level)
-    assert.same({ { name = "Thrallbane", classFilename = "WARRIOR", level = 5 } }, alts(rows[1]))
+    assert.same({ { name = "Healbot", classFilename = "WARRIOR", level = 5 } }, alts(rows[1]))
+  end)
+
+  it("replaces a deleted Character whose name a new one took", function()
+    local deps = newDeps()
+    local core = load().Core.new(deps)
+    core:updateOwn(character({ lastName = "Stormgaard", professions = { { id = 171, n = "Alchemy", k = 120, m = 150 } } }))
+    deps.clock = deps.clock + 60
+    core:updateOwn(character({ guid = "Player-1-0000BBBB", lastName = "Stormgaard", classFilename = "MAGE", level = 1,
+      deaths = 0 }))
+
+    local rows = core:rows()
+    assert.equal(1, #rows)
+    assert.equal("MAGE", rows[1].classFilename)
+    assert.equal(1, rows[1].level)
+    assert.is_nil(rows[1].professions)
+    assert.same({}, rows[1].alts)
+  end)
+
+  it("leaves no Main when the deleted Character was the Main", function()
+    local deps = newDeps()
+    local core = load().Core.new(deps)
+    core:updateOwn(character({ guid = "Player-1-0000CCCC", name = "Healbot", level = 5 }))
+    core:updateOwn(character({ lastName = "Stormgaard" }))
+    core:setMain("Player-1-0000AAAA")
+    deps.clock = deps.clock + 60
+    core:updateOwn(character({ guid = "Player-1-0000BBBB", lastName = "Stormgaard", level = 1 }))
+
+    local row = core:rows()[1]
+    assert.equal(1, row.level)
+    assert.is_false(row.mainSet)
+    assert.same({ { name = "Healbot", classFilename = "WARRIOR", level = 5 } }, alts(row))
+  end)
+
+  it("keeps a Character that only shares the first name, or plays on another server", function()
+    local deps = newDeps()
+    local core = load().Core.new(deps)
+    core:updateOwn(character({ lastName = "Stormgaard" }))
+    deps.clock = deps.clock + 60
+    core:updateOwn(character({ guid = "Player-1-0000BBBB", lastName = "Ironfist", level = 5 }))
+    deps.clock = deps.clock + 60
+    core:updateOwn(character({ guid = "Player-2-0000CCCC", lastName = "Stormgaard", level = 7 }))
+
+    local levels = {}
+    for _, alt in ipairs(core:rows()[1].alts) do levels[#levels + 1] = alt.level end
+    table.sort(levels)
+    assert.same({ 5, 24 }, levels)
   end)
 
   it("names a Character by first and last name, and by the first alone without one", function()

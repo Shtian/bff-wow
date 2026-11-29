@@ -101,6 +101,20 @@ function Ledger:keepCharacters(keeps)
   end)
 end
 
+local function sameNameOnServer(a, b)
+  return a.name == b.name and a.lastName == b.lastName
+    and ns.Slots.serverIdOf(a.guid) == ns.Slots.serverIdOf(b.guid)
+end
+
+local function dropTakenName(record, character)
+  for guid, other in pairs(record.characters) do
+    if guid ~= character.guid and sameNameOnServer(other, character) then
+      record.characters[guid] = nil
+      if record.main == guid then record.main = nil end
+    end
+  end
+end
+
 function Ledger:updateOwn(character)
   if type(character) ~= "table" or type(character.guid) ~= "string" then
     error("updateOwn: character.guid must be a string", 2)
@@ -108,6 +122,7 @@ function Ledger:updateOwn(character)
 
   local record = ownRecord(self)
   local saved = record.characters[character.guid]
+  if saved == nil then dropTakenName(record, character) end
   local changed = saved == nil or self.playingGuid ~= character.guid
   local fields = {}
   for _, field in ipairs(CHARACTER_FIELDS) do
