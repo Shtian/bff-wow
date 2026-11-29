@@ -281,9 +281,10 @@ function Texture:SetDrawLayer(layer, sublevel)
   changed()
 end
 function Texture:GetDrawLayer() return self.__layer, self.__sublevel end
-function Texture:SetTexture(file, _, _, filter)
+function Texture:SetTexture(file, wrapH, wrapV, filter)
   self.__file, self.__color, self.__atlas, self.__gradient = file, nil, nil, nil
   self.__filter = filter
+  self.__tiled = (wrapH == "REPEAT" or wrapV == "REPEAT") or nil
   changed()
   return true
 end
@@ -348,13 +349,13 @@ end
 
 local function textColorOf(fs)
   if fs.__textColor then return fs.__textColor end
-  if fs.__fontObject and fs.__fontObject.textColor then return fs.__fontObject.textColor end
+  if fs.__fontObject and fs.__fontObject.__textColor then return fs.__fontObject.__textColor end
   return { 1, 0.82, 0, 1 }
 end
 
 local function shadowOf(fs)
   if fs.__shadow then return fs.__shadow end
-  if fs.__fontObject and fs.__fontObject.shadow then return fs.__fontObject.shadow end
+  if fs.__fontObject and fs.__fontObject.__shadow then return fs.__fontObject.__shadow end
   return nil
 end
 
@@ -1054,12 +1055,12 @@ function FontObject:SetJustifyV() end
 function FontObject:SetSpacing() end
 function FontObject:CopyFontObject(other)
   if type(other) == "string" then other = _G[other] end
-  self.path, self.size, self.flags, self.__textColor = other.path, other.size, other.flags, other.textColor
+  self.path, self.size, self.flags, self.__textColor = other.path, other.size, other.flags, other.__textColor
 end
 function FontObject:GetName() return self.__name end
 
 function Wow.CreateFont(name)
-  local object = setmetatable({ name = name, path = "Fonts\\FRIZQT__.TTF", size = 12, flags = "" }, FontObject)
+  local object = setmetatable({ __name = name, path = "Fonts\\FRIZQT__.TTF", size = 12, flags = "" }, FontObject)
   if name then _G[name] = object end
   return object
 end
@@ -1232,7 +1233,7 @@ function Wow.drawList()
           op = {
             kind = "tex", file = region.__file, atlas = region.__atlas, color = region.__color, gradient = region.__gradient,
             tc = region.__tc, vc = region.__vc, desaturated = region.__desaturated, blend = region.__blend,
-            rotation = region.__rotation, filter = region.__filter, box = box(rect),
+            rotation = region.__rotation, filter = region.__filter, tiled = region.__tiled, box = box(rect),
             mask = region.__mask and (region.__mask.__file) or nil,
           }
           if region.__mask and region.__mask.__isMask then op.mask = region.__mask.__file end

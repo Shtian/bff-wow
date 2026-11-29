@@ -133,6 +133,29 @@ function drawImageOp(op, img) {
   return off;
 }
 
+function drawTiled(op, img) {
+  const b = op.box;
+  const [l, r, t, bt] = op.tc || [0, 1, 0, 1];
+  const tileW = b.w / (r - l), tileH = b.h / (bt - t);
+  const W = Math.max(1, Math.round(tileW * DPR)), H = Math.max(1, Math.round(tileH * DPR));
+  const tile = document.createElement("canvas");
+  tile.width = W; tile.height = H;
+  const o = tile.getContext("2d");
+  o.imageSmoothingEnabled = op.filter !== "NEAREST";
+  o.drawImage(img, 0, 0, W, H);
+  const tint = tintOf(op);
+  o.globalCompositeOperation = "multiply";
+  o.fillStyle = rgba([tint[0], tint[1], tint[2], 1]);
+  o.fillRect(0, 0, W, H);
+  o.globalCompositeOperation = "destination-in";
+  o.drawImage(img, 0, 0, W, H);
+  const pattern = ctx.createPattern(tile, "repeat");
+  pattern.setTransform(new DOMMatrix([1 / DPR, 0, 0, 1 / DPR, b.x - l * tileW, b.y - t * tileH]));
+  ctx.globalAlpha *= tint[3];
+  ctx.fillStyle = pattern;
+  ctx.fillRect(b.x, b.y, b.w, b.h);
+}
+
 function gradientFill(g, c, x, y, w, h, opaque) {
   const horizontal = g.orientation === "HORIZONTAL";
   const grad = horizontal ? c.createLinearGradient(x, 0, x + w, 0) : c.createLinearGradient(0, y + h, 0, y);
@@ -177,6 +200,7 @@ function drawTexture(op) {
     }
     const img = images[key];
     if (!img) { warn(`no art for ${key}`); return; }
+    if (op.tiled) { drawTiled(op, img); return; }
     ctx.drawImage(drawImageOp(op, img), b.x, b.y, b.w, b.h);
   });
 }
