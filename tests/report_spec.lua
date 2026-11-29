@@ -101,12 +101,12 @@ describe("/bff report", function()
 
   it("without a Crew, says whether a Crew from before Rulesets waits unplaced, and the no-Crew card", function()
     local ruleset = { key = "mode:15:Alliance", serverId = "6855", serverIds = { "6855" }, provisional = false,
-      waiting = true }
+      unplacedCrew = true }
     local text = report({ crew = false, ruleset = ruleset, elsewhere = { ask = "Is this where your Crew is?" } })
     assert.truthy(text:find("Crew: no · other Members known: 0 · peers in the channel: 1\n"
       .. "Crew from before Rulesets waiting unplaced: yes\n"
       .. "No-Crew card ask: Is this where your Crew is?\nLink: up", 1, true))
-    ruleset.waiting = false
+    ruleset.unplacedCrew = false
     text = report({ crew = false, ruleset = ruleset, elsewhere = { hint = "Your Crew is on PvP.", offer = "Bring it." } })
     assert.truthy(text:find("Crew from before Rulesets waiting unplaced: no\n"
       .. "No-Crew card hint: Your Crew is on PvP.\nNo-Crew card offer: Bring it.\nLink:", 1, true))

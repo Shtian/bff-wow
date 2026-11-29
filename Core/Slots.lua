@@ -490,8 +490,8 @@ end
 
 local function waitingId(db, code)
   for _, id in ipairs(unplacedIds(db)) do
-    local crew = db.crews[id].crew
-    if type(crew) == "table" and (code == nil or crew.code == code) then return id end
+    local slot = db.crews[id]
+    if hasCrew(slot) and (code == nil or slot.crew.code == code) then return id end
   end
   return nil
 end
@@ -511,9 +511,26 @@ function Slots.waitingWithCode(db, code)
   return waitingId(db, code)
 end
 
+local function dropSameCode(db, entry, code)
+  local dropped = false
+  for _, list in ipairs({ entry.crews, entry.left }) do
+    for i = #list, 1, -1 do
+      local crew = db.crews[list[i]].crew
+      if type(crew) == "table" and crew.code == code then
+        forget(entry, list[i])
+        db.crews[list[i]] = nil
+        table.remove(list, i)
+        dropped = true
+      end
+    end
+  end
+  return dropped
+end
+
 function Slots.placeWaiting(db, key, id, guid)
+  local replaced = dropSameCode(db, db.rulesets[key], db.crews[id].crew.code)
   place(db, key, id)
-  return Slots.use(db, key, id, guid)
+  return Slots.use(db, key, id, guid), replaced
 end
 
 local function askedAbout(db, key, now)
@@ -544,7 +561,7 @@ end
 function Slots.placeHere(db, key, now, guid)
   local id = askedAbout(db, key, now)
   if not id then return nil end
-  return Slots.placeWaiting(db, key, id, guid), id
+  return (Slots.placeWaiting(db, key, id, guid)), id
 end
 
 function Slots.decline(db, key, now)

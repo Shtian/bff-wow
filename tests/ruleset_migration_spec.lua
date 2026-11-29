@@ -195,6 +195,26 @@ describe("A Crew saved before Rulesets", function()
       assert.equal(code, ann.core:crew().code)
     end)
 
+    it("replaces the Crew you joined under a new Member id when you join its code again", function()
+      local ann, bob, code, annId = savedCrew({ bobOffline = true })
+      on(ann, NORMAL_6855, character("6855", "Newann"))
+      local waiting
+      for _, slot in pairs(ann.db.crews) do
+        if slot.ruleset == nil then waiting = slot end
+      end
+      waiting.crew.code = "HIDDEN"
+      ann:join(code)
+      assert.are_not.equal(annId, ann.memberId)
+      waiting.crew.code = code
+      ann:join(code)
+      assert.equal(annId, ann.memberId)
+      assert.equal(1, #ann.core:crews().list)
+      bob:login()
+      net:run(30)
+      assert.equal(code, ann.core:crew().code)
+      assert.truthy(ann:rowFor(bob))
+    end)
+
     it("goes where your Main is when you're alone in the Crew", function()
       local ann, _, code = savedCrew({ alone = true, alts = { character("6856", "Pvpann") },
         main = "Player-6939-Ann" })

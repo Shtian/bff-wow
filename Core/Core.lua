@@ -1471,7 +1471,7 @@ function Core:ruleset()
     serverId = self.facts.serverId,
     serverIds = serverIds,
     name = entry.name,
-    waiting = ns.Slots.waiting(self.account),
+    unplacedCrew = ns.Slots.waiting(self.account),
     provisional = self.db.provisional == true,
     repair = self.rulesetRepair,
   }
@@ -1704,8 +1704,9 @@ local stepOut, switchBlocked
 local function joinWaiting(self, id, name)
   local blocked = self.db.crew and switchBlocked(self)
   if blocked then return nil, blocked end
-  ns.Slots.placeWaiting(self.account, self.rulesetKey, id, guidOf(self))
-  return takeSlot(self, id, "placed the Crew saved before Rulesets here (joined its code)", name)
+  local _, replaced = ns.Slots.placeWaiting(self.account, self.rulesetKey, id, guidOf(self))
+  local how = "placed the Crew saved before Rulesets here (joined its code%s)"
+  return takeSlot(self, id, how:format(replaced and ", replacing the Crew joined under a new Member id" or ""), name)
 end
 
 function Core:startCrew(displayName)
@@ -1722,9 +1723,9 @@ function Core:joinCrew(code, displayName)
   local current = self.db.crew
   local name = nameOrCurrent(self, displayName)
   if not name then return nil, "invalidName" end
+  local waiting = ns.Slots.waitingWithCode(self.account, code)
+  if waiting then return joinWaiting(self, waiting, name) end
   if not current or current.code ~= code then
-    local waiting = ns.Slots.waitingWithCode(self.account, code)
-    if waiting then return joinWaiting(self, waiting, name) end
     local id, wasLeft = ns.Slots.withCode(self.account, self.rulesetKey, code)
     if id and not wasLeft then return self:switchCrew(id) end
     local ok, blocked = stepOut(self)

@@ -62,7 +62,7 @@ ADR 0010 (#317) replaced `active` and `left` with `crews`, `left` (lists), `last
     - `bringCrewHere()` (`Slots.bringHere`) moves the offered slot into this entry, not `provisional`, and gives the other faction's entry a fresh slot.
 
     Placing and bringing rebind through `switchSlot`, raise the generation and fire `crewChanged`. They keep your Characters.
-  - Joining the code of the Crew from before Rulesets (`joinCrew`, `Slots.waitingWithCode`) places it here as "It's here" does, keeping its Member id. The join dialog fills in its display name. Starting fresh fires `crewChanged` too. Each answer goes to the sync log.
+  - Joining the code of the Crew from before Rulesets (`joinCrew`, `Slots.waitingWithCode`) places it here as "It's here" does, keeping its Member id, even from inside a Crew with that code joined since (that slot is deleted, and the sync log says so). The join dialog fills in its display name. Starting fresh fires `crewChanged` too. Each answer goes to the sync log.
   - `rulesetNamed` fires `changed` when the name changes, so the views redraw.
 - **`Core.new`** takes `db` (still the whole `BFF_DB`), plus `ruleset` (the facts). It keeps `self.account` for settings, What's new and `fresh` (the first-install check), and `self.db` for the active slot. A new `bindSlot(slot)` builds the modules that hold a slot:
   - Ledger, Feed, Spares, Goals, Stray, PlayTimes;

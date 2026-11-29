@@ -45,7 +45,7 @@ end
 local CARD_KINDS = { "hint", "ask", "offer" }
 
 local function addNoCrewLines(lines, ruleset)
-  lines[#lines + 1] = "Crew from before Rulesets waiting unplaced: " .. yesNo(ruleset.waiting)
+  lines[#lines + 1] = "Crew from before Rulesets waiting unplaced: " .. yesNo(ruleset.unplacedCrew)
   local card = ns.core:elsewhere()
   local shown = false
   for _, kind in ipairs(CARD_KINDS) do
