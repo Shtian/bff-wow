@@ -254,11 +254,14 @@ function Sim.start(core)
   members = {}
   local current = members
   for i, spec in ipairs(MEMBERS) do
-    local client = net:add(spec.name, { db = { playTimes = playTimesHistory(i, now) } })
+    local client = net:add(spec.name)
     client.characters = {}
     playHistory(client, i, spec, yourLevel, now)
     fishHistory(client, i, now)
     client:join(crew.code)
+    local saved = client.core.playTracker.saved
+    for key, value in pairs(playTimesHistory(i, now)) do saved[key] = value end
+    client.core.playTimesDue = true
     members[i] = client
     if spec.offline then
       C_Timer.After(LOGOUT_AFTER, function()
