@@ -754,28 +754,50 @@ const WORK_POSES = {
   enchanting: [enchanting, ENCHANT_FOR], engineering: [engineering, TINKER_FOR], leatherworking: [leatherworking, SCRAPE_FOR],
   tailoring: [tailoring, SPOKES.length], cooking: [cooking, STIR.length * 2 * 3], firstAid: [firstAid, BANDAGE_FOR],
 };
-const WORK_SPRITES = new Map();
-const WORK_REACH = {};
-const WORK_FRAMES = Object.fromEntries(Object.entries(WORK_POSES).map(([pose, [draw, ticks]]) => {
-  let min = 0, max = FIGURE_COLUMNS - 1;
-  const frames = [];
-  for (let t = 0; t < ticks; t++) {
-    const drawn = draw(t), frame = { body: drawn.body };
-    for (const slot of WORK_SLOTS) {
-      if (!drawn[slot]) continue;
-      const [name, l] = drawn[slot], { grid, u, row } = asSprite(l);
-      const known = WORK_SPRITES.get(name);
-      if (known && JSON.stringify(known) !== JSON.stringify(grid)) throw new Error(`${name} has two looks`);
-      WORK_SPRITES.set(name, grid);
-      frame[slot] = [name, u, row];
-      min = Math.min(min, u);
-      max = Math.max(max, u + grid[0].length - 1);
+// Every tick of each animation as a frame: its body, how the body moves
+// (dx, lift and alpha, set only when a draw says so) and each slot's
+// sprite at the column and row of its bottom-left pixel, with how far the
+// animation reaches past the figure, toward the fire and away. nameOf
+// turns what a draw put in a slot into [name, layer].
+const FRAME_MOVES = { dx: 0, lift: 0, alpha: 1 };
+function frameTables(animations, slots, pal, nameOf) {
+  const sprites = new Map(), reach = {};
+  const frames = Object.fromEntries(Object.entries(animations).map(([key, [draw, ticks]]) => {
+    let min = 0, max = FIGURE_COLUMNS - 1;
+    const list = [];
+    for (let t = 0; t < ticks; t++) {
+      const drawn = draw(t), frame = { body: drawn.body };
+      for (const move in FRAME_MOVES) if (drawn[move] != null && drawn[move] !== FRAME_MOVES[move]) frame[move] = drawn[move];
+      max = Math.max(max, FIGURE_COLUMNS - 1 + (frame.dx || 0));
+      for (const slot of slots) {
+        if (!drawn[slot]) continue;
+        const [name, l] = nameOf(key, slot, drawn[slot]);
+        if (!l.px.size) continue;
+        const { grid, u, row } = asSprite(l, pal);
+        const known = sprites.get(name);
+        if (known && JSON.stringify(known) !== JSON.stringify(grid)) throw new Error(`${name} has two looks`);
+        sprites.set(name, grid);
+        frame[slot] = [name, u, row];
+        min = Math.min(min, u);
+        max = Math.max(max, u + grid[0].length - 1);
+      }
+      list.push(frame);
     }
-    frames.push(frame);
-  }
-  WORK_REACH[pose] = { fore: max - (FIGURE_COLUMNS - 1), aft: -min };
-  return [pose, frames];
-}));
+    reach[key] = { fore: max - (FIGURE_COLUMNS - 1), aft: -min };
+    return [key, list];
+  }));
+  return { frames, reach, sprites };
+}
+function luaFrames(tables, slots) {
+  return Object.entries(tables.frames).map(([key, frames]) => `    ${key} = {
+      reach = { fore = ${tables.reach[key].fore}, aft = ${tables.reach[key].aft} },
+${frames.map((frame) => `      { body = "${frame.body}"${Object.keys(FRAME_MOVES).filter((move) => frame[move] != null).map((move) => `, ${move} = ${frame[move]}`).join("")}${slots.filter((slot) => frame[slot]).map((slot) => {
+    const [name, u, row] = frame[slot];
+    return `, ${slot} = { "${name}", ${u}, ${row} }`;
+  }).join("")} },`).join("\n")}
+    },`).join("\n");
+}
+const WORK = frameTables(WORK_POSES, WORK_SLOTS, WORK_PAL, (pose, slot, named) => named);
 // The Pocket Camp's widths and rows: Core's pocketColumns,
 // pocketMaxColumns, pocketStep and pocketRows (Core/Camp.lua).
 const POCKET_W = 112, POCKET_MAX_W = 304, POCKET_STEP = 32, POCKET_H = 34;
@@ -1204,32 +1226,12 @@ const FIGHTS = {
   HUNTER: [hunter, BOW_FOR * 3], MAGE: [mage, MAGE_FOR * 3], WARLOCK: [warlock, WARLOCK_FOR * 3],
   PRIEST: [priest, PRIEST_FOR * 3], SHAMAN: [shaman, SHAMAN_FOR], DRUID: [druid, DRUID_FOR * 2],
 };
-const FIGHT_SPRITES = new Map();
-const FIGHT_REACH = {};
-const FIGHT_FRAMES = Object.fromEntries(Object.entries(FIGHTS).map(([cls, [draw, ticks]]) => {
-  const prefix = "fight" + cls[0] + cls.slice(1).toLowerCase();
-  const names = Object.fromEntries(FIGHT_SLOTS.map((slot) => [slot, named(prefix + slot[0].toUpperCase() + slot.slice(1), FIGHT_PAL)]));
-  let min = 0, max = FIGURE_COLUMNS - 1;
-  const frames = [];
-  for (let t = 0; t < ticks; t++) {
-    const drawn = draw(t), frame = { body: drawn.body, dx: drawn.dx || 0, lift: drawn.lift || 0, alpha: drawn.alpha ?? 1 };
-    max = Math.max(max, FIGURE_COLUMNS - 1 + frame.dx);
-    for (const slot of FIGHT_SLOTS) {
-      if (!drawn[slot] || !drawn[slot].px.size) continue;
-      const [name] = names[slot](drawn[slot]);
-      const { grid, u, row } = asSprite(drawn[slot], FIGHT_PAL);
-      const known = FIGHT_SPRITES.get(name);
-      if (known && JSON.stringify(known) !== JSON.stringify(grid)) throw new Error(`${name} has two looks`);
-      FIGHT_SPRITES.set(name, grid);
-      frame[slot] = [name, u, row];
-      min = Math.min(min, u);
-      max = Math.max(max, u + grid[0].length - 1);
-    }
-    frames.push(frame);
-  }
-  FIGHT_REACH[cls] = { fore: max - (FIGURE_COLUMNS - 1), aft: -min };
-  return [cls, frames];
-}));
+const FIGHT_NAMES = {};
+const FIGHT = frameTables(FIGHTS, FIGHT_SLOTS, FIGHT_PAL, (cls, slot, l) => {
+  const prefix = "fight" + cls[0] + cls.slice(1).toLowerCase() + slot[0].toUpperCase() + slot.slice(1);
+  FIGHT_NAMES[prefix] ||= named(prefix, FIGHT_PAL);
+  return FIGHT_NAMES[prefix](l);
+});
 
 // An anvil at a crafter's feet.
 const ANVIL = outlined(["ZZZZZZZZZ", "TZZZZZZZt", ".TTTTTtt.", "...TTt...", "..TTTTt..", ".TTTTTTt."]);
@@ -1740,8 +1742,8 @@ const SPRITES = [
   ["raiseCloth", cloth(STAND_RAISED, CLOTH)], ["raise", skin(STAND_RAISED)],
   ["strikeCloth", cloth(STAND_STRIKE, CLOTH)], ["strike", skin(STAND_STRIKE)],
   ["jumpCloth", cloth(STAND_JUMP, CLOTH)], ["jump", skin(STAND_JUMP)],
-  ...WORK_SPRITES,
-  ...FIGHT_SPRITES,
+  ...WORK.sprites,
+  ...FIGHT.sprites,
 ];
 
 function hex(color) {
@@ -2331,22 +2333,10 @@ ${Object.keys(PETS).map((key) => `    ${key} = { awake = "${petSprite(key)}", id
     ripples = ${RIPPLES.length},
   },
   working = {
-${Object.entries(WORK_FRAMES).map(([pose, frames]) => `    ${pose} = {
-      reach = { fore = ${WORK_REACH[pose].fore}, aft = ${WORK_REACH[pose].aft} },
-${frames.map((frame) => `      { body = "${frame.body}"${WORK_SLOTS.filter((slot) => frame[slot]).map((slot) => {
-    const [name, u, row] = frame[slot];
-    return `, ${slot} = { "${name}", ${u}, ${row} }`;
-  }).join("")} },`).join("\n")}
-    },`).join("\n")}
+${luaFrames(WORK, WORK_SLOTS)}
   },
   fighting = {
-${Object.entries(FIGHT_FRAMES).map(([cls, frames]) => `    ${cls} = {
-      reach = { fore = ${FIGHT_REACH[cls].fore}, aft = ${FIGHT_REACH[cls].aft} },
-${frames.map((frame) => `      { body = "${frame.body}"${["dx", "lift", "alpha"].filter((key) => frame[key] !== (key === "alpha" ? 1 : 0)).map((key) => `, ${key} = ${frame[key]}`).join("")}${FIGHT_SLOTS.filter((slot) => frame[slot]).map((slot) => {
-    const [name, u, row] = frame[slot];
-    return `, ${slot} = { "${name}", ${u}, ${row} }`;
-  }).join("")} },`).join("\n")}
-    },`).join("\n")}
+${luaFrames(FIGHT, FIGHT_SLOTS)}
   },
   winter = {
     bedSnow = ${BED_SNOW.x},
