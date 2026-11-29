@@ -1309,6 +1309,19 @@ const GRIFFIN_WING = outlined(["NNNNNNNNNNNNNNNNN", "...ZNNNNNNNNNNNNN", "......
 const GRIFFIN_WING_UP = outlined([
   "NNNN.............", "ZNNNNNNNN........", "...ZNNNNNNNNNNNNN", "......ZNNNNNZNNNN", ".........ZNNNNNNN", "............ZNNNN",
 ]);
+// The full wingbeat's other two frames (#352, B in prototypes/griffin-flaps.html
+// on the t3/griffin-wing-flap-animation branch): high keeps the glide's root
+// at the shoulder and swings the outer wing up behind the rider; down pushes
+// the tip under the belly, 3 rows lower than the others (CampScene's
+// POSE.flying places it).
+const GRIFFIN_WING_HIGH = outlined([
+  "N................", "ZN...............", ".ZNN.............", ".ZNNNN...........", "..ZNNNNN.........", "..ZNNNNNNN.......",
+  "...ZNNZNNNNNNNNNN", ".....ZNNNZNNNNNNN", ".......ZNNNNZNNNN", ".........ZNNNNNNN", "............ZNNNN",
+]);
+const GRIFFIN_WING_DOWN = outlined([
+  ".......NNNNNNNNNN", "....NNNNNNNNNNNNN", ".NNNNNNNNNZNNNNN.", "NNNNNNZNNNNNN....", "NNNZNNNNN........",
+  ".ZNNZ............", "..Z..............",
+]);
 // The Horde's wind rider, drawn in the griffin's place when the viewer is
 // Horde (chosen as C2 in prototypes/windrider-mounts.html on the
 // prototype/windrider-mounts branch): a tawny lion with a dark mane, swept
@@ -1335,6 +1348,15 @@ const WIND_RIDER_WING = outlined(["aAAAAAAAAAAAAAH", ".MMMMMMMMAMMAM.", "...mMMM
 const WIND_RIDER_WING_UP = outlined([
   "M..............", "MA.............", "mMA............", ".mMAA..........", "..mMMAAAAAAAAAH", "....mMMAMMAMM..",
   "......m.mA.m...",
+]);
+// The wind rider's high and down frames, as the griffin's: down sits 2 rows
+// lower than the others.
+const WIND_RIDER_WING_HIGH = outlined([
+  "a..............", "MA.............", "mMA............", ".mMAA..........", "..mMMAA........", "...mMAMAA......",
+  "....mMMMAAAAAAH", ".....mMMMAMMAM.", ".......mMAMMAM.", "........mA.mAm.",
+]);
+const WIND_RIDER_WING_DOWN = outlined([
+  "........mMMAAAH", ".....mMMAMAAA..", "...mMMAMAAA....", ".mMMAAA........", "mMAA...........", "AA.............",
 ]);
 // The fire flaring for a Crew goal: each flame frame with its upper rows
 // doubled, so it stands taller on the same logs, and burning purple: the
@@ -1706,7 +1728,10 @@ const SPRITES = [
   ["bag", skin(BAG)], ["coins", skin(COINS)], ["innSign", skin(INN_SIGN)], ["quest", skin(QUEST)], ["crate", skin(CRATE)], ["trophyCup", skin(TROPHY_CUP)], ["cupSparkle1", skin(CUP_SPARKLE[0])], ["cupSparkle2", skin(CUP_SPARKLE[1])],
   ["griffin", skin(GRIFFIN)], ["griffinWing", skin(GRIFFIN_WING)], ["griffinWingUp", skin(GRIFFIN_WING_UP)],
   ["windRider", paint(WIND_RIDER, WIND_RIDER_PAL)], ["windRiderWing", paint(WIND_RIDER_WING, WIND_RIDER_PAL)],
+  ["griffinWingHigh", skin(GRIFFIN_WING_HIGH)], ["griffinWingDown", skin(GRIFFIN_WING_DOWN)],
   ["windRiderWingUp", paint(WIND_RIDER_WING_UP, WIND_RIDER_PAL)],
+  ["windRiderWingHigh", paint(WIND_RIDER_WING_HIGH, WIND_RIDER_PAL)],
+  ["windRiderWingDown", paint(WIND_RIDER_WING_DOWN, WIND_RIDER_PAL)],
   ["afk", skin(AFK)],
   ["walkCloth1", cloth(WALK[0], CLOTH)], ["walk1", skin(WALK[0])],
   ["walkCloth2", cloth(WALK[1], CLOTH)], ["walk2", skin(WALK[1])],
