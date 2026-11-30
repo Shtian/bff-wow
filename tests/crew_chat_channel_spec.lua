@@ -128,6 +128,21 @@ describe("The Crew chat channel", function()
     end
   end)
 
+  it("tries a refused name again when its password changes", function()
+    local game, channel, core = started()
+    game.joinAnswer = function() return "WRONG_PASSWORD" end
+    game.channels = setmetatable({}, { __newindex = function() end })
+    channel.setTarget({ name = "Campfire", password = "old" })
+    game.advance(20)
+    channel.setTarget({ name = "Campfire", password = "old" })
+    game.advance(10)
+    assert.same({ "Campfire" }, game.joined)
+    channel.setTarget({ name = "Campfire", password = "new" })
+    game.advance(1)
+    assert.same({ "old", "new" }, game.passwords)
+    assert.same({ "Campfire", "Campfire" }, core.refused)
+  end)
+
   it("ignores notices for other channels", function()
     local game, channel, core = started()
     channel.setTarget({ name = "Campfire" })

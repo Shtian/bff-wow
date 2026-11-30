@@ -381,10 +381,8 @@ StaticPopupDialogs.BFF_CREW_CHAT = {
 }
 
 local function confirmCrewChat(question, apply)
-  local members = core:crewChat().members
-  local everyone = members > 1 and ("This changes the Crew chat for all %d Members."):format(members)
-    or "This changes the Crew chat for everyone in your Crew."
-  StaticPopup_Show("BFF_CREW_CHAT", question, everyone, { apply = apply })
+  local chat = core:crewChat()
+  if chat then StaticPopup_Show("BFF_CREW_CHAT", question, chat.confirm, { apply = apply }) end
 end
 
 local function crewChatFailed(reason)
@@ -392,11 +390,15 @@ local function crewChatFailed(reason)
   ns.Panel.refresh()
 end
 
-local function closeCrewChatEdit()
+local function resetCrewChatEdit()
   chatEditing = false
   chatEditRow.name:ClearFocus()
   chatEditRow.password:ClearFocus()
   chatEditRow.error:SetText("")
+end
+
+local function closeCrewChatEdit()
+  resetCrewChatEdit()
   ns.Panel.refresh()
 end
 
@@ -496,7 +498,7 @@ local function chatLabel(chat)
 end
 
 local function drawCrewChat(crew)
-  local chat = crew and not crew.leaving and core:crewChat()
+  local chat = crew and core:crewChat()
   if not chat then
     chatEditing, passwordShown = false, false
     chatRow:Hide()
@@ -528,20 +530,23 @@ local function drawCrewChat(crew)
   chatPasswordRow.show:SetText(passwordShown and "Hide" or "Show")
 end
 
+local function addExtras(list, make)
+  if not make then return end
+  for _, extra in ipairs({ make() }) do list[#list + 1] = extra end
+end
+
 local function create()
   back = smallButton(view.content, "Back", function() ns.Panel.show("roster") end)
   sections = { createYou() }
   for _, section in ipairs(core:settings()) do
     local list = {}
     for _, setting in ipairs(section.settings) do
-      for _, extra in ipairs(extrasBefore[setting.key] and { extrasBefore[setting.key]() } or {}) do
-        list[#list + 1] = extra
-      end
+      addExtras(list, extrasBefore[setting.key])
       local row = makers[setting.kind](setting)
       row.key, row.kind, row.needs, row.section = setting.key, setting.kind, setting.needs, section.title
       rows[setting.key] = row
       list[#list + 1] = row
-      for _, extra in ipairs(extras[setting.key] and { extras[setting.key]() } or {}) do list[#list + 1] = extra end
+      addExtras(list, extras[setting.key])
     end
     sections[#sections + 1] = { heading = sectionHeading(section.title), rows = list }
   end
@@ -631,8 +636,6 @@ function SettingsTab.leave()
   if not nameRow then return end
   nameRow.box:ClearFocus()
   nameRow.error:SetText("")
-  chatEditing, passwordShown = false, false
-  chatEditRow.name:ClearFocus()
-  chatEditRow.password:ClearFocus()
-  chatEditRow.error:SetText("")
+  passwordShown = false
+  resetCrewChatEdit()
 end

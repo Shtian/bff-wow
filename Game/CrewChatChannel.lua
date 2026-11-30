@@ -178,7 +178,11 @@ function CrewChatChannel.start(theCore, theTrace, characterDb)
 end
 
 function CrewChatChannel.setTarget(target)
+  local before = want
   want = target and { name = target.name, password = target.password }
+  if want and before and keyOf(before.name) == keyOf(want.name) and before.password ~= want.password then
+    refused[keyOf(want.name)], tries[keyOf(want.name)] = nil, nil
+  end
   if pending and not wanted(pending.key) then pending = nil end
   if want then toLeave[keyOf(want.name)] = nil end
   tryJoin()

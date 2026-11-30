@@ -68,6 +68,12 @@ local function base32(n)
   return table.concat(chars)
 end
 
+local CHANNEL_SHAPE = "^BFF" .. ("[0-9A-Z]"):rep(HASH_LENGTH) .. "$"
+
+function CrewCode.looksLikeChannel(name)
+  return name:upper():find(CHANNEL_SHAPE) ~= nil
+end
+
 function CrewCode.channel(code, generation)
   local named = (generation or 0) > 0 and code .. "#" .. generation or code
   return "BFF" .. base32(fnv1a("name:" .. named)), base32(fnv1a("pass:" .. code))

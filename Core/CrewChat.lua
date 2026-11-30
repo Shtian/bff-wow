@@ -9,7 +9,6 @@ CrewChat.MAX_PASSWORD = 16
 local BUILT_IN = {
   general = true, trade = true, localdefense = true, lookingforgroup = true, world = true, services = true,
 }
-local CREW_CHANNEL = "^BFF" .. ("[0-9A-Z]"):rep(7) .. "$"
 
 local function isName(value) return type(value) == "string" and value ~= "" end
 
@@ -17,6 +16,10 @@ function CrewChat.valid(write)
   return type(write) == "table" and type(write.setAt) == "number"
     and (write.name == nil or isName(write.name))
     and (write.password == nil or type(write.password) == "string")
+end
+
+function CrewChat.sameName(a, b)
+  return a ~= nil and b ~= nil and a:lower() == b:lower()
 end
 
 local function trimmed(text)
@@ -30,8 +33,8 @@ function CrewChat.check(name, password, current)
   if #name > CrewChat.MAX_NAME then return nil, "crewChatTooLong" end
   if name:find("^%d+$") then return nil, "crewChatDigits" end
   if BUILT_IN[name:lower()] then return nil, "crewChatBuiltIn" end
-  if name:upper():find(CREW_CHANNEL) then return nil, "crewChatBff" end
-  if current and name ~= current and name:lower() == current:lower() then return nil, "crewChatCase" end
+  if ns.CrewCode.looksLikeChannel(name) then return nil, "crewChatBff" end
+  if name ~= current and CrewChat.sameName(name, current) then return nil, "crewChatCase" end
   if #password > CrewChat.MAX_PASSWORD then return nil, "crewChatPassword" end
   return { name = name, password = password ~= "" and password or nil }
 end

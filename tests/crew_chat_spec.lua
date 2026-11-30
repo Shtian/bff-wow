@@ -167,6 +167,29 @@ describe("The Crew chat", function()
     end
   end)
 
+  it("never asks to leave it while a leave waits for the link, even when your write was the newest", function()
+    local net, clients = crew({ "Ann", "Bob" })
+    local a, b = clients[1], clients[2]
+    b.core:setCrewChat("Campfire")
+    net.clock = net.clock + 5
+    a.core:setCrewChat("Hearth")
+    net:run(10)
+    local before = #eventsOf(a, "crewChatChanged")
+    a:lockdown(true)
+    a.core:leaveCrew()
+    a.core:tick()
+    assert.equal(before, #eventsOf(a, "crewChatChanged"))
+    assert.is_nil(a.core:crewChat())
+    assert.is_nil(a.core:crewChatJoin())
+  end)
+
+  it("words the confirmation for every Member", function()
+    local _, clients = crew({ "Ann", "Bob", "Cat" })
+    assert.equal("This changes the Crew chat for all 3 Members.", clients[1].core:crewChat().confirm)
+    local _, alone = crew({ "Dan" })
+    assert.equal("This changes the Crew chat for everyone in your Crew.", alone[1].core:crewChat().confirm)
+  end)
+
   it("joins only while the personal setting is on, which it is by default", function()
     local net, clients = crew({ "Ann", "Bob" })
     local a, b = clients[1], clients[2]
@@ -193,7 +216,7 @@ describe("The Crew chat", function()
     assert.equal(changes, #eventsOf(b, "crewChatChanged"))
   end)
 
-  it("says once when the game won't let you in, and shows it until the name changes", function()
+  it("says once when the game won't let you in, and shows it until the Crew chat changes", function()
     local net, clients = crew({ "Ann", "Bob" })
     local a, b = clients[1], clients[2]
     a.core:setCrewChat("Campfire")
@@ -209,7 +232,7 @@ describe("The Crew chat", function()
     assert.equal(said + 1, #eventsOf(b, "crewChatNews"))
     assert.equal(message, eventsOf(b, "crewChatNews")[said + 1][2])
 
-    a.core:setCrewChat("Hearth")
+    a.core:setCrewChat("Campfire", "fixed")
     net:run(10)
     assert.is_nil(b.core:crewChat().problem)
   end)

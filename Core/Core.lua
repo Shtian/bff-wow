@@ -839,10 +839,6 @@ local function memberCount(self)
   return count
 end
 
-local function sameChannel(a, b)
-  return a ~= nil and b ~= nil and a:lower() == b:lower()
-end
-
 local function crewChatNews(self, value, seen)
   if not value or value.by == self.ledger:memberId() then return nil end
   if seen and value.setAt <= seen.setAt then return nil end
@@ -852,20 +848,28 @@ local function crewChatNews(self, value, seen)
 end
 
 local function noticeCrewChat(self)
-  if not self.db.crew then return end
+  local crew = self.db.crew
+  if not crew or crew.leaving then return end
   local value, seen = crewChatValue(self), self.db.crewChatSeen
   if type(seen) ~= "table" then seen = nil end
   if ns.CrewChat.same(value, seen) then return end
   self.db.crewChatSeen = value
   local before, after = seen and seen.name, value and value.name
-  if not sameChannel(before, after) then self.refusedCrewChat = nil end
+  self.refusedCrewChat = nil
   local news = crewChatNews(self, value, seen)
   if news then self.listener("crewChatNews", news) end
-  self.listener("crewChatChanged", before and not sameChannel(before, after) and before or nil)
+  self.listener("crewChatChanged", before and not ns.CrewChat.sameName(before, after) and before or nil)
+end
+
+local function crewChatConfirm(members)
+  if members > 1 then return ("This changes the Crew chat for all %d Members."):format(members) end
+  return "This changes the Crew chat for everyone in your Crew."
 end
 
 function Core:crewChat()
-  if not self.db.crew then return nil end
+  local crew = self.db.crew
+  if not crew or crew.leaving then return nil end
+  local members = memberCount(self)
   local value = crewChatValue(self) or {}
   local refused = value.name ~= nil and self.refusedCrewChat == value.name
   local setText
@@ -877,7 +881,8 @@ function Core:crewChat()
     name = value.name,
     password = value.password,
     setText = setText,
-    members = memberCount(self),
+    members = members,
+    confirm = crewChatConfirm(members),
     problem = refused and CREW_CHAT_REFUSED:format(value.name) or nil,
   }
 end
@@ -920,7 +925,7 @@ end
 
 function Core:crewChatRefused(name)
   local value = crewChatValue(self)
-  if not (value and type(name) == "string" and sameChannel(value.name, name)) then return end
+  if not (value and type(name) == "string" and ns.CrewChat.sameName(value.name, name)) then return end
   if self.refusedCrewChat == value.name then return end
   self.refusedCrewChat = value.name
   self.listener("crewChatNews", CREW_CHAT_REFUSED:format(value.name))
