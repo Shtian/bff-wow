@@ -67,6 +67,21 @@ return function()
     end
   end
 
+  function game.joinChannel(name, password)
+    game.joins = (game.joins or 0) + 1
+    game.joined = game.joined or {}
+    game.joined[#game.joined + 1] = name
+    game.passwords = game.passwords or {}
+    game.passwords[#game.passwords + 1] = password
+    if game.refuseJoin then return end
+    game.channels[name:upper()] = 5
+    local answer = game.joinAnswer and game.joinAnswer(name) or "YOU_CHANGED"
+    if answer == "none" then return end
+    schedule(0.1, function()
+      game.fire("CHAT_MSG_CHANNEL_NOTICE", answer, "", "", "5. " .. name, "", "", 0, 5, name)
+    end)
+  end
+
   local env = setmetatable({
     LibStub = function()
       return {
@@ -93,19 +108,19 @@ return function()
     GetTime = function() return game.time end,
     GetChannelName = function(name) return game.channels[name:upper()] or 0 end,
     GetChannelList = function() return end,
-    JoinTemporaryChannel = function(name)
-      game.joins = (game.joins or 0) + 1
-      game.joined = game.joined or {}
-      game.joined[#game.joined + 1] = name
-      if game.refuseJoin then return end
-      game.channels[name:upper()] = 5
-      local answer = game.joinAnswer and game.joinAnswer(name) or "YOU_CHANGED"
-      if answer == "none" then return end
-      schedule(0.1, function()
-        game.fire("CHAT_MSG_CHANNEL_NOTICE", answer, "", "", "5. " .. name, "", "", 0, 5, name)
-      end)
+    JoinTemporaryChannel = function(name) game.joinChannel(name) end,
+    JoinPermanentChannel = function(name, password) game.joinChannel(name, password) end,
+    LeaveChannelByName = function(name)
+      game.left = game.left or {}
+      game.left[#game.left + 1] = name
+      game.channels[name:upper()] = nil
     end,
-    LeaveChannelByName = function(name) game.channels[name:upper()] = nil end,
+    ChatFrame1 = {
+      AddChannel = function(_, name)
+        game.added = game.added or {}
+        game.added[#game.added + 1] = name
+      end,
+    },
     ListChannelByName = function(name) game.listed[#game.listed + 1] = name end,
     RemoveChatWindowChannel = function() end,
     NUM_CHAT_WINDOWS = 0,

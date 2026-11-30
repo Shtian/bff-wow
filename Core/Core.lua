@@ -23,6 +23,8 @@ Core.SEASONS = ns.Camp.SEASONS
 Core.HATS = ns.Look.HATS
 Core.PETS = ns.Look.PETS
 Core.FINAL_BOSSES = ns.Clears.FINAL_BOSSES
+Core.CREW_CHAT_MAX_NAME = ns.CrewChat.MAX_NAME
+Core.CREW_CHAT_MAX_PASSWORD = ns.CrewChat.MAX_PASSWORD
 
 Core.grouped = ns.Text.grouped
 
@@ -897,12 +899,16 @@ local function writeCrewChat(self, write, current)
   return true
 end
 
-function Core:setCrewChat(name, password)
+function Core:checkCrewChat(name, password)
   if not self.db.crew then return nil, "noCrew" end
   local current = crewChatValue(self)
-  local write, reason = ns.CrewChat.check(name, password, current and current.name)
+  return ns.CrewChat.check(name, password, current and current.name)
+end
+
+function Core:setCrewChat(name, password)
+  local write, reason = self:checkCrewChat(name, password)
   if not write then return nil, reason end
-  return writeCrewChat(self, write, current)
+  return writeCrewChat(self, write, crewChatValue(self))
 end
 
 function Core:clearCrewChat()

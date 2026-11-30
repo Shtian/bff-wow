@@ -59,6 +59,7 @@ Game/Bags.lua
 Game/Actions.lua
 Game/SyncLog.lua
 Game/ChannelLink.lua
+Game/CrewChatChannel.lua
 
 UI/Skin.lua
 UI/CampSheet.lua
