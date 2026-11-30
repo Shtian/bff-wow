@@ -199,7 +199,7 @@ end
 function Ledger:writeOwn(fields)
   local record = ownRecord(self)
   local changed = false
-  for _, field in ipairs({ "displayName", "left", "main", "joinedAt", "bff", "look", "generation" }) do
+  for _, field in ipairs({ "displayName", "left", "main", "joinedAt", "bff", "look", "generation", "crewChat" }) do
     local value = fields[field]
     if value ~= nil and (value or nil) ~= record[field] then
       record[field] = value or nil
@@ -366,6 +366,7 @@ local RECORD_SHAPE = {
   bff = isOptional(isText),
   playTimes = isOptional(ns.PlayTimes.valid),
   generation = isOptional(isCount),
+  crewChat = isOptional(ns.CrewChat.valid),
 }
 local CHARACTER_SHAPE = {
   guid = isText,
