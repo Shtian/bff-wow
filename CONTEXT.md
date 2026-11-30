@@ -26,8 +26,16 @@ _Avoid_: Crew name (a shared name doesn't exist)
 Which of WoW: Forever's worlds a Character plays on: Normal, PvP, Roleplay or Roleplay PvP, and later Hardcore. Forever has rulesets instead of realms. A Crew lives on one Ruleset and one faction, since the game's chat reaches no further. On retail, a realm plays this part.
 _Avoid_: Realm, server, shard
 
+**Crew channel**:
+BFF's hidden channel for the Crew, derived from the Crew code, where clients exchange records. Players never type in it.
+_Avoid_: Crew chat, comms channel
+
+**Crew chat**:
+A chat channel the Crew picks to talk in, with a name and password any Member may set, rename or clear for the whole Crew (ADR 0011). BFF joins the active Crew's Crew chat for each Member who hasn't turned that off, and never leaves it except when it's renamed or cleared.
+_Avoid_: Crew channel, private channel, Crew name
+
 **Channel generation**:
-Which of the Crew's hidden channels it is using. Each generation is derived from the Crew code, and generation 0 is the first. When the game breaks the current channel, the Crew moves up one. A generation is never left for a lower one.
+Which of the Crew channel's names it is using. Each generation is derived from the Crew code, and generation 0 is the first. When the game breaks the current channel, the Crew moves up one. A generation is never left for a lower one.
 _Avoid_: Channel version, channel index
 
 **Leave (the Crew)**:
