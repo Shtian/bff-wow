@@ -41,6 +41,14 @@ local MESSAGES = {
   unknownCrew = "That Crew isn't one of yours here any more.",
   invalidLabel = "That's too long: a Crew label is up to 32 characters.",
   winnerChanged = "Someone claimed it earlier in the meantime. Have another look before you Give it.",
+  crewChatEmpty = "Type a name for the Crew chat.",
+  crewChatSpaces = "A channel name can't have spaces.",
+  crewChatTooLong = "A channel name is up to 31 characters.",
+  crewChatDigits = "A channel name can't be only digits.",
+  crewChatBuiltIn = "That's one of the game's own channels. Pick another name.",
+  crewChatBff = "That name looks like BFF's own hidden channel. Pick another name.",
+  crewChatCase = "The game sees that as the same channel. Pick a new name, not just new capitals.",
+  crewChatPassword = "A channel password is up to 16 characters.",
 }
 ns.MESSAGES = MESSAGES
 
@@ -105,6 +113,10 @@ local function spareGone(gone)
   end
 end
 
+local function aimCrewChat()
+  ns.CrewChatChannel.setTarget(ns.core:crewChatJoin())
+end
+
 local function onCoreEvent(event, arg, more)
   if event == "changed" then
     ns.Panel.refresh()
@@ -117,10 +129,18 @@ local function onCoreEvent(event, arg, more)
     ns.Minimap.settingChanged(arg, more)
     ns.Toasts.settingChanged(arg, more)
     ns.MapPins.settingChanged(arg, more)
+    if arg == "crewChat" then aimCrewChat() end
+  elseif event == "crewChatChanged" then
+    aimCrewChat()
+    ns.CrewChatChannel.leave(arg)
+    ns.Panel.refresh()
+  elseif event == "crewChatNews" then
+    say(arg)
   elseif event == "moved" then
     ns.MapPins.moved()
   elseif event == "crewChanged" then
     ns.ChannelLink.setCrew(ns.core:channel())
+    aimCrewChat()
     ns.Panel.refresh()
     ns.PocketCamp.refresh()
     ns.Minimap.refresh()
@@ -212,6 +232,8 @@ local function start(isInitialLogin)
   ns.ChannelLink.setTrace(traceLine)
   ns.ChannelLink.start(ns.core, isInitialLogin)
   ns.ChannelLink.setCrew(ns.core:channel())
+  ns.CrewChatChannel.start(ns.core, traceLine, BFF_CharacterDB)
+  aimCrewChat()
   ns.Panel.start(ns.core)
   ns.CrewMenu.start(ns.core)
   ns.PocketCamp.start(ns.core)

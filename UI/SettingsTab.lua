@@ -28,12 +28,18 @@ local LOOK_NAME_HEIGHT = 18
 local CODE_BOX = 110
 local SLIDER = 120
 local SLIDER_VALUE = 36
+local ERROR_GAP = 6
+local CHAT_BOX = 150
+local CHAT_FIELD = 64
+local PASSWORD_BOX = 110
 
 local view, core
 local back
 local sections
 local rows = {}
 local nameRow, lookRow, codeRow, crewsRow, leaveRow
+local chatRow, chatEditRow, chatPasswordRow
+local chatEditing, passwordShown = false, false
 
 local function smallButton(parent, text, onClick)
   local button = Skin.button(parent, text, onClick)
@@ -316,6 +322,20 @@ local function drawLook()
 end
 
 -- WoW: addons can't copy to the clipboard.
+local function copyBox(parent, width)
+  local box = Skin.editBox(parent, width)
+  box:SetJustifyH("CENTER")
+  box:SetHighlightColor(1, 1, 1, 0.15)
+  box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+  box:SetScript("OnTextChanged", function(self, userInput)
+    if userInput then
+      self:SetText(self.shown or "")
+      self:HighlightText()
+    end
+  end)
+  return box
+end
+
 local function createYou()
   nameRow = createRow("Display name")
   local box = Skin.editBox(nameRow, NAME_BOX)
@@ -329,22 +349,12 @@ local function createYou()
   nameRow.box = box
   placeControl(nameRow, box)
   nameRow.error = Skin.label(nameRow, "small", ERROR)
-  nameRow.error:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, -4)
   nameRow.error:SetJustifyH("RIGHT")
 
   lookRow = createLook()
 
   codeRow = createRow("Crew code")
-  local code = Skin.editBox(codeRow, CODE_BOX)
-  code:SetJustifyH("CENTER")
-  code:SetHighlightColor(1, 1, 1, 0.15)
-  code:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
-  code:SetScript("OnTextChanged", function(self, userInput)
-    if userInput then
-      self:SetText(self.crewCode)
-      self:HighlightText()
-    end
-  end)
+  local code = copyBox(codeRow, CODE_BOX)
   codeRow.box = code
   placeControl(codeRow, code)
 
@@ -360,17 +370,181 @@ local function createLeave()
 end
 local extras = { paused = createLeave }
 
+StaticPopupDialogs.BFF_CREW_CHAT = {
+  text = "%s\n\n%s",
+  button1 = YES,
+  button2 = NO,
+  OnAccept = function(_, change) change.apply() end,
+  timeout = 0,
+  whileDead = true,
+  hideOnEscape = true,
+}
+
+local function confirmCrewChat(question, apply)
+  local chat = core:crewChat()
+  if chat then StaticPopup_Show("BFF_CREW_CHAT", question, chat.confirm, { apply = apply }) end
+end
+
+local function crewChatFailed(reason)
+  chatEditRow.error:SetText(ns.MESSAGES[reason] or "")
+  ns.Panel.refresh()
+end
+
+local function resetCrewChatEdit()
+  chatEditing = false
+  chatEditRow.name:ClearFocus()
+  chatEditRow.password:ClearFocus()
+  chatEditRow.error:SetText("")
+end
+
+local function closeCrewChatEdit()
+  resetCrewChatEdit()
+  ns.Panel.refresh()
+end
+
+local function saveCrewChat()
+  local name, password = chatEditRow.name:GetText(), chatEditRow.password:GetText()
+  local write, reason = core:checkCrewChat(name, password)
+  if not write then return crewChatFailed(reason) end
+  chatEditRow.error:SetText("")
+  confirmCrewChat(("Set the Crew chat to %s?"):format(write.name), function()
+    local ok, failed = core:setCrewChat(name, password)
+    if ok then closeCrewChatEdit() else crewChatFailed(failed) end
+  end)
+end
+
+local function editCrewChat()
+  local chat = core:crewChat()
+  chatEditing = true
+  chatEditRow.name:SetText(chat.name or "")
+  chatEditRow.password:SetText(chat.password or "")
+  chatEditRow.error:SetText("")
+  ns.Panel.refresh()
+  chatEditRow.name:SetFocus()
+end
+
+local function clearCrewChat()
+  confirmCrewChat("Clear the Crew chat?", function() core:clearCrewChat() end)
+end
+
+local function chatField(form, label, maxLetters)
+  local box = Skin.editBox(form, CHAT_BOX)
+  box:SetMaxLetters(maxLetters)
+  box:SetScript("OnEscapePressed", closeCrewChatEdit)
+  box.label = Skin.label(form, "small", MUTED)
+  box.label:SetPoint("RIGHT", box, "LEFT", -8, 0)
+  box.label:SetText(label)
+  return box
+end
+
+local function createCrewChatEdit()
+  chatEditRow = createRow("Pick a channel name, and a password if you want one")
+  local form = CreateFrame("Frame", nil, chatEditRow)
+  form:SetSize(CHAT_FIELD + CHAT_BOX, 2 * 24 + SMALL_BUTTON + 8)
+  local name = chatField(form, "Name", ns.Core.CREW_CHAT_MAX_NAME)
+  name:SetPoint("TOPRIGHT")
+  local password = chatField(form, "Password", ns.Core.CREW_CHAT_MAX_PASSWORD)
+  password:SetPoint("TOPRIGHT", name, "BOTTOMRIGHT", 0, -4)
+  name:SetScript("OnEnterPressed", function() password:SetFocus() end)
+  name:SetScript("OnTabPressed", function() password:SetFocus() end)
+  password:SetScript("OnEnterPressed", saveCrewChat)
+  password:SetScript("OnTabPressed", function() name:SetFocus() end)
+  local save = smallButton(form, "Save", saveCrewChat)
+  save:SetPoint("BOTTOMRIGHT")
+  local cancel = smallButton(form, "Cancel", closeCrewChatEdit)
+  cancel:SetPoint("RIGHT", save, "LEFT", -6, 0)
+  chatEditRow.name, chatEditRow.password = name, password
+  placeControl(chatEditRow, form)
+  chatEditRow.error = Skin.label(chatEditRow, "small", ERROR)
+  chatEditRow.error:SetJustifyH("RIGHT")
+end
+
+local function createCrewChatPassword()
+  chatPasswordRow = createRow("Crew chat password")
+  local control = CreateFrame("Frame", nil, chatPasswordRow)
+  local show = smallButton(control, "Show", function()
+    passwordShown = not passwordShown
+    ns.Panel.refresh()
+  end)
+  show:SetPoint("RIGHT")
+  local box = copyBox(control, PASSWORD_BOX)
+  box:SetPoint("RIGHT", show, "LEFT", -6, 0)
+  control:SetSize(PASSWORD_BOX + 6 + show:GetWidth(), 24)
+  chatPasswordRow.show, chatPasswordRow.box = show, box
+  placeControl(chatPasswordRow, control)
+end
+
+local function createCrewChat()
+  chatRow = createRow("")
+  local control = CreateFrame("Frame", nil, chatRow)
+  control:SetHeight(SMALL_BUTTON)
+  chatRow.clear = smallButton(control, "Clear", clearCrewChat)
+  chatRow.clear:SetPoint("RIGHT")
+  chatRow.edit = smallButton(control, "Change", editCrewChat)
+  placeControl(chatRow, control)
+  chatRow.error = Skin.label(chatRow, "small", ERROR)
+  createCrewChatEdit()
+  createCrewChatPassword()
+  return chatRow, chatEditRow, chatPasswordRow
+end
+local extrasBefore = { crewChat = createCrewChat }
+
+local function chatLabel(chat)
+  if chat.name then return ("Crew chat: %s · %s"):format(chat.name, chat.setText) end
+  if chat.setText then return ("No Crew chat · %s"):format(chat.setText) end
+  return "No Crew chat yet. Set one up for the Crew to talk in."
+end
+
+local function drawCrewChat(crew)
+  local chat = crew and core:crewChat()
+  if not chat then
+    chatEditing, passwordShown = false, false
+    chatRow:Hide()
+    chatEditRow:Hide()
+    chatPasswordRow:Hide()
+    return
+  end
+  chatRow.label:SetText(chatLabel(chat))
+  chatRow.error:SetText(chat.problem or "")
+  chatRow.edit:SetText(chat.name and "Change" or "Set up")
+  chatRow.clear:SetShown(chat.name ~= nil)
+  chatRow.edit:ClearAllPoints()
+  if chat.name then
+    chatRow.edit:SetPoint("RIGHT", chatRow.clear, "LEFT", -6, 0)
+    chatRow.control:SetWidth(chatRow.edit:GetWidth() + 6 + chatRow.clear:GetWidth())
+  else
+    chatRow.edit:SetPoint("RIGHT")
+    chatRow.control:SetWidth(chatRow.edit:GetWidth())
+  end
+  chatRow.edit:SetEnabled(not chatEditing)
+  chatRow:Show()
+  chatEditRow:SetShown(chatEditing)
+  local password = chat.password
+  chatPasswordRow:SetShown(password ~= nil and not chatEditing)
+  local box = chatPasswordRow.box
+  box.shown = password
+  box:SetShown(passwordShown)
+  if not box:HasFocus() then box:SetText(password or "") end
+  chatPasswordRow.show:SetText(passwordShown and "Hide" or "Show")
+end
+
+local function addExtras(list, make)
+  if not make then return end
+  for _, extra in ipairs({ make() }) do list[#list + 1] = extra end
+end
+
 local function create()
   back = smallButton(view.content, "Back", function() ns.Panel.show("roster") end)
   sections = { createYou() }
   for _, section in ipairs(core:settings()) do
     local list = {}
     for _, setting in ipairs(section.settings) do
+      addExtras(list, extrasBefore[setting.key])
       local row = makers[setting.kind](setting)
       row.key, row.kind, row.needs, row.section = setting.key, setting.kind, setting.needs, section.title
       rows[setting.key] = row
       list[#list + 1] = row
-      for _, extra in ipairs(extras[setting.key] and { extras[setting.key]() } or {}) do list[#list + 1] = extra end
+      addExtras(list, extras[setting.key])
     end
     sections[#sections + 1] = { heading = sectionHeading(section.title), rows = list }
   end
@@ -391,9 +565,15 @@ local function placeRow(row, y, first, width)
   local labelWidth = width - 2 * INSET - row.control:GetWidth() - CONTROL_GAP
   row.label:SetWidth(math.max(60, labelWidth))
   local height = math.max(ROW, row.label:GetStringHeight() + 2 * ROW_PAD, row.control:GetHeight() + 2 * ROW_PAD)
+  row.label:ClearAllPoints()
+  row.label:SetPoint("LEFT", row, "TOPLEFT", INSET, -height / 2)
+  row.control:ClearAllPoints()
+  row.control:SetPoint("RIGHT", row, "TOPRIGHT", -INSET, -height / 2)
   if row.error and row.error:GetText() ~= "" then
+    row.error:ClearAllPoints()
+    row.error:SetPoint("TOPLEFT", row, "TOPLEFT", INSET, -(height - ROW_PAD + ERROR_GAP))
     row.error:SetWidth(width - 2 * INSET)
-    height = height + row.error:GetStringHeight() + 4
+    height = height + ERROR_GAP + row.error:GetStringHeight()
   end
   row:SetHeight(height)
   row:Show()
@@ -423,12 +603,13 @@ function SettingsTab.draw(page)
   if not box:HasFocus() and nameRow.error:GetText() == "" then showName() end
   drawLook()
   if crew and not codeRow.box:HasFocus() then
-    codeRow.box.crewCode = crew.code
+    codeRow.box.shown = crew.code
     codeRow.box:SetText(crew.code)
   end
   codeRow:SetShown(crew ~= nil)
   leaveRow:SetShown(crew ~= nil and not crew.leaving)
   crewsRow:SetShown(core:crews().menu == true)
+  drawCrewChat(crew)
 
   local y = -INSET
   back:SetShown(crew == nil)
@@ -459,4 +640,6 @@ function SettingsTab.leave()
   if not nameRow then return end
   nameRow.box:ClearFocus()
   nameRow.error:SetText("")
+  passwordShown = false
+  resetCrewChatEdit()
 end

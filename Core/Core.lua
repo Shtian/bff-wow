@@ -23,6 +23,8 @@ Core.SEASONS = ns.Camp.SEASONS
 Core.HATS = ns.Look.HATS
 Core.PETS = ns.Look.PETS
 Core.FINAL_BOSSES = ns.Clears.FINAL_BOSSES
+Core.CREW_CHAT_MAX_NAME = ns.CrewChat.MAX_NAME
+Core.CREW_CHAT_MAX_PASSWORD = ns.CrewChat.MAX_PASSWORD
 
 Core.grouped = ns.Text.grouped
 
@@ -822,6 +824,114 @@ local function shareDoing(self)
   if message then sendMessage(self, message) end
 end
 
+local CREW_CHAT_REFUSED = "The game won't let you into %s. Pick a new name."
+
+local function crewChatValue(self)
+  if not self.db.crew then return nil end
+  return ns.CrewChat.newest(self.ledger)
+end
+
+local function memberCount(self)
+  local count = 0
+  for _, record in self.ledger:records() do
+    if not record.left then count = count + 1 end
+  end
+  return count
+end
+
+local function crewChatNews(self, value, seen)
+  if not value or value.by == self.ledger:memberId() then return nil end
+  if seen and value.setAt <= seen.setAt then return nil end
+  local who = traceName(self, value.by)
+  if not value.name then return ("%s cleared the Crew chat."):format(who) end
+  return ("%s set the Crew chat to %s."):format(who, value.name)
+end
+
+local function noticeCrewChat(self)
+  local crew = self.db.crew
+  if not crew or crew.leaving then return end
+  local value, seen = crewChatValue(self), self.db.crewChatSeen
+  if type(seen) ~= "table" then seen = nil end
+  if ns.CrewChat.same(value, seen) then return end
+  self.db.crewChatSeen = value
+  local before, after = seen and seen.name, value and value.name
+  self.refusedCrewChat = nil
+  local news = crewChatNews(self, value, seen)
+  if news then self.listener("crewChatNews", news) end
+  self.listener("crewChatChanged", before and not ns.CrewChat.sameName(before, after) and before or nil)
+end
+
+local function crewChatConfirm(members)
+  if members > 1 then return ("This changes the Crew chat for all %d Members."):format(members) end
+  return "This changes the Crew chat for everyone in your Crew."
+end
+
+function Core:crewChat()
+  local crew = self.db.crew
+  if not crew or crew.leaving then return nil end
+  local members = memberCount(self)
+  local value = crewChatValue(self) or {}
+  local refused = value.name ~= nil and self.refusedCrewChat == value.name
+  local setText
+  if value.by then
+    local who = value.by == self.ledger:memberId() and "you" or traceName(self, value.by)
+    setText = ("%s by %s, %s"):format(value.name and "set" or "cleared", who, ns.Text.since(self.now() - value.setAt))
+  end
+  return {
+    name = value.name,
+    password = value.password,
+    setText = setText,
+    members = members,
+    confirm = crewChatConfirm(members),
+    problem = refused and CREW_CHAT_REFUSED:format(value.name) or nil,
+  }
+end
+
+function Core:crewChatJoin()
+  local crew = self.db.crew
+  if not crew or crew.leaving or not self:setting("crewChat") then return nil end
+  local value = crewChatValue(self)
+  if not (value and value.name) then return nil end
+  return { name = value.name, password = value.password }
+end
+
+local function writeCrewChat(self, write, current)
+  write.setAt = math.max(self.now(), current and current.setAt + 1 or 0)
+  self.ledger:writeOwn({ crewChat = write })
+  sendOwnNow(self)
+  noticeCrewChat(self)
+  self.listener("changed")
+  return true
+end
+
+function Core:checkCrewChat(name, password)
+  if not self.db.crew then return nil, "noCrew" end
+  local current = crewChatValue(self)
+  return ns.CrewChat.check(name, password, current and current.name)
+end
+
+function Core:setCrewChat(name, password)
+  local write, reason = self:checkCrewChat(name, password)
+  if not write then return nil, reason end
+  return writeCrewChat(self, write, crewChatValue(self))
+end
+
+function Core:clearCrewChat()
+  if not self.db.crew then return nil, "noCrew" end
+  local current = crewChatValue(self)
+  if not (current and current.name) then return true end
+  return writeCrewChat(self, {}, current)
+end
+
+function Core:crewChatRefused(name)
+  local value = crewChatValue(self)
+  if not (value and type(name) == "string" and ns.CrewChat.sameName(value.name, name)) then return end
+  if self.refusedCrewChat == value.name then return end
+  self.refusedCrewChat = value.name
+  self.listener("crewChatNews", CREW_CHAT_REFUSED:format(value.name))
+  self.listener("changed")
+end
+
 function Core:tick()
   if self.playTracker:tick() then self.playTimesDue = true end
   sharePlayTimes(self)
@@ -840,6 +950,7 @@ function Core:tick()
   if self.db.crew then self.spareLife:tick() end
   if self.stray:tick(strayWanted(self), self.doings:fighting()) then self.listener("changed") end
   self.pocket:tick()
+  noticeCrewChat(self)
   checkOnline(self)
 end
 
@@ -1200,6 +1311,7 @@ local function pocketWidth(field)
 end
 
 local SHARING = "Sharing"
+local CREW_CHAT = "Crew chat"
 local NOTIFICATIONS = "Notifications and display"
 local TOASTS = "Toasts"
 local POCKET_CAMP = "Pocket Camp"
@@ -1210,6 +1322,11 @@ local SETTINGS = {
     key = "paused", section = SHARING, kind = "toggle",
     label = "Appear offline: send nothing, so your Crew sees you as offline",
     saved = onFlag("paused"), inSlot = true,
+  },
+  {
+    key = "crewChat", section = CREW_CHAT, kind = "toggle",
+    label = "Join the Crew chat",
+    saved = offFlag("crewChatOff"),
   },
   {
     key = "chatLines", section = NOTIFICATIONS, kind = "toggle",
@@ -1977,6 +2094,7 @@ function Core:removeMember(id)
   self.pocket:forget(id)
   self.doings:forget(id)
   checkGoals(self, true)
+  noticeCrewChat(self)
   self.listener("changed")
   return true
 end
@@ -2156,6 +2274,7 @@ local function dataReceived(self, records, from, whispered)
   end
   if changed then
     self:raiseGeneration()
+    noticeCrewChat(self)
     if alone then noteWalkIn(self, records) end
     checkGoals(self)
     tellNewerBff(self)
