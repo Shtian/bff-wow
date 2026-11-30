@@ -28,6 +28,7 @@ local LOOK_NAME_HEIGHT = 18
 local CODE_BOX = 110
 local SLIDER = 120
 local SLIDER_VALUE = 36
+local ERROR_GAP = 6
 local CHAT_BOX = 150
 local CHAT_FIELD = 64
 local PASSWORD_BOX = 110
@@ -348,7 +349,6 @@ local function createYou()
   nameRow.box = box
   placeControl(nameRow, box)
   nameRow.error = Skin.label(nameRow, "small", ERROR)
-  nameRow.error:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, -4)
   nameRow.error:SetJustifyH("RIGHT")
 
   lookRow = createLook()
@@ -456,7 +456,6 @@ local function createCrewChatEdit()
   chatEditRow.name, chatEditRow.password = name, password
   placeControl(chatEditRow, form)
   chatEditRow.error = Skin.label(chatEditRow, "small", ERROR)
-  chatEditRow.error:SetPoint("TOPRIGHT", form, "BOTTOMRIGHT", 0, -4)
   chatEditRow.error:SetJustifyH("RIGHT")
 end
 
@@ -484,7 +483,6 @@ local function createCrewChat()
   chatRow.edit = smallButton(control, "Change", editCrewChat)
   placeControl(chatRow, control)
   chatRow.error = Skin.label(chatRow, "small", ERROR)
-  chatRow.error:SetPoint("TOPLEFT", chatRow.label, "BOTTOMLEFT", 0, -4)
   createCrewChatEdit()
   createCrewChatPassword()
   return chatRow, chatEditRow, chatPasswordRow
@@ -567,9 +565,15 @@ local function placeRow(row, y, first, width)
   local labelWidth = width - 2 * INSET - row.control:GetWidth() - CONTROL_GAP
   row.label:SetWidth(math.max(60, labelWidth))
   local height = math.max(ROW, row.label:GetStringHeight() + 2 * ROW_PAD, row.control:GetHeight() + 2 * ROW_PAD)
+  row.label:ClearAllPoints()
+  row.label:SetPoint("LEFT", row, "TOPLEFT", INSET, -height / 2)
+  row.control:ClearAllPoints()
+  row.control:SetPoint("RIGHT", row, "TOPRIGHT", -INSET, -height / 2)
   if row.error and row.error:GetText() ~= "" then
+    row.error:ClearAllPoints()
+    row.error:SetPoint("TOPLEFT", row, "TOPLEFT", INSET, -(height - ROW_PAD + ERROR_GAP))
     row.error:SetWidth(width - 2 * INSET)
-    height = height + row.error:GetStringHeight() + 4
+    height = height + ERROR_GAP + row.error:GetStringHeight()
   end
   row:SetHeight(height)
   row:Show()
