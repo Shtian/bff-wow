@@ -57,6 +57,13 @@
 
 
 
+
+## 2.26.0
+<sub>2026-11-30</sub>
+
+- *(minor)*
+  Added the Crew chat: any Member can pick a chat channel for the whole Crew in Settings, and BFF joins everyone to it. Turn off "Join the Crew chat" in Settings to stay out.
+
 ## 2.25.2
 <sub>2026-11-29</sub>
 
