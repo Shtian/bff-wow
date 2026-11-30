@@ -11,6 +11,8 @@ local CONFIRM_WITHIN = 10
 local MAX_JOINS = 3
 local REFUSALS = { WRONG_PASSWORD = true, INVALID_NAME = true, BANNED = true }
 local CONFIRMATIONS = { YOU_CHANGED = true, YOU_JOINED = true }
+local JOINED = "joined the Crew chat %s. Type /%d to talk in it."
+local JOINED_UNNUMBERED = "joined the Crew chat %s."
 local FULL = "Can't join the Crew chat %s: you're in too many chat channels. Leave one and /reload."
 
 local core, trace, saved
@@ -75,6 +77,8 @@ local function joined(name)
   end
   entry.joined = true
   traced("in " .. name)
+  local index = channelIndex(name)
+  ns.say(index and JOINED:format(name, index) or JOINED_UNNUMBERED:format(name))
 end
 
 local function tryJoin()

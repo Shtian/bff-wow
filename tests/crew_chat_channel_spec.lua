@@ -27,6 +27,26 @@ describe("The Crew chat channel", function()
     assert.same({ CAMPFIRE = { joined = true } }, db.crewChats)
   end)
 
+  it("says in chat each time it joins you, with the channel number", function()
+    local game, channel, _, db, said = started()
+    channel.setTarget({ name = "Campfire" })
+    game.advance(11)
+    assert.same({ "joined the Crew chat Campfire. Type /5 to talk in it." }, said)
+
+    local again, after, _, _, saidAgain = started(db)
+    after.setTarget({ name = "Campfire" })
+    again.advance(11)
+    assert.same({ "joined the Crew chat Campfire. Type /5 to talk in it." }, saidAgain)
+  end)
+
+  it("says nothing when you're in the channel already", function()
+    local game, channel, _, _, said = started()
+    game.channels.CAMPFIRE = 6
+    channel.setTarget({ name = "Campfire" })
+    game.advance(30)
+    assert.same({}, said)
+  end)
+
   it("adds the channel to the chat window only the first time BFF joins it", function()
     local game, channel = started({ crewChats = { CAMPFIRE = {} } })
     channel.setTarget({ name = "Campfire" })
@@ -49,10 +69,10 @@ describe("The Crew chat channel", function()
     channel.setTarget({ name = "Campfire" })
     game.advance(30)
     assert.is_nil(game.joined)
+    assert.same({}, said)
     game.lockdown = false
     game.advance(3)
     assert.same({ "Campfire" }, game.joined)
-    assert.same({}, said)
   end)
 
   it("keeps out of a Crew chat you left by hand until the next login or reload", function()
