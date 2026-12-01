@@ -14,6 +14,7 @@ Gossip.EVERY_MAX = EVERY_MAX
 local RESYNC_DELAY = 5
 local RESYNC_GAP = 60
 local IN_FLIGHT = 2
+local STILL_GOING = 30
 local OLDER_MEMORY = 15 * 60
 local DIGEST_SIZE = 10
 local EVERYONE = 0
@@ -33,6 +34,7 @@ function Gossip.new(ledger, now, random, send, beforeOwnSend)
     lastOwnSent = 0,
     ownSent = nil,
     onWire = {},
+    toPeer = {},
     asks = {},
     owed = {},
     confirmDue = nil,
@@ -88,6 +90,30 @@ local function sendDigest(self)
   self.send(message)
 end
 
+local function tracked(self, ids)
+  local message = {}
+  return function(name, whole)
+    if type(name) ~= "string" then return end
+    local wire = self.toPeer[name] or {}
+    self.toPeer[name] = wire
+    for _, id in ipairs(ids) do
+      if not whole then
+        wire[id] = { message = message, handedOver = self.now() }
+      elseif wire[id] and wire[id].message == message then
+        wire[id].gone = self.now()
+      end
+    end
+  end
+end
+
+local function stillGoing(self, to, id)
+  local transfer = self.toPeer[to] and self.toPeer[to][id]
+  if not transfer then return false end
+  local now = self.now()
+  if transfer.gone then return now - transfer.gone < IN_FLIGHT end
+  return now - transfer.handedOver < STILL_GOING
+end
+
 local function sendOwn(self)
   if self.beforeOwnSend then self.beforeOwnSend() end
   local own = self.ledger:own()
@@ -97,21 +123,24 @@ local function sendOwn(self)
     self.ownSent = own.version
     self.onWire[own.id] = self.now()
     self.confirmDue = self.now() + between(self, CONFIRM_MIN, CONFIRM_MAX)
-    self.send({ type = "DATA", records = { own } })
+    self.send({ type = "DATA", records = { own } }, nil, tracked(self, { own.id }))
   end
 end
 
 local function sendOwed(self, to)
-  local records = {}
+  local records, ids = {}, {}
   for id in pairs(self.owed[to].ids) do
     local record = self.ledger:record(id)
     if record then
       records[#records + 1] = record
+      ids[#ids + 1] = id
       if to == EVERYONE then self.onWire[id] = self.now() end
     end
   end
   self.owed[to] = nil
-  if #records > 0 then self.send({ type = "DATA", records = records }, to ~= EVERYONE and to or nil) end
+  if #records > 0 then
+    self.send({ type = "DATA", records = records }, to ~= EVERYONE and to or nil, tracked(self, ids))
+  end
 end
 
 local function update(self)
@@ -119,7 +148,7 @@ local function update(self)
   if open == self.open then return end
   self.open = open
   self.owed, self.asks = {}, {}
-  self.confirmDue, self.everyDue, self.resync = nil, nil, {}
+  self.confirmDue, self.everyDue, self.resync, self.toPeer = nil, nil, {}, {}
   if not open then return end
   sendDigest(self)
   if self.dirty then
@@ -200,7 +229,7 @@ function Gossip:digestReceived(versions, partial, turns, from)
     local unsent = self.dirty and id == ledger:memberId()
     local held = unsent and self.ownSent or record.version
     local behind = (type(theirs) ~= "number" and not partial) or (type(theirs) == "number" and theirs < held)
-    local inFlight = self.onWire[id] ~= nil and now - self.onWire[id] < IN_FLIGHT
+    local inFlight = (self.onWire[id] ~= nil and now - self.onWire[id] < IN_FLIGHT) or stillGoing(self, to, id)
     if behind and not inFlight and unsent then
       self.dataDue = math.min(self.dataDue or math.huge, now + replyDelay(self))
     elseif behind and not inFlight then
@@ -237,7 +266,9 @@ function Gossip:askAround()
 end
 
 function Gossip:sendFailed(name)
-  if not self.open or type(name) ~= "string" or self.resync[name] then return end
+  if type(name) ~= "string" then return end
+  self.toPeer[name] = nil
+  if not self.open or self.resync[name] then return end
   local due = self.now() + RESYNC_DELAY
   local last = self.resynced[name]
   if last and last + RESYNC_GAP > due then due = last + RESYNC_GAP end
@@ -246,7 +277,7 @@ end
 
 function Gossip:peerGone(name)
   if type(name) ~= "string" then return end
-  self.resync[name], self.owed[name], self.asks[name] = nil, nil, nil
+  self.resync[name], self.owed[name], self.asks[name], self.toPeer[name] = nil, nil, nil, nil
 end
 
 local function olderWouldFlood(self)

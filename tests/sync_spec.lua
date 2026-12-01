@@ -746,6 +746,122 @@ describe("Lost and reordered chunks", function()
   end)
 end)
 
+describe("A DATA still on its way", function()
+  local THROTTLE = { burst = 4000, rate = 800, overhead = 40 }
+
+  local function noise(length)
+    local letters, state, out = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 12345, {}
+    for i = 1, length do
+      state = (state * 1103515245 + 12345) % 2147483648
+      local at = state % #letters + 1
+      out[i] = letters:sub(at, at)
+    end
+    return table.concat(out)
+  end
+
+  local function slowCrew()
+    local net, clients, ns = crew({ "Ann", "Bob", "Cat", "Dan" }, {
+      Ann = { character = {
+        guid = "Player-0-Ann", name = "Ann", classFilename = "WARRIOR", level = 10, xp = 0, maxXp = 1000,
+        zone = noise(4000), deaths = 0,
+      } },
+    }, { throttle = THROTTLE })
+    net:run(120)
+    return net, clients, ns
+  end
+
+  local function annData(net, ann, mark)
+    local data = {}
+    for _, message in ipairs(net:sent(mark, nil, "DATA")) do
+      for _, record in ipairs(message.records) do
+        if record.id == ann.memberId then data[#data + 1] = message end
+      end
+    end
+    return data
+  end
+
+  local function untilDing(net, ann, friend)
+    local seconds = 0
+    while friend:rowFor(ann).level < 11 and seconds < 30 do
+      net:step()
+      seconds = seconds + 1
+    end
+    return seconds
+  end
+
+  it("takes seconds to reach the friend at the back of the queue", function()
+    local net, clients, ns = slowCrew()
+    local a, d = clients[1], clients[4]
+    local mark = #net.wire
+    a:play({ level = 11 })
+    local seconds = untilDing(net, a, d)
+    local data = annData(net, a, mark)
+    assert.equal(1, #data)
+    assert.is_true(ns.Framing.count(data[1].size) >= 12, "chunks: " .. ns.Framing.count(data[1].size))
+    assert.is_true(seconds >= 4, "seconds: " .. seconds)
+    assert.equal(11, d:rowFor(a).level)
+  end)
+
+  it("isn't sent again to a friend whose DIGEST crossed it", function()
+    local net, clients = slowCrew()
+    local a, b, c, d = clients[1], clients[2], clients[3], clients[4]
+    local mark = #net.wire
+    a:play({ level = 11 })
+    net:run(3)
+    assert.equal(10, d:rowFor(a).level)
+    d.core.gossip:askAround()
+    net:run(10)
+
+    assert.equal(1, #annData(net, a, mark))
+    assert.equal(11, b:rowFor(a).level)
+    assert.equal(11, c:rowFor(a).level)
+    assert.equal(11, d:rowFor(a).level)
+  end)
+
+  it("is sent again to a friend still behind once it has all gone and a moment more", function()
+    local net, clients, ns = slowCrew()
+    local a, d = clients[1], clients[4]
+    local mark = #net.wire
+    net.drop = function(message, from, to)
+      return from == "Ann" and to == "Dan" and ns.Codec.decode(message).type == "DATA"
+    end
+    a:play({ level = 11 })
+    net:run(10)
+    net.drop = nil
+    assert.equal(10, d:rowFor(a).level)
+    assert.equal(1, #annData(net, a, mark))
+
+    d.core.gossip:askAround()
+    net:run(15)
+    local fromAnn = {}
+    for _, message in ipairs(annData(net, a, mark)) do
+      if message.sender == "Ann" then fromAnn[#fromAnn + 1] = message.to or "everyone" end
+    end
+    assert.same({ "everyone", "Dan" }, fromAnn)
+    assert.equal(11, d:rowFor(a).level)
+  end)
+
+  it("counts as gone 30 seconds after it was handed over when the link never says it went", function()
+    local net, clients = slowCrew()
+    local a, d = clients[1], clients[4]
+    net.throttle = { burst = THROTTLE.burst, rate = 0, overhead = THROTTLE.overhead }
+    a.outbox.avail = 0
+    local mark = #net.wire
+    a:play({ level = 11 })
+    net:run(10)
+    d.core.gossip:askAround()
+    net:run(10)
+    assert.equal(1, #annData(net, a, mark))
+
+    net:run(15)
+    d.core.gossip:askAround()
+    net:run(5)
+    local data = annData(net, a, mark)
+    assert.equal(2, #data)
+    assert.equal("Dan", data[2].to)
+  end)
+end)
+
 describe("Traffic", function()
   local function whispersPerMinute(count, grinding)
     local net, clients, ns = bigCrew(count)

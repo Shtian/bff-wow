@@ -556,6 +556,8 @@ end
 local pump
 
 local function wholeMessageSent(name, message)
+  if message.progress then message.progress(Ambiguate(name, "none"), true) end
+  if #message.chunks == 1 then return end
   local took = GetTimePreciseSec() - message.firstHandedOver
   slowestMessage = math.max(slowestMessage, took)
   if trace and took >= SHORTEST_SHOWN_WAIT then
@@ -592,6 +594,8 @@ local function onSent(flight, didSend, result)
         if not refused then wholeMessageSent(name, message) end
       end
     end
+  elseif not refused then
+    wholeMessageSent(name, message)
   end
   if box.flying == 0 and #box.messages == 0 then outbox[key] = nil end
   presence:chunk(name, isQueued(key), refused)
@@ -752,7 +756,7 @@ function ChannelLink.state()
   }
 end
 
-local function whisper(name, chunks, size)
+local function whisper(name, chunks, size, progress)
   if trace then trace(("  to %s · %d B · %d chunks"):format(name, size, #chunks)) end
   local key = peerKey(name)
   local box = outbox[key]
@@ -761,7 +765,8 @@ local function whisper(name, chunks, size)
     outbox[key] = box
   end
   presence:whispered(name)
-  local message = { chunks = chunks, next = 1 }
+  local message = { chunks = chunks, next = 1, progress = progress }
+  if progress then progress(Ambiguate(name, "none"), false) end
   if #chunks == 1 then
     sendChunk(box, key, message, 1, "ALERT")
   else
@@ -770,7 +775,7 @@ local function whisper(name, chunks, size)
   end
 end
 
-function ChannelLink.send(message, to)
+function ChannelLink.send(message, to, progress)
   if not sendable() then
     if trace then trace(("  not sent: link down (%s)"):format(downReason())) end
     return
@@ -787,5 +792,5 @@ function ChannelLink.send(message, to)
   end
   if #names == 0 then return end
   local chunks = framing:split(message)
-  for _, name in ipairs(names) do whisper(name, chunks, #message) end
+  for _, name in ipairs(names) do whisper(name, chunks, #message, progress) end
 end

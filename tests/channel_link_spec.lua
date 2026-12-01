@@ -144,6 +144,41 @@ describe("The channel link", function()
       assert.equal(6, #game.whispers)
     end)
 
+    it("tells the sender when a message is handed over to each peer and when all of it has gone", function()
+      local game, link = linked()
+      local heard = {}
+      local function progress(name, whole) heard[#heard + 1] = name .. (whole and " gone" or " handed over") end
+      link.send(long, nil, progress)
+      assert.same({ "Bob handed over", "Cat handed over" }, heard)
+
+      game.sent(game.whispers[1])
+      game.sent(game.whispers[2])
+      game.sent(game.whispers[3])
+      game.sent(game.whispers[4])
+      assert.equal(2, #heard)
+      game.sent(game.whispers[5])
+      assert.equal("Bob gone", heard[3])
+      game.sent(game.whispers[6])
+      assert.equal("Cat gone", heard[4])
+
+      heard = {}
+      link.send("1|digest", "Bob", progress)
+      game.sent(game.whispers[7])
+      assert.same({ "Bob handed over", "Bob gone" }, heard)
+    end)
+
+    it("never says a message has gone when a chunk of it failed", function()
+      local game, link = linked()
+      local gone = 0
+      local function progress(_, whole) if whole then gone = gone + 1 end end
+      link.send(long, "Bob", progress)
+      game.sent(game.whispers[1])
+      game.failed(game.whispers[2])
+      link.send("1|digest", "Bob", progress)
+      game.failed(game.whispers[3])
+      assert.equal(0, gone)
+    end)
+
     it("lets a one-chunk message jump the queue", function()
       local game, link = linked()
       link.send(long, "Bob")
