@@ -19,6 +19,7 @@ local LEAVE_DELAY = 3
 local LEAVE_MAX = 15
 local LIST_REFRESH = 60
 local LIST_HIDE = 5
+local WAIT_SHOWN = 1
 -- WoW: ADDON_RESTRICTION_STATE_CHANGED fires as a restriction is activating,
 -- before it is active, and again once it is inactive.
 local RESTRICTION_INACTIVE = 0
@@ -57,6 +58,7 @@ local strangerFraming
 local outbox = {}
 local instanceType
 local ours = {}
+local longestWait = 0
 
 local function lockdown()
   return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()
@@ -557,9 +559,12 @@ local pump
 local function onSent(flight, didSend, result)
   local key, name, message = flight.key, flight.name, flight.message
   local refused = didSend == false
+  local waited = GetTime() - flight.handedOver
+  longestWait = math.max(longestWait, waited)
   if trace then
-    trace(("  chunk %d/%d to %s · %d B · %s"):format(flight.index, #message.chunks, name, #message.chunks[flight.index],
-      refused and ("failed (result %s)"):format(tostring(result)) or "sent"))
+    trace(("  chunk %d/%d to %s · %d B · %s%s"):format(flight.index, #message.chunks, name, #message.chunks[flight.index],
+      refused and ("failed (result %s)"):format(tostring(result)) or "sent",
+      waited >= WAIT_SHOWN and (" · waited %.1f s"):format(waited) or ""))
   end
   local box = outbox[key]
   box.flying = box.flying - 1
@@ -586,7 +591,7 @@ local function sendChunk(box, key, message, index, priority)
   box.flying = box.flying + 1
   -- WoW: ChatThrottleLib takes turns between queue names.
   ChatThrottleLib:SendAddonMessage(priority, PREFIX, message.chunks[index], "WHISPER", box.name, PREFIX .. key,
-    onSent, { key = key, name = box.name, message = message, index = index })
+    onSent, { key = key, name = box.name, message = message, index = index, handedOver = GetTime() })
 end
 
 function pump(key)
@@ -728,7 +733,7 @@ function ChannelLink.state()
   local up = sendable()
   return {
     up = up, reason = not up and downReason() or nil, peers = presence:count(),
-    instance = currentInstance(), lockdown = lockdown() and true or false,
+    instance = currentInstance(), lockdown = lockdown() and true or false, longestWait = longestWait,
   }
 end
 

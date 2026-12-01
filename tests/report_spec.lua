@@ -49,7 +49,7 @@ describe("/bff report", function()
       "Server ID: 6939 · seen: 6939, 6944 · provisional: no",
       "Ruleset repair this session: none",
       "Crew: yes · other Members known: 2 · peers in the channel: 1",
-      "Link: up",
+      "Link: up · ChatThrottleLib: none over 1 s",
       "Last join failure: none since the last join",
       "Channel generation: 0 (saved) · moves this session: 0",
       "In an instance: party · chat messaging lockdown: yes",
@@ -64,6 +64,13 @@ describe("/bff report", function()
     local text = report({ crew = false, link = { up = false, reason = "no Crew", peers = 0 } })
     assert.truthy(text:find("Crew: no · other Members known: 0 · peers in the channel: 0", 1, true))
     assert.truthy(text:find("Link: down (no Crew)", 1, true))
+  end)
+
+  it("gives the longest wait in ChatThrottleLib next to the link, or none over 1 s", function()
+    local text = report({ link = { up = true, peers = 1, longestWait = 3.84 } })
+    assert.truthy(text:find("Link: up · ChatThrottleLib: longest wait 3.8 s\n", 1, true))
+    text = report({ link = { up = false, reason = "lockdown", peers = 1, longestWait = 0.6 } })
+    assert.truthy(text:find("Link: down (lockdown) · ChatThrottleLib: none over 1 s\n", 1, true))
   end)
 
   it("gives the last join failure, which Core keeps until a join succeeds", function()
