@@ -126,10 +126,11 @@ local function nextTransfer(outbox)
   return outbox.peers[names[outbox.turn]][1]
 end
 
-local function pumpThrottled(self, client)
+local function pumpThrottled(self, client, elapsed)
   local outbox = client.outbox
   if not isListening(client) then outbox.alerts, outbox.peers = {}, {} end
-  outbox.avail = math.min(self.throttle.burst, outbox.avail + self.throttle.rate)
+  if client.stalled then return end
+  outbox.avail = math.min(self.throttle.burst, outbox.avail + self.throttle.rate * elapsed)
   while outbox.avail > 0 do
     local transfer = nextTransfer(outbox)
     if not transfer then return end
@@ -228,6 +229,7 @@ end
 local relinkMoved, followChannel
 
 function FakeNet:step(time)
+  local before = self.clock
   self.clock = time or self.clock + 1
   for _, client in ipairs(self.clients) do
     relinkMoved(client)
@@ -235,7 +237,7 @@ function FakeNet:step(time)
   end
   if self.throttle then
     for _, client in ipairs(self.clients) do
-      if client.outbox then pumpThrottled(self, client) end
+      if client.outbox then pumpThrottled(self, client, self.clock - before) end
     end
   end
   local queue = self.queue
@@ -442,6 +444,11 @@ function Client:lockdown(on)
   elseif not on then
     bringUp(self)
   end
+  return self
+end
+
+function Client:stall()
+  self.stalled = true
   return self
 end
 

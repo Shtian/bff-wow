@@ -206,12 +206,14 @@ Every file starts with `local _, ns = ...` and attaches itself to `ns`, the addo
   Delivery includes the sender itself, as the real channel does. A client going offline fires `gone(name)` on the others; a crash can skip it.
   - With `FakeNet.new({ channels = true })` a client only hears clients in the same channel (its Crew's current channel generation), plus whispers from a client whose member list still has it (`sees(from, to)`, set by the test) when the receiver vouches for the sender with `fromKnownMember`, as the channel link does. A client whose Crew moves to another generation goes down and comes back up there.
   - Messages go through the real Codec, and travel as the chunks the real Framing splits them into: each client reassembles what it receives. `chunked(chunks, from, to)` says which chunks of a message reach a client and in what order, to lose or reorder single chunks; a message left incomplete is reported lost 30 s later and the receiver's Core hears `sendFailed`, as from the channel link.
+  - The fake link calls `send`'s `progress` for each client a message goes to. With `FakeNet.new({ throttle = { burst, rate, overhead } })` each sender works like ChatThrottleLib and the channel link's outbox: a pool of `burst` bytes, refilled at `rate` bytes a second, a chunk costing its size plus `overhead`; one-chunk messages first, then one chunk at a time per friend, taking turns. `progress(name, true)` comes when a friend's last chunk goes. `stall()` on a client stops its sending, as a message that never goes.
 - **Scenarios** include:
   - C logs in after missing A's ding, and learns it from B and D, who each send it to C only.
   - Bob's channel breaks and he moves to the next generation while Ann's still works: Ann still sees Bob and whispers him, Bob vouches for her, and his record carries the generation to Ann, who moves too.
   - A DIGEST showing something newer is answered with a DIGEST to its sender only; with no sender, the replies go to everyone.
   - Own DATA and the DIGESTs on link up, after own DATA and every minute still go to everyone.
   - A friend who logs out before a reply to them was due is sent nothing.
+  - With ChatThrottleLib's limits, a 12-chunk DATA takes seconds to reach the friend at the back of the queue; a DIGEST from them that crosses it gets no reply, one still behind 2 s after it has all gone does, and so does one 30 s after a DATA that never went.
   - An own change that can wait isn't shown in a DIGEST or sent to one friend; it goes to everyone when due, or early if a friend lacks what went out before it.
   - A crashes and its next version still wins.
   - Changes made during lockdown go out after one DIGEST when it clears.

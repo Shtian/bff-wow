@@ -809,7 +809,7 @@ describe("A DATA still on its way", function()
     a:play({ level = 11 })
     net:run(3)
     assert.equal(10, d:rowFor(a).level)
-    d.core.gossip:askAround()
+    d:relink()
     net:run(10)
 
     assert.equal(1, #annData(net, a, mark))
@@ -826,12 +826,12 @@ describe("A DATA still on its way", function()
       return from == "Ann" and to == "Dan" and ns.Codec.decode(message).type == "DATA"
     end
     a:play({ level = 11 })
-    net:run(10)
+    net:run(15)
     net.drop = nil
     assert.equal(10, d:rowFor(a).level)
     assert.equal(1, #annData(net, a, mark))
 
-    d.core.gossip:askAround()
+    d:relink()
     net:run(15)
     local fromAnn = {}
     for _, message in ipairs(annData(net, a, mark)) do
@@ -844,17 +844,16 @@ describe("A DATA still on its way", function()
   it("counts as gone 30 seconds after it was handed over when the link never says it went", function()
     local net, clients = slowCrew()
     local a, d = clients[1], clients[4]
-    net.throttle = { burst = THROTTLE.burst, rate = 0, overhead = THROTTLE.overhead }
-    a.outbox.avail = 0
+    a:stall()
     local mark = #net.wire
     a:play({ level = 11 })
     net:run(10)
-    d.core.gossip:askAround()
+    d:relink()
     net:run(10)
     assert.equal(1, #annData(net, a, mark))
 
     net:run(15)
-    d.core.gossip:askAround()
+    d:relink()
     net:run(5)
     local data = annData(net, a, mark)
     assert.equal(2, #data)

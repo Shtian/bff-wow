@@ -556,8 +556,6 @@ end
 local pump
 
 local function wholeMessageSent(name, message)
-  if message.progress then message.progress(Ambiguate(name, "none"), true) end
-  if #message.chunks == 1 then return end
   local took = GetTimePreciseSec() - message.firstHandedOver
   slowestMessage = math.max(slowestMessage, took)
   if trace and took >= SHORTEST_SHOWN_WAIT then
@@ -594,9 +592,9 @@ local function onSent(flight, didSend, result)
         if not refused then wholeMessageSent(name, message) end
       end
     end
-  elseif not refused then
-    wholeMessageSent(name, message)
   end
+  local whole = #message.chunks == 1 or message.next > #message.chunks
+  if message.progress and whole and not refused then message.progress(Ambiguate(name, "none"), true) end
   if box.flying == 0 and #box.messages == 0 then outbox[key] = nil end
   presence:chunk(name, isQueued(key), refused)
   if refused then C_Timer.After(0, function() onFailed(name) end) end
