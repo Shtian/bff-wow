@@ -80,6 +80,7 @@ stds.wow = {
     "GetShapeshiftFormID",
     "GetSubZoneText",
     "GetTime",
+    "GetTimePreciseSec",
     "GetTradeSkillLine",
     "HBD_PINS_WORLDMAP_SHOW_WORLD",
     "HideUIPanel",

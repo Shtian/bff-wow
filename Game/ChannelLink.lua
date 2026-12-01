@@ -58,7 +58,7 @@ local strangerFraming
 local outbox = {}
 local instanceType
 local ours = {}
-local longestWait = 0
+local slowestMessage = 0
 
 local function lockdown()
   return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()
@@ -555,13 +555,20 @@ end
 
 local pump
 
+local function allSent(name, message)
+  local took = GetTimePreciseSec() - message.handedOver
+  slowestMessage = math.max(slowestMessage, took)
+  if trace and took >= SHORTEST_SHOWN_WAIT then
+    trace(("  to %s · all %d chunks sent after %.1f s"):format(name, #message.chunks, took))
+  end
+end
+
 -- WoW: ChatThrottleLib calls back once per chunk, possibly inside its own send,
 -- and never for a throttled chunk, which it queues again itself.
 local function onSent(flight, didSend, result)
   local key, name, message = flight.key, flight.name, flight.message
   local refused = didSend == false
-  local waited = GetTime() - flight.handedOver
-  longestWait = math.max(longestWait, waited)
+  local waited = GetTimePreciseSec() - flight.handedOver
   if trace then
     local outcome = refused and ("failed (result %s)"):format(tostring(result)) or "sent"
     if waited >= SHORTEST_SHOWN_WAIT then outcome = outcome .. (" · waited %.1f s"):format(waited) end
@@ -580,7 +587,10 @@ local function onSent(flight, didSend, result)
         end
         message.next = #message.chunks + 1
       end
-      if message.next > #message.chunks then table.remove(box.messages, 1) end
+      if message.next > #message.chunks then
+        table.remove(box.messages, 1)
+        if not refused then allSent(name, message) end
+      end
     end
   end
   if box.flying == 0 and #box.messages == 0 then outbox[key] = nil end
@@ -591,9 +601,11 @@ end
 
 local function sendChunk(box, key, message, index, priority)
   box.flying = box.flying + 1
+  local now = GetTimePreciseSec()
+  message.handedOver = message.handedOver or now
   -- WoW: ChatThrottleLib takes turns between queue names.
   ChatThrottleLib:SendAddonMessage(priority, PREFIX, message.chunks[index], "WHISPER", box.name, PREFIX .. key,
-    onSent, { key = key, name = box.name, message = message, index = index, handedOver = GetTime() })
+    onSent, { key = key, name = box.name, message = message, index = index, handedOver = now })
 end
 
 function pump(key)
@@ -735,7 +747,8 @@ function ChannelLink.state()
   local up = sendable()
   return {
     up = up, reason = not up and downReason() or nil, peers = presence:count(),
-    instance = currentInstance(), lockdown = lockdown() and true or false, longestWait = longestWait,
+    instance = currentInstance(), lockdown = lockdown() and true or false,
+    slowestMessage = slowestMessage,
   }
 end
 
