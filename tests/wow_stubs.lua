@@ -1,6 +1,9 @@
 return function()
   local game = {
     time = 100,
+    -- WoW: GetTime() is when the current frame started, so during a hitch it
+    -- falls behind GetTimePreciseSec(), then jumps to catch up.
+    realAhead = 0,
     timers = {},
     whispers = {},
     frames = {},
@@ -106,6 +109,7 @@ return function()
       end,
     },
     GetTime = function() return game.time end,
+    GetTimePreciseSec = function() return game.time + game.realAhead end,
     GetChannelName = function(name) return game.channels[name:upper()] or 0 end,
     GetChannelList = function() return end,
     JoinTemporaryChannel = function(name) game.joinChannel(name) end,
