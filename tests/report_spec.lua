@@ -33,6 +33,7 @@ local function report(options)
       wrongPassword = "wrong password", tooManyChannels = "too many channels",
       stuckChannel = "the game left BFF half in the channel",
     },
+    SHORTEST_SHOWN_WAIT = 1,
     state = function() return options.link or { up = true, peers = 1, instance = "party", lockdown = true } end,
   }
   game.load("UI/Report.lua", ns)

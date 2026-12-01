@@ -19,7 +19,7 @@ local LEAVE_DELAY = 3
 local LEAVE_MAX = 15
 local LIST_REFRESH = 60
 local LIST_HIDE = 5
-local WAIT_SHOWN = 1
+local SHORTEST_SHOWN_WAIT = 1
 -- WoW: ADDON_RESTRICTION_STATE_CHANGED fires as a restriction is activating,
 -- before it is active, and again once it is inactive.
 local RESTRICTION_INACTIVE = 0
@@ -135,6 +135,7 @@ local FAILURE_REASONS = {
   stuckChannel = "the game left BFF half in the channel",
 }
 ChannelLink.FAILURE_REASONS = FAILURE_REASONS
+ChannelLink.SHORTEST_SHOWN_WAIT = SHORTEST_SHOWN_WAIT
 
 local function downReason()
   if not target then return "no Crew" end
@@ -562,9 +563,10 @@ local function onSent(flight, didSend, result)
   local waited = GetTime() - flight.handedOver
   longestWait = math.max(longestWait, waited)
   if trace then
-    trace(("  chunk %d/%d to %s · %d B · %s%s"):format(flight.index, #message.chunks, name, #message.chunks[flight.index],
-      refused and ("failed (result %s)"):format(tostring(result)) or "sent",
-      waited >= WAIT_SHOWN and (" · waited %.1f s"):format(waited) or ""))
+    local outcome = refused and ("failed (result %s)"):format(tostring(result)) or "sent"
+    if waited >= SHORTEST_SHOWN_WAIT then outcome = outcome .. (" · waited %.1f s"):format(waited) end
+    trace(("  chunk %d/%d to %s · %d B · %s"):format(flight.index, #message.chunks, name, #message.chunks[flight.index],
+      outcome))
   end
   local box = outbox[key]
   box.flying = box.flying - 1
