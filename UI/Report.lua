@@ -42,6 +42,12 @@ local function serverIdsLine(ruleset)
     orNone(ruleset.serverId), seen, yesNo(ruleset.provisional))
 end
 
+local function throttleWaitText(seconds)
+  local shortest = ns.ChannelLink.SHORTEST_SHOWN_WAIT
+  if not seconds or seconds < shortest then return ("none over %d s"):format(shortest) end
+  return ("longest wait %.1f s"):format(seconds)
+end
+
 local CARD_KINDS = { "hint", "ask", "offer" }
 
 local function addNoCrewLines(lines, ruleset)
@@ -78,7 +84,8 @@ function Report.text()
   }
   if not crew then addNoCrewLines(lines, ruleset) end
   for _, line in ipairs({
-    "Link: " .. (link.up and "up" or ("down (%s)"):format(link.reason or "not started")),
+    ("Link: %s · ChatThrottleLib: %s"):format(
+      link.up and "up" or ("down (%s)"):format(link.reason or "not started"), throttleWaitText(link.longestWait)),
     "Last join failure: " .. lastJoinFailure(),
     channelGeneration(crew),
     ("In an instance: %s · chat messaging lockdown: %s"):format(

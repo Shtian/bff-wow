@@ -389,7 +389,7 @@ describe("The channel link", function()
     game.advance(0)
     assert.equal(1, core.count("down"))
     assert.is_true(lines[#lines] == "link down (lockdown)", lines[#lines])
-    assert.same({ up = false, reason = "lockdown", peers = 2, lockdown = true }, link.state())
+    assert.same({ up = false, reason = "lockdown", peers = 2, lockdown = true, longestWait = 0 }, link.state())
 
     local mark = #game.whispers
     link.send("1|digest")
@@ -407,7 +407,7 @@ describe("The channel link", function()
   it("never sends or reports the link up while chat is locked, and goes down within a second", function()
     local game, link, core = linked()
     game.lockdown = true
-    assert.same({ up = false, reason = "lockdown", peers = 2, lockdown = true }, link.state())
+    assert.same({ up = false, reason = "lockdown", peers = 2, lockdown = true, longestWait = 0 }, link.state())
     local mark = #game.whispers
     link.send("1|digest")
     assert.equal(mark, #game.whispers)
@@ -686,6 +686,31 @@ describe("The channel link", function()
       assert.same({ "entered an instance (party)", "left an instance (party)" }, lines)
     end)
 
+    it("adds how long a chunk waited in ChatThrottleLib when it was 1 s or more", function()
+      local game, link = linked()
+      local lines = traced(link)
+      link.send("1|short", "Bob")
+      game.advance(3.84)
+      game.sent(game.whispers[1])
+      link.send("1|short", "Bob")
+      game.advance(1)
+      game.failed(game.whispers[2], 9)
+      assert.same({ "  chunk 1/1 to Bob · 15 B · sent · waited 3.8 s",
+        "  chunk 1/1 to Bob · 15 B · failed (result 9) · waited 1.0 s" }, containing(lines, "chunk 1/1"))
+    end)
+
+    it("traces a chunk that went out within 1 s as before", function()
+      local game, link = linked()
+      local lines = traced(link)
+      link.send("1|short", "Bob")
+      game.advance(0.9)
+      game.sent(game.whispers[1])
+      game.instant = true
+      link.send("1|short", "Bob")
+      assert.same({ "  chunk 1/1 to Bob · 15 B · sent", "  chunk 1/1 to Bob · 15 B · sent" },
+        containing(lines, "chunk 1/1"))
+    end)
+
     it("reports leaving the group or the group disbanding", function()
       local game, link = linked()
       local lines = traced(link)
@@ -698,17 +723,33 @@ describe("The channel link", function()
     local game = wow()
     local link = game.load("Game/ChannelLink.lua", {}).ChannelLink
     link.start(fakeCore(), function() end)
-    assert.same({ up = false, reason = "no Crew", peers = 0, lockdown = false }, link.state())
+    assert.same({ up = false, reason = "no Crew", peers = 0, lockdown = false, longestWait = 0 }, link.state())
 
     link.setCrew({ channel = CHANNEL, password = "pw" })
     game.advance(11)
     game.fire("CHAT_MSG_CHANNEL_LIST", "*Bob, Cat-Realm", nil, nil, "5. " .. CHANNEL, nil, nil, nil, nil, CHANNEL)
-    assert.same({ up = true, peers = 2, lockdown = false }, link.state())
+    assert.same({ up = true, peers = 2, lockdown = false, longestWait = 0 }, link.state())
 
     game.instance = { true, "party" }
     game.lockdown = true
     game.fire("ADDON_RESTRICTION_STATE_CHANGED", 1, 1)
-    assert.same({ up = false, reason = "lockdown", peers = 2, instance = "party", lockdown = true }, link.state())
+    assert.same({ up = false, reason = "lockdown", peers = 2, instance = "party", lockdown = true, longestWait = 0 }, link.state())
+  end)
+
+  it("keeps the longest wait in ChatThrottleLib this session, even when the trace is off", function()
+    local game, link = linked()
+    link.send("1|short", "Bob")
+    link.send("1|short", "Cat")
+    game.advance(2.5)
+    game.sent(game.whispers[1])
+    game.advance(2)
+    game.sent(game.whispers[2])
+    assert.equal(4.5, link.state().longestWait)
+
+    link.send("1|short", "Bob")
+    game.advance(1)
+    game.sent(game.whispers[3])
+    assert.equal(4.5, link.state().longestWait)
   end)
 
   -- WoW: channel join and leave notices carry text, sender, language, then
