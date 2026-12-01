@@ -104,11 +104,11 @@ local function traceReceived(self, record, kept)
   return line
 end
 
-local function sendMessage(self, message, to)
+local function sendMessage(self, message, to, progress)
   message.from = self.ledger:memberId()
   local encoded = ns.Codec.encode(message)
   if self.trace then self.trace(sentLine(self, message, #encoded, to)) end
-  self.link.send(encoded, to)
+  self.link.send(encoded, to, progress)
 end
 
 local function knownMembers(ledger)
@@ -259,8 +259,8 @@ local function bindSlot(self, slot, initialLogin)
     },
   })
   self.stray = ns.Stray.new(slot, self.now, self.random)
-  self.gossip = self.Gossip.new(self.ledger, self.now, self.random, function(message, to)
-    sendMessage(self, message, to)
+  self.gossip = self.Gossip.new(self.ledger, self.now, self.random, function(message, to, progress)
+    sendMessage(self, message, to, progress)
   end, sendBeforeOwn(self))
   self.gossip:setPaused(self:isPaused())
   self.playTracker = ns.PlayTimes.new(slot, self.now)

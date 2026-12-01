@@ -14,6 +14,7 @@ Gossip.EVERY_MAX = EVERY_MAX
 local RESYNC_DELAY = 5
 local RESYNC_GAP = 60
 local IN_FLIGHT = 2
+local UNCONFIRMED_LIMIT = 30
 local OLDER_MEMORY = 15 * 60
 local DIGEST_SIZE = 10
 local EVERYONE = 0
@@ -33,6 +34,7 @@ function Gossip.new(ledger, now, random, send, beforeOwnSend)
     lastOwnSent = 0,
     ownSent = nil,
     onWire = {},
+    transfers = {},
     asks = {},
     owed = {},
     confirmDue = nil,
@@ -88,6 +90,36 @@ local function sendDigest(self)
   self.send(message)
 end
 
+local function progressFor(self, records)
+  local handOver = {}
+  return function(name, whole)
+    if type(name) ~= "string" then return end
+    local toThem = self.transfers[name] or {}
+    self.transfers[name] = toThem
+    for _, record in ipairs(records) do
+      local transfer = toThem[record.id]
+      if not whole then
+        toThem[record.id] = { handOver = handOver, version = record.version, handedOver = self.now() }
+      elseif transfer and transfer.handOver == handOver then
+        transfer.gone = self.now()
+      end
+    end
+  end
+end
+
+local function stillGoing(self, to, id, held)
+  local transfer = self.transfers[to] and self.transfers[to][id]
+  if not transfer or transfer.version < held then return false end
+  local now = self.now()
+  if transfer.gone then return now - transfer.gone < IN_FLIGHT end
+  return now - transfer.handedOver < UNCONFIRMED_LIMIT
+end
+
+local function inFlight(self, to, id, held)
+  local sent = self.onWire[id]
+  return (sent ~= nil and self.now() - sent < IN_FLIGHT) or stillGoing(self, to, id, held)
+end
+
 local function sendOwn(self)
   if self.beforeOwnSend then self.beforeOwnSend() end
   local own = self.ledger:own()
@@ -97,7 +129,7 @@ local function sendOwn(self)
     self.ownSent = own.version
     self.onWire[own.id] = self.now()
     self.confirmDue = self.now() + between(self, CONFIRM_MIN, CONFIRM_MAX)
-    self.send({ type = "DATA", records = { own } })
+    self.send({ type = "DATA", records = { own } }, nil, progressFor(self, { own }))
   end
 end
 
@@ -111,7 +143,9 @@ local function sendOwed(self, to)
     end
   end
   self.owed[to] = nil
-  if #records > 0 then self.send({ type = "DATA", records = records }, to ~= EVERYONE and to or nil) end
+  if #records > 0 then
+    self.send({ type = "DATA", records = records }, to ~= EVERYONE and to or nil, progressFor(self, records))
+  end
 end
 
 local function update(self)
@@ -119,7 +153,7 @@ local function update(self)
   if open == self.open then return end
   self.open = open
   self.owed, self.asks = {}, {}
-  self.confirmDue, self.everyDue, self.resync = nil, nil, {}
+  self.confirmDue, self.everyDue, self.resync, self.transfers = nil, nil, {}, {}
   if not open then return end
   sendDigest(self)
   if self.dirty then
@@ -200,10 +234,10 @@ function Gossip:digestReceived(versions, partial, turns, from)
     local unsent = self.dirty and id == ledger:memberId()
     local held = unsent and self.ownSent or record.version
     local behind = (type(theirs) ~= "number" and not partial) or (type(theirs) == "number" and theirs < held)
-    local inFlight = self.onWire[id] ~= nil and now - self.onWire[id] < IN_FLIGHT
-    if behind and not inFlight and unsent then
+    local onItsWay = inFlight(self, to, id, held)
+    if behind and not onItsWay and unsent then
       self.dataDue = math.min(self.dataDue or math.huge, now + replyDelay(self))
-    elseif behind and not inFlight then
+    elseif behind and not onItsWay then
       local reply = self.owed[to]
       if not reply then
         reply = { ids = {}, due = now + replyDelay(self) }
@@ -237,7 +271,9 @@ function Gossip:askAround()
 end
 
 function Gossip:sendFailed(name)
-  if not self.open or type(name) ~= "string" or self.resync[name] then return end
+  if type(name) ~= "string" then return end
+  self.transfers[name] = nil
+  if not self.open or self.resync[name] then return end
   local due = self.now() + RESYNC_DELAY
   local last = self.resynced[name]
   if last and last + RESYNC_GAP > due then due = last + RESYNC_GAP end
@@ -246,7 +282,7 @@ end
 
 function Gossip:peerGone(name)
   if type(name) ~= "string" then return end
-  self.resync[name], self.owed[name], self.asks[name] = nil, nil, nil
+  self.resync[name], self.owed[name], self.asks[name], self.transfers[name] = nil, nil, nil, nil
 end
 
 local function olderWouldFlood(self)
