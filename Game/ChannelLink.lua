@@ -555,8 +555,8 @@ end
 
 local pump
 
-local function allSent(name, message)
-  local took = GetTimePreciseSec() - message.handedOver
+local function wholeMessageSent(name, message)
+  local took = GetTimePreciseSec() - message.firstHandedOver
   slowestMessage = math.max(slowestMessage, took)
   if trace and took >= SHORTEST_SHOWN_WAIT then
     trace(("  to %s · all %d chunks sent after %.1f s"):format(name, #message.chunks, took))
@@ -589,7 +589,7 @@ local function onSent(flight, didSend, result)
       end
       if message.next > #message.chunks then
         table.remove(box.messages, 1)
-        if not refused then allSent(name, message) end
+        if not refused then wholeMessageSent(name, message) end
       end
     end
   end
@@ -602,7 +602,7 @@ end
 local function sendChunk(box, key, message, index, priority)
   box.flying = box.flying + 1
   local now = GetTimePreciseSec()
-  message.handedOver = message.handedOver or now
+  message.firstHandedOver = message.firstHandedOver or now
   -- WoW: ChatThrottleLib takes turns between queue names.
   ChatThrottleLib:SendAddonMessage(priority, PREFIX, message.chunks[index], "WHISPER", box.name, PREFIX .. key,
     onSent, { key = key, name = box.name, message = message, index = index, handedOver = now })
