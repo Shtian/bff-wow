@@ -135,12 +135,13 @@ end
 
 local function sendOwed(self, to)
   local records = {}
-  local own = self.ledger:memberId()
+  local ownId = self.ledger:memberId()
   for id in pairs(self.owed[to].ids) do
     local record = self.ledger:record(id)
-    if record then
+    if id == ownId and self.dirty then
+      self.dataDue = self.now()
+    elseif record then
       records[#records + 1] = record
-      if id == own then self.ownSent = record.version end
       if to == EVERYONE then self.onWire[id] = self.now() end
     end
   end

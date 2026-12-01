@@ -261,25 +261,22 @@ describe("Gossip", function()
     end
   end)
 
-  it("never gets its own record back after a reply carried an own change that could wait", function()
+  it("sends an own change that could wait to everyone when a reply owed to one friend would carry it", function()
     local net, clients, ns = crew({ "Ann", "Bob", "Cat" })
     local a, b, c = clients[1], clients[2], clients[3]
     net:run(60)
 
-    local held = a.core.ledger:own().version
+    local mark = #net.wire
     a.core:received(ns.Codec.encode({
-      type = "DIGEST", from = b.memberId, turns = true, partial = true, versions = { [a.memberId] = held - 1 },
+      type = "DIGEST", from = b.memberId, turns = true, partial = true, versions = { [a.memberId] = 1 },
     }), "Bob")
     a:play({ xp = 500 })
-    net:run(15)
-    assert.equal(500, b:rowFor(a).xp)
-
-    local mark = #net.wire
-    a.core.gossip:askAround()
-    net:run(70)
+    net:run(75)
     for _, message in ipairs(sentSince(net, ns, mark, nil, "DATA")) do
       assert.is_true(message.to ~= "Ann", message.sender)
     end
+    for _, message in ipairs(sentSince(net, ns, mark, "Ann", "DATA")) do assert.is_nil(message.to) end
+    assert.equal(500, b:rowFor(a).xp)
     assert.equal(500, c:rowFor(a).xp)
   end)
 
