@@ -261,6 +261,28 @@ describe("Gossip", function()
     end
   end)
 
+  it("never gets its own record back after a reply carried an own change that could wait", function()
+    local net, clients, ns = crew({ "Ann", "Bob", "Cat" })
+    local a, b, c = clients[1], clients[2], clients[3]
+    net:run(60)
+
+    local held = a.core.ledger:own().version
+    a.core:received(ns.Codec.encode({
+      type = "DIGEST", from = b.memberId, turns = true, partial = true, versions = { [a.memberId] = held - 1 },
+    }), "Bob")
+    a:play({ xp = 500 })
+    net:run(15)
+    assert.equal(500, b:rowFor(a).xp)
+
+    local mark = #net.wire
+    a.core.gossip:askAround()
+    net:run(70)
+    for _, message in ipairs(sentSince(net, ns, mark, nil, "DATA")) do
+      assert.is_true(message.to ~= "Ann", message.sender)
+    end
+    assert.equal(500, c:rowFor(a).xp)
+  end)
+
   it("still sends own DATA and the DIGESTs on link up, after own DATA and every minute to everyone", function()
     local net, clients, ns = crew({ "Ann", "Bob", "Cat" })
     local a = clients[1]
