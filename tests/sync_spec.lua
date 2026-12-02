@@ -261,6 +261,25 @@ describe("Gossip", function()
     end
   end)
 
+  it("sends an own change that could wait to everyone when a reply owed to one friend would carry it", function()
+    local net, clients, ns = crew({ "Ann", "Bob", "Cat" })
+    local a, b, c = clients[1], clients[2], clients[3]
+    net:run(60)
+
+    local mark = #net.wire
+    a.core:received(ns.Codec.encode({
+      type = "DIGEST", from = b.memberId, turns = true, partial = true, versions = { [a.memberId] = 1 },
+    }), "Bob")
+    a:play({ xp = 500 })
+    net:run(75)
+    for _, message in ipairs(sentSince(net, ns, mark, nil, "DATA")) do
+      assert.is_true(message.to ~= "Ann", message.sender)
+    end
+    for _, message in ipairs(sentSince(net, ns, mark, "Ann", "DATA")) do assert.is_nil(message.to) end
+    assert.equal(500, b:rowFor(a).xp)
+    assert.equal(500, c:rowFor(a).xp)
+  end)
+
   it("still sends own DATA and the DIGESTs on link up, after own DATA and every minute to everyone", function()
     local net, clients, ns = crew({ "Ann", "Bob", "Cat" })
     local a = clients[1]
