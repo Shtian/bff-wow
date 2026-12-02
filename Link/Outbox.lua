@@ -48,7 +48,7 @@ end
 
 function Outbox:add(peers, message)
   local order = peers
-  if #message.chunks > 1 and #peers > 0 then
+  if #message.chunks > 1 and #peers > 1 then
     order = startingAfter(peers, self.lastStart)
     self.lastStart = order[1].key
   end
@@ -74,13 +74,14 @@ local function firstShort(self)
 end
 
 local function remove(self, delivery)
+  if self.current == delivery then self.current = nil end
   for i, waiting in ipairs(self.line) do
     if waiting == delivery then
       table.remove(self.line, i)
-      break
+      return true
     end
   end
-  if self.current == delivery then self.current = nil end
+  return false
 end
 
 local function nextDelivery(self)
@@ -99,9 +100,10 @@ function Outbox:take()
   local index = delivery.next
   delivery.next = index + 1
   if unsent(delivery) == 0 then remove(self, delivery) end
+  local message = delivery.message
   self.flying = {
-    delivery = delivery, key = delivery.key, name = delivery.name, index = index,
-    chunk = delivery.message.chunks[index], handedOver = now,
+    delivery = delivery, key = delivery.key, name = delivery.name, index = index, total = #message.chunks,
+    short = isShort(delivery), chunk = message.chunks[index], progress = message.progress, handedOver = now,
   }
   return self.flying
 end
@@ -114,18 +116,16 @@ function Outbox:has(key)
 end
 
 function Outbox:sent(flight, refused)
-  if flight ~= self.flying then return nil end
-  self.flying = nil
+  local late = flight ~= self.flying
+  if not late then self.flying = nil end
   local delivery = flight.delivery
   local dropped = 0
-  if refused and unsent(delivery) > 0 then
-    dropped = unsent(delivery)
-    remove(self, delivery)
-  end
+  if refused and remove(self, delivery) then dropped = unsent(delivery) end
   return {
-    whole = not refused and flight.index == #delivery.message.chunks,
+    whole = not late and not refused and flight.index == flight.total,
     dropped = dropped,
     queued = self:has(flight.key),
+    late = late,
   }
 end
 

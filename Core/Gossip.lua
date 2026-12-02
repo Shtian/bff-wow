@@ -302,7 +302,7 @@ function Gossip:tick()
     if now >= due then
       self.resync[name] = nil
       self.resynced[name] = now
-      self.send(digest(self), name)
+      self.send(digest(self), name, nil, "DIGEST")
     end
   end
   if self.everyDue and now >= self.everyDue and olderWouldFlood(self) then

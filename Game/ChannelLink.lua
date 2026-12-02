@@ -549,34 +549,29 @@ end
 
 local pump
 
-local function wholeMessageSent(name, delivery)
-  local took = GetTimePreciseSec() - delivery.firstHandedOver
+local function wholeMessageSent(flight)
+  local took = GetTimePreciseSec() - flight.delivery.firstHandedOver
   slowestMessage = math.max(slowestMessage, took)
   if trace and took >= SHORTEST_SHOWN_WAIT then
-    trace(("  to %s · all %d chunks sent after %.1f s"):format(name, #delivery.message.chunks, took))
+    trace(("  to %s · all %d chunks sent after %.1f s"):format(flight.name, flight.total, took))
   end
 end
 
 local function traceChunk(flight, outcome)
-  local chunks = flight.delivery.message.chunks
   local waited = GetTimePreciseSec() - flight.handedOver
   if waited >= SHORTEST_SHOWN_WAIT then outcome = outcome .. (" · waited %.1f s"):format(waited) end
-  trace(("  chunk %d/%d to %s · %d B · %s"):format(flight.index, #chunks, flight.name, #flight.chunk, outcome))
+  trace(("  chunk %d/%d to %s · %d B · %s"):format(flight.index, flight.total, flight.name, #flight.chunk, outcome))
 end
 
-local function settleFlight(flight, refused, outcome, stillHeld)
+local function settleFlight(flight, how)
+  local name, refused = flight.name, how.refused == true
   local result = outbox:sent(flight, refused)
-  local name, delivery = flight.name, flight.delivery
-  if not result then
-    presence:chunk(name, outbox:has(flight.key), refused)
-    return
-  end
-  if trace then traceChunk(flight, outcome) end
+  if trace then traceChunk(flight, result.late and (how.outcome .. " (late)") or how.outcome) end
   if result.dropped > 0 then traceDropped(name, result.dropped, "a chunk failed") end
-  if result.whole and #delivery.message.chunks > 1 then wholeMessageSent(name, delivery) end
-  local progress = delivery.message.progress
-  if progress and result.whole then progress(Ambiguate(name, "none"), true) end
-  if not stillHeld then presence:chunk(name, result.queued, refused) end
+  local whole = result.whole and not how.stillHeld
+  if whole and not flight.short then wholeMessageSent(flight) end
+  if flight.progress and whole then flight.progress(Ambiguate(name, "none"), true) end
+  if not how.stillHeld then presence:chunk(name, result.queued, refused) end
   if refused then C_Timer.After(0, function() onFailed(name) end) end
   pump()
 end
@@ -584,21 +579,26 @@ end
 -- WoW: ChatThrottleLib calls back once per chunk, possibly inside its own send,
 -- and never for a throttled chunk, which it queues again itself.
 local function onSent(flight, didSend, result)
-  local refused = didSend == false
-  settleFlight(flight, refused, refused and ("failed (result %s)"):format(tostring(result)) or "sent")
+  if didSend == false then
+    settleFlight(flight, { refused = true, outcome = ("failed (result %s)"):format(tostring(result)) })
+  else
+    settleFlight(flight, { outcome = "sent" })
+  end
 end
 
 local function giveUpWaiting()
   local flight = outbox:overdue()
-  if flight then
-    settleFlight(flight, false, ("no callback after %d s, counted as gone"):format(ns.Outbox.NO_CALLBACK_AFTER), true)
-  end
+  if not flight then return end
+  settleFlight(flight, {
+    stillHeld = true,
+    outcome = ("no callback after %d s, counted as gone"):format(ns.Outbox.NO_CALLBACK_AFTER),
+  })
 end
 
 function pump()
   local flight = outbox:take()
   if not flight then return end
-  local priority = #flight.delivery.message.chunks == 1 and "ALERT" or "NORMAL"
+  local priority = flight.short and "ALERT" or "NORMAL"
   ChatThrottleLib:SendAddonMessage(priority, PREFIX, flight.chunk, "WHISPER", flight.name, PREFIX, onSent, flight)
 end
 

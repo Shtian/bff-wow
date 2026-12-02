@@ -841,16 +841,22 @@ describe("A DATA still on its way", function()
     local net, clients, ns = slowCrew()
     local a, d = clients[1], clients[4]
     local mark = #net.wire
-    net.drop = function(message, from, to)
-      return from == "Ann" and to == "Dan" and ns.Codec.decode(message).type == "DATA"
-    end
     a:play({ level = 11 })
-    net:run(8)
-    net.drop = nil
-    assert.equal(10, d:rowFor(a).level)
-    assert.equal(1, #annData(net, a, mark))
-
-    net:run(22)
+    net:step()
+    local first
+    for i = mark + 1, #net.wire do
+      local item = net.wire[i]
+      if item.from == "Ann" and ns.Codec.decode(item.message).type == "DATA" then first = item.message end
+    end
+    local unsent = ns.Framing.count(#first)
+    net.drop = function(message, from, to)
+      if to ~= "Dan" or ns.Codec.decode(message).type ~= "DATA" then return false end
+      if from ~= "Ann" then return true end
+      unsent = unsent - 1
+      return unsent >= 0
+    end
+    net:run(45)
+    assert.is_true(unsent < 0, "Ann's first DATA to Dan never went")
     local fromAnn = {}
     for _, message in ipairs(annData(net, a, mark)) do
       if message.sender == "Ann" then fromAnn[#fromAnn + 1] = message.to or "everyone" end

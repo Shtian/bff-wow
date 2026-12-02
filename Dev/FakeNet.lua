@@ -153,7 +153,7 @@ local function pumpThrottled(self, client, elapsed)
     self.went[#self.went + 1] = { from = client.name, to = flight.name, time = self.clock, message = message.text }
     self.queue[#self.queue + 1] = {
       from = client, message = message.text, to = flight.name, chunks = { flight.chunk },
-      progress = message.progress, whole = result.whole,
+      progress = flight.progress, whole = result.whole,
     }
   end
 end

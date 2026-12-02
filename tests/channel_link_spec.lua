@@ -45,6 +45,10 @@ local function targets(game, mark)
   return names
 end
 
+local function body(whisper)
+  return whisper.text:sub(#"2|" + 7)
+end
+
 local function chunksOf(ns, message)
   return ns.Framing.new({ now = function() return 0 end }):split(message)
 end
@@ -137,7 +141,7 @@ describe("The channel link", function()
       link.send("1|new", "Bob", function(name, whole) if whole then gone[#gone + 1] = "new " .. name end end, "DOING")
       game.answerAll()
       local texts = {}
-      for i, whisper in ipairs(game.whispers) do texts[i] = whisper.text:sub(9) end
+      for i, whisper in ipairs(game.whispers) do texts[i] = body(whisper) end
       assert.equal("1|new", texts[2])
       assert.equal(4, #game.whispers)
       assert.same({ "new Bob" }, gone)
@@ -148,6 +152,13 @@ describe("The channel link", function()
       local game, link = linked()
       local lines = {}
       link.setTrace(function(line) lines[#lines + 1] = line end)
+      local gone = 0
+      link.send("1|x", "Bob", function(_, whole) if whole then gone = gone + 1 end end)
+      game.advance(30)
+      assert.equal(0, gone)
+      game.sent(game.whispers[1])
+      assert.equal(0, gone)
+      game.whispers = {}
       link.send(long, "Bob")
       game.advance(29)
       assert.equal(1, #game.whispers)
@@ -155,8 +166,10 @@ describe("The channel link", function()
       assert.equal(2, #game.whispers)
       assert.truthy(table.concat(lines, "\n"):find("  chunk 1/3 to Bob · 255 B · no callback after 30 s, counted as gone",
         1, true))
-      game.sent(game.whispers[1])
+      game.failed(game.whispers[1])
+      game.advance(0)
       assert.equal(2, #game.whispers)
+      assert.truthy(table.concat(lines, "\n"):find("  dropped 1 unsent chunks to Bob (a chunk failed)", 1, true))
     end)
 
     it("sends chunks another BFF puts back together", function()
@@ -242,7 +255,7 @@ describe("The channel link", function()
       link.send(long, "Bob")
       link.send("1|digest", "Bob")
       game.sent(game.whispers[1])
-      assert.equal("1|digest", game.whispers[2].text:sub(9))
+      assert.equal("1|digest", body(game.whispers[2]))
       assert.equal("ALERT", game.whispers[2].priority)
     end)
 
