@@ -27,7 +27,7 @@ Each Member's client shares the quest log of the Character they played last in t
 - **Who counts:** the Members the Roster shows, each once, with the Character their log belongs to ("Brannoc (alt)" when it isn't their Main).
 - **Shared quest:** in your log and a friend's.
 - **Doable together:** a shared quest whose two Characters meet the Can play rule (within 3 levels).
-- **Could pick up:** in a friend's log, not in yours, not finished by your Character (`questDone`), and with a quest level from 6 below yours to 4 above (`Quests.PICK_BELOW`, `Quests.PICK_ABOVE`). The game's grey and red quest ranges aren't readable for quests outside your log, so the band stands in for them.
+- **Could pick up:** in a friend's log, not in yours, not finished by your Character (`questDone`), and with a quest level from 6 below yours to 4 above (`Quests.PICK_BELOW`, `Quests.PICK_ABOVE`). The fixed band stands in for the game's grey and red quest ranges, which aren't checked on Forever for quests outside your log. A quest whose level reads 0 (unknown) is never offered.
 - **A friend's side:** a quest of yours a friend doesn't have says "not in Bob's log", never that Bob needs it.
 
 ## Reads
@@ -35,11 +35,11 @@ Each Member's client shares the quest log of the Character they played last in t
 - `quests(selected?)`: the whole tab, ready to render:
   - `with`: the "With" picker, `everyone` and a chip per Member with `on`, `online`, `unknown` (no log or an unreadable one) and tooltip lines.
   - `selected`: the pick after dropping Members who aren't shown. `Core.selectQuests(selected, memberIds, add)` gives the pick after a click, as on the Dungeons tab.
-  - `plan` (only with a pick): one sentence, "Best place to meet: Duskwood (2 quests you could do together, 1 wants company). Bob is in Westfall. You both usually play Thu, 20–23.", plus when a zone will fit a picked Member ("Duskwood fits Cat in 2 levels") and why their quests are greyed. Zones rank by Together marks, then whether they suit everyone picked, then how many quests count. `zone` is the zone to jump to; `whisper` and `invite` are there while exactly one picked Member is online.
+  - `plan` (only with a pick): one sentence, "Best place to meet: Duskwood (2 quests you could do together, 1 wants company). Bob is in Westfall. You both usually play Thu, 20–23.", plus when a zone will fit you or a picked Member ("Duskwood fits you in 2 levels and fits Cat in 4 levels") and why their quests are greyed. A zone counts the quests a picked Member has that are yours or that you could pick up; it says "quests you could do together" for those whose holder meets Can play, else "shared quests". Zones rank by quests that want company, then whether they suit you and everyone picked, then quests doable together, then shared quests. The hours come from `PlayTimes.togetherText`. `zone` is the zone to jump to; `whisper` and `invite` are there while exactly one picked Member is online.
   - `sections`: **YOUR QUESTS** and **YOU COULD PICK UP**, each with its zones in one shared order (Together marks first, then quests doable together, then the order of your log) and each quest with its finished `who` segments (names in class colour, gold for a Together mark, dim for "only you" or "not in Bob's log", `far` past Can play), `tip` lines, `far` and `faded` flags, "Loading…" until the name arrives, and on your own quests the `together` flag and its `flagTip`. Within a zone: Together marks, then doable together, then shared but too far, then only yours; then by level.
   - `notes`: a line per Member whose log couldn't be read.
   - `empty`: "No one to quest with yet" alone in the Crew, or "No quests shared yet" while no friend has shared a log, with a count of your own.
-- `rows()`: each other Member carries `questsInCommon` and `questsCharacter` (the Character it's for), for the Character tooltip's "2 quests in common" line.
+- `rows()`: the Character whose log another Member shares carries `sharedQuestsText`, "2 quests in common", for the Character tooltip.
 
 ## Showing
 

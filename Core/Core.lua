@@ -595,21 +595,18 @@ local function questLogs(self, rows)
   return logs
 end
 
-local function countQuestsInCommon(self, rows)
+local function wordSharedQuests(self, rows)
   local logs = questLogs(self, rows)
   local own = rows[1] and rows[1].own and rows[1]
   for _, row in ipairs(rows) do
-    if not row.own then
-      row.questsInCommon, row.questsCharacter = ns.Quests.inCommon(own, own and logs[own.memberId], row,
-        logs[row.memberId])
-    end
+    if not row.own then ns.Quests.wordShared(own, own and logs[own.memberId], row, logs[row.memberId]) end
   end
   return rows
 end
 
 function Core:rows(order)
   local rows = ns.Roster.rows(self.ledger, self.now(), order)
-  return ns.Camp.wordRows(countQuestsInCommon(self, rows), self:setting("camp"), order)
+  return ns.Camp.wordRows(wordSharedQuests(self, rows), self:setting("camp"), order)
 end
 
 local function questMarks(self, guid)

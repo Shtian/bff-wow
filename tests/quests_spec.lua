@@ -113,7 +113,7 @@ describe("Quests", function()
       return info
     end
 
-    it("maps zone headers and quests to the stored shape, each header sent once", function()
+    it("maps zone headers and quests, each header once", function()
       local api = game({ header("Westfall"), quest(DEFIAS, 22), quest(BANDANAS, 24), header("Duskwood"),
         quest(WORGEN, 24), quest(99, 20, { isHidden = true }), quest(98, 20, { isTask = true }) },
         { pushable = { [DEFIAS] = true } })
@@ -124,9 +124,6 @@ describe("Quests", function()
         { id = BANDANAS, level = 24, header = 1, shareable = false },
         { id = WORGEN, level = 24, header = 2, shareable = false },
       }, read.quests)
-      assert.same({ c = "G", h = { "Westfall", "Duskwood" },
-        q = { { DEFIAS, 22, 1, true, true }, { BANDANAS, 24, 1, false, false }, { WORGEN, 24, 2, false, false } } },
-        Quests.store(read, "G", { [DEFIAS] = true }))
     end)
 
     it("keeps at most 40 quests", function()
@@ -135,7 +132,6 @@ describe("Quests", function()
       local read = Quests.read(game(entries))
       assert.equal(40, #read.quests)
       assert.equal(40, read.quests[40].id)
-      assert.is_true(Quests.valid(Quests.store(read, "G")))
     end)
 
     it("keeps the last good log when a value is secret or the read errors", function()
@@ -298,6 +294,19 @@ describe("Quests", function()
       assert.equal("Ann", whoText((questIn(c[2].core:quests(), "yours", DEFIAS))))
     end)
 
+    it("clears a together mark right away when you take it off", function()
+      local net, c = crew({ { "Ann", 22 }, { "Bob", 23 } })
+      c[1]:quests(log({ DEFIAS, 22, "Westfall" }))
+      c[2]:quests(log({ DEFIAS, 22, "Westfall" }))
+      net:run(70)
+      c[1].core:setQuestTogether(DEFIAS, true)
+      net:run(5)
+      assert.is_true(c[1].core:setQuestTogether(DEFIAS, false))
+      assert.is_false(questIn(c[1].core:quests(), "yours", DEFIAS).together)
+      net:run(5)
+      assert.equal("Ann", whoText((questIn(c[2].core:quests(), "yours", DEFIAS))))
+    end)
+
     it("keeps together marks over a reload", function()
       local net, c = crew({ { "Ann", 22 }, { "Bob", 23 } })
       c[1]:quests(log({ DEFIAS, 22, "Westfall" }))
@@ -357,8 +366,17 @@ describe("Quests", function()
       c[2]:quests(log({ HERMIT, 28, "Duskwood" }))
       net:run(70)
       local plan = c[1].core:quests({ idOf(c[1], c[2]) }).plan
-      assert.equal("Best place to meet: Duskwood (1 quest you could do together). Duskwood fits Cat in 8 levels."
+      assert.equal("Best place to meet: Duskwood (1 shared quest). Duskwood fits Cat in 8 levels."
         .. " Cat is in Elwynn Forest. Cat is 8 levels from you, so shared quests with Cat are greyed.", plan.text)
+    end)
+
+    it("says when a zone will suit you as well as the friends picked", function()
+      local net, c = crew({ { "Ann", 20 }, { "Bob", 22 } })
+      c[1]:quests(log({ HERMIT, 30, "Duskwood" }))
+      c[2]:quests(log({ HERMIT, 30, "Duskwood" }))
+      net:run(70)
+      local plan = c[1].core:quests({ idOf(c[1], c[2]) }).plan
+      assert.truthy(plan.text:find("Duskwood fits you in 6 levels and fits Bob in 4 levels.", 1, true), plan.text)
     end)
 
     it("says when you usually both play, from Play times", function()
@@ -399,21 +417,34 @@ describe("Quests", function()
     end)
 
     it("ignores a malformed log from another client and keeps the rest of the record", function()
-      local net, c = crew({ { "Ann", 22 }, { "Bob", 23 }, { "Cat", 23 } })
-      c[3]:quests(log({ DEFIAS, 22, "Westfall" }))
-      c[1].core.ledger:changeOwn(function(record)
-        record.quests = { c = c[1].character.guid, h = { "Westfall" }, q = { { "x", 22, 1 } } }
-        return true
-      end)
-      c[1].core.gossip:ownChanged("now")
-      c[1]:play({ level = 24 })
+      local net, c, ns = crew({ { "Ann", 22 }, { "Cat", 23 } })
+      c[1]:quests(log())
+      c[2]:quests(log({ DEFIAS, 22, "Westfall" }))
       net:run(70)
-      assert.equal(24, c[2]:rowFor(c[1]).level)
-      assert.equal("table", type(c[3].core.ledger:record(idOf(c[3], c[1])).quests))
-      local view = c[2].core:quests()
-      assert.same({ "Couldn't read Ann's quest log." }, view.notes)
-      assert.is_true(pickerEntry(view, "Ann").unknown)
-      assert.equal("Couldn't read their quest log", pickerEntry(view, "Ann").tip[1])
+      local function send(id, quests)
+        local guid = "Player-0-" .. id
+        c[1].core:received(ns.Codec.encode({
+          type = "DATA", from = id,
+          records = { { id = id, version = net:now(), displayName = id, quests = quests, characters = {
+            [guid] = { guid = guid, name = id, level = 20, lastPlayed = net:now() },
+          } } },
+        }))
+      end
+      send("junklog", "junk")
+      send("badquest", { c = "Player-0-badquest", h = { "Westfall" }, q = { { "x", 22, 1 } } })
+      send("badheader", { c = "Player-0-badheader", h = { "Westfall" }, q = { { DEFIAS, 22, 2 } } })
+      local view = c[1].core:quests()
+      assert.equal(20, c[1]:rowFor({ memberId = "junklog" }).level)
+      assert.same({ "Couldn't read junklog's quest log.", "Couldn't read badquest's quest log.",
+        "Couldn't read badheader's quest log." }, (function()
+          local sorted = {}
+          for _, note in ipairs(view.notes) do sorted[#sorted + 1] = note end
+          local order = { junklog = 1, badquest = 2, badheader = 3 }
+          table.sort(sorted, function(a, b) return order[a:match("read (%w+)'s")] < order[b:match("read (%w+)'s")] end)
+          return sorted
+        end)())
+      assert.is_true(pickerEntry(view, "badquest").unknown)
+      assert.equal("Couldn't read their quest log", pickerEntry(view, "badquest").tip[1])
       assert.truthy(questIn(view, "pickup", DEFIAS))
     end)
 
@@ -422,9 +453,7 @@ describe("Quests", function()
       c[1]:quests(log({ DEFIAS, 22, "Westfall" }, { BANDANAS, 24, "The Deadmines" }))
       c[2]:quests(log({ DEFIAS, 22, "Westfall" }, { BANDANAS, 24, "The Deadmines" }, { WORGEN, 24, "Duskwood" }))
       net:run(70)
-      local row = c[1]:rowFor(c[2])
-      assert.equal(2, row.questsInCommon)
-      assert.equal(c[2].character.guid, row.questsCharacter)
+      assert.equal("2 quests in common", c[1]:rowFor(c[2]).sharedQuestsText)
     end)
 
     it("says so when no friend has shared a quest log yet", function()

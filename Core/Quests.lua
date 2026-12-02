@@ -10,8 +10,8 @@ Quests.PICK_ABOVE = 4
 local NAMES_SHOWN = 3
 local OTHER = "Other"
 local LOADING = "Loading…"
-local DAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
-local HOURS_SHOWN = 2
+local MARKED, DOABLE, SHARED, ONLY_YOURS = 1, 2, 3, 4
+local SHAREABLE, OTHERS = 2, 3
 
 local function isCount(value)
   return type(value) == "number" and value >= 0 and value == math.floor(value)
@@ -123,7 +123,9 @@ end
 function Quests.marked(stored, questId, on)
   local copy = { c = stored.c, h = stored.h, q = {} }
   for i, quest in ipairs(stored.q) do
-    copy.q[i] = { quest[1], quest[2], quest[3], quest[4], quest[1] == questId and on or quest[5] }
+    local together = quest[5]
+    if quest[1] == questId then together = on end
+    copy.q[i] = { quest[1], quest[2], quest[3], quest[4], together }
   end
   return copy
 end
@@ -170,19 +172,21 @@ local function logOf(row, stored)
   return { character = character, list = list, byId = byId }
 end
 
-function Quests.inCommon(ownRow, ownLog, row, log)
+local function plural(count, one, many)
+  return count == 1 and one or many
+end
+
+function Quests.wordShared(ownRow, ownLog, row, log)
   local own = ownRow and logOf(ownRow, ownLog)
   local theirs = logOf(row, log)
-  if not own or not theirs then return nil end
+  if not own or not theirs then return end
   local count = 0
   for id in pairs(own.byId) do
     if theirs.byId[id] then count = count + 1 end
   end
-  return count, theirs.character.guid
-end
-
-local function plural(count, one, many)
-  return count == 1 and one or many
+  if count > 0 then
+    theirs.character.sharedQuestsText = ("%d %s in common"):format(count, plural(count, "quest", "quests"))
+  end
 end
 
 local function names(list)
@@ -257,6 +261,10 @@ local function nameSegment(member, far)
   return { text = member.name, classFilename = member.classFilename, far = far or nil }
 end
 
+local function farSegments(member)
+  return { nameSegment(member, true), { text = (" · %d levels apart"):format(member.gap), dim = true } }
+end
+
 local function joinSegments(list)
   local segments = {}
   for i, member in ipairs(list) do
@@ -310,15 +318,14 @@ local function yourRow(quest, context)
     if #holders == 0 then
       who = { { text = ("not in %s's log"):format(member.name), dim = true } }
     elseif member.far then
-      who = { nameSegment(member, true), { text = (" · %d levels apart"):format(member.gap), far = true } }
+      who = farSegments(member)
     else
       who = { nameSegment(member) }
     end
   elseif #holders == 0 then
     who = { { text = #picked > 0 and "not in their logs" or "only you", dim = true } }
   elseif #holders == 1 and holders[1].far then
-    local member = holders[1]
-    who = { nameSegment(member, true), { text = (" · %d levels apart"):format(member.gap), far = true } }
+    who = farSegments(holders[1])
   else
     who = joinSegments(holders)
   end
@@ -337,6 +344,7 @@ local function yourRow(quest, context)
   return {
     id = quest.id,
     level = quest.level,
+    levelText = quest.level > 0 and tostring(quest.level) or "",
     title = name,
     loading = loading or nil,
     zone = quest.zone,
@@ -347,7 +355,8 @@ local function yourRow(quest, context)
     tip = tip,
     far = #holders > 0 and not doable or nil,
     faded = #picked > 0 and #holders == 0 or nil,
-    rank = (#markers > 0 or (doable and quest.together)) and 1 or doable and 2 or #holders > 0 and 3 or 4,
+    rank = (#markers > 0 or (doable and quest.together)) and MARKED or doable and DOABLE
+      or #holders > 0 and SHARED or ONLY_YOURS,
     position = quest.position,
   }
 end
@@ -376,12 +385,14 @@ local function pickupRow(id, holders, context)
   return {
     id = id,
     level = first.level,
+    levelText = tostring(first.level),
     title = name,
     loading = loading or nil,
     zone = first.zone,
     who = who,
     tip = tip,
-    rank = #markers > 0 and 1 or sharer and 2 or 3,
+    rank = #markers > 0 and MARKED or sharer and SHAREABLE or OTHERS,
+    fromFriends = true,
     position = first.position,
   }
 end
@@ -397,7 +408,7 @@ local function pickups(yours, context)
   for _, member in ipairs(context.them) do
     for _, quest in ipairs(member.log and member.log.list or {}) do
       local id = quest.id
-      if not found[id] and not yours[id] and fitsLevel(quest.level, context.yourLevel)
+      if not found[id] and not yours[id] and quest.level > 0 and fitsLevel(quest.level, context.yourLevel)
         and not (context.done and context.done(id)) then
         found[id] = true
         list[#list + 1] = pickupRow(id, holdersOf(id, context.them), context)
@@ -412,19 +423,20 @@ local function zoneOrder(yourRows, pickupRows)
   local function add(row, position)
     local zone = byName[row.zone]
     if not zone then
-      zone = { name = row.zone, marks = 0, doable = 0, count = 0, first = position }
+      zone = { name = row.zone, marks = 0, doable = 0, count = 0, first = position, fromFriends = row.fromFriends }
       byName[row.zone] = zone
       zones[#zones + 1] = zone
     end
     zone.count = zone.count + 1
-    if row.rank == 1 then zone.marks = zone.marks + 1 end
-    if row.rank <= 2 then zone.doable = zone.doable + 1 end
+    if row.rank == MARKED then zone.marks = zone.marks + 1 end
+    if row.rank <= DOABLE and not row.fromFriends then zone.doable = zone.doable + 1 end
   end
   for _, row in ipairs(yourRows) do add(row, row.position) end
-  for _, row in ipairs(pickupRows) do add(row, 1000 + row.position) end
+  for _, row in ipairs(pickupRows) do add(row, row.position) end
   table.sort(zones, function(a, b)
     if a.marks ~= b.marks then return a.marks > b.marks end
     if a.doable ~= b.doable then return a.doable > b.doable end
+    if a.fromFriends ~= b.fromFriends then return not a.fromFriends end
     if a.first ~= b.first then return a.first < b.first end
     return a.name < b.name
   end)
@@ -445,111 +457,74 @@ local function grouped(list, order)
       zone = { name = row.zone, quests = {} }
       zones[#zones + 1] = zone
     end
-    row.rank, row.position = nil, nil
+    row.rank, row.position, row.fromFriends = nil, nil, nil
     zone.quests[#zone.quests + 1] = row
   end
   return zones
 end
 
-local function hoursText(hours)
-  local ranges = {}
-  local from
-  for hour = 1, 25 do
-    local on = hours[hour] and hours[hour] > 0
-    if on and not from then from = hour end
-    if not on and from then
-      ranges[#ranges + 1] = ("%d–%d"):format(from - 1, hour - 1)
-      from = nil
-    end
-  end
-  return table.concat(ranges, ", "), #ranges
-end
-
-function Quests.usualHours(summaries, now, utcOffset)
-  local PlayTimes = ns.PlayTimes
-  local values = {}
-  for slot = 1, 7 * 24 do values[slot] = 1 end
-  for _, summary in ipairs(summaries) do
-    for slot, weeks in ipairs(PlayTimes.weeksPlayed(summary, now)) do
-      if weeks < PlayTimes.USUALLY then values[slot] = 0 end
-    end
-  end
-  local groups, byText = {}, {}
-  for day, hours in ipairs(PlayTimes.grid(values, utcOffset)) do
-    local text, count = hoursText(hours)
-    if count > 0 then
-      local group = byText[text]
-      if not group then
-        group = { text = text, days = {}, first = day }
-        byText[text] = group
-        groups[#groups + 1] = group
-      end
-      group.days[#group.days + 1] = DAYS[day]
-    end
-  end
-  if #groups == 0 then return nil end
-  table.sort(groups, function(a, b)
-    if #a.days ~= #b.days then return #a.days > #b.days end
-    return a.first < b.first
-  end)
-  local parts = {}
-  for i = 1, math.min(#groups, HOURS_SHOWN) do
-    parts[i] = ("%s, %s"):format(ns.Text.list(groups[i].days), groups[i].text)
-  end
-  return table.concat(parts, "; ") .. (#groups > HOURS_SHOWN and " and more" or "")
-end
-
-local function outlook(zoneQuests, member)
-  for _, quest in ipairs(zoneQuests) do
-    if fitsLevel(quest.level, member.level) then return nil end
-  end
+local function outlook(zoneQuests, name, level)
   local lowest = math.huge
-  for _, quest in ipairs(zoneQuests) do lowest = math.min(lowest, quest.level) end
-  local short = lowest - Quests.PICK_ABOVE - member.level
-  if short > 0 then return ("fits %s in %d %s"):format(member.name, short, plural(short, "level", "levels")) end
-  return ("%s is past it"):format(member.name)
+  for _, quest in ipairs(zoneQuests) do
+    if quest.level > 0 then
+      if fitsLevel(quest.level, level) then return nil end
+      lowest = math.min(lowest, quest.level)
+    end
+  end
+  if lowest == math.huge then return nil end
+  local short = lowest - Quests.PICK_ABOVE - level
+  if short > 0 then return ("fits %s in %d %s"):format(name, short, plural(short, "level", "levels")) end
+  return name == "you" and "you're past it" or ("%s is past it"):format(name)
 end
 
-local function bestZone(picked, yourRows, pickupRows, order)
+local function bestZone(picked, yourRows, pickupRows, order, yourLevel)
   local zones, byName = {}, {}
-  local function count(row, marked)
+  local function count(row, wantsCompany)
     local holders = holdersOf(row.id, picked)
     if #holders == 0 then return end
     local zone = byName[row.zone]
     if not zone then
-      zone = { name = row.zone, count = 0, marks = 0, quests = {} }
+      zone = { name = row.zone, shared = 0, doable = 0, wantCompany = 0, quests = {} }
       byName[row.zone] = zone
       zones[#zones + 1] = zone
     end
-    zone.count = zone.count + 1
+    zone.shared = zone.shared + 1
     zone.quests[#zone.quests + 1] = row
-    if marked or #markersOf(row.id, holders) > 0 then zone.marks = zone.marks + 1 end
+    local doable = false
+    for _, member in ipairs(holders) do
+      if not member.far then doable = true end
+    end
+    if doable then zone.doable = zone.doable + 1 end
+    if wantsCompany or #markersOf(row.id, holders) > 0 then zone.wantCompany = zone.wantCompany + 1 end
   end
   for _, row in ipairs(yourRows) do count(row, row.together) end
   for _, row in ipairs(pickupRows) do count(row, false) end
   for _, zone in ipairs(zones) do
-    zone.outlooks = {}
+    zone.outlooks = { outlook(zone.quests, "you", yourLevel) }
     for _, member in ipairs(picked) do
-      if member.log then zone.outlooks[#zone.outlooks + 1] = outlook(zone.quests, member) end
+      if member.log then zone.outlooks[#zone.outlooks + 1] = outlook(zone.quests, member.name, member.level) end
     end
   end
   table.sort(zones, function(a, b)
-    if a.marks ~= b.marks then return a.marks > b.marks end
+    if a.wantCompany ~= b.wantCompany then return a.wantCompany > b.wantCompany end
     if (#a.outlooks == 0) ~= (#b.outlooks == 0) then return #a.outlooks == 0 end
-    if a.count ~= b.count then return a.count > b.count end
+    if a.doable ~= b.doable then return a.doable > b.doable end
+    if a.shared ~= b.shared then return a.shared > b.shared end
     return order[a.name] < order[b.name]
   end)
   return zones[1]
 end
 
 local function planOf(picked, yourRows, pickupRows, order, context)
-  local zone = bestZone(picked, yourRows, pickupRows, order)
+  local zone = bestZone(picked, yourRows, pickupRows, order, context.yourLevel)
   local parts = {}
   if zone then
-    local marks = zone.marks > 0
-      and (", %d %s company"):format(zone.marks, plural(zone.marks, "wants", "want")) or ""
-    parts[#parts + 1] = ("Best place to meet: %s (%d %s you could do together%s)."):format(zone.name, zone.count,
-      plural(zone.count, "quest", "quests"), marks)
+    local company = zone.wantCompany > 0
+      and (", %d %s company"):format(zone.wantCompany, plural(zone.wantCompany, "wants", "want")) or ""
+    local what = zone.doable > 0
+      and ("%d %s you could do together"):format(zone.doable, plural(zone.doable, "quest", "quests"))
+      or ("%d shared %s"):format(zone.shared, plural(zone.shared, "quest", "quests"))
+    parts[#parts + 1] = ("Best place to meet: %s (%s%s)."):format(zone.name, what, company)
     if #zone.outlooks > 0 then parts[#parts + 1] = ("%s %s."):format(zone.name, ns.Text.list(zone.outlooks)) end
   else
     parts[#parts + 1] = "You don't have quests in common yet."
@@ -569,7 +544,7 @@ local function planOf(picked, yourRows, pickupRows, order, context)
       if summary == nil then all = false end
       summaries[#summaries + 1] = summary
     end
-    local hours = all and Quests.usualHours(summaries, context.now, context.utcOffset)
+    local hours = all and ns.PlayTimes.togetherText(summaries, context.now, context.utcOffset)
     if hours then
       parts[#parts + 1] = ("%s usually play %s."):format(#picked == 1 and "You both" or "You all", hours)
     end

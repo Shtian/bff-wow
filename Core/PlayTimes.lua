@@ -156,3 +156,53 @@ function PlayTimes.grid(values, utcOffset)
   end
   return grid
 end
+
+local DAY_NAMES = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
+local SPANS_SHOWN = 2
+
+local function hoursText(hours)
+  local ranges = {}
+  local from
+  for hour = 1, 25 do
+    local on = hours[hour] and hours[hour] > 0
+    if on and not from then from = hour end
+    if not on and from then
+      ranges[#ranges + 1] = ("%d–%d"):format(from - 1, hour - 1)
+      from = nil
+    end
+  end
+  return table.concat(ranges, ", "), #ranges
+end
+
+function PlayTimes.togetherText(summaries, now, utcOffset)
+  local values = {}
+  for slot = 1, SLOTS do values[slot] = 1 end
+  for _, summary in ipairs(summaries) do
+    for slot, weeks in ipairs(PlayTimes.weeksPlayed(summary, now)) do
+      if weeks < USUALLY then values[slot] = 0 end
+    end
+  end
+  local spans, byText = {}, {}
+  for day, hours in ipairs(PlayTimes.grid(values, utcOffset)) do
+    local text, count = hoursText(hours)
+    if count > 0 then
+      local span = byText[text]
+      if not span then
+        span = { text = text, days = {}, first = day }
+        byText[text] = span
+        spans[#spans + 1] = span
+      end
+      span.days[#span.days + 1] = DAY_NAMES[day]
+    end
+  end
+  if #spans == 0 then return nil end
+  table.sort(spans, function(a, b)
+    if #a.days ~= #b.days then return #a.days > #b.days end
+    return a.first < b.first
+  end)
+  local parts = {}
+  for i = 1, math.min(#spans, SPANS_SHOWN) do
+    parts[i] = ("%s, %s"):format(ns.Text.list(spans[i].days), spans[i].text)
+  end
+  return table.concat(parts, "; ") .. (#spans > SPANS_SHOWN and " and more" or "")
+end

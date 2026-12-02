@@ -191,7 +191,7 @@ local function whoText(who)
     local color
     if segment.gold then
       color = Skin.hex(GOLD)
-    elseif segment.dim or (segment.far and not segment.classFilename) then
+    elseif segment.dim then
       color = Skin.hex(DIM)
     elseif segment.classFilename then
       local r, g, b = Skin.classColor(segment.classFilename)
@@ -321,7 +321,7 @@ local function drawQuest(quest, own, y)
     line.flag.mark:SetColorTexture(0, 0, 0, 0)
   end
   line.flag.edge:SetShown(not quest.together)
-  line.level:SetText(quest.level > 0 and quest.level or "")
+  line.level:SetText(quest.levelText)
   line.title:SetText(quest.title)
   Skin.color(line.title, quest.loading and DIM or TEXT)
   line.who:SetText(whoText(quest.who))

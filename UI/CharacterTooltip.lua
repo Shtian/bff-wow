@@ -39,10 +39,7 @@ function CharacterTooltip.add(row, character)
     GameTooltip:AddDoubleLine(icon .. profession.name .. rank, ("%d/%d"):format(profession.skill, profession.max),
       TEXT[1], TEXT[2], TEXT[3], skill[1], skill[2], skill[3])
   end
-  local inCommon = row.questsCharacter == character.guid and row.questsInCommon
-  if inCommon and inCommon > 0 then
-    muted(("%d %s in common"):format(inCommon, inCommon == 1 and "quest" or "quests"))
-  end
+  if character.sharedQuestsText then muted(character.sharedQuestsText) end
   if character.playing then
     GameTooltip:AddLine(row.own and "Playing now" or "Online now", ONLINE[1], ONLINE[2], ONLINE[3])
   else
