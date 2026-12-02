@@ -13,7 +13,11 @@ local function newDeps(db)
     maxLevel = 60,
   }
   deps.now = function() return deps.clock end
-  deps.link = { send = function(message) deps.sent[#deps.sent + 1] = message end }
+  deps.kinds = {}
+  deps.link = { send = function(message, _, _, kind)
+    deps.sent[#deps.sent + 1] = message
+    deps.kinds[#deps.sent] = kind
+  end }
   deps.listener = function(...) deps.events[#deps.events + 1] = { ... } end
   return deps
 end
@@ -231,20 +235,21 @@ describe("Leaving the Crew", function()
     return decoded.records[1]
   end
 
-  it("sends the tombstone right away when the link is up, then forgets the Crew", function()
+  it("sends the tombstone right away when the link is up, as own DATA, then forgets the Crew", function()
     local ns = load()
     local deps = newDeps()
     local core = ns.Core.new(deps)
     core:updateOwn(character())
     core:startCrew("Stian")
     core:up()
-    deps.sent = {}
+    deps.sent, deps.kinds = {}, {}
     local id = core:rows()[1].memberId
 
     deps.clock = deps.clock + 60
     assert.is_true(core:leaveCrew())
 
     assert.equal(1, #deps.sent)
+    assert.equal("own", deps.kinds[1])
     local record = tombstone(ns, deps.sent[1])
     assert.is_true(record.left)
     assert.equal("Stian", record.displayName)

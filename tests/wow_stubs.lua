@@ -16,6 +16,8 @@ return function()
     -- WoW: ChatThrottleLib sends at once while it has bandwidth to spare,
     -- calling back inside SendAddonMessage.
     instant = false,
+    held = 0,
+    mostHeld = 0,
     instance = { false, "none" },
   }
 
@@ -61,8 +63,21 @@ return function()
 
   -- WoW: ChatThrottleLib calls back with whether the chunk went out and an
   -- Enum.SendAddonMessageResult code.
-  function game.sent(whisper) whisper.callback(whisper.arg, true, 0) end
-  function game.failed(whisper, result) whisper.callback(whisper.arg, false, result or 9) end
+  local function callBack(whisper, didSend, result)
+    whisper.answered = true
+    game.held = game.held - 1
+    whisper.callback(whisper.arg, didSend, result)
+  end
+  function game.sent(whisper) callBack(whisper, true, 0) end
+  function game.failed(whisper, result) callBack(whisper, false, result or 9) end
+  function game.answerAll(how)
+    local i = 1
+    while game.whispers[i] do
+      local whisper = game.whispers[i]
+      if not whisper.answered then (how and how(whisper) or game.sent)(whisper) end
+      i = i + 1
+    end
+  end
 
   function game.fire(event, ...)
     for _, frame in ipairs(game.frames) do
@@ -105,7 +120,9 @@ return function()
           prefix = prefix, text = text, distribution = distribution, target = to,
           priority = priority, queue = queue, callback = callback, arg = arg,
         }
-        if game.instant then callback(arg, true, 0) end
+        game.held = game.held + 1
+        game.mostHeld = math.max(game.mostHeld, game.held)
+        if game.instant then game.sent(game.whispers[#game.whispers]) end
       end,
     },
     GetTime = function() return game.time end,

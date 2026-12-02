@@ -774,9 +774,9 @@ local function watch(core)
 
   local link = core.link
   core.link = {
-    send = function(message, to, progress)
+    send = function(message, to, progress, kind)
       log(color(SENT, "-> sent  ") .. (describe(message)) .. (to and (" to " .. to) or ""))
-      return link.send(message, to, progress)
+      return link.send(message, to, progress, kind)
     end,
   }
 

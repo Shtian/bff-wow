@@ -4,6 +4,8 @@ A message over 255 bytes has to be split into several addon whispers. AceComm di
 
 BFF now splits and reassembles messages itself, in a pure module under the link port (`Link/Framing.lua`). Each chunk carries a message id, its index and the total. Chunks are kept per sender and message id and the message is delivered only when all are in, so reordering and two messages close together are both safe (as Chomp does). A message with no new chunk for 30 s is reported lost, and Core sends that peer a DIGEST of its own, as after a failed send. The channel link sends the chunks through ChatThrottleLib directly, one chunk of a long message at a time from an outbox per peer. The protocol goes to 2.
 
+*The outbox here (one per peer, one-chunk messages at once) is superseded by ADR 0012: one outbox for the whole link, one chunk with ChatThrottleLib at a time. The framing stands.*
+
 **New still reads old.** This version sends only the new format. It keeps AceComm's receiving side and accepts protocol 1, so friends who haven't updated are still seen. Every chunk starts with `2|`, which an older BFF reads as a newer protocol: it shows its out-of-date notice and stops seeing updated friends until it updates.
 
 ## Considered Options

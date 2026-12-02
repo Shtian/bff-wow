@@ -55,7 +55,7 @@ local lastChannelUpdate
 local presence
 local framing
 local strangerFraming
-local outbox = {}
+local outbox
 local instanceType
 local ours = {}
 local slowestMessage = 0
@@ -116,16 +116,14 @@ local function isSelf(name)
   return readable(last) and last ~= "" and key == (first .. " " .. last):lower()
 end
 
+local function traceDropped(name, count, why)
+  if trace and count > 0 then trace(("  dropped %d unsent chunks to %s (%s)"):format(count, name, why)) end
+end
+
 -- WoW: a chunk already handed to ChatThrottleLib can't be taken back.
 local function dropUnsent(key, why)
-  local box = outbox[key]
-  if not box then return end
-  local unsent = 0
-  for _, message in ipairs(box.messages) do unsent = unsent + #message.chunks - message.next + 1 end
-  if box.busy and box.busy == box.messages[1] then unsent = unsent - 1 end
-  box.messages = {}
-  if box.flying == 0 then outbox[key] = nil end
-  if trace and unsent > 0 then trace(("  dropped %d unsent chunks to %s (%s)"):format(unsent, box.name, why)) end
+  local name, count = outbox:drop(key)
+  if name then traceDropped(name, count, why) end
 end
 
 local FAILURE_REASONS = {
@@ -154,7 +152,7 @@ local function update(cause)
   presence:listening(up)
   if trace then trace(up and ("link up (%s)"):format(cause or "ready") or ("link down (%s)"):format(reason)) end
   if not up then
-    for key in pairs(outbox) do dropUnsent(key, "link down") end
+    for _, dropped in ipairs(outbox:dropAll()) do traceDropped(dropped.name, dropped.count, "link down") end
     framing:clear()
     strangerFraming:clear()
   end
@@ -549,73 +547,59 @@ local function onFailed(name)
   if presence:has(name) then core:sendFailed(Ambiguate(name, "none")) end
 end
 
-local function isQueued(key)
-  return outbox[key] ~= nil
-end
-
 local pump
 
-local function wholeMessageSent(name, message)
-  local took = GetTimePreciseSec() - message.firstHandedOver
+local function wholeMessageSent(flight)
+  local took = GetTimePreciseSec() - flight.delivery.firstHandedOver
   slowestMessage = math.max(slowestMessage, took)
   if trace and took >= SHORTEST_SHOWN_WAIT then
-    trace(("  to %s · all %d chunks sent after %.1f s"):format(name, #message.chunks, took))
+    trace(("  to %s · all %d chunks sent after %.1f s"):format(flight.name, flight.total, took))
   end
+end
+
+local function traceChunk(flight, outcome)
+  local waited = GetTimePreciseSec() - flight.handedOver
+  if waited >= SHORTEST_SHOWN_WAIT then outcome = outcome .. (" · waited %.1f s"):format(waited) end
+  trace(("  chunk %d/%d to %s · %d B · %s"):format(flight.index, flight.total, flight.name, #flight.chunk, outcome))
+end
+
+local function settleFlight(flight, how)
+  local name, refused = flight.name, how.refused == true
+  local result = outbox:sent(flight, refused)
+  if trace then traceChunk(flight, result.late and (how.outcome .. " (late)") or how.outcome) end
+  if result.dropped > 0 then traceDropped(name, result.dropped, "a chunk failed") end
+  local whole = result.whole and not how.stillHeld
+  if whole and not flight.short then wholeMessageSent(flight) end
+  if flight.progress and whole then flight.progress(Ambiguate(name, "none"), true) end
+  if not how.stillHeld then presence:chunk(name, result.queued, refused) end
+  if refused then C_Timer.After(0, function() onFailed(name) end) end
+  pump()
 end
 
 -- WoW: ChatThrottleLib calls back once per chunk, possibly inside its own send,
 -- and never for a throttled chunk, which it queues again itself.
 local function onSent(flight, didSend, result)
-  local key, name, message = flight.key, flight.name, flight.message
-  local refused = didSend == false
-  local waited = GetTimePreciseSec() - flight.handedOver
-  if trace then
-    local outcome = refused and ("failed (result %s)"):format(tostring(result)) or "sent"
-    if waited >= SHORTEST_SHOWN_WAIT then outcome = outcome .. (" · waited %.1f s"):format(waited) end
-    trace(("  chunk %d/%d to %s · %d B · %s"):format(flight.index, #message.chunks, name, #message.chunks[flight.index],
-      outcome))
+  if didSend == false then
+    settleFlight(flight, { refused = true, outcome = ("failed (result %s)"):format(tostring(result)) })
+  else
+    settleFlight(flight, { outcome = "sent" })
   end
-  local box = outbox[key]
-  box.flying = box.flying - 1
-  if #message.chunks > 1 then
-    box.busy = false
-    if box.messages[1] == message then
-      message.next = flight.index + 1
-      if refused and message.next <= #message.chunks then
-        if trace then
-          trace(("  dropped %d unsent chunks to %s (a chunk failed)"):format(#message.chunks - flight.index, name))
-        end
-        message.next = #message.chunks + 1
-      end
-      if message.next > #message.chunks then
-        table.remove(box.messages, 1)
-        if not refused then wholeMessageSent(name, message) end
-      end
-    end
-  end
-  local whole = #message.chunks == 1 or message.next > #message.chunks
-  if message.progress and whole and not refused then message.progress(Ambiguate(name, "none"), true) end
-  if box.flying == 0 and #box.messages == 0 then outbox[key] = nil end
-  presence:chunk(name, isQueued(key), refused)
-  if refused then C_Timer.After(0, function() onFailed(name) end) end
-  pump(key)
 end
 
-local function sendChunk(box, key, message, index, priority)
-  box.flying = box.flying + 1
-  local now = GetTimePreciseSec()
-  message.firstHandedOver = message.firstHandedOver or now
-  -- WoW: ChatThrottleLib takes turns between queue names.
-  ChatThrottleLib:SendAddonMessage(priority, PREFIX, message.chunks[index], "WHISPER", box.name, PREFIX .. key,
-    onSent, { key = key, name = box.name, message = message, index = index, handedOver = now })
+local function giveUpWaiting()
+  local flight = outbox:overdue()
+  if not flight then return end
+  settleFlight(flight, {
+    stillHeld = true,
+    outcome = ("no callback after %d s, counted as gone"):format(ns.Outbox.NO_CALLBACK_AFTER),
+  })
 end
 
-function pump(key)
-  local box = outbox[key]
-  if not box or box.busy or #box.messages == 0 then return end
-  local message = box.messages[1]
-  box.busy = message
-  sendChunk(box, key, message, message.next, "NORMAL")
+function pump()
+  local flight = outbox:take()
+  if not flight then return end
+  local priority = flight.short and "ALERT" or "NORMAL"
+  ChatThrottleLib:SendAddonMessage(priority, PREFIX, flight.chunk, "WHISPER", flight.name, PREFIX, onSent, flight)
 end
 
 local function onWhisper(text, name)
@@ -688,6 +672,8 @@ framing = ns.Framing.new({
 
 strangerFraming = ns.Framing.new({ now = GetTime })
 
+outbox = ns.Outbox.new(GetTimePreciseSec)
+
 function ChannelLink.start(theCore, isInitialLogin)
   core = theCore
   afterLogin = isInitialLogin == true
@@ -708,6 +694,7 @@ function ChannelLink.start(theCore, isInitialLogin)
   C_Timer.NewTicker(1, function()
     noticeLockdown()
     presence:tick()
+    giveUpWaiting()
     framing:tick()
     strangerFraming:tick()
   end)
@@ -754,26 +741,26 @@ function ChannelLink.state()
   }
 end
 
-local function whisper(name, chunks, size, progress)
-  if trace then trace(("  to %s · %d B · %d chunks"):format(name, size, #chunks)) end
-  local key = peerKey(name)
-  local box = outbox[key]
-  if not box then
-    box = { name = name, flying = 0, busy = false, messages = {} }
-    outbox[key] = box
-  end
-  presence:whispered(name)
-  local message = { chunks = chunks, next = 1, progress = progress }
-  if progress then progress(Ambiguate(name, "none"), false) end
-  if #chunks == 1 then
-    sendChunk(box, key, message, 1, "ALERT")
-  else
-    box.messages[#box.messages + 1] = message
-    pump(key)
+local function traceReplaced(replaced)
+  for _, delivery in ipairs(replaced) do
+    trace(("  to %s · replaced a waiting %s"):format(delivery.name, delivery.message.kind))
   end
 end
 
-function ChannelLink.send(message, to, progress)
+local function whisper(names, chunks, size, progress, kind)
+  local peers = {}
+  for i, name in ipairs(names) do
+    if trace then trace(("  to %s · %d B · %d chunks"):format(name, size, #chunks)) end
+    presence:whispered(name)
+    if progress then progress(Ambiguate(name, "none"), false) end
+    peers[i] = { key = peerKey(name), name = name }
+  end
+  local replaced = outbox:add(peers, { chunks = chunks, kind = kind, progress = progress })
+  if trace then traceReplaced(replaced) end
+  pump()
+end
+
+function ChannelLink.send(message, to, progress, kind)
   if not sendable() then
     if trace then trace(("  not sent: link down (%s)"):format(downReason())) end
     return
@@ -789,6 +776,5 @@ function ChannelLink.send(message, to, progress)
     end
   end
   if #names == 0 then return end
-  local chunks = framing:split(message)
-  for _, name in ipairs(names) do whisper(name, chunks, #message, progress) end
+  whisper(names, framing:split(message), #message, progress, kind)
 end

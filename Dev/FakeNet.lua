@@ -39,6 +39,7 @@ function FakeNet.new(options)
     clients = {},
     queue = {},
     wire = {},
+    went = {},
     drop = nil,
     fail = nil,
     chunked = nil,
@@ -73,9 +74,14 @@ local function characterName(client)
   return client.character and client.character.name or client.name
 end
 
-local function outboxOf(net, client)
-  client.outbox = client.outbox or { avail = net.throttle.burst, alerts = {}, peers = {}, turn = 0 }
-  return client.outbox
+local function sendingOf(net, client)
+  local limit = net.throttle.messages
+  client.sending = client.sending or {
+    outbox = ns.Outbox.new(function() return net.clock end),
+    bytes = net.throttle.burst,
+    messages = limit and limit.burst,
+  }
+  return client.sending
 end
 
 local function targetsOf(self, from, to)
@@ -87,24 +93,19 @@ local function targetsOf(self, from, to)
   return names
 end
 
-local function queueThrottled(self, from, message, to, progress)
-  local chunks = from.framing:split(message)
-  local outbox = outboxOf(self, from)
+local function queueThrottled(self, from, message, to, progress, kind)
+  local peers = {}
   for _, name in ipairs(targetsOf(self, from, to)) do
     if progress then progress(name, false) end
-    local transfer = { from = from, message = message, to = name, chunks = chunks, next = 1, progress = progress }
-    if #chunks == 1 then
-      outbox.alerts[#outbox.alerts + 1] = transfer
-    else
-      outbox.peers[name] = outbox.peers[name] or {}
-      table.insert(outbox.peers[name], transfer)
-    end
+    peers[#peers + 1] = { key = name, name = name }
   end
+  local chunks = from.framing:split(message)
+  sendingOf(self, from).outbox:add(peers, { chunks = chunks, kind = kind, progress = progress, text = message })
 end
 
-function FakeNet:broadcast(from, message, to, progress)
+function FakeNet:broadcast(from, message, to, progress, kind)
   self.wire[#self.wire + 1] = { from = from.name, message = message, time = self.clock, to = to }
-  if self.throttle then return queueThrottled(self, from, message, to, progress) end
+  if self.throttle then return queueThrottled(self, from, message, to, progress, kind) end
   if progress then
     for _, name in ipairs(targetsOf(self, from, to)) do
       progress(name, false)
@@ -114,34 +115,45 @@ function FakeNet:broadcast(from, message, to, progress)
   self.queue[#self.queue + 1] = { from = from, message = message, to = to, chunks = from.framing:split(message) }
 end
 
-local function nextTransfer(outbox)
-  if #outbox.alerts > 0 then return table.remove(outbox.alerts, 1) end
-  local names = {}
-  for name, transfers in pairs(outbox.peers) do
-    if #transfers > 0 then names[#names + 1] = name end
-  end
-  if #names == 0 then return nil end
-  table.sort(names)
-  outbox.turn = outbox.turn % #names + 1
-  return outbox.peers[names[outbox.turn]][1]
+local function refill(self, sending, elapsed)
+  local throttle = self.throttle
+  sending.bytes = math.min(throttle.burst, sending.bytes + throttle.rate * elapsed)
+  local limit = throttle.messages
+  if limit then sending.messages = math.min(limit.burst, sending.messages + limit.rate * elapsed) end
+end
+
+local function canSend(self, client, sending)
+  if client.stalled or sending.bytes <= 0 then return false end
+  return not self.throttle.messages or sending.messages >= 1
+end
+
+local function giveUpWaiting(sending)
+  local flight = sending.outbox:overdue()
+  if not flight then return end
+  sending.outbox:sent(flight, false)
+  if sending.held == flight then sending.held = nil end
 end
 
 local function pumpThrottled(self, client, elapsed)
-  local outbox = client.outbox
-  if not isListening(client) then outbox.alerts, outbox.peers = {}, {} end
-  if client.stalled then return end
-  outbox.avail = math.min(self.throttle.burst, outbox.avail + self.throttle.rate * elapsed)
-  while outbox.avail > 0 do
-    local transfer = nextTransfer(outbox)
-    if not transfer then return end
-    local chunk = transfer.chunks[transfer.next]
-    local whole = transfer.next == #transfer.chunks
-    transfer.next = transfer.next + 1
-    if whole and #transfer.chunks > 1 then table.remove(outbox.peers[transfer.to], 1) end
-    outbox.avail = outbox.avail - #chunk - self.throttle.overhead
+  local sending = client.sending
+  local outbox = sending.outbox
+  if not isListening(client) then outbox:dropAll() end
+  refill(self, sending, elapsed)
+  giveUpWaiting(sending)
+  while true do
+    local flight = sending.held or outbox:take()
+    if not flight then return end
+    sending.held = flight
+    if not canSend(self, client, sending) then return end
+    sending.held = nil
+    sending.bytes = sending.bytes - #flight.chunk - self.throttle.overhead
+    if sending.messages then sending.messages = sending.messages - 1 end
+    local message = flight.delivery.message
+    local result = outbox:sent(flight, false)
+    self.went[#self.went + 1] = { from = client.name, to = flight.name, time = self.clock, message = message.text }
     self.queue[#self.queue + 1] = {
-      from = transfer.from, message = transfer.message, to = transfer.to, chunks = { chunk },
-      progress = transfer.progress, whole = whole,
+      from = client, message = message.text, to = flight.name, chunks = { flight.chunk },
+      progress = flight.progress, whole = result.whole,
     }
   end
 end
@@ -237,7 +249,7 @@ function FakeNet:step(time)
   end
   if self.throttle then
     for _, client in ipairs(self.clients) do
-      if client.outbox then pumpThrottled(self, client, self.clock - before) end
+      if client.sending then pumpThrottled(self, client, self.clock - before) end
     end
   end
   local queue = self.queue
@@ -314,8 +326,8 @@ local function newCore(client, initialLogin)
     now = function() return net.clock end,
     random = client.random,
     link = {
-      send = function(message, to, progress)
-        if client.core and client.linkUp then net:broadcast(client, message, to, progress) end
+      send = function(message, to, progress, kind)
+        if client.core and client.linkUp then net:broadcast(client, message, to, progress, kind) end
       end,
       inChannel = function(name) return inChannel(net, client, name) end,
     },

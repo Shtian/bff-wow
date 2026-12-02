@@ -104,11 +104,11 @@ local function traceReceived(self, record, kept)
   return line
 end
 
-local function sendMessage(self, message, to, progress)
+local function sendMessage(self, message, to, progress, kind)
   message.from = self.ledger:memberId()
   local encoded = ns.Codec.encode(message)
   if self.trace then self.trace(sentLine(self, message, #encoded, to)) end
-  self.link.send(encoded, to, progress)
+  self.link.send(encoded, to, progress, kind)
 end
 
 local function knownMembers(ledger)
@@ -259,8 +259,8 @@ local function bindSlot(self, slot, initialLogin)
     },
   })
   self.stray = ns.Stray.new(slot, self.now, self.random)
-  self.gossip = self.Gossip.new(self.ledger, self.now, self.random, function(message, to, progress)
-    sendMessage(self, message, to, progress)
+  self.gossip = self.Gossip.new(self.ledger, self.now, self.random, function(message, to, progress, kind)
+    sendMessage(self, message, to, progress, kind)
   end, sendBeforeOwn(self))
   self.gossip:setPaused(self:isPaused())
   self.playTracker = ns.PlayTimes.new(slot, self.now)
@@ -816,12 +816,12 @@ local function shareWhere(self)
   local talking, others = audience(self)
   local own = self.ledger:own()
   local message = self.where:tick(talking, others, self.ledger:playing(), own and own.version)
-  if message then sendMessage(self, message) end
+  if message then sendMessage(self, message, nil, nil, "WHERE") end
 end
 
 local function shareDoing(self)
   local message = self.doings:tick(audience(self))
-  if message then sendMessage(self, message) end
+  if message then sendMessage(self, message, nil, nil, "DOING") end
 end
 
 local CREW_CHAT_REFUSED = "The game won't let you into %s. Pick a new name."
@@ -2121,7 +2121,7 @@ end
 
 local function finishLeaving(self)
   local crew = self.db.crew
-  if self.linkUp then self.gossip:sendNow({ type = "DATA", records = { self.ledger:tombstone() } }) end
+  if self.linkUp then self.gossip:sendOwnNow(self.ledger:tombstone()) end
   self.spareLife:clear()
   local label = labelOf(self.account.crews[self.slotId])
   crew.leaving, crew.left = nil, true

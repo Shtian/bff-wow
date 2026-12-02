@@ -52,6 +52,7 @@ Core/Core.lua
 
 Link/Presence.lua
 Link/Framing.lua
+Link/Outbox.lua
 
 Game/Snapshot.lua
 Game/Ruleset.lua
