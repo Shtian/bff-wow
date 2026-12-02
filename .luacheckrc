@@ -33,6 +33,7 @@ stds.wow = {
     "C_Item",
     "C_Map",
     "C_PartyInfo",
+    "C_QuestLog",
     "C_Timer",
     "C_TradeSkillUI",
     "C_UnitAuras",

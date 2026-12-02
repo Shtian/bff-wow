@@ -35,6 +35,7 @@ function FakeNet.new(options)
     maxLevel = options.maxLevel or 60,
     items = options.items or {},
     looks = options.looks or {},
+    questTitles = options.questTitles or {},
     finalBosses = options.finalBosses,
     clients = {},
     queue = {},
@@ -348,6 +349,8 @@ local function newCore(client, initialLogin)
     locate = function() return copy(client.location) end,
     itemLink = function(itemString) return net.items[itemString] end,
     itemLook = function(itemId) return net.looks[itemId] end,
+    questTitle = function(questId) return net.questTitles[questId] end,
+    questDone = function(questId) return client.questsDone ~= nil and client.questsDone[questId] == true end,
     finalBosses = net.finalBosses,
     version = client.version,
     changelog = client.changelog,
@@ -358,6 +361,7 @@ local function newCore(client, initialLogin)
     end,
   })
   client.core:updateOwn(copy(client.character))
+  if client.questLog then client.core:questLog(copy(client.questLog)) end
   client:noteMemberId()
 end
 
@@ -502,6 +506,12 @@ end
 function Client:play(changes)
   for k, v in pairs(changes or {}) do self.character[k] = v end
   if self.core then self.core:updateOwn(copy(self.character)) end
+  return self
+end
+
+function Client:quests(log)
+  self.questLog = copy(log)
+  if self.core then self.core:questLog(copy(log)) end
   return self
 end
 

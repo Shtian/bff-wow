@@ -25,6 +25,7 @@ local ENTRIES = {
   } },
   { name = "professions", group = "tab", forms = { form("", "open the Professions tab") } },
   { name = "dungeons", group = "tab", aliases = { "together" }, forms = { form("", "open the Dungeons tab") } },
+  { name = "quests", group = "tab", forms = { form("", "open the Quests tab") } },
   { name = "catches", group = "tab", forms = { form("", "open the Catches tab") } },
   { name = "whatsnew", group = "tab", forms = { form("", "open What's new") } },
   { name = "start", group = "crew", forms = { form("", "start a Crew and show its Crew code to share") } },

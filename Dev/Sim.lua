@@ -187,6 +187,33 @@ local function playTimesHistory(i, now)
   return { since = now - 30 * 24 * 60 * 60, weeks = weeks }
 end
 
+-- WoW: Classic quest IDs, which Forever keeps; the game names them.
+local QUESTS = {
+  { 155, "Westfall", 0, true }, { 214, "The Deadmines", 1 }, { 221, "Duskwood", 2, true },
+  { 56, "Duskwood", 1 }, { 20, "Redridge Mountains", -1, true }, { 261, "Scarlet Monastery", 3 },
+  { 1052, "Scarlet Monastery", 4 },
+}
+
+local function questLog(i, yourLevel, own)
+  local headers, quests, headerOf = {}, {}, {}
+  local function add(id, zone, level, shareable)
+    if not headerOf[zone] then
+      headers[#headers + 1] = zone
+      headerOf[zone] = #headers
+    end
+    quests[#quests + 1] = { id = id, level = level, header = headerOf[zone], shareable = shareable == true }
+  end
+  if ns.Quests.valid(own) then
+    for n, quest in ipairs(own.q) do
+      if (n + i) % 2 == 0 then add(quest[1], own.h[quest[3]] or "Other", quest[2], quest[4]) end
+    end
+  end
+  for n, quest in ipairs(QUESTS) do
+    if (n + i) % 3 ~= 0 then add(quest[1], quest[2], math.max(1, yourLevel + quest[3] + i - 2), quest[4]) end
+  end
+  return { headers = headers, quests = quests }
+end
+
 local UNLISTED = { 271647, 271648 }
 
 local function fishUp(client)
@@ -259,6 +286,9 @@ function Sim.start(core)
     playHistory(client, i, spec, yourLevel, now)
     fishHistory(client, i, now)
     client:join(crew.code)
+    local yours = core.ledger:own()
+    client:quests(questLog(i, yourLevel, yours and yours.quests))
+    if i % 2 == 1 then client.core:setQuestTogether(client.questLog.quests[1].id, true) end
     local saved = client.core.playTracker.saved
     for key, value in pairs(playTimesHistory(i, now)) do saved[key] = value end
     client.core.playTimesDue = true

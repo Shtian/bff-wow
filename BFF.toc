@@ -35,6 +35,7 @@ Core/SpareRules.lua
 Core/Spares.lua
 Core/Feed.lua
 Core/Roster.lua
+Core/Quests.lua
 Core/Dungeons.lua
 Core/Camp.lua
 Core/Clears.lua
@@ -79,6 +80,7 @@ UI/PlayTimesTab.lua
 UI/SparesTab.lua
 UI/ProfessionsTab.lua
 UI/DungeonsTab.lua
+UI/QuestsTab.lua
 UI/CatchesTab.lua
 UI/WhatsNewTab.lua
 UI/CrewMenu.lua

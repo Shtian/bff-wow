@@ -32,6 +32,21 @@ local function readProfessions()
   professions = ns.Professions.read(PROFESSION_API, professions)
 end
 
+local QUEST_EVENTS = { QUEST_ACCEPTED = true, QUEST_REMOVED = true, QUEST_LOG_UPDATE = true }
+local questLog
+local QUEST_API = C_QuestLog and {
+  getNumEntries = C_QuestLog.GetNumQuestLogEntries,
+  getInfo = C_QuestLog.GetInfo,
+  isPushable = C_QuestLog.IsPushableQuest,
+  isSecret = issecretvalue,
+}
+
+local function readQuests(core)
+  if not (QUEST_API and QUEST_API.getNumEntries and QUEST_API.getInfo and QUEST_API.isPushable) then return end
+  questLog = ns.Quests.read(QUEST_API, questLog)
+  if questLog then core:questLog(questLog) end
+end
+
 local function read()
   local guid = UnitGUID("player")
   if not guid then return nil end
@@ -226,6 +241,24 @@ function Snapshot.itemLink(itemString)
   return link
 end
 
+-- WoW: asking for a quest outside your log starts loading it, and
+-- QUEST_DATA_LOAD_RESULT says when it has.
+function Snapshot.questTitle(questId)
+  if not C_QuestLog or not C_QuestLog.GetTitleForQuestID then return nil end
+  local title = C_QuestLog.GetTitleForQuestID(questId)
+  if issecretvalue and issecretvalue(title) then return nil end
+  if type(title) == "string" and title ~= "" then return title end
+  if C_QuestLog.RequestLoadQuestByID then C_QuestLog.RequestLoadQuestByID(questId) end
+  return nil
+end
+
+function Snapshot.questDone(questId)
+  if not C_QuestLog or not C_QuestLog.IsQuestFlaggedCompleted then return false end
+  local done = C_QuestLog.IsQuestFlaggedCompleted(questId)
+  if issecretvalue and issecretvalue(done) then return false end
+  return done == true
+end
+
 function Snapshot.requiredLevel(link)
   return (select(5, getItemInfo(link)))
 end
@@ -397,8 +430,10 @@ function Snapshot.start(core)
 
   local frame = CreateFrame("Frame")
   for _, event in ipairs(EVENTS) do frame:RegisterEvent(event) end
+  for event in pairs(QUEST_EVENTS) do frame:RegisterEvent(event) end
   readProfessions()
   frame:SetScript("OnEvent", function(_, event, ...)
+    if QUEST_EVENTS[event] then return readQuests(core) end
     if event == "PLAYER_LEVEL_UP" then
       level = math.max(level, (...))
     elseif event == "PLAYER_DEAD" then
@@ -411,6 +446,7 @@ function Snapshot.start(core)
     update()
   end)
   update()
+  readQuests(core)
   watchDoing(core)
   watchRares(core)
   watchGroup(core)
