@@ -60,6 +60,27 @@
 
 
 
+
+## 2.26.3
+<sub>2026-12-02</sub>
+
+- *(patch)*
+  Internal: friends no longer send a Member their own record back
+
+  A reply to a friend's DIGEST that would carry your own record while an own change waits to go out now sends own DATA to everyone instead. Before, the reply gave that friend a version your DIGEST didn't list yet, and friends holding it sent your whole record back to you on every DIGEST until your own send went.
+- *(patch)*
+  Internal: the channel link decides what goes out next
+
+  The link keeps everything it hasn't sent in one outbox and hands ChatThrottleLib one chunk at a time: short messages first, long messages one friend at a time, and a newer own record, DOING, WHERE or DIGEST replacing a waiting one to the same friend. It moves on if ChatThrottleLib hasn't called back for 30 s. The trace says when a waiting message was replaced. See ADR 0012.
+- *(patch)*
+  Friends see what you're doing sooner while you're in a dungeon
+
+  Inside a dungeon or raid, what you're doing and the check BFF sends to stay in sync no longer wait behind your whole record. Before, they could take 10 seconds or more to reach friends after a fight or a level up.
+- *(patch)*
+  Internal: the addon loads on retail 12.1.7 without the out-of-date warning
+
+  The TOC listed retail interface 120105 (12.1.5). It now lists 120107.
+
 ## 2.26.2
 <sub>2026-12-01</sub>
 
