@@ -791,7 +791,7 @@ describe("A DATA still on its way", function()
 
   local function annData(net, ann, mark)
     local data = {}
-    for _, message in ipairs(net:sent(mark, nil, "DATA")) do
+    for _, message in ipairs(net:sent(mark, ann.name, "DATA")) do
       for _, record in ipairs(message.records) do
         if record.id == ann.memberId then data[#data + 1] = message end
       end
@@ -845,13 +845,12 @@ describe("A DATA still on its way", function()
       return from == "Ann" and to == "Dan" and ns.Codec.decode(message).type == "DATA"
     end
     a:play({ level = 11 })
-    net:run(15)
+    net:run(8)
     net.drop = nil
     assert.equal(10, d:rowFor(a).level)
     assert.equal(1, #annData(net, a, mark))
 
-    d:relink()
-    net:run(15)
+    net:run(22)
     local fromAnn = {}
     for _, message in ipairs(annData(net, a, mark)) do
       if message.sender == "Ann" then fromAnn[#fromAnn + 1] = message.to or "everyone" end
@@ -877,6 +876,153 @@ describe("A DATA still on its way", function()
     local data = annData(net, a, mark)
     assert.equal(2, #data)
     assert.equal("Dan", data[2].to)
+  end)
+end)
+
+describe("What each message is, for the link", function()
+  it("is own DATA, a DIGEST or DOING to everyone, and nothing the link may replace for a reply or an ask", function()
+    local ns = load()
+    local net = ns.FakeNet.new()
+    local kinds = {}
+    local broadcast = net.broadcast
+    function net.broadcast(self, from, message, to, progress, kind)
+      if from.name == "Ann" then
+        local line = ns.Codec.decode(message).type .. (to and " to " .. to or "") .. " · " .. tostring(kind)
+        kinds[line] = true
+      end
+      return broadcast(self, from, message, to, progress, kind)
+    end
+    local a = net:add("Ann"):login()
+    local b = net:add("Bob"):login()
+    local code = a:join()
+    a:play({ level = 11 })
+    net:run(5)
+    b:join(code)
+    net:run(20)
+    a.core:doing({ combat = true })
+    net:run(5)
+    a.core:leaveCrew()
+    net:run(5)
+
+    assert.is_true(kinds["DATA · own"])
+    assert.is_true(kinds["DIGEST · DIGEST"])
+    assert.is_true(kinds["DOING · DOING"])
+    assert.is_true(kinds["DATA to Bob · nil"])
+    for line in pairs(kinds) do
+      if line:find(" to ", 1, true) then assert.truthy(line:find(" · nil$"), line) end
+    end
+  end)
+end)
+
+describe("Inside an instance, where the game allows 10 messages at once and then 1 a second", function()
+  local LIMITED = { burst = 4000, rate = 800, overhead = 40, messages = { burst = 10, rate = 1 } }
+
+  local function noise(length)
+    local letters, state, out = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 54321, {}
+    for i = 1, length do
+      state = (state * 1103515245 + 12345) % 2147483648
+      local at = state % #letters + 1
+      out[i] = letters:sub(at, at)
+    end
+    return table.concat(out)
+  end
+
+  local function busyCrew()
+    local net, clients, ns = crew({ "Ann", "Bob", "Cat", "Dan", "Eve" }, {
+      Ann = { character = {
+        guid = "Player-0-Ann", name = "Ann", classFilename = "WARRIOR", level = 10, xp = 0, maxXp = 1000,
+        zone = noise(1200), deaths = 0,
+      } },
+    }, { throttle = LIMITED })
+    net:run(120)
+    return net, clients, ns
+  end
+
+  local function wentFromAnn(net, ns, mark)
+    local went = {}
+    for i = mark + 1, #net.went do
+      local item = net.went[i]
+      if item.from == "Ann" then
+        local decoded = ns.Codec.decode(item.message)
+        went[#went + 1] = { kind = decoded.type, to = item.to, time = item.time, versions = decoded.versions }
+      end
+    end
+    return went
+  end
+
+  local function last(went, kind)
+    local at
+    for i, item in ipairs(went) do
+      if item.kind == kind then at = i end
+    end
+    return at
+  end
+
+  local function dataStarted(net, ns, mark)
+    for _ = 1, 10 do
+      net:step()
+      local went = wentFromAnn(net, ns, mark)
+      if last(went, "DATA") and #went >= 10 then return end
+    end
+    error("Ann's DATA never started")
+  end
+
+  it("sends a DOING and a DIGEST handed over just after own DATA to 4 friends within seconds, ahead of the DATA", function()
+    local net, clients, ns = busyCrew()
+    local a = clients[1]
+    local mark = #net.went
+    a:play({ level = 11 })
+    dataStarted(net, ns, mark)
+    local handedOver = net:now()
+    a.core:doing({ combat = true })
+    a.core.gossip:askAround()
+    net:run(10)
+    local went = wentFromAnn(net, ns, mark)
+    local lastShort = math.max(last(went, "DOING"), last(went, "DIGEST"))
+    net:run(30)
+    went = wentFromAnn(net, ns, mark)
+
+    for _, kind in ipairs({ "DOING", "DIGEST" }) do
+      local friends = {}
+      for i = 1, lastShort do
+        local item = went[i]
+        if item.kind == kind and item.time >= handedOver then friends[#friends + 1] = item.to end
+      end
+      table.sort(friends)
+      assert.same({ "Bob", "Cat", "Dan", "Eve" }, friends)
+    end
+    local dataBetween = 0
+    for i, item in ipairs(went) do
+      if item.kind == "DATA" and item.time > handedOver and i < lastShort then dataBetween = dataBetween + 1 end
+    end
+    assert.is_true(dataBetween <= 1, ("%d DATA chunks went ahead of them"):format(dataBetween))
+    assert.is_true(lastShort < last(went, "DATA"), "the DATA was done before them")
+  end)
+
+  it("doesn't hold a DIGEST behind own DATA still going, so it lists the versions of when it was handed over", function()
+    local net, clients, ns = busyCrew()
+    local a = clients[1]
+    local mark = #net.went
+    local wireMark = #net.wire
+    a:play({ level = 11 })
+    dataStarted(net, ns, mark)
+    a:play({ level = 12 })
+    while #net:sent(wireMark, "Ann", "DIGEST") == 0 and net:now() < 1500 do net:step() end
+    local digest = net:sent(wireMark, "Ann", "DIGEST")[1]
+    local handedOver = net:now()
+    net:run(60)
+
+    local went = wentFromAnn(net, ns, mark)
+    local digests = 0
+    for _, item in ipairs(went) do
+      if item.kind == "DIGEST" and item.time < handedOver + 30 then
+        digests = digests + 1
+        assert.is_true(item.time - handedOver <= 5, ("DIGEST to %s after %d s"):format(item.to, item.time - handedOver))
+        assert.same(digest.versions, item.versions)
+      end
+    end
+    assert.equal(4, digests)
+    assert.is_true(went[last(went, "DATA")].time > handedOver + 5, "the DATA was done before the DIGEST")
   end)
 end)
 

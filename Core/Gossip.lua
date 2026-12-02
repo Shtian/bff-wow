@@ -87,7 +87,7 @@ local function sendDigest(self)
   self.asks[EVERYONE] = nil
   self.confirmDue = nil
   self.everyDue = self.now() + between(self, EVERY_MIN, EVERY_MAX)
-  self.send(message)
+  self.send(message, nil, nil, "DIGEST")
 end
 
 local function progressFor(self, records)
@@ -129,7 +129,7 @@ local function sendOwn(self)
     self.ownSent = own.version
     self.onWire[own.id] = self.now()
     self.confirmDue = self.now() + between(self, CONFIRM_MIN, CONFIRM_MAX)
-    self.send({ type = "DATA", records = { own } }, nil, progressFor(self, { own }))
+    self.send({ type = "DATA", records = { own } }, nil, progressFor(self, { own }), "own")
   end
 end
 
@@ -178,8 +178,8 @@ function Gossip:setPaused(paused)
   update(self)
 end
 
-function Gossip:sendNow(message)
-  self.send(message)
+function Gossip:sendOwnNow(record)
+  self.send({ type = "DATA", records = { record } }, nil, nil, "own")
 end
 
 function Gossip:ownChanged(urgency)
