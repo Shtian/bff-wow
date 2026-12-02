@@ -1,0 +1,736 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Issue #369: what should the Quests tab look like?
+  Four structurally different layouts in the real panel size (640×520, Camp band, sidebar), switch with the bar at
+  the bottom, ← →, or ?variant=A|B|C|D.
+    A  Ledger      the spec read literally: zone groups, a row per quest, labels under it, strip on top when picked
+    B  Grid        quests × Members, a column per person, the pick is a column
+    C  With a friend  person first: pick someone, see "together / they could pick up / you could pick up"
+    D  Zones       place first: a card per zone with who fits it, quests fold open
+    F  Quest log   plain: your log with friends' names on each row, then "you could pick up"; "With" picks a friend and adds a one-sentence plan
+    E  Side by side  B + C merged: seats row to pick, three lanes (yours only / together / theirs only), zones ranked
+  Click a Member to pick (shift-click adds), the flag on your own quests is Do this together, "Fire Taboo" loads after 2 s.
+  Data menu: the empty state. Crew data is fake.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quests tab</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;600&family=Cinzel:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold:#ffd14a; --gold-rgb:255,209,74; --text:#e8e6e3; --muted:#adabb8; --dim:#8c8a99;
+    --online:#70e370; --offline:#54525e; --window:#0e0d14; --header:#1a1821; --raised:#1b1a23;
+    --warm:255,236,200; --hair:rgba(var(--warm),.075); --border:rgba(var(--warm),.10); --hover:rgba(var(--warm),.05);
+    --narrow:"Arial Narrow","Archivo Narrow",sans-serif; --friz:"Friz Quadrata TT","Friz Quadrata",Cinzel,Georgia,serif;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; color:var(--text); font:14px/1.2 var(--narrow);
+    background:radial-gradient(ellipse at 30% 20%, #4f5a3a 0%, #22261a 45%, #0b0c09 100%); }
+  .note { text-align:center; color:#d9cbb8; font-size:14px; max-width:820px; margin:14px auto 10px; padding:0 16px; min-height:36px; }
+  .note b { color:var(--gold); font-weight:600; }
+  .opts { display:flex; gap:8px; justify-content:center; margin-bottom:10px; font-size:13px; color:#d9cbb8; }
+  .opts button { font:13px var(--narrow); color:var(--text); background:rgba(14,13,20,.85); border:1px solid rgba(255,255,255,.14); padding:4px 10px; cursor:pointer; }
+  .opts button.on { background:var(--gold); color:#1a1400; border-color:var(--gold); }
+  .stage { display:flex; justify-content:center; padding:0 16px 90px; }
+  .zoom { zoom:1.5; }
+  @media (max-width:1100px){ .zoom { zoom:1; } }
+
+  .panel { width:640px; height:520px; background:rgba(14,13,20,.97); border:1px solid var(--border); display:flex; flex-direction:column; overflow:hidden; }
+  .head { height:30px; flex:none; background:var(--header); border-bottom:1px solid var(--hair); display:flex; align-items:center; padding:0 8px 0 12px; }
+  .head .t { font-family:var(--friz); color:var(--gold); font-size:13px; flex:1; }
+  .head .s { color:var(--muted); font-size:12px; margin-right:10px; }
+  .head .s i { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--online); margin-right:5px; vertical-align:1px; }
+  .head .x { color:#8a8a8a; width:22px; text-align:center; }
+  .camp { height:120px; flex:none; position:relative; overflow:hidden; background:linear-gradient(#0b0c1e 0%, #141530 60%, #1d1726 100%); }
+  .camp .ground { position:absolute; left:0; right:0; bottom:0; height:24px; background:#1c1611; }
+  .camp .glow { position:absolute; left:50%; bottom:0; width:340px; height:70px; transform:translateX(-50%); background:radial-gradient(ellipse at 50% 100%, rgba(240,140,40,.45), rgba(240,140,40,0) 70%); }
+  .camp .fire { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); width:22px; height:24px; background:radial-gradient(ellipse at 50% 80%, #fff3c4 0 18%, #ffd14a 30%, #f0a21c 50%, #c9481c 68%, transparent 72%); }
+  .camp .fig { position:absolute; bottom:18px; width:10px; height:22px; }
+  .camp .nm { position:absolute; bottom:44px; font-size:12px; transform:translateX(-50%); white-space:nowrap; }
+  .body { flex:1; display:flex; min-height:0; }
+  .side { width:124px; flex:none; background:rgba(20,15,12,.30); border-right:1px solid var(--hair); padding:6px; display:flex; flex-direction:column; }
+  .side div { height:21px; line-height:21px; padding:0 8px; color:var(--muted); font-size:14px; }
+  .side .sel { background:rgba(var(--warm),.09); color:var(--text); }
+  .side .grow { flex:1; }
+  .side .new { font-size:10px; color:var(--gold); margin-left:4px; }
+  .content { flex:1; min-width:0; display:flex; flex-direction:column; position:relative; }
+  .tool { height:32px; flex:none; display:flex; align-items:center; gap:6px; padding:0 8px 0 12px; border-bottom:1px solid var(--hair); white-space:nowrap; }
+  .tool .grow { flex:1; }
+  .scroll { flex:1; min-height:0; overflow-y:auto; scrollbar-width:thin; scrollbar-color:#3a3844 transparent; }
+
+  .sbtn { height:20px; padding:0 8px; font:13px var(--narrow); color:var(--text); background:rgba(255,255,255,.06); border:1px solid var(--border); cursor:pointer; display:inline-flex; align-items:center; gap:4px; }
+  .sbtn:hover { background:rgba(255,255,255,.12); }
+  .sbtn.gold { color:var(--gold); }
+  .muted { color:var(--muted); } .dim { color:var(--dim); } .gold { color:var(--gold); } .small { font-size:12px; } .tiny { font-size:11px; }
+  .faded { opacity:.3; }
+  .dot { display:inline-block; width:7px; height:7px; border-radius:50%; flex:none; }
+  .odot { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--online); margin-right:4px; vertical-align:1px; }
+  .alt { font-size:11px; color:var(--muted); background:rgba(var(--warm),.08); padding:0 3px; margin-left:3px; }
+  .flag { width:14px; height:14px; flex:none; cursor:pointer; display:inline-block; position:relative; opacity:.35; }
+  .flag::before { content:""; position:absolute; left:3px; top:1px; width:1px; height:12px; background:var(--text); }
+  .flag::after { content:""; position:absolute; left:4px; top:1px; width:8px; height:6px; background:var(--text); clip-path:polygon(0 0,100% 0,75% 50%,100% 100%,0 100%); }
+  .flag:hover { opacity:.7; }
+  .flag.on { opacity:1; } .flag.on::before, .flag.on::after { background:var(--gold); }
+  .flag.ro { cursor:default; opacity:1; } .flag.ro::before, .flag.ro::after { background:var(--gold); }
+  .hd { font-family:var(--friz); font-size:12px; color:var(--gold); }
+  .lbl { font-family:var(--friz); font-size:10px; color:var(--muted); letter-spacing:.04em; text-transform:uppercase; }
+  .chip { display:inline-flex; align-items:center; gap:4px; height:20px; padding:0 6px; cursor:pointer; font-size:13px; border:1px solid transparent; }
+  .chip:hover { background:var(--hover); }
+  .chip.on { border-color:rgba(255,255,255,.55); background:rgba(255,255,255,.06); }
+  .loading { color:var(--dim); font-style:italic; }
+  .tag { font-size:12px; }
+  .tag.save { color:var(--gold); }
+  .tag.share { color:#9fd9a2; }
+
+  /* A Ledger */
+  .a-strip { display:flex; gap:6px; padding:6px 8px; border-bottom:1px solid var(--hair); background:rgba(var(--gold-rgb),.03); flex:none; }
+  .a-zone { flex:1; min-width:0; padding:4px 6px; border:1px solid var(--border); cursor:pointer; background:rgba(255,255,255,.025); }
+  .a-zone:hover { background:rgba(255,255,255,.06); }
+  .a-zone .n { display:flex; justify-content:space-between; gap:4px; }
+  .a-zone .who { font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .a-group { padding:6px 8px 2px 12px; display:flex; align-items:baseline; gap:6px; }
+  .a-group.flash { background:rgba(var(--gold-rgb),.12); transition:background .6s; }
+  .a-row { display:flex; gap:6px; padding:3px 8px 3px 10px; align-items:flex-start; }
+  .a-row:hover { background:var(--hover); }
+  .a-row .main { flex:1; min-width:0; }
+  .a-row .t { font-size:14px; }
+  .a-row .sub { font-size:12px; color:var(--muted); margin-top:1px; }
+  .a-row .dots { display:flex; gap:3px; padding-top:4px; }
+  .a-row .lv { color:var(--muted); font-size:12px; width:20px; text-align:right; padding-top:2px; }
+  .a-row .nof { width:14px; flex:none; }
+  .a-sec { padding:8px 12px 2px; }
+
+  /* B Grid */
+  .b-table { border-collapse:collapse; width:100%; }
+  .b-table th { position:sticky; top:0; background:#15141b; z-index:2; font-weight:400; font-size:12px; padding:3px 0 4px; border-bottom:1px solid var(--border); cursor:pointer; }
+  .b-table th.q { text-align:left; padding-left:12px; cursor:default; }
+  .b-table th .lv { display:block; color:var(--muted); font-size:11px; }
+  .b-table th.on { background:#24222c; box-shadow:inset 0 -2px 0 rgba(255,255,255,.6); }
+  .b-table td { height:20px; padding:0; text-align:center; border-bottom:1px solid rgba(var(--warm),.03); }
+  .b-table td.q { text-align:left; padding-left:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:190px; }
+  .b-table td.q .lv { color:var(--muted); font-size:12px; margin-left:4px; }
+  .b-table tr:hover td { background:var(--hover); }
+  .b-table tr.zone td { height:22px; padding-top:6px; text-align:left; padding-left:12px; border-bottom:1px solid var(--hair); }
+  .b-table col.picked { background:rgba(255,255,255,.04); }
+  .b-table col.gap { background:repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 3px, transparent 3px 6px); }
+  .cell { display:inline-block; width:9px; height:9px; border-radius:50%; vertical-align:middle; }
+  .cell.ring { background:transparent !important; box-shadow:inset 0 0 0 1.5px currentColor; }
+  .cell.saved { box-shadow:0 0 0 2px var(--gold); }
+  .b-plan { flex:none; border-bottom:1px solid var(--hair); padding:5px 12px; display:flex; gap:10px; align-items:center; font-size:13px; }
+  .b-plan .z { cursor:pointer; } .b-plan .z:hover { text-decoration:underline; }
+  .b-key { flex:none; border-top:1px solid var(--hair); padding:4px 12px; display:flex; gap:12px; font-size:11px; color:var(--muted); align-items:center; }
+
+  /* C With a friend */
+  .c-wrap { flex:1; display:flex; min-height:0; }
+  .c-list { width:142px; flex:none; border-right:1px solid var(--hair); overflow-y:auto; padding:4px 0; }
+  .c-mem { padding:5px 8px; cursor:pointer; border-left:2px solid transparent; }
+  .c-mem:hover { background:var(--hover); }
+  .c-mem.on { background:rgba(255,255,255,.06); border-left-color:rgba(255,255,255,.7); }
+  .c-mem .nm { font-size:14px; white-space:nowrap; }
+  .c-mem .meta { font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .c-mem .cnt { float:right; font-size:12px; color:var(--text); }
+  .c-main { flex:1; min-width:0; overflow-y:auto; scrollbar-width:thin; scrollbar-color:#3a3844 transparent; }
+  .c-hero { padding:8px 10px; border-bottom:1px solid var(--hair); background:rgba(var(--gold-rgb),.03); }
+  .c-hero .row { display:flex; align-items:center; gap:6px; }
+  .c-plan { display:grid; grid-template-columns:auto 1fr; gap:2px 8px; font-size:12px; margin-top:5px; }
+  .c-plan .k { color:var(--muted); }
+  .c-bucket { padding:8px 10px 2px; display:flex; align-items:baseline; gap:6px; }
+  .c-bucket .c { color:var(--muted); font-size:12px; }
+  .c-q { display:flex; gap:6px; padding:2px 10px 2px 14px; align-items:baseline; font-size:14px; }
+  .c-q:hover { background:var(--hover); }
+  .c-q .z { color:var(--dim); font-size:11px; margin-left:auto; white-space:nowrap; }
+  .c-q .note2 { font-size:12px; color:var(--muted); }
+
+  /* D Zones */
+  .d-card { margin:6px 8px; border:1px solid var(--border); background:rgba(255,255,255,.02); }
+  .d-card.top { border-color:rgba(var(--gold-rgb),.45); }
+  .d-card .h { display:flex; align-items:center; gap:6px; padding:5px 8px; cursor:pointer; }
+  .d-card .h:hover { background:var(--hover); }
+  .d-card .rng { font-size:12px; color:var(--muted); }
+  .d-card .ct { margin-left:auto; font-size:12px; color:var(--muted); white-space:nowrap; }
+  .d-lane { position:relative; height:18px; margin:0 8px 4px; }
+  .d-lane .track { position:absolute; left:0; right:0; top:8px; height:2px; background:rgba(var(--warm),.08); }
+  .d-lane .fit { position:absolute; top:5px; height:8px; background:rgba(var(--warm),.18); }
+  .d-lane .pin { position:absolute; top:3px; width:11px; height:11px; margin-left:-5.5px; border-radius:50%; border:2px solid var(--offline); box-shadow:0 0 0 1px #0e0d14; }
+  .d-lane .pin.on { border-color:var(--online); }
+  .d-lane .here { position:absolute; top:-1px; font-size:9px; color:var(--text); transform:translateX(-50%); }
+  .d-who { display:flex; flex-wrap:wrap; gap:4px 10px; padding:0 8px 5px; font-size:12px; color:var(--muted); }
+  .d-qs { border-top:1px solid var(--hair); padding:3px 0 4px; }
+  .d-q { display:flex; gap:6px; align-items:center; padding:2px 8px; font-size:13px; }
+  .d-q .sub { font-size:11px; color:var(--muted); margin-left:auto; white-space:nowrap; }
+
+
+  /* E Side by side */
+  .e-seats { flex:none; display:flex; align-items:stretch; border-bottom:1px solid var(--hair); }
+  .e-seat { flex:1; min-width:0; padding:4px 6px 4px 8px; cursor:pointer; border-right:1px solid var(--hair); }
+  .e-seat:last-child { border-right:0; }
+  .e-seat:hover { background:var(--hover); }
+  .e-seat.on { background:rgba(var(--warm),.09); box-shadow:inset 0 -2px 0 rgba(255,255,255,.7); }
+  .e-seat.me { cursor:default; background:transparent; }
+  .e-seat .nm { font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .e-seat .meta { font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .e-seat .meta b { font-weight:400; color:var(--text); }
+  .e-plan { flex:none; display:flex; align-items:center; gap:6px; padding:0 8px 0 12px; height:26px; border-bottom:1px solid var(--hair); font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; }
+  .e-plan .who { overflow:hidden; text-overflow:ellipsis; }
+  .e-lanes { display:grid; grid-template-columns:1fr 1.15fr 1fr; }
+  .e-head { position:sticky; top:0; z-index:2; background:#121118; border-bottom:1px solid var(--border); }
+  .e-head > div { padding:5px 8px 4px; display:flex; align-items:baseline; gap:5px; }
+  .e-head > div + div { border-left:1px solid var(--hair); }
+  .e-head .lbl { color:var(--dim); }
+  .e-head .n { font-size:12px; color:var(--text); }
+  .e-head .both { background:rgba(var(--warm),.045); }
+  .e-zone { grid-column:1 / -1; display:flex; align-items:baseline; gap:6px; padding:9px 8px 3px 12px; border-top:1px solid var(--hair); }
+  .e-zone .z { font-family:var(--friz); font-size:12px; color:var(--text); }
+  .e-zone .r { font-size:12px; color:var(--dim); }
+  .e-zone .info { margin-left:auto; font-size:12px; color:var(--muted); white-space:nowrap; }
+  .e-zone .best { font-family:var(--friz); font-size:10px; color:var(--dim); }
+  .e-zone.flash { background:rgba(var(--warm),.08); }
+  .e-lane { padding:1px 0 5px; min-width:0; }
+  .e-lane + .e-lane { border-left:1px solid var(--hair); }
+  .e-lane.both { background:rgba(var(--warm),.045); }
+  .e-q { display:flex; align-items:flex-start; gap:4px; padding:2px 6px 2px 6px; min-width:0; }
+  .e-q:hover { background:var(--hover); }
+  .e-q .lv { font-size:11px; color:var(--dim); width:14px; flex:none; padding-top:2px; text-align:right; }
+  .e-q .qb { flex:1; min-width:0; }
+  .e-q .t { font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .e-q .s { font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .e-q .s .gold { color:var(--gold); }
+  .e-q .ds { display:flex; gap:2px; padding-top:4px; flex:none; }
+  .e-q .ds .dot { width:6px; height:6px; }
+  .e-q.far { opacity:.5; }
+  .e-q .flag { margin-top:1px; }
+
+  /* F Quest log */
+  .f-with { display:flex; align-items:center; gap:4px; }
+  .f-with .k { color:var(--muted); font-size:13px; margin-right:2px; }
+  .f-btn { height:20px; padding:0 7px; font:13px var(--narrow); background:transparent; border:1px solid transparent; cursor:pointer; display:inline-flex; align-items:center; color:var(--text); }
+  .f-btn:hover { background:var(--hover); }
+  .f-btn.on { background:rgba(var(--warm),.09); border-color:var(--border); }
+  .f-plan { flex:none; padding:6px 12px 7px; border-bottom:1px solid var(--hair); font-size:13px; line-height:1.45; display:flex; gap:8px; align-items:flex-start; }
+  .f-plan .txt { flex:1; min-width:0; color:var(--muted); }
+  .f-plan .txt b { font-weight:400; color:var(--text); }
+  .f-plan .btns { display:flex; gap:4px; flex:none; padding-top:1px; }
+  .f-sec { display:flex; align-items:center; gap:6px; padding:12px 12px 4px; }
+  .f-sec .lbl { color:var(--dim); }
+  .f-sec .rule { flex:1; height:1px; background:linear-gradient(90deg, rgba(var(--warm),.11), rgba(var(--warm),0)); }
+  .f-sec .c { font-size:12px; color:var(--muted); }
+  .f-zone { font-family:var(--friz); font-size:12px; color:var(--text); padding:7px 12px 2px; }
+  .f-zone.flash { background:rgba(var(--warm),.08); }
+  .f-row { display:flex; align-items:center; gap:6px; height:22px; padding:0 12px 0 10px; }
+  .f-row:hover { background:var(--hover); }
+  .f-row .lv { width:18px; flex:none; text-align:right; font-size:12px; color:var(--muted); }
+  .f-row .t { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:14px; }
+  .f-row .who { flex:none; font-size:13px; white-space:nowrap; text-align:right; max-width:58%; overflow:hidden; text-overflow:ellipsis; }
+  .f-row .who .no { color:var(--dim); }
+  .f-row .who .far { opacity:.55; }
+  .f-row .who .gold { color:var(--gold); }
+  .f-row .nof { width:14px; flex:none; }
+  .empty { padding:40px 30px; text-align:center; color:var(--muted); font-size:14px; line-height:1.5; }
+  .empty .hd { font-size:13px; margin-bottom:6px; }
+  .tip { position:fixed; z-index:50; pointer-events:none; background:#0d0c12; border:1px solid #3a3844; padding:6px 8px; font:13px/1.35 var(--narrow); color:var(--text); max-width:260px; display:none; }
+
+  .switcher { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:100; display:flex; align-items:center; gap:4px;
+    background:#fff; color:#111; border-radius:999px; padding:4px; box-shadow:0 6px 24px rgba(0,0,0,.45); font:600 14px system-ui,sans-serif; }
+  .switcher button { border:0; background:#eee; border-radius:999px; width:34px; height:34px; cursor:pointer; font-size:16px; }
+  .switcher button:hover { background:#ddd; }
+  .switcher span { padding:0 14px; min-width:190px; text-align:center; }
+</style>
+</head>
+<body>
+<div class="note" id="note"></div>
+<div class="opts" id="opts"></div>
+<div class="stage"><div class="zoom"><div class="panel">
+  <div class="head"><div class="t">Best Friends in Forever</div><div class="s"><i></i>3 online</div><div class="x">✕</div></div>
+  <div class="camp" id="camp"><div class="glow"></div><div class="ground"></div><div class="fire"></div></div>
+  <div class="body">
+    <div class="side">
+      <div>Roster</div><div>Feed</div><div>Trophies</div><div>Play Times</div><div>Spares</div><div>Professions</div><div>Dungeons</div>
+      <div class="sel">Quests<span class="new">NEW</span></div><div>Catches</div><div class="grow"></div><div>Settings</div>
+    </div>
+    <div class="content" id="content"></div>
+  </div>
+</div></div></div>
+<div class="tip" id="tip"></div>
+<div class="switcher"><button id="prev">←</button><span id="vlabel"></span><button id="next">→</button></div>
+
+<script>
+const CLASS = { MAGE:"#3fc7eb", WARRIOR:"#c69b6d", DRUID:"#ff7c0a", ROGUE:"#fff468", PRIEST:"#ffffff" };
+const MEMBERS = [
+  { id:"me",   name:"You",    char:"Thalia",   cls:"MAGE",    level:24, online:true,  zone:"Duskwood", spot:"Darkshire" },
+  { id:"bob",  name:"Bob",    char:"Brannoc",  cls:"WARRIOR", level:23, online:true,  zone:"Westfall", spot:"Sentinel Hill", when:"Thu and Sun, 20–23" },
+  { id:"cat",  name:"Cat",    char:"Catriona", cls:"DRUID",   level:30, online:false, seen:"2 h ago", zone:"Stranglethorn Vale", spot:"Grom'gol", when:"Sun, 19–22" },
+  { id:"sim",  name:"Simbad", char:"Sindri",   cls:"ROGUE",   level:21, online:true,  alt:true, zone:"Redridge Mountains", spot:"Lakeshire", when:"weeknights, 21–24" },
+  { id:"mira", name:"Mira",   char:"Mirelle",  cls:"PRIEST",  level:25, online:false, seen:"yesterday", zone:"Duskwood", spot:"Raven Hill", when:"Sat afternoons" },
+];
+const ZONES = { "Duskwood":[18,30], "Westfall":[10,20], "The Deadmines":[17,26], "Redridge Mountains":[15,25], "Wetlands":[20,30], "Stranglethorn Vale":[30,45] };
+const H = (share, saved) => ({ share:!!share, saved:!!saved });
+const QUESTS = [
+  { id:1, title:"Worgen in the Woods", level:24, zone:"Duskwood", has:{ me:H(1,1), bob:H(1), mira:H(1) } },
+  { id:2, title:"The Night Watch", level:25, zone:"Duskwood", has:{ me:H(1), mira:H(1) } },
+  { id:3, title:"Look To The Stars", level:24, zone:"Duskwood", has:{ mira:H(1,1) } },
+  { id:4, title:"Sven's Revenge", level:23, zone:"Duskwood", has:{ bob:H(1) } },
+  { id:5, title:"The Hermit", level:28, zone:"Duskwood", has:{ mira:H(0), cat:H(0) } },
+  { id:6, title:"The Defias Brotherhood", level:22, zone:"Westfall", has:{ me:H(1), bob:H(1,1), sim:H(1) } },
+  { id:7, title:"Patrolling Westfall", level:14, zone:"Westfall", has:{ sim:H(1) } },
+  { id:8, title:"Red Silk Bandanas", level:24, zone:"The Deadmines", has:{ me:H(1), bob:H(1), sim:H(1) } },
+  { id:9, title:"Oh Brother. . .", level:20, zone:"The Deadmines", has:{ bob:H(0) } },
+  { id:10, title:"Underground Assault", level:20, zone:"The Deadmines", has:{ sim:H(1) }, doneByMe:true },
+  { id:11, title:"Blackrock Menace", level:22, zone:"Redridge Mountains", has:{ me:H(1), sim:H(1) } },
+  { id:12, title:"Shadow Magic", level:24, zone:"Redridge Mountains", has:{ sim:H(1) } },
+  { id:13, title:"Murloc Poachers", level:21, zone:"Redridge Mountains", has:{ me:H(1) } },
+  { id:14, title:"Fire Taboo", level:23, zone:"Wetlands", has:{ bob:H(1) }, slow:true },
+  { id:15, title:"The Third Fleet", level:26, zone:"Wetlands", has:{ me:H(1), cat:H(0) } },
+  { id:16, title:"The Green Hills of Stranglethorn", level:30, zone:"Stranglethorn Vale", has:{ me:H(0), cat:H(1) } },
+  { id:17, title:"Panther Mastery", level:31, zone:"Stranglethorn Vale", has:{ cat:H(1) } },
+];
+const VARIANTS = [
+  { key:"A", name:"Ledger", note:"<b>A · Ledger.</b> The spec read literally: zone groups, a row per quest, the wording underneath. Pick friends in the toolbar; the <b>where to go together</b> strip appears on top." },
+  { key:"B", name:"Grid", note:"<b>B · Grid.</b> Quests down, people across. A filled dot has it, a ring is <i>you could pick it up</i>, a gold ring is saved. Click a column to pick; hatched columns are too far from your level." },
+  { key:"C", name:"With a friend", note:"<b>C · With a friend.</b> Person first. With nobody picked it shows who wants to do what together; pick someone (shift adds) to get where, when, and three lists." },
+  { key:"D", name:"Zones", note:"<b>D · Zones.</b> Place first: every zone is a card ranked for the pick, with a level lane showing who it fits and where everyone is. Open a card for its quests." },
+  { key:"E", name:"Side by side", note:"<b>E · Side by side.</b> Grid and With a friend merged. Pick a friend in the seats row; every quest lands in one lane: <b>yours only</b> (not in their log), <b>together</b>, or <b>theirs only</b> (you could pick it up). Zones are ranked by what you can do there together, so the list is the plan. Nobody picked = the whole Crew." },
+  { key:"F", name:"Quest log", note:"<b>F · Quest log.</b> Plain on purpose: your quest log as the game shows it, with your friends' names beside each quest, then the quests you could pick up. Choose who you're planning <b>with</b> at the top, and a short sentence tells you where and when." },
+];
+
+let me = MEMBERS[0];
+let selected = new Set();
+let empty = false;
+let titleLoaded = false;
+let openZones = new Set(["Duskwood"]);
+let variant = new URLSearchParams(location.search).get("variant") || "A";
+setTimeout(() => { titleLoaded = true; render(); }, 2000);
+
+const M = id => MEMBERS.find(m => m.id === id);
+const friends = () => MEMBERS.filter(m => m.id !== "me");
+const color = m => CLASS[m.cls];
+const gap = m => Math.abs(m.level - me.level);
+const canPlay = m => gap(m) <= 3;
+const fitsMe = q => q.level >= me.level - 6 && q.level <= me.level + 4;
+const title = q => q.slow && !titleLoaded ? '<span class="loading">Loading…</span>' : q.title;
+const plain = q => q.slow && !titleLoaded ? "Loading…" : q.title;
+const holders = q => Object.keys(q.has).filter(id => id !== "me").map(M).filter(m => !empty || m.id === "me");
+const mine = q => !!q.has.me;
+const inPick = m => selected.size === 0 || selected.has(m.id);
+const names = list => list.length <= 2 ? list.map(m => m.name).join(" and ") : `${list.length} friends`;
+const logs = list => list.length <= 2 ? `${names(list)}'s log` : `${list.length} friends' logs`;
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const whoName = m => `<span style="color:${color(m)}">${m.name}</span>`;
+const charName = m => `${m.char}${m.alt ? '<span class="alt">alt</span>' : ""}`;
+
+function visibleQuests() {
+  return QUESTS.filter(q => mine(q) ? true : !q.doneByMe && fitsMe(q) && holders(q).length > 0);
+}
+
+function describe(q) {
+  const fr = holders(q);
+  const pick = fr.filter(inPick);
+  const out = { kind:"", text:[], faded:false, rank:9 };
+  const saverFriends = fr.filter(m => q.has[m.id].saved);
+  if (mine(q)) {
+    const together = fr.filter(canPlay), far = fr.filter(m => !canPlay(m));
+    const missing = friends().filter(m => !q.has[m.id] && inPick(m));
+    if (together.length) { out.kind = "shared"; out.rank = 0; out.text.push(`Doable with ${names(together)}`); }
+    if (far.length) { if (!together.length) { out.kind = "shared"; out.rank = 2; } out.text.push(far.map(m => `${m.name} ${gap(m)} levels apart`).join(", ")); }
+    if (!fr.length) { out.kind = "mine"; out.rank = 4; }
+    if (missing.length && missing.length < friends().length) out.text.push(`Not in ${logs(missing)}`);
+    else if (missing.length) out.text.push("Only in your log");
+    if (q.has.me.share && missing.length) out.share = "You can share this in a party";
+  } else {
+    out.kind = "pick"; out.rank = 3;
+    out.text.push(`You could pick this up`);
+    const sharer = fr.find(m => q.has[m.id].share);
+    if (sharer) out.share = `${sharer.name} can share this in a party`;
+  }
+  if (saverFriends.length) out.saved = `${names(saverFriends)} ${saverFriends.length > 1 ? "want" : "wants"} to do this together`;
+  if (q.has.me && q.has.me.saved) out.mySave = true;
+  if (selected.size && !fr.some(m => selected.has(m.id))) out.faded = true;
+  if (saverFriends.length) out.rank = Math.min(out.rank, out.kind === "pick" ? 1 : 0);
+  return out;
+}
+
+function zoneOrder() { return Object.keys(ZONES); }
+
+function outlook(zone, m) {
+  const [lo, hi] = ZONES[zone];
+  if (m.level < lo) return `fits ${m.name} in ${lo - m.level} level${lo - m.level > 1 ? "s" : ""}`;
+  if (m.level > hi) return `${m.name} is past it`;
+  return null;
+}
+
+function rankZones() {
+  const pick = [...selected].map(M);
+  return zoneOrder().map(zone => {
+    let together = 0, saved = 0;
+    for (const q of visibleQuests().filter(q => q.zone === zone)) {
+      const who = holders(q).filter(m => selected.has(m.id));
+      if (!who.length && !(mine(q) && pick.some(m => !q.has[m.id]))) continue;
+      together++;
+      if ((q.has.me && q.has.me.saved && who.length) || who.some(m => q.has[m.id].saved)) saved++;
+    }
+    const fitsAll = pick.every(m => !outlook(zone, m)) && !outlook(zone, me);
+    return { zone, together, saved, fitsAll, outlooks: pick.map(m => outlook(zone, m)).filter(Boolean) };
+  }).filter(z => z.together > 0).sort((a, b) => b.saved - a.saved || (b.fitsAll - a.fitsAll) || b.together - a.together);
+}
+
+function pickClick(id, ev) {
+  if (ev.shiftKey) { selected.has(id) ? selected.delete(id) : selected.add(id); }
+  else if (selected.size === 1 && selected.has(id)) selected.clear();
+  else { selected = new Set([id]); }
+  render();
+}
+function toggleSave(id) { const q = QUESTS.find(q => q.id === id); q.has.me.saved = !q.has.me.saved; render(); }
+
+function dots(q) {
+  const list = [q.has.me ? me : null, ...holders(q)].filter(Boolean);
+  return list.map(m => `<span class="dot" style="background:${color(m)}${selected.size && m.id !== "me" && !selected.has(m.id) ? ";opacity:.3" : ""}" data-tip="${m.name}${m.id === "me" ? "" : " · " + m.char + " " + m.level}"></span>`).join("");
+}
+
+function chips() {
+  return friends().map(m => `<span class="chip ${selected.has(m.id) ? "on" : ""}" data-pick="${m.id}" data-tip="${m.char}${m.alt ? " (alt)" : ""} · level ${m.level}<br>${m.online ? "Online · " : "Seen " + m.seen + " · "}${m.zone}"><span class="dot" style="background:${color(m)}"></span>${m.name}</span>`).join("");
+}
+
+function actions() {
+  const pick = [...selected].map(M).filter(m => m.online);
+  if (pick.length !== 1) return "";
+  return `<span class="sbtn" data-tip="Whisper ${pick[0].char}">Whisper ${pick[0].name}</span><span class="sbtn" data-tip="Invite ${pick[0].char}">Invite</span>`;
+}
+
+function emptyState() {
+  return `<div class="empty"><div class="hd">No quests shared yet</div>Your friends' quest logs show up here once they run BFF 2.27 or newer and log in.<br><br><span class="dim">Your own quests: 9 in Thalia's log.</span></div>`;
+}
+
+function asLine() { return `<span>As <span style="color:${color(me)}">Thalia</span> <span class="muted">24</span></span>`; }
+
+/* ---------- A Ledger ---------- */
+function renderA() {
+  let html = `<div class="tool">${asLine()}<span class="grow"></span>${empty ? "" : chips()}${selected.size ? '<span class="sbtn" data-clear>Everyone</span>' : ""}</div>`;
+  if (empty) return html + emptyState();
+  if (selected.size) {
+    const zs = rankZones().slice(0, 3);
+    html += `<div class="a-strip">` + zs.map(z => {
+      const who = [...selected].map(M).map(m => `${m.name}: ${m.online ? m.spot : "last in " + m.zone}`).join(" · ");
+      const fit = z.outlooks.length ? z.outlooks[0] : "suits you both";
+      return `<div class="a-zone" data-jump="${z.zone}" data-tip="${who}<br>You usually both play ${[...selected].map(M)[0].when}"><div class="n"><span class="hd" style="font-size:11px">${z.zone}</span><span class="small">${z.together}</span></div>
+        <div class="who">${z.saved ? '<span class="gold">saved · </span>' : ""}${fit}</div></div>`;
+    }).join("") + `</div><div class="tool" style="height:24px;font-size:12px" ><span class="muted">${[...selected].map(M).map(m => `${m.name} ${m.online ? "is in " + m.zone : "was last in " + m.zone}`).join(" · ")}</span><span class="grow"></span>${actions()}</div>`;
+  }
+  html += `<div class="scroll" id="scroll">`;
+  for (const zone of zoneOrder()) {
+    const qs = visibleQuests().filter(q => q.zone === zone).map(q => [q, describe(q)]).sort((a, b) => a[1].rank - b[1].rank);
+    if (!qs.length) continue;
+    const allFaded = qs.every(([, d]) => d.faded);
+    html += `<div class="a-group ${allFaded ? "faded" : ""}" data-zone="${zone}"><span class="hd">${zone}</span><span class="dim small">${ZONES[zone].join("–")}</span></div>`;
+    for (const [q, d] of qs) {
+      const sub = [d.saved ? `<span class="tag save">${d.saved}</span>` : "", d.text.join(" · "), d.share ? `<span class="tag share">${d.share}</span>` : ""].filter(Boolean).join(" · ");
+      html += `<div class="a-row ${d.faded ? "faded" : ""} ${d.rank === 2 ? "faded" : ""}" style="${d.rank === 2 && !d.faded ? "opacity:.55" : ""}">
+        ${mine(q) ? `<span class="flag ${q.has.me.saved ? "on" : ""}" data-save="${q.id}" data-tip="${q.has.me.saved ? "You want to do this together. Click to stop." : "Do this together: tell the Crew you'd like company on this one"}"></span>` : `<span class="nof"></span>`}
+        <span class="lv">${q.level}</span>
+        <div class="main"><div class="t" style="${d.kind === "pick" ? "color:var(--muted)" : ""}">${title(q)}</div><div class="sub">${sub}</div></div>
+        <div class="dots">${dots(q)}</div></div>`;
+    }
+  }
+  return html + `</div>`;
+}
+
+/* ---------- B Grid ---------- */
+function renderB() {
+  const cols = MEMBERS;
+  let html = `<div class="tool">${asLine()}<span class="grow"></span>${selected.size ? `<span class="muted small">Picked: ${[...selected].map(M).map(m => m.name).join(", ")}</span>${actions()}<span class="sbtn" data-clear>Everyone</span>` : '<span class="muted small">Click a column to pick</span>'}</div>`;
+  if (empty) return html + emptyState();
+  if (selected.size) {
+    const zs = rankZones().slice(0, 3);
+    html += `<div class="b-plan"><span class="lbl">Go to</span>${zs.map((z, i) => `<span class="z ${i ? "muted" : "gold"}" data-jump="${z.zone}" data-tip="${z.together} quests together${z.saved ? ", " + z.saved + " saved" : ""}<br>${z.outlooks.join("<br>") || "Suits everyone's level"}">${z.zone} <span class="small">${z.together}</span></span>`).join('<span class="dim">·</span>')}<span class="grow" style="flex:1"></span><span class="small muted">${[...selected].map(M)[0].when}</span></div>`;
+  }
+  html += `<div class="scroll" id="scroll"><table class="b-table"><colgroup><col>${cols.map(m => `<col style="width:46px" class="${selected.has(m.id) ? "picked" : ""} ${m.id !== "me" && !canPlay(m) ? "gap" : ""}">`).join("")}</colgroup>
+    <thead><tr><th class="q">Quest</th>${cols.map(m => `<th class="${selected.has(m.id) ? "on" : ""}" ${m.id === "me" ? "" : `data-pick="${m.id}"`} data-tip="${m.char}${m.alt ? " (alt)" : ""} · level ${m.level}<br>${m.online ? "Online in " + m.spot : "Seen " + m.seen}${m.id !== "me" && !canPlay(m) ? "<br>" + gap(m) + " levels apart" : ""}" style="color:${color(m)}">${m.online && m.id !== "me" ? '<span class="odot"></span>' : ""}${m.name}<span class="lv">${m.level}</span></th>`).join("")}</tr></thead><tbody>`;
+  for (const zone of zoneOrder()) {
+    const qs = QUESTS.filter(q => q.zone === zone && (mine(q) || holders(q).length)).map(q => [q, describe(q)]).sort((a, b) => a[1].rank - b[1].rank);
+    if (!qs.length) continue;
+    html += `<tr class="zone" data-zone="${zone}"><td colspan="${cols.length + 1}"><span class="hd">${zone}</span> <span class="dim small">${ZONES[zone].join("–")}</span></td></tr>`;
+    for (const [q, d] of qs) {
+      const pickable = !mine(q) && !q.doneByMe && fitsMe(q);
+      html += `<tr class="${d.faded ? "faded" : ""}"><td class="q" data-tip="${[d.saved, ...d.text, d.share].filter(Boolean).join("<br>") || (q.doneByMe ? "You've done this" : "Not for your level")}">${title(q)}<span class="lv">${q.level}</span></td>` +
+        cols.map(m => {
+          const h = q.has[m.id];
+          if (m.id === "me") {
+            if (h) return `<td><span class="flag ${h.saved ? "on" : ""}" data-save="${q.id}" data-tip="Do this together" style="opacity:${h.saved ? 1 : .55}"></span></td>`;
+            if (pickable) return `<td><span class="cell ring" style="color:${color(me)}" data-tip="You could pick this up"></span></td>`;
+            return `<td><span class="dim tiny" data-tip="${q.doneByMe ? "Done" : "Not for your level"}">${q.doneByMe ? "✓" : "–"}</span></td>`;
+          }
+          if (h) return `<td><span class="cell ${h.saved ? "saved" : ""}" style="background:${color(m)}" data-tip="${m.name} has it${h.share ? " · can share" : ""}${h.saved ? "<br>Wants to do this together" : ""}"></span></td>`;
+          if (mine(q)) return `<td><span class="dim tiny" data-tip="Not in ${m.name}'s log">·</span></td>`;
+          return `<td></td>`;
+        }).join("") + `</tr>`;
+    }
+  }
+  html += `</tbody></table></div><div class="b-key"><span><span class="cell" style="background:#ccc"></span> has it</span><span><span class="cell ring" style="color:#ccc"></span> you could pick up</span><span><span class="cell saved" style="background:#ccc"></span> wants company</span><span><span class="flag on ro" style="vertical-align:middle"></span>you want company</span><span>· not in their log</span></div>`;
+  return html;
+}
+
+/* ---------- C With a friend ---------- */
+function sharedCount(m) { return QUESTS.filter(q => mine(q) && q.has[m.id]).length; }
+function renderC() {
+  let html = `<div class="tool">${asLine()}<span class="grow"></span>${actions()}${selected.size ? '<span class="sbtn" data-clear>Everyone</span>' : ""}</div>`;
+  if (empty) return html + emptyState();
+  html += `<div class="c-wrap"><div class="c-list">` + friends().map(m => `
+    <div class="c-mem ${selected.has(m.id) ? "on" : ""}" data-pick="${m.id}">
+      <div class="nm"><span class="cnt" data-tip="${sharedCount(m)} quests in common">${sharedCount(m)}</span>${m.online ? '<span class="odot"></span>' : ""}<span style="color:${color(m)}">${m.name}</span></div>
+      <div class="meta">${charName(m)} ${m.level}${canPlay(m) ? "" : ` · <span style="color:#d9a066">${gap(m)} apart</span>`}</div>
+      <div class="meta">${m.online ? m.zone : "Seen " + m.seen}</div></div>`).join("") + `</div><div class="c-main" id="scroll">`;
+  if (!selected.size) {
+    const savedForMe = QUESTS.filter(q => holders(q).some(m => q.has[m.id].saved));
+    const mySaved = QUESTS.filter(q => q.has.me && q.has.me.saved);
+    html += `<div class="c-bucket"><span class="hd">Friends want company</span><span class="c">${savedForMe.length}</span></div>` +
+      savedForMe.map(q => { const s = holders(q).filter(m => q.has[m.id].saved); return `<div class="c-q"><span class="flag ro"></span>${title(q)}<span class="note2">${names(s)}${mine(q) ? "" : " · you could pick this up"}</span><span class="z">${q.zone}</span></div>`; }).join("") +
+      `<div class="c-bucket"><span class="hd">You want company</span><span class="c">${mySaved.length}</span></div>` +
+      mySaved.map(q => `<div class="c-q"><span class="flag on" data-save="${q.id}"></span>${title(q)}<span class="z">${q.zone}</span></div>`).join("") +
+      `<div class="c-bucket"><span class="hd">Your log</span><span class="c">${QUESTS.filter(mine).length}</span></div>` +
+      QUESTS.filter(q => mine(q) && !q.has.me.saved).map(q => `<div class="c-q"><span class="flag" data-save="${q.id}" data-tip="Do this together"></span>${title(q)}<span class="dots" style="display:flex;gap:3px">${holders(q).map(m => `<span class="dot" style="background:${color(m)}" data-tip="${m.name}"></span>`).join("")}</span><span class="z">${q.zone}</span></div>`).join("") +
+      `<div class="empty" style="padding:14px">Pick a friend on the left to plan.</div>`;
+    return html + `</div></div>`;
+  }
+  const pick = [...selected].map(M);
+  const zs = rankZones().slice(0, 3);
+  html += `<div class="c-hero"><div class="row"><span class="hd">You &amp; ${pick.map(m => `<span style="color:${color(m)}">${m.name}</span>`).join(", ")}</span></div>
+    <div class="c-plan"><span class="k">Where</span><span>${zs.map((z, i) => `<span class="${i ? "" : "gold"}" data-jump="${z.zone}" style="cursor:pointer">${z.zone}</span> <span class="muted">${z.together}${z.saved ? ", saved" : ""}${z.outlooks.length ? ", " + z.outlooks[0] : ""}</span>`).join("<br>")}</span>
+    <span class="k">Now</span><span>${pick.map(m => `${m.name} ${m.online ? "is in " + m.zone + ", " + m.spot : "was last in " + m.zone}`).join("<br>")}</span>
+    <span class="k">When</span><span>${pick.length === 1 ? "You both usually play " + pick[0].when : "All of you: Sun, 20–22"}</span></div></div>`;
+  const together = QUESTS.filter(q => mine(q) && pick.some(m => q.has[m.id]));
+  const theyCould = QUESTS.filter(q => mine(q) && pick.some(m => !q.has[m.id]));
+  const iCould = visibleQuests().filter(q => !mine(q) && pick.some(m => q.has[m.id]));
+  const row = (q, note) => `<div class="c-q" data-zone-row="${q.zone}">${mine(q) ? `<span class="flag ${q.has.me.saved ? "on" : ""}" data-save="${q.id}" data-tip="Do this together"></span>` : '<span style="width:14px"></span>'}${title(q)} <span class="note2">${note || ""}</span><span class="z">${q.zone}</span></div>`;
+  html += `<div class="c-bucket"><span class="hd">Do together</span><span class="c">${together.length}</span></div>` +
+    together.map(q => { const w = pick.filter(m => q.has[m.id]); const far = w.filter(m => !canPlay(m)); const s = w.filter(m => q.has[m.id].saved); return row(q, [s.length ? `<span class="gold">${names(s)} wants to do it together</span>` : "", far.length ? `${far.map(m => gap(m) + " levels apart").join(", ")}` : "", pick.length > 1 ? names(w) : ""].filter(Boolean).join(" · ")); }).join("") +
+    `<div class="c-bucket"><span class="hd">Not in ${logs(pick)}</span><span class="c">${theyCould.length}</span></div>` +
+    theyCould.map(q => row(q, q.has.me.share ? '<span class="tag share">you can share it</span>' : "")).join("") +
+    `<div class="c-bucket"><span class="hd">You could pick up</span><span class="c">${iCould.length}</span></div>` +
+    iCould.map(q => { const sh = pick.find(m => q.has[m.id] && q.has[m.id].share); const s = pick.filter(m => q.has[m.id] && q.has[m.id].saved); return row(q, [s.length ? `<span class="gold">wants to do it together</span>` : "", sh ? `<span class="tag share">${sh.name} can share it</span>` : ""].filter(Boolean).join(" · ")); }).join("");
+  return html + `</div></div>`;
+}
+
+/* ---------- D Zones ---------- */
+function renderD() {
+  let html = `<div class="tool">${asLine()}<span class="grow"></span>${empty ? "" : chips()}${selected.size ? '<span class="sbtn" data-clear>Everyone</span>' : ""}</div>`;
+  if (empty) return html + emptyState();
+  if (selected.size) html += `<div class="tool" style="height:24px;font-size:12px"><span class="muted">You usually all play: ${[...selected].map(M)[0].when}</span><span class="grow"></span>${actions()}</div>`;
+  const prev = selected; if (!selected.size) selected = new Set(friends().map(m => m.id));
+  let ranked = rankZones(); selected = prev;
+  const rest = zoneOrder().filter(z => !ranked.find(r => r.zone === z) && visibleQuests().some(q => q.zone === z)).map(zone => ({ zone, together:0, saved:0, outlooks:[] }));
+  ranked = ranked.concat(rest);
+  const LO = 10, HI = 45, pct = l => ((l - LO) / (HI - LO)) * 100;
+  html += `<div class="scroll" id="scroll">`;
+  ranked.forEach((z, i) => {
+    const [lo, hi] = ZONES[z.zone];
+    const qs = visibleQuests().filter(q => q.zone === z.zone).map(q => [q, describe(q)]).sort((a, b) => a[1].rank - b[1].rank);
+    const people = [me, ...friends().filter(inPick)];
+    const here = people.filter(m => m.zone === z.zone);
+    const open = openZones.has(z.zone);
+    html += `<div class="d-card ${i === 0 && selected.size ? "top" : ""}" data-zone="${z.zone}">
+      <div class="h" data-open="${z.zone}"><span class="dim">${open ? "▾" : "▸"}</span><span class="hd">${z.zone}</span><span class="rng">${lo}–${hi}</span>${z.saved ? '<span class="flag ro" data-tip="Saved quests here"></span>' : ""}
+      <span class="ct">${z.together ? `${z.together} together` : ""}${z.together ? " · " : ""}${plural(qs.length, "quest")}</span></div>
+      <div class="d-lane"><div class="track"></div><div class="fit" style="left:${pct(lo)}%;width:${pct(hi) - pct(lo)}%"></div>
+        ${people.map(m => `<div class="pin ${m.online ? "on" : ""}" style="left:${pct(m.level)}%;background:${color(m)}" data-tip="${m.name} · ${m.level}${outlook(z.zone, m) ? "<br>" + outlook(z.zone, m) : ""}"></div>`).join("")}
+        ${here.map(m => `<div class="here" style="left:${pct(m.level)}%" >▼</div>`).join("")}</div>
+      <div class="d-who">${[...here.map(m => `<span>${whoName(m)} ${m.id === "me" ? "are" : "is"} here, ${m.spot}</span>`), ...z.outlooks.map(o => `<span>${o}</span>`), (!z.outlooks.length && selected.size ? '<span>suits everyone</span>' : "")].filter(Boolean).join('<span class="dim">·</span>')}</div>
+      ${open ? `<div class="d-qs">${qs.map(([q, d]) => `<div class="d-q ${d.faded ? "faded" : ""}">${mine(q) ? `<span class="flag ${q.has.me.saved ? "on" : ""}" data-save="${q.id}" data-tip="Do this together"></span>` : '<span style="width:14px"></span>'}<span class="muted small" style="width:16px">${q.level}</span><span style="${d.kind === "pick" ? "color:var(--muted)" : ""}">${title(q)}</span><span style="display:flex;gap:3px">${dots(q)}</span><span class="sub" data-tip="${[d.saved, ...d.text, d.share].filter(Boolean).join("<br>")}">${d.saved ? '<span class="gold">wants to do it together</span>' : d.kind === "pick" ? "could pick up" : d.rank === 2 ? d.text[0] : d.text[0] || ""}</span></div>`).join("")}</div>` : ""}
+    </div>`;
+  });
+  return html + `</div>`;
+}
+
+
+/* ---------- E Side by side ---------- */
+function renderE() {
+  const pick = [...selected].map(M);
+  const them = pick.length ? pick : friends();
+  const themName = pick.length ? (pick.length === 1 ? pick[0].name : names(pick)) : "the Crew";
+  const seat = m => {
+    const together = QUESTS.filter(q => mine(q) && q.has[m.id]).length;
+    return `<div class="e-seat ${selected.has(m.id) ? "on" : ""}" data-pick="${m.id}" data-tip="${m.char}${m.alt ? " (alt)" : ""} · level ${m.level}<br>${m.online ? "Online in " + m.zone + ", " + m.spot : "Seen " + m.seen + ", last in " + m.zone}<br>${together} quests in common${canPlay(m) ? "" : "<br>" + gap(m) + " levels apart"}">
+      <div class="nm">${m.online ? '<span class="odot"></span>' : ""}<span style="color:${color(m)}">${m.name}</span></div>
+      <div class="meta"><b>${together}</b> shared · ${canPlay(m) ? m.level : `<span style="color:#d9a066">${m.level}, ${gap(m)} apart</span>`}</div></div>`;
+  };
+  let html = `<div class="tool">${asLine()}<span class="grow"></span><span class="muted small">${pick.length ? "Shift-click to add" : "Pick a friend to plan"}</span>${selected.size ? '<span class="sbtn" data-clear>Everyone</span>' : ""}</div>`;
+  if (empty) return html + emptyState();
+  html += `<div class="e-seats">${friends().map(seat).join("")}</div>`;
+  if (pick.length) {
+    const lines = pick.map(m => `<span style="color:${color(m)}">${m.name}</span> ${m.online ? "in " + m.zone : "last in " + m.zone}`).join(" · ");
+    const when = pick.length === 1 ? `you both play ${pick[0].when}` : "you all play Sun, 20–22";
+    html += `<div class="e-plan"><span class="who" data-tip="${pick.map(m => m.name + ": " + (m.online ? m.zone + ", " + m.spot : "seen " + m.seen + ", last in " + m.zone)).join("<br>")}">${lines} · ${when}</span><span class="grow" style="flex:1"></span>${actions()}</div>`;
+  }
+  const prev = selected; if (!selected.size) selected = new Set(friends().map(m => m.id));
+  const ranked = rankZones(); selected = prev;
+  const order = ranked.map(r => r.zone).concat(zoneOrder().filter(z => !ranked.find(r => r.zone === z)));
+  const lanes = { yours:[], both:[], theirs:[] };
+  const byZone = {};
+  for (const q of QUESTS) {
+    const who = them.filter(m => q.has[m.id]);
+    let lane = null;
+    if (mine(q) && who.length) lane = "both";
+    else if (mine(q)) lane = "yours";
+    else if (who.length && !q.doneByMe && fitsMe(q)) lane = "theirs";
+    if (!lane) continue;
+    (byZone[q.zone] = byZone[q.zone] || { yours:[], both:[], theirs:[] })[lane].push(q);
+    lanes[lane].push(q);
+  }
+  const theirLabel = pick.length === 1 ? `${pick[0].name.toUpperCase()}'S ONLY` : pick.length ? "THEIRS ONLY" : "CREW ONLY";
+  html += `<div class="scroll" id="scroll"><div class="e-lanes">
+    <div class="e-head" style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1.15fr 1fr">
+      <div data-tip="In your log, not in ${themName}'s"><span class="lbl">YOURS ONLY</span><span class="n">${lanes.yours.length}</span></div>
+      <div class="both" data-tip="In your log and ${themName}'s"><span class="lbl">TOGETHER</span><span class="n">${lanes.both.length}</span></div>
+      <div data-tip="In ${themName}'s log, not yours, and right for your level"><span class="lbl">${theirLabel}</span><span class="n">${lanes.theirs.length}</span></div></div>`;
+  const dotsFor = (q, list) => list.filter(m => q.has[m.id]).map(m => `<span class="dot" style="background:${color(m)}" data-tip="${m.name}${q.has[m.id].share ? " · can share" : ""}${q.has[m.id].saved ? " · wants to do this together" : ""}"></span>`).join("");
+  const flag = q => `<span class="flag ${q.has.me.saved ? "on" : ""}" data-save="${q.id}" data-tip="${q.has.me.saved ? "You want to do this together. Click to stop." : "Do this together"}"></span>`;
+  const item = (q, lane) => {
+    const who = them.filter(m => q.has[m.id]);
+    const savers = who.filter(m => q.has[m.id].saved);
+    const far = lane === "both" && who.every(m => !canPlay(m));
+    let sub = "";
+    if (savers.length) sub = `<span class="gold">${names(savers)} ${savers.length > 1 ? "want" : "wants"} to do it together</span>`;
+    else if (q.has.me && q.has.me.saved) sub = `<span class="gold">You want to do it together</span>`;
+    else if (far) sub = who.map(m => `${gap(m)} levels apart`).join(", ");
+    else if (lane === "theirs") { const sh = who.find(m => q.has[m.id].share); sub = sh ? `${sh.name} can share it` : ""; }
+    else if (lane === "yours" && q.has.me.share) sub = "You can share it";
+    const tip = [describe(q).saved, ...describe(q).text, describe(q).share].filter(Boolean).join("<br>");
+    return `<div class="e-q ${far ? "far" : ""}" data-tip="${plain(q)} · level ${q.level}<br>${tip}">
+      ${mine(q) ? flag(q) : ""}<span class="lv">${q.level}</span>
+      <div class="qb"><div class="t">${title(q)}</div>${sub ? `<div class="s">${sub}</div>` : ""}</div>
+      ${lane === "yours" ? "" : `<span class="ds">${dotsFor(q, them)}</span>`}</div>`;
+  };
+  order.forEach((zone, i) => {
+    const b = byZone[zone]; if (!b) return;
+    const r = ranked.find(r => r.zone === zone);
+    const here = [me, ...them].filter(m => m.zone === zone).map(m => m.id === "me" ? "you're here" : `${m.name} is here`);
+    const out = them.map(m => outlook(zone, m)).filter(Boolean);
+    const info = [...here, ...(pick.length ? out : [])].join(" · ");
+    html += `<div class="e-zone" data-zone="${zone}"><span class="z">${zone}</span><span class="r">${ZONES[zone].join("–")}</span>${i === 0 && pick.length && r ? '<span class="best">BEST TOGETHER</span>' : ""}<span class="info">${info}</span></div>`;
+    for (const lane of ["yours", "both", "theirs"]) html += `<div class="e-lane ${lane === "both" ? "both" : ""}">${b[lane].sort((a, c) => (c.has.me && c.has.me.saved) - (a.has.me && a.has.me.saved)).map(q => item(q, lane)).join("")}</div>`;
+  });
+  return html + `</div></div>`;
+}
+
+/* ---------- F Quest log ---------- */
+function renderF() {
+  const pick = [...selected].map(M);
+  const them = pick.length ? pick : friends();
+  let html = `<div class="tool"><div class="f-with"><span class="k">With</span><span class="f-btn ${pick.length ? "" : "on"}" data-clear>Everyone</span>${friends().map(m => `<span class="f-btn ${selected.has(m.id) ? "on" : ""}" data-pick="${m.id}" data-tip="${m.char}${m.alt ? " (alt)" : ""} · level ${m.level}<br>${m.online ? "Online" : "Seen " + m.seen}<br>Shift-click to add more">${m.online ? '<span class="odot"></span>' : ""}<span style="color:${color(m)}">${m.name}</span></span>`).join("")}</div></div>`;
+  if (empty) return html + emptyState();
+  if (pick.length) {
+    const score = {};
+    for (const q of QUESTS) {
+      const has = pick.filter(m => q.has[m.id]);
+      if (!has.length) continue;
+      const counts = mine(q) || (!q.doneByMe && fitsMe(q));
+      if (!counts) continue;
+      const e = score[q.zone] = score[q.zone] || { zone:q.zone, together:0, saved:0 };
+      e.together++;
+      if (has.some(m => q.has[m.id].saved) || (q.has.me && q.has.me.saved)) e.saved++;
+    }
+    const z = Object.values(score).sort((a, b) => b.saved - a.saved || b.together - a.together)[0];
+    const where = pick.map(m => `${m.name} ${m.online ? "is in " + m.zone : "was last in " + m.zone}`).join(", ");
+    const when = pick.length === 1 ? `You both usually play <b>${pick[0].when}</b>.` : `You all usually play <b>Sun, 20–22</b>.`;
+    const far = pick.filter(m => !canPlay(m)).map(m => `${m.name} is ${gap(m)} levels from you, so shared quests with ${m.name} are greyed.`).join(" ");
+    html += `<div class="f-plan"><div class="txt">${z ? `Best place to meet: <b data-jump="${z.zone}" style="cursor:pointer;text-decoration:underline dotted">${z.zone}</b> (${plural(z.together, "quest")} you could do together${z.saved ? ", one saved" : ""}). ` : "You don't have quests in common yet. "}${where}. ${when} ${far}</div><div class="btns">${actions()}</div></div>`;
+  }
+  const who = (list, render) => list.length ? list.map(render).join(", ") : "";
+  const name = m => `<span style="color:${color(m)}">${m.name}</span>`;
+  const mineRight = q => {
+    const savers = them.filter(m => q.has[m.id] && q.has[m.id].saved);
+    if (savers.length) return `<span class="gold">${names(savers)} ${savers.length > 1 ? "want" : "wants"} to do it together</span>`;
+    const have = them.filter(m => q.has[m.id]);
+    if (pick.length === 1) {
+      const m = pick[0];
+      if (!have.length) return `<span class="no">not in ${m.name}'s log</span>`;
+      return canPlay(m) ? name(m) : `<span class="far">${name(m)} · ${gap(m)} levels apart</span>`;
+    }
+    if (!have.length) return `<span class="no">${pick.length ? "not in their logs" : "only you"}</span>`;
+    const shown = have.slice(0, 3);
+    return shown.map(m => canPlay(m) ? name(m) : `<span class="far">${name(m)}</span>`).join(", ") + (have.length > 3 ? ` +${have.length - 3}` : "");
+  };
+  const theirRight = q => {
+    const have = them.filter(m => q.has[m.id]);
+    const savers = have.filter(m => q.has[m.id].saved);
+    if (savers.length) return `<span class="gold">${names(savers)} ${savers.length > 1 ? "want" : "wants"} to do this together</span>`;
+    const sharer = have.find(m => q.has[m.id].share);
+    return have.map(name).join(", ") + (sharer ? `<span class="no" data-tip="${sharer.name} can share it in a party, if you've done the quests before it"> · ${sharer.name} can share it</span>` : "");
+  };
+  const prev = selected; if (!selected.size) selected = new Set(friends().map(m => m.id));
+  const order = rankZones().map(r => r.zone); selected = prev;
+  const zones = order.concat(zoneOrder().filter(z => !order.includes(z)));
+  const yours = QUESTS.filter(mine);
+  const could = QUESTS.filter(q => !mine(q) && !q.doneByMe && fitsMe(q) && them.some(m => q.has[m.id]));
+  const firstZone = {};
+  const section = (label, count, list, row) => {
+    let h = `<div class="f-sec"><span class="lbl">${label}</span><span class="c">${count}</span><span class="rule"></span></div>`;
+    for (const z of zones) {
+      const qs = list.filter(q => q.zone === z);
+      if (!qs.length) continue;
+      const attr = firstZone[z] ? "" : `data-zone="${z}"`; firstZone[z] = true;
+      h += `<div class="f-zone" ${attr}>${z}</div>` + qs.map(row).join("");
+    }
+    return h;
+  };
+  html += `<div class="scroll" id="scroll">`;
+  html += section("YOUR QUESTS", yours.length, yours, q => `<div class="f-row" data-tip="${[describe(q).saved, ...describe(q).text, describe(q).share].filter(Boolean).join("<br>")}">
+    <span class="flag ${q.has.me.saved ? "on" : ""}" data-save="${q.id}" data-tip="${q.has.me.saved ? "You want to do this together. Click to stop." : "Do this together: tell the Crew you'd like company on this one"}"></span>
+    <span class="lv">${q.level}</span><span class="t">${title(q)}</span><span class="who">${mineRight(q)}</span></div>`);
+  html += section("YOU COULD PICK UP", could.length, could, q => `<div class="f-row" data-tip="Not in your log, not done yet, and around your level${holders(q).some(m => q.has[m.id].share) ? "<br>Sharing works if you've done the quests before it" : ""}">
+    <span class="nof"></span><span class="lv">${q.level}</span><span class="t">${title(q)}</span><span class="who">${theirRight(q)}</span></div>`);
+  return html + `</div>`;
+}
+const RENDER = { A:renderA, B:renderB, C:renderC, D:renderD, E:renderE, F:renderF };
+function render() {
+  if (!RENDER[variant]) variant = "A";
+  const v = VARIANTS.find(v => v.key === variant);
+  document.getElementById("note").innerHTML = v.note;
+  document.getElementById("vlabel").textContent = `${v.key} (${v.name})`;
+  document.getElementById("opts").innerHTML = `Data: <button class="${empty ? "" : "on"}" data-empty="0">Crew sharing</button><button class="${empty ? "on" : ""}" data-empty="1">Nobody shared yet</button>`;
+  const sc = document.getElementById("scroll"); const top = sc ? sc.scrollTop : 0;
+  document.getElementById("content").innerHTML = RENDER[variant]();
+  const sc2 = document.getElementById("scroll"); if (sc2) sc2.scrollTop = top;
+}
+function go(dir) {
+  const i = VARIANTS.findIndex(v => v.key === variant);
+  variant = VARIANTS[(i + dir + VARIANTS.length) % VARIANTS.length].key;
+  const u = new URL(location); u.searchParams.set("variant", variant); history.replaceState(null, "", u);
+  render();
+}
+document.getElementById("prev").onclick = () => go(-1);
+document.getElementById("next").onclick = () => go(1);
+document.addEventListener("keydown", e => { if (e.target.closest("input,textarea,[contenteditable]")) return; if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); });
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-pick],[data-save],[data-clear],[data-jump],[data-open],[data-empty]");
+  if (!t) return;
+  if (t.dataset.pick) pickClick(t.dataset.pick, e);
+  else if (t.dataset.save) toggleSave(+t.dataset.save);
+  else if (t.hasAttribute("data-clear")) { selected.clear(); render(); }
+  else if (t.dataset.empty) { empty = t.dataset.empty === "1"; selected.clear(); render(); }
+  else if (t.dataset.open) { openZones.has(t.dataset.open) ? openZones.delete(t.dataset.open) : openZones.add(t.dataset.open); render(); }
+  else if (t.dataset.jump) {
+    const z = t.dataset.jump; openZones.add(z); render();
+    const el = document.querySelector(`[data-zone="${z}"]`) || document.querySelector(`[data-zone-row="${z}"]`);
+    if (el) { el.scrollIntoView({ block:"start", behavior:"smooth" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 700); }
+  }
+});
+const tip = document.getElementById("tip");
+document.addEventListener("mousemove", e => {
+  const t = e.target.closest("[data-tip]");
+  if (!t) { tip.style.display = "none"; return; }
+  tip.innerHTML = t.dataset.tip; tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + "px"; tip.style.top = (e.clientY + 16) + "px";
+});
+
+(function camp() {
+  const c = document.getElementById("camp");
+  MEMBERS.forEach((m, i) => {
+    const x = 18 + i * 16;
+    const f = document.createElement("div"); f.className = "fig"; f.style.left = `calc(${x}% - 5px)`; f.style.background = m.online ? color(m) : "#3a3844"; c.appendChild(f);
+    const n = document.createElement("div"); n.className = "nm"; n.style.left = x + "%"; n.style.color = m.online ? color(m) : "var(--dim)"; n.textContent = m.id === "me" ? "Thalia" : m.name; c.appendChild(n);
+  });
+})();
+render();
+</script>
+</body>
+</html>
