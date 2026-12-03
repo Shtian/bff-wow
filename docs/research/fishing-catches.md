@@ -125,7 +125,9 @@ Possible Forever oddities, all **to confirm**:
 
 **Seen on Forever (2026-11-08, first in-game fishing):** Spotted Sunfish (1467, a quest item; Wowhead Forever: fished in Redridge Mountains), Stranglekelp (3820, a herb) and Rumsey Rum Light (20709) came up as unlisted catches. Wowhead's Forever pages list where each is fished: Rumsey Rum Light in The Barrens, Loch Modan, Westfall, Darkshore and Silverpine Forest; Rumsey Rum Dark (21114) in Wetlands, Hillsbrad, Stonetalon and Ashenvale; Rumsey Rum Black Label (21151) in Stranglethorn, Tanaris, Azshara, Dustwallow, Feralas, Alterac, Desolace, Arathi and The Barrens; Stranglekelp in 17 zones from Loch Modan to Azshara. All five are now Extras.
 
-**Junk:** no source names a fishing junk item on Forever. Classic's open-water failure was "Your fish got away", not a junk item (**expected**).
+**Junk:** classic's open-water failure was "Your fish got away", not a junk item (**expected**). Two poor-quality items are fished on Forever all the same: Old Skull (6297; Wowhead Forever: Undercity, Silverpine Forest, Tirisfal Glades, Un'Goro Crater) and Rusted Engineering Parts (6457; Stonetalon Mountains). Both are Extras.
+
+**Seen on Forever (2026-12-03):** Small Chest (6353; Wowhead Forever: Silverpine Forest, Stormwind City, Westfall, Darkshore, The Barrens) came up unlisted in Darkshore and is now a treasure Extra. Five catches have no fishing source on Wowhead Forever and look like world drops from wreckage or schools: Greater Healing Potion (1710), Mana Potion (3827) and Conjurer's Vest (9844) in Arathi Highlands, Superior Mana Potion (13443) and Beheading Blade (15253) in Deadwind Pass. They stay off the list, and Catches doesn't save unlisted potions or unlisted items of uncommon quality or better.
 
 ### Not on Forever: fix in the prototype
 

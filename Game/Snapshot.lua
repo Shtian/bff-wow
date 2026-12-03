@@ -25,6 +25,10 @@ local professions
 local PROFESSION_API = {
   getProfessions = GetProfessions,
   getProfessionInfo = GetProfessionInfo,
+  itemClass = function(itemId)
+    local _, _, _, _, _, classId, subclassId = C_Item.GetItemInfoInstant(itemId)
+    return classId, subclassId
+  end,
   isSecret = issecretvalue,
 }
 local function readProfessions()
