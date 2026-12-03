@@ -20,7 +20,7 @@ local ONLINE_DOT = 6
 local HEAD_PAD = 7
 local ACTION_HEIGHT = 20
 local ACTION_GAP = 4
-local ZONE = 24
+local ZONE = 28
 local ROW = 22
 local NOTE = 24
 local FLAG = 10
@@ -202,18 +202,19 @@ local function zoneLine()
   local line = CreateFrame("Button", nil, view.list.content)
   line:SetHeight(ZONE)
   Skin.fill(line, Skin.HOVER, "HIGHLIGHT")
-  line.mark = Skin.label(line, "text", MUTED)
+  line.mark = Skin.label(line, "small", MUTED)
   line.mark:SetWidth(FLAG + 4)
   line.mark:SetJustifyH("LEFT")
-  line.mark:SetPoint("LEFT", INSET, -2)
-  line.name = Skin.label(line, "heading", TEXT)
+  line.mark:SetPoint("LEFT", INSET, -3)
+  line.name = Skin.label(line, "label", MUTED)
   line.name:SetPoint("LEFT", line.mark, "RIGHT", 0, 0)
-  line.count = Skin.label(line, "small", MUTED)
+  line.count = Skin.label(line, "small", DIM)
   line.count:SetPoint("LEFT", line.name, "RIGHT", 6, 0)
   line.summary = Skin.label(line, "small")
   line.summary:SetJustifyH("RIGHT")
   line.summary:SetWordWrap(false)
-  line.summary:SetPoint("RIGHT", -INSET, -2)
+  line.summary:SetPoint("RIGHT", -INSET, -3)
+  line.rule = Skin.rule(line)
   line:SetScript("OnClick", function(self)
     zoneOpen[zoneKey(self.zoneName)] = not self.open
     redraw()
@@ -369,10 +370,17 @@ local function drawZone(zone, y)
   heading.zoneName = zone.name
   heading.open = open
   heading.mark:SetText(open and "-" or "+")
-  heading.name:SetText(zone.name)
+  heading.name:SetText(zone.name:upper())
   heading.count:SetText(zone.count)
   heading.summary:SetText(open and "" or segmentsText(zone.summary))
   heading.summary:SetWidth(math.min(heading.summary:GetUnboundedStringWidth(), math.floor(page.listWidth * WHO_SHARE)))
+  heading.rule:ClearAllPoints()
+  heading.rule:SetPoint("LEFT", heading.count, "RIGHT", 8, 0)
+  if open then
+    heading.rule:SetPoint("RIGHT", heading, "RIGHT", -INSET, 0)
+  else
+    heading.rule:SetPoint("RIGHT", heading.summary, "LEFT", -8, 0)
+  end
   y = place(heading, y)
   if not open then return y end
   for _, quest in ipairs(zone.quests) do y = drawQuest(quest, y) end

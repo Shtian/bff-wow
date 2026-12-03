@@ -282,7 +282,7 @@ describe("Quests", function()
       net:run(5)
       local view = c[1].core:quests("flagged")
       assert.same({ DEFIAS, WORGEN, HERMIT }, ids(view))
-      assert.equal("You and Bob want to do it together · in your log", whoText((questIn(view, DEFIAS))))
+      assert.equal("You and Bob want to do it together", whoText((questIn(view, DEFIAS))))
       assert.equal("Bob wants to do it together · Bob can share it",
         whoText((questIn(view, WORGEN))))
       assert.equal("Cat wants to do it together", whoText((questIn(view, HERMIT))))

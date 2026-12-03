@@ -421,7 +421,9 @@ local function flaggedRows(context)
       if not sharer and member.log.byId[id].shareable then sharer = member end
     end
     local line = row(id, quest, context)
-    line.who = appendSide({ { text = wantText(entry.markers, "it"), gold = true } }, side, sharer)
+    local yoursToo = entry.markers[1] == context.you
+    line.who = appendSide({ { text = wantText(entry.markers, "it"), gold = true } }, not yoursToo and side or nil,
+      sharer)
     line.tip = { quest.zone }
     sideTips(line.tip, side, sharer)
     for _, text in ipairs(holderLines(holders)) do line.tip[#line.tip + 1] = text end
