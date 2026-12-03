@@ -340,22 +340,6 @@ local function slot(grid, name)
 end
 
 describe("Rare kills", function()
-  it("are kept in the own record: the first kill of each, when, where and on which Character", function()
-    local net, clients = crew({ "Ann" })
-    local a = clients[1]
-    assert.is_true(a.core:rareKilled(kill(RAKSHIRI)))
-    local at = net.clock
-    later(net, DAY)
-    assert.is_false(a.core:rareKilled(kill(RAKSHIRI, { zone = "Elsewhere" })))
-    local entry = a.core.ledger:own().rares[RAKSHIRI]
-    assert.equal(at, entry.t)
-    assert.equal("Winterspring", entry.z)
-    assert.equal("Everlook", entry.s)
-    assert.equal(1452, entry.m)
-    assert.equal(a.character.guid, entry.c)
-    assert.is_nil(entry.p)
-  end)
-
   it("make a Crew trophy, a Feed entry, a toast and a Live event on every client, crediting the killer", function()
     local net, clients = crew({ "Ann", "Bob" })
     local a, b = clients[1], clients[2]

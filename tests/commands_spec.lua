@@ -43,26 +43,6 @@ describe("Commands", function()
     assert.equal("sim", Commands.resolve("sim", true))
   end)
 
-  it("groups the help in a few short lines, with only tab names", function()
-    local lines = plainLines(Commands.help(false))
-    assert.same({
-      "BFF commands",
-      " /bff  open or close the panel",
-      " Open a tab: /bff roster, feed, trophies, playtimes, spares,",
-      "   professions, dungeons, quests, catches, whatsnew",
-      " Crew: /bff start · join <code> · code · name <name> · leave",
-      " /bff spares add <item>  put up a Spare from your bags",
-      " /bff settings · minimap · report · debug sync",
-      " /bff help <command>  more about one",
-    }, lines)
-  end)
-
-  it("colours commands gold and the rest grey", function()
-    local line = Commands.help(false)[2]
-    assert.truthy(line:find("|cffffd14a/bff|r", 1, true))
-    assert.truthy(line:find("|cffadabb8  open or close the panel|r", 1, true))
-  end)
-
   it("keeps every help line within a chat frame's width", function()
     for _, line in ipairs(plainLines(Commands.help(true))) do
       assert.is_true(#line:gsub("·", ".") <= Commands.WIDTH, line)

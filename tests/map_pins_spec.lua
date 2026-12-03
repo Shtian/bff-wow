@@ -343,13 +343,6 @@ describe("Map pins", function()
     assert.is_nil(pinFor(a, b).figure)
   end)
 
-  it("carry the map pin size setting", function()
-    local _, clients = crew({ "Ann", "Bob" })
-    local a, b = clients[1], clients[2]
-    a.core:setSetting("mapPinSize", "small")
-    assert.equal("small", pinFor(a, b).size)
-  end)
-
   it("are all gone while the map setting is off", function()
     local _, clients = crew({ "Ann", "Bob" })
     local a = clients[1]

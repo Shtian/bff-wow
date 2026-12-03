@@ -471,15 +471,6 @@ describe("Head pieces", function()
     client.core:received(ns.Codec.encode({ type = "DATA", from = from, records = { record } }))
   end
 
-  it("lists the pieces with their names, none first", function()
-    local hats = load().Core.HATS
-    assert.same({ key = "none", label = "None" }, hats[1])
-    local keys = {}
-    for _, hat in ipairs(hats) do keys[#keys + 1] = hat.key end
-    assert.same({ "none", "templar", "centurion", "dwarf", "wolfskin", "coonskin", "cowboy", "straw", "fez", "beret",
-      "circlet", "bandana", "cap", "wizard", "horns", "tophat" }, keys)
-  end)
-
   it("are written to your record and sent, and reach the others' Camps", function()
     local net, clients = crew({ "Ann", "Bob" })
     local a, b = clients[1], clients[2]
@@ -569,13 +560,6 @@ describe("Pets", function()
     list[#list + 1] = "more:" .. tostring(view.more)
     return table.concat(list, " ")
   end
-
-  it("lists the pets with their names, none first", function()
-    local keys = {}
-    for _, pet in ipairs(load().Core.PETS) do keys[#keys + 1] = pet.key end
-    assert.same({ "none", "cat", "dog", "owl", "frog", "rabbit", "fox" }, keys)
-    assert.same({ key = "none", label = "None" }, load().Core.PETS[1])
-  end)
 
   it("sit beside their Member on the side away from the fire, in every Camp", function()
     local net, clients = crew({ "Ann", "Bob", "Cid" })

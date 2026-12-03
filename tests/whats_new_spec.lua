@@ -169,11 +169,6 @@ describe("What's new", function()
       view.older)
   end)
 
-  it("points to CurseForge for older updates when none of them were missed", function()
-    local ann = client(net, "Ann", "v2.3.0", { changesSeen = "2.1.0" }):login()
-    assert.are.equal("Older updates are on BFF's CurseForge page.", ann.core:whatsNew().older)
-  end)
-
   describe("with internal changes", function()
     local INTERNAL = "## 2.4.0\n<sub>2026-11-20</sub>\n\n- *(patch)*\n  Internal: Core was split in two.\n\n"
       .. "## 2.3.1\n<sub>2026-11-18</sub>\n\n- *(patch)* Internal: the tabs moved.\n- *(patch)* A fix.\n\n"

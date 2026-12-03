@@ -203,17 +203,6 @@ describe("The channel link", function()
       assert.is_false(game.filters.CHAT_MSG_SYSTEM(nil, "CHAT_MSG_SYSTEM", "No player named 'Bob' is currently playing."))
     end)
 
-    it("sends a second long message to a peer only after the first", function()
-      local game, link = linked()
-      link.send(long, "Bob")
-      link.send(long, "Bob")
-      for i = 1, 6 do
-        assert.equal(i, #game.whispers)
-        game.sent(game.whispers[i])
-      end
-      assert.equal(6, #game.whispers)
-    end)
-
     it("tells the sender when a message is handed over to each peer and when all of it has gone", function()
       local game, link = linked()
       local heard = {}

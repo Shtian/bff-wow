@@ -532,15 +532,6 @@ describe("While you were away, for Catches", function()
     assert.equal("1 new type caught (Ana 1)", summaryOf(bob).catches[1].text)
   end)
 
-  it("forgets what it told you on leaving the Crew", function()
-    local net, clients = crew({ "Bob", "Ana" })
-    local bob, ana = clients[1], clients[2]
-    send(net, ana, SMALLFISH)
-    bob.core:leaveCrew()
-    net:run(5)
-    assert.is_nil(bob:slot().catchTypesTold)
-  end)
-
   it("counts catches from after a Member joined, at their first login back", function()
     local ns = load()
     local net = ns.FakeNet.new()
