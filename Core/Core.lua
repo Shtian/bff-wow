@@ -510,7 +510,9 @@ function Core:encounterEnded(encounter)
 end
 
 function Core:doing(facts)
-  self.doings:set(type(facts) == "table" and facts or {})
+  facts = type(facts) == "table" and facts or {}
+  self.doings:set(facts)
+  self.gossip:setFlying(facts.flying == true)
   if self.doings:noteState() and self.pocket:on() then self.listener("changed") end
 end
 

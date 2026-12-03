@@ -95,7 +95,7 @@ UI never reads a setting or a Member record. `UI/PocketCamp.lua` creates its fra
   - It goes at the hour: the read is derived each time, and the Pocket Camp's 30 s redraw picks that up. A `/reload` forgets the session's (`trophiesSince` is in memory only). The goal flare plays as before.
   - Nothing new is sent: the Trophies are the ones the Trophies tab already shows. No setting of its own.
 - **Hop:** a Cheer, as in the Camp (`Panel.cheered` passes it on).
-- **Lag:** records update on the 5-minute heartbeat and within about 10 s of a zone change, and nothing arrives from a friend in a boss encounter's lockdown. The Pocket Camp shows what's known and claims no more.
+- **Lag:** records update on the 5-minute heartbeat and within about 10 s of a zone change (or of landing, after a flight), and nothing arrives from a friend in a boss encounter's lockdown. The Pocket Camp shows what's known and claims no more.
 
 ## Doing
 
