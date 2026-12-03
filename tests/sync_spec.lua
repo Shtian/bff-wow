@@ -1090,6 +1090,67 @@ describe("Inside an instance, where the game allows 10 messages at once and then
     assert.equal(4, digests)
     assert.is_true(went[last(went, "DATA")].time > handedOver + 5, "the DATA was done before the DIGEST")
   end)
+
+  describe("a DIGEST handed over while own DATA goes out and friends' records come in", function()
+    local function bigCharacter(name)
+      return { character = {
+        guid = "Player-0-" .. name, name = name, classFilename = "WARRIOR", level = 10, xp = 0, maxXp = 1000,
+        zone = noise(1200), deaths = 0,
+      } }
+    end
+
+    local function traceCrew()
+      local net, clients = crew({ "Ann", "Bob", "Cat" }, {
+        Ann = bigCharacter("Ann"), Bob = bigCharacter("Bob"), Cat = bigCharacter("Cat"),
+      }, { throttle = LIMITED })
+      net:run(120)
+      local received = {}
+      clients[1].core:setTrace(function(line)
+        if line:find("^receive DATA") then received[#received + 1] = line end
+      end)
+      return net, clients, received
+    end
+
+    local function notMerged(received)
+      local lines = {}
+      for _, line in ipairs(received) do
+        if line:find("not merged", 1, true) then lines[#lines + 1] = line end
+      end
+      return lines
+    end
+
+    it("isn't answered with the records that came in while it waited", function()
+      local net, clients, received = traceCrew()
+      local a, b, c = clients[1], clients[2], clients[3]
+      b:play({ level = 11 })
+      c:play({ level = 11 })
+      a:play({ level = 11 })
+      net:step()
+      a.core.gossip:askAround()
+      net:run(60)
+
+      assert.same({}, notMerged(received))
+      assert.equal(b.core.ledger:version(b.memberId), a.core.ledger:version(b.memberId))
+      assert.equal(c.core.ledger:version(c.memberId), a.core.ledger:version(c.memberId))
+    end)
+
+    it("is still answered when it really is behind", function()
+      local net, clients = traceCrew()
+      local a, b, c = clients[1], clients[2], clients[3]
+      a:lockdown(true)
+      b:play({ level = 11 })
+      c:play({ level = 11 })
+      net:run(30)
+      a:lockdown(false)
+      a:play({ level = 11 })
+      net:step()
+      a.core.gossip:askAround()
+      net:run(90)
+
+      assert.equal(b.core.ledger:version(b.memberId), a.core.ledger:version(b.memberId))
+      assert.equal(c.core.ledger:version(c.memberId), a.core.ledger:version(c.memberId))
+    end)
+  end)
 end)
 
 describe("Traffic", function()
