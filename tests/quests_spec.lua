@@ -286,6 +286,10 @@ describe("Quests", function()
       assert.equal("Bob wants to do it together · Bob can share it",
         whoText((questIn(view, WORGEN))))
       assert.equal("Cat wants to do it together", whoText((questIn(view, HERMIT))))
+      c[1].questsDone = { [WORGEN] = true }
+      local done = questIn(c[1].core:quests("flagged"), WORGEN)
+      assert.equal("Bob wants to do it together · done", whoText(done))
+      assert.is_true(done.faded)
       for _, zone in ipairs(view.zones) do assert.is_true(zone.open) end
     end)
 
@@ -331,7 +335,7 @@ describe("Quests", function()
       assert.equal("1 in your log · 1 Bob can share", whoText(zoneIn(friendView(c[1], c[2]), "Duskwood")))
     end)
 
-    it("sends a together mark right away, shows it to friends, and drops it when the quest leaves the log", function()
+    it("sends a together mark right away, shows it to friends, and drops it when the quest is handed in", function()
       local net, c = crew({ { "Ann", 22 }, { "Bob", 23 } })
       c[1]:quests(log({ DEFIAS, 22, "Westfall" }, { BANDANAS, 24, "The Deadmines" }))
       c[2]:quests(log({ DEFIAS, 22, "Westfall" }))
@@ -345,11 +349,38 @@ describe("Quests", function()
       assert.is_true(shared.who[1].gold)
       assert.equal("Ann wants to do it together · in your log", whoText((questIn(friendView(c[2], c[1]), DEFIAS))))
 
+      c[1]:questRemoved(DEFIAS)
       c[1]:quests(log({ BANDANAS, 24, "The Deadmines" }))
       c[1]:quests(log({ BANDANAS, 24, "The Deadmines" }, { DEFIAS, 22, "Westfall" }))
       net:run(70)
       assert.is_false(questIn(c[1].core:quests("yours"), DEFIAS).together)
       assert.equal("Ann", whoText((questIn(c[2].core:quests("yours"), DEFIAS))))
+    end)
+
+    it("keeps a together mark through a read that misses the quest", function()
+      local net, c = crew({ { "Ann", 22 }, { "Bob", 23 } })
+      c[1]:quests(log({ DEFIAS, 22, "Westfall" }, { BANDANAS, 24, "The Deadmines" }))
+      c[2]:quests(log())
+      net:run(70)
+      c[1].core:setQuestTogether(DEFIAS, true)
+      c[1]:quests(log({ BANDANAS, 24, "The Deadmines" }))
+      c[1]:quests(log({ BANDANAS, 24, "The Deadmines" }, { DEFIAS, 22, "Westfall" }))
+      net:run(70)
+      assert.is_true(questIn(c[1].core:quests("yours"), DEFIAS).together)
+      assert.equal("Ann wants to do it together", whoText((questIn(friendView(c[2], c[1]), DEFIAS))))
+    end)
+
+    it("drops a together mark once the quest reads as done", function()
+      local net, c = crew({ { "Ann", 22 }, { "Bob", 23 } })
+      c[1]:quests(log({ DEFIAS, 22, "Westfall" }))
+      c[2]:quests(log())
+      net:run(70)
+      c[1].core:setQuestTogether(DEFIAS, true)
+      c[1].questsDone = { [DEFIAS] = true }
+      c[1]:quests(log())
+      c[1].questsDone = {}
+      c[1]:quests(log({ DEFIAS, 22, "Westfall" }))
+      assert.is_false(questIn(c[1].core:quests("yours"), DEFIAS).together)
     end)
 
     it("clears a together mark right away when you take it off", function()

@@ -509,6 +509,11 @@ function Client:play(changes)
   return self
 end
 
+function Client:questRemoved(questId)
+  if self.core then self.core:questRemoved(questId) end
+  return self
+end
+
 function Client:quests(log)
   self.questLog = copy(log)
   if self.core then self.core:questLog(copy(log)) end

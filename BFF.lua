@@ -174,12 +174,12 @@ local function utcOffset()
   return time(date("*t", now)) - time(date("!*t", now))
 end
 
-local refreshDue = false
-local function infoReceived()
-  if refreshDue then return end
-  refreshDue = true
+local panelRefreshDue = false
+local function refreshPanelSoon()
+  if panelRefreshDue then return end
+  panelRefreshDue = true
   C_Timer.After(0.2, function()
-    refreshDue = false
+    panelRefreshDue = false
     ns.Panel.refresh()
   end)
 end
@@ -282,10 +282,10 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
   elseif event == "PLAYER_LOGOUT" then
     if ns.core then BFF_CharacterDB.syncLog = syncLog:save() end
   elseif event == "GET_ITEM_INFO_RECEIVED" then
-    if ns.core then infoReceived() end
+    if ns.core then refreshPanelSoon() end
   elseif event == "QUEST_DATA_LOAD_RESULT" then
     ns.Snapshot.questLoaded(...)
-    if ns.core then infoReceived() end
+    if ns.core then refreshPanelSoon() end
   elseif event == "BAG_UPDATE_DELAYED" then
     if ns.core then ns.core:bagsUpdated() end
   elseif event == "ENCOUNTER_END" then

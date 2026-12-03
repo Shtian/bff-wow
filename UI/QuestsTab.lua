@@ -186,6 +186,10 @@ local function segmentsText(segments)
   return table.concat(parts)
 end
 
+local function capWidth(label)
+  label:SetWidth(math.min(label:GetUnboundedStringWidth(), math.floor(page.listWidth * WHO_SHARE)))
+end
+
 local function pooled(kind, make)
   local pool = view.pools[kind]
   pool.used = pool.used + 1
@@ -337,7 +341,7 @@ end
 local function drawQuest(quest, y)
   local line = pooled("quest", questLine)
   line.quest = quest
-  local flagged = quest.flagTip ~= nil
+  local flagged = quest.flaggable == true
   line.flag:SetShown(flagged)
   line.title:SetPoint("LEFT", flagged and INSET + FLAG + 6 or INSET, 0)
   line.flag.questId = flagged and quest.id or nil
@@ -353,7 +357,7 @@ local function drawQuest(quest, y)
   line.title:SetText(level .. quest.title)
   Skin.color(line.title, quest.loading and MUTED or TEXT)
   line.who:SetText(segmentsText(quest.who))
-  line.who:SetWidth(math.min(line.who:GetUnboundedStringWidth(), math.floor(page.listWidth * WHO_SHARE)))
+  capWidth(line.who)
   line:SetAlpha(quest.faded and FADED or 1)
   return place(line, y)
 end
@@ -373,7 +377,7 @@ local function drawZone(zone, y)
   heading.name:SetText(zone.name:upper())
   heading.count:SetText(zone.count)
   heading.summary:SetText(open and "" or segmentsText(zone.summary))
-  heading.summary:SetWidth(math.min(heading.summary:GetUnboundedStringWidth(), math.floor(page.listWidth * WHO_SHARE)))
+  capWidth(heading.summary)
   heading.rule:ClearAllPoints()
   heading.rule:SetPoint("LEFT", heading.count, "RIGHT", 8, 0)
   if open then

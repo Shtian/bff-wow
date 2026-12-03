@@ -5,12 +5,12 @@ ns.Quests = Quests
 
 -- WoW: Forever's quest log holds 40 quests.
 Quests.MAX = 40
-Quests.PICK_BELOW = 6
-Quests.PICK_ABOVE = 4
+local PICK_BELOW = 6
+local PICK_ABOVE = 4
 local NAMES_SHOWN = 3
 local OTHER = "Other"
 local LOADING = "Loading…"
-Quests.OPEN_ALL_UP_TO = 12
+local OPEN_ALL_UP_TO = 12
 local FLAGGED, SHARED, PICKUP, REST = 1, 2, 3, 4
 local FLAGGED_TAB, YOURS_TAB = "flagged", "yours"
 
@@ -131,14 +131,6 @@ function Quests.marked(stored, questId, on)
   return copy
 end
 
-function Quests.keptMarks(stored, marks)
-  local kept = {}
-  for _, quest in ipairs(stored.q) do
-    if marks and marks[quest[1]] then kept[quest[1]] = true end
-  end
-  return kept
-end
-
 local function entries(stored)
   local list, byId = {}, {}
   for i, quest in ipairs(stored.q) do
@@ -207,7 +199,7 @@ local function characterText(member)
 end
 
 local function membersOf(rows, logs)
-  local others, notes = {}, {}
+  local others = {}
   for _, row in ipairs(rows) do
     if not row.own then
       local log, problem = logOf(row, logs[row.memberId])
@@ -228,17 +220,14 @@ local function membersOf(rows, logs)
       else
         member.classFilename = row.classFilename
       end
-      if problem == "unreadable" then
-        notes[#notes + 1] = ("Couldn't read %s's quest log."):format(name)
-      end
       others[#others + 1] = member
     end
   end
-  return others, notes
+  return others
 end
 
 local function fitsLevel(questLevel, level)
-  return questLevel >= level - Quests.PICK_BELOW and questLevel <= level + Quests.PICK_ABOVE
+  return questLevel >= level - PICK_BELOW and questLevel <= level + PICK_ABOVE
 end
 
 local function holdersOf(id, them)
@@ -343,6 +332,7 @@ local function yourRow(quest, context)
   if #holders == 0 then line.tip[#line.tip + 1] = "Only in your log" end
   if quest.shareable then line.tip[#line.tip + 1] = "You can share this in a party" end
   line.together = quest.together
+  line.flaggable = true
   line.flagTip = quest.together and "You want to do this together"
     or "Do this together: tell the Crew you'd like company on this one"
   line.holders = holders
@@ -386,7 +376,7 @@ local function friendRow(quest, member, context)
   if #also > 0 then line.tip[#line.tip + 1] = ("Also in %s's %s"):format(names(also), plural(#also, "log", "logs")) end
   line.faded = side == "done" or nil
   line.side = side
-  line.shared = side == "pickup" and sharer ~= nil or nil
+  line.pushable = side == "pickup" and sharer ~= nil or nil
   line.rank = quest.together and FLAGGED or SIDE_RANK[side] or REST
   return line
 end
@@ -428,7 +418,7 @@ local function flaggedRows(context)
     sideTips(line.tip, side, sharer)
     for _, text in ipairs(holderLines(holders)) do line.tip[#line.tip + 1] = text end
     line.faded = side == "done" or nil
-    line.rank = side == "yours" and SHARED or side == "pickup" and PICKUP or REST
+    line.rank = SIDE_RANK[side] or REST
     line.markers = #entry.markers
     rows[#rows + 1] = line
   end
@@ -442,7 +432,7 @@ local function rowBefore(a, b)
   return a.id < b.id
 end
 
-local function zoneSummary(zone, kind)
+local function zoneSummary(zone, kind, friend)
   local segments = {}
   local function add(segment)
     if #segments > 0 then segments[#segments + 1] = { text = " · ", dim = true } end
@@ -467,10 +457,10 @@ local function zoneSummary(zone, kind)
     local inLog, canShare = 0, 0
     for _, quest in ipairs(zone.quests) do
       if quest.side == "yours" then inLog = inLog + 1 end
-      if quest.shared then canShare = canShare + 1 end
+      if quest.pushable then canShare = canShare + 1 end
     end
     if inLog > 0 then add({ text = ("%d in your log"):format(inLog) }) end
-    if canShare > 0 then add({ text = ("%d %s can share"):format(canShare, zone.sharer) }) end
+    if canShare > 0 then add({ text = ("%d %s can share"):format(canShare, friend.name) }) end
   end
   return segments
 end
@@ -494,16 +484,14 @@ local function zonesOf(rows, kind, openZones, member)
     if a.first ~= b.first then return a.first < b.first end
     return a.name < b.name
   end)
-  local openAll = #rows <= Quests.OPEN_ALL_UP_TO or kind == "flagged"
+  local openAll = #rows <= OPEN_ALL_UP_TO or kind == "flagged"
   for _, zone in ipairs(zones) do
     table.sort(zone.quests, rowBefore)
     zone.count = #zone.quests
     zone.open = openAll or zone.flagged > 0 or openZones[zone.name] == true
-    zone.sharer = member and member.name
-    zone.summary = zoneSummary(zone, kind)
-    zone.sharer = nil
+    zone.summary = zoneSummary(zone, kind, member)
     for _, line in ipairs(zone.quests) do
-      line.rank, line.position, line.holders, line.side, line.markers, line.shared = nil, nil, nil, nil, nil, nil
+      line.rank, line.position, line.holders, line.side, line.markers, line.pushable = nil, nil, nil, nil, nil, nil
     end
     zone.best, zone.first, zone.flagged = nil, nil, nil
   end

@@ -45,7 +45,7 @@ local ENTRIES = {
   } },
   { name = "sim", group = "dev", forms = {
     form("", "add simulated Members, to try BFF alone", "simulated Members, to try BFF alone"),
-    form("crowd", "add 12 simulated Members, for a big Crew"),
+    form("crowd", "add 12 simulated Members instead of 4, for a big Crew"),
     form("ding", "a simulated Member dings"),
     form("fish", "a simulated Member catches something"),
     form("stop", "log the simulated Members out"),

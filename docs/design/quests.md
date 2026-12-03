@@ -4,21 +4,21 @@ Answers [Quests: see shared quests, what you could pick up, and plan where to qu
 
 ## The idea in one line
 
-Each Member's client shares the quest log of the Character they played last in their own record, and the Quests tab shows your log with the friends who have each quest, the quests you could pick up, and where to meet.
+Each Member's client shares the quest log of the Character they played last in their own record, and the Quests tab shows each friend's log with where you stand on each quest, your own log with the friends who have each quest, and the quests someone has flagged to do together.
 
 ## Reading (own client only)
 
 - `Quests.read(api, last)` in Core reads the log through the functions Snapshot hands it: `C_QuestLog.GetNumQuestLogEntries`, `C_QuestLog.GetInfo`, `C_QuestLog.IsPushableQuest` and `issecretvalue`. Headers are the game's zone headers; each quest keeps its ID, quest level, header and whether it can be shared in a party. Hidden quests and tasks (bonus objectives) are left out, and the log stops at 40, Forever's quest log limit.
 - A value that reads secret, or a read that errors, keeps the last good log. Before the first good read of a session nothing is handed in, and the record keeps the log it has.
-- Snapshot reads at start and on `QUEST_ACCEPTED`, `QUEST_REMOVED` and `QUEST_LOG_UPDATE`, and hands the log to `core:questLog(log)`. Reading the same log again isn't a change.
+- Snapshot reads at start and half a second after `QUEST_ACCEPTED`, `QUEST_REMOVED` or `QUEST_LOG_UPDATE` (a burst of them makes one read), and hands the log to `core:questLog(log)`. Reading the same log again isn't a change. An empty read at start is skipped, as the log can read empty until the game's first `QUEST_LOG_UPDATE`. `QUEST_REMOVED` also tells `core:questRemoved(id)` that a quest was handed in or abandoned.
 - Two optional deps work only for the viewer, like `itemLink`: `questTitle(id)` (the name in your client's language, nil until the game has loaded it, which asking starts, or false once the game says it has no such quest or 10 s pass without a name; Core then shows "Quest 155") and `questDone(id)` (`C_QuestLog.IsQuestFlaggedCompleted`). App redraws the panel on `QUEST_DATA_LOAD_RESULT`.
 
 ## Sharing
 
 - A Member-level field `quests` in the own record, one log only, for the Character played last: `{ c = <GUID>, h = { "Westfall", "The Deadmines" }, q = { { id, level, header, shareable, together }, … } }`. Each header name is sent once and quests point at it (0 for a quest outside any header). Logging into another Character replaces the log.
 - **"Later" urgency**, like professions: a change to the log rides the next send, within a minute. Toggling **Do this together** goes out right away.
-- **Shape check:** a malformed log (not a table, more than 40 quests or headers, or a quest with a missing or wrong value in its first five places) is ignored for that Member, who then shows as unknown, with a note under the list. The record isn't checked for it, so the rest is kept and the field is relayed unchanged. Values after the fifth in a quest are ignored, so a later version can add a progress step without a protocol bump.
-- **Together marks** are kept per Character in the Crew's slot (`questMarks`), so they survive a reload and a switch to an alt and back, and go into the stored log as its fifth value. A mark ends when its quest leaves the log. `setQuestTogether(id, on)` refuses a quest that isn't in your current log (`notInLog`).
+- **Shape check:** a malformed log (not a table, more than 40 quests or headers, or a quest with a missing or wrong value in its first five places) is ignored for that Member, who then shows as unknown, with a note on their tab. The record isn't checked for it, so the rest is kept and the field is relayed unchanged. Values after the fifth in a quest are ignored, so a later version can add a progress step without a protocol bump.
+- **Together marks** are kept per Character in the Crew's slot (`questMarks`), so they survive a reload and a switch to an alt and back, and go into the stored log as its fifth value. A mark ends when the quest is handed in or abandoned (`questRemoved`) or reads as done (`questDone`), never because a read missed the quest: a partial read (at login, or with a header collapsed) leaves it out of the shared log until it's back, mark and all. `setQuestTogether(id, on)` refuses a quest that isn't in your current log (`notInLog`).
 - Not shared: quest names (each viewer's game names them), objective progress, finished quests, and marks for particular friends.
 - **Cost:** a full 40-quest log adds about 240 bytes, one chunk, to a DATA, and no new kind of message (`quests_spec`).
 
@@ -26,8 +26,8 @@ Each Member's client shares the quest log of the Character they played last in t
 
 - **Who counts:** the Members the Roster shows, each once, with the Character their log belongs to ("Brannoc (alt)" when it isn't their Main).
 - **Shared quest:** in your log and a friend's.
-- **Could pick up:** in a friend's log, not in yours, not finished by your Character (`questDone`), and with a quest level from 6 below yours to 4 above (`Quests.PICK_BELOW`, `Quests.PICK_ABOVE`). The fixed band stands in for the game's grey and red quest ranges, which aren't checked on Forever for quests outside your log. A quest whose level reads 0 (unknown) is never offered.
-- **A friend's side:** a quest of yours a friend doesn't have says "not in Bob's log", never that Bob needs it.
+- **Could pick up:** in a friend's log, not in yours, not finished by your Character (`questDone`), and with a quest level from 6 below yours to 4 above . The fixed band stands in for the game's grey and red quest ranges, which aren't checked on Forever for quests outside your log. A quest whose level reads 0 (unknown) is never offered.
+- **A friend's side:** a quest of yours no friend has says "only you" on Yours, never that a friend needs it; their finished quests can't be known.
 
 ## Reads
 
@@ -49,7 +49,7 @@ Each Member's client shares the quest log of the Character they played last in t
 
 ## Dev
 
-`/bff sim` gives each simulated Member a log of 20 to 35 quests: some of your own, and the rest from a shared pool around your level, so friends share some with each other, with a Together mark on every other Member's first quest. `/bff sim crowd` adds 8 more simulated Members, for a Crew of 12 with you.
+`/bff sim` gives each simulated Member a log of 20 to 35 quests: some of your own, and the rest from a shared pool around your level, so friends share some with each other, with a Together mark on every other Member's first quest. `/bff sim crowd` adds 8 more, 12 simulated Members in all.
 
 ## Not in this
 

@@ -33,7 +33,9 @@ local function readProfessions()
 end
 
 local QUEST_EVENTS = { QUEST_ACCEPTED = true, QUEST_REMOVED = true, QUEST_LOG_UPDATE = true }
+local QUEST_READ_DELAY = 0.5
 local questLog
+local questReadDue = false
 local QUEST_API = C_QuestLog and {
   getNumEntries = C_QuestLog.GetNumQuestLogEntries,
   getInfo = C_QuestLog.GetInfo,
@@ -42,9 +44,30 @@ local QUEST_API = C_QuestLog and {
 }
 
 local function readQuests(core)
+  questReadDue = false
   if not (QUEST_API and QUEST_API.getNumEntries and QUEST_API.getInfo and QUEST_API.isPushable) then return end
   questLog = ns.Quests.read(QUEST_API, questLog)
   if questLog then core:questLog(questLog) end
+end
+
+-- WoW: at login the quest log can read as empty until the first
+-- QUEST_LOG_UPDATE, which reads it again.
+local function readQuestsAtStart(core)
+  if not (QUEST_API and QUEST_API.getNumEntries and QUEST_API.getInfo and QUEST_API.isPushable) then return end
+  local log = ns.Quests.read(QUEST_API)
+  if log and #log.quests > 0 then
+    questLog = log
+    core:questLog(log)
+  end
+end
+
+-- WoW: QUEST_LOG_UPDATE fires often and in bursts; QUEST_REMOVED passes the
+-- questID of a quest handed in or abandoned.
+local function questEvent(core, event, questId)
+  if event == "QUEST_REMOVED" and type(questId) == "number" then core:questRemoved(questId) end
+  if questReadDue then return end
+  questReadDue = true
+  C_Timer.After(QUEST_READ_DELAY, function() readQuests(core) end)
 end
 
 local function read()
@@ -448,7 +471,7 @@ function Snapshot.start(core)
   for event in pairs(QUEST_EVENTS) do frame:RegisterEvent(event) end
   readProfessions()
   frame:SetScript("OnEvent", function(_, event, ...)
-    if QUEST_EVENTS[event] then return readQuests(core) end
+    if QUEST_EVENTS[event] then return questEvent(core, event, ...) end
     if event == "PLAYER_LEVEL_UP" then
       level = math.max(level, (...))
     elseif event == "PLAYER_DEAD" then
@@ -461,7 +484,7 @@ function Snapshot.start(core)
     update()
   end)
   update()
-  readQuests(core)
+  readQuestsAtStart(core)
   watchDoing(core)
   watchRares(core)
   watchGroup(core)

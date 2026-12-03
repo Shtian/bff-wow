@@ -630,15 +630,24 @@ end
 function Core:questLog(log)
   local guid = self.ledger:playing()
   if not guid or not self.ledger:own() then return false end
-  local stored = ns.Quests.store(log, guid, questMarks(self, guid))
+  local marks = questMarks(self, guid)
+  for questId in pairs(marks) do
+    if self.questDone and self.questDone(questId) then marks[questId] = nil end
+  end
+  local stored = ns.Quests.store(log, guid, marks)
   if not stored then return false end
-  self.db.questMarks[guid] = ns.Quests.keptMarks(stored, self.db.questMarks[guid])
   local changed = writeQuests(self, stored)
   if changed then
     self.gossip:ownChanged("later")
     self.listener("changed")
   end
   return changed
+end
+
+function Core:questRemoved(questId)
+  local guid = self.ledger:playing()
+  if not guid then return end
+  questMarks(self, guid)[questId] = nil
 end
 
 function Core:setQuestTogether(questId, on)
@@ -659,7 +668,6 @@ function Core:quests(tab)
   local rows = ns.Roster.rows(self.ledger, self.now())
   return ns.Quests.tab(rows, questLogs(self, rows), { tab = tab, title = self.questTitle, done = self.questDone })
 end
-
 
 function Core:professions(order, sortBy)
   return ns.Professions.tab(ns.Roster.rows(self.ledger, self.now(), order), sortBy)
