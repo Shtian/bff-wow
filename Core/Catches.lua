@@ -115,7 +115,10 @@ Catches.TYPES = {
   notFish(20709, "Rumsey Rum Light", { W2 }),
   notFish(21114, "Rumsey Rum Dark", { W3 }),
   notFish(21151, "Rumsey Rum Black Label", { W2, W4, W5 }),
+  notFish(6297, "Old Skull", { W1, W2, W5 }, "Junk, for selling"),
+  notFish(6457, "Rusted Engineering Parts", { W3 }, "Junk, for selling. Only in Stonetalon Mountains"),
   treasure(6356, "Battered Chest", { W1 }),
+  treasure(6353, "Small Chest", { W1, W2 }),
   treasure(6351, "Dented Crate", { W2 }),
   treasure(20708, "Tightly Sealed Trunk", { W2 }),
   treasure(6307, "Message in a Bottle", { W2, W3 }),
@@ -157,6 +160,19 @@ local function text(value)
   return nil
 end
 
+-- WoW: Enum.ItemClass.Consumable is 0 and its Potion subclass is 1.
+local CONSUMABLE, POTION = 0, 1
+local UNCOMMON = 2
+
+local function unlistedGreenOrPotion(api, itemId, quality, isSecret)
+  if TYPE_OF[itemId] then return false end
+  if type(quality) == "number" and quality >= UNCOMMON then return true end
+  if not api.itemClass then return false end
+  local classId, subclassId = api.itemClass(itemId)
+  if isSecret(classId) or isSecret(subclassId) then return false end
+  return classId == CONSUMABLE and subclassId == POTION
+end
+
 local function readAll(api)
   local isSecret = api.isSecret or function() return false end
   local fishing = api.isFishingLoot()
@@ -166,14 +182,14 @@ local function readAll(api)
   local items = {}
   for slot = 1, count do
     local link = api.getLootSlotLink(slot)
-    local _, _, quantity, currencyId, _, _, _, _, _, isCoin = api.getLootSlotInfo(slot)
+    local _, _, quantity, currencyId, quality, _, _, _, _, isCoin = api.getLootSlotInfo(slot)
     -- WoW: GetLootSlotLink returns nil for a coin slot, and ipairs stops at a nil.
-    local values = { link, quantity, currencyId, isCoin }
-    for i = 1, 4 do
+    local values = { link, quantity, currencyId, quality, isCoin }
+    for i = 1, 5 do
       if isSecret(values[i]) then return nil end
     end
     local itemId = type(link) == "string" and tonumber(link:match("|Hitem:(%d+)"))
-    if itemId and not isCoin and currencyId == nil then
+    if itemId and not isCoin and currencyId == nil and not unlistedGreenOrPotion(api, itemId, quality, isSecret) then
       if not isItemId(quantity) then quantity = 1 end
       items[#items + 1] = { itemId = itemId, quantity = quantity }
     end

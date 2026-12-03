@@ -7,6 +7,10 @@ local CATFISH_7 = 6309
 local SUMMER_BASS = 13756
 local TASTYFISH = 19807
 local SHOE = 271647
+local BLOATED_SMALLFISH = 6643
+local BEHEADING_BLADE = 15253
+local MANA_POTION = 3827
+local CONSUMABLE, POTION, FOOD = 0, 1, 5
 
 local function crew(names)
   local ns = load()
@@ -39,7 +43,12 @@ local function game(slots, fishing, where)
     getLootSlotLink = function(slot) return slots[slot].link end,
     getLootSlotInfo = function(slot)
       local s = slots[slot]
-      return 134000, "Item", s.quantity, s.currencyID, 1, false, false, nil, true, s.isCoin
+      return 134000, "Item", s.quantity, s.currencyID, s.quality or 1, false, false, nil, true, s.isCoin
+    end,
+    itemClass = function(itemId)
+      local class = where.classes and where.classes[itemId]
+      if class then return class[1], class[2] end
+      return CONSUMABLE, FOOD
     end,
     zone = function() return where.zone end,
     subzone = function() return where.subzone end,
@@ -107,6 +116,27 @@ describe("Catches", function()
         { link = link(MACKEREL), quantity = 0 },
       }, true, { zone = "Durotar", subzone = "" }))
       assert.same({ items = { { itemId = MACKEREL, quantity = 1 } }, zone = "Durotar" }, read)
+    end)
+
+    it("skips world drops that aren't on the list: greens and better, and potions", function()
+      local ns = load()
+      local read = ns.Catches.read(game({
+        { link = link(BEHEADING_BLADE), quantity = 1, quality = 2 },
+        { link = link(MANA_POTION), quantity = 1, quality = 1 },
+        { link = link(BLOATED_SMALLFISH), quantity = 1, quality = 2 },
+        { link = link(TASTYFISH), quantity = 1, quality = 2 },
+        { link = link(SHOE), quantity = 1, quality = 0 },
+      }, true, { zone = "Deadwind Pass", classes = { [MANA_POTION] = { CONSUMABLE, POTION } } }))
+      assert.same({
+        items = { { itemId = BLOATED_SMALLFISH, quantity = 1 }, { itemId = TASTYFISH, quantity = 1 },
+          { itemId = SHOE, quantity = 1 } },
+        zone = "Deadwind Pass",
+      }, read)
+    end)
+
+    it("reads nothing when every item is a world drop", function()
+      local ns = load()
+      assert.is_nil(ns.Catches.read(game({ { link = link(BEHEADING_BLADE), quantity = 1, quality = 2 } }, true)))
     end)
 
     it("reads nothing from an empty window, a secret value or an error", function()
@@ -209,7 +239,7 @@ describe("Catches", function()
     it("never count Extras towards the types caught", function()
       local _, clients = crew({ "Ann" })
       local a = clients[1]
-      a.core:caught(catch(SUMMER_BASS, TASTYFISH, 1467, 3820, 20709, 21114, 21151))
+      a.core:caught(catch(SUMMER_BASS, TASTYFISH, 1467, 3820, 20709, 21114, 21151, 6297, 6457, 6353))
       local view = a.core:catches()
       assert.equal(0, view.caught)
       assert.equal(0, #view.unlisted)
@@ -221,6 +251,9 @@ describe("Catches", function()
       assert.equal("notFish", typeOf(view, 20709).extra)
       assert.equal("notFish", typeOf(view, 21114).extra)
       assert.equal("notFish", typeOf(view, 21151).extra)
+      assert.equal("notFish", typeOf(view, 6297).extra)
+      assert.equal("notFish", typeOf(view, 6457).extra)
+      assert.equal("notFish", typeOf(view, 6353).extra)
     end)
 
     it("go out with the next send rather than right away", function()
