@@ -186,14 +186,14 @@ end
 
 function Gossip:ownChanged(urgency)
   self.dirty = true
-  if urgency == "soon" and self.flying then
+  if urgency == "zone" and self.flying then
     self.zoneHeld = true
     return
   end
   local due
   if urgency == "now" then
     due = self.now()
-  elseif urgency == "soon" then
+  elseif urgency == "zone" then
     due = self.now() + ZONE_DELAY
   else
     due = self.now() + LATER_DELAY
@@ -205,7 +205,7 @@ function Gossip:setFlying(flying)
   self.flying = flying
   if not flying and self.zoneHeld then
     self.zoneHeld = false
-    self:ownChanged("soon")
+    self:ownChanged("zone")
   end
 end
 
@@ -213,7 +213,7 @@ function Gossip.urgency(before, after)
   if before == nil or before.level ~= after.level or before.deaths ~= after.deaths then
     return "now"
   elseif before.zone ~= after.zone then
-    return "soon"
+    return "zone"
   end
   return "later"
 end

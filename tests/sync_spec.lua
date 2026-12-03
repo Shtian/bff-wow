@@ -56,7 +56,7 @@ describe("Two Members", function()
   end)
 
   local function ownData(net, mark, client)
-    local id = client.core.ledger:memberId()
+    local id = client.memberId
     local records = {}
     for _, message in ipairs(net:sent(mark, client.name, "DATA")) do
       for _, record in ipairs(message.records) do
