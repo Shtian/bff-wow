@@ -28,7 +28,6 @@ local FLAG = 10
 local LEVEL = 20
 local WHO_SHARE = 0.58
 local FADED = 0.6
-local FAR = 0.75
 local PLAN_ART = "feed"
 
 local core
@@ -332,6 +331,15 @@ local function place(item, y)
   return y + item:GetHeight()
 end
 
+-- WoW: GetQuestDifficultyColor(level) gives the quest log's colour for a quest
+-- of that level against the player's own level: grey, green, yellow, orange or red.
+local function levelColor(level)
+  if not level or level <= 0 or not GetQuestDifficultyColor then return MUTED end
+  local color = GetQuestDifficultyColor(level)
+  if type(color) ~= "table" or not color.r then return MUTED end
+  return { color.r, color.g, color.b }
+end
+
 local function drawQuest(quest, own, y)
   local line = pooled("quest", questLine)
   line.tip = quest.tip
@@ -346,11 +354,12 @@ local function drawQuest(quest, own, y)
   end
   line.flag.edge:SetShown(not quest.together)
   line.level:SetText(quest.levelText)
+  Skin.color(line.level, levelColor(quest.level))
   line.title:SetText(quest.title)
   Skin.color(line.title, quest.loading and MUTED or TEXT)
   line.who:SetText(whoText(quest.who))
   line.who:SetWidth(math.min(line.who:GetUnboundedStringWidth(), math.floor(page.listWidth * WHO_SHARE)))
-  line:SetAlpha(quest.faded and FADED or quest.far and FAR or 1)
+  line:SetAlpha(quest.faded and FADED or 1)
   return place(line, y)
 end
 

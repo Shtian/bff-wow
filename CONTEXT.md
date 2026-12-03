@@ -143,10 +143,6 @@ _Avoid_: Task, mission
 A quest that is in your quest log and a friend's.
 _Avoid_: Common quest, quest in common (except in the tooltip's count)
 
-**Doable together**:
-A shared quest whose two Characters meet the Can play rule. Separate from a Together mark, which is about wanting company.
-_Avoid_: Together (alone), groupable
-
 **Could pick up**:
 A quest in a friend's log that isn't in yours, that your Character hasn't finished, and whose level suits yours. The tab lists them as **CREW'S QUESTS**. From a friend's side it's only ever worded "not in Cat's log", since their finished quests can't be known.
 _Avoid_: Needs, missing, available

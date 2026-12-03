@@ -34,6 +34,7 @@ stds.wow = {
     "C_Map",
     "C_PartyInfo",
     "C_QuestLog",
+    "GetQuestDifficultyColor",
     "C_Timer",
     "C_TradeSkillUI",
     "C_UnitAuras",
