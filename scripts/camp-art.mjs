@@ -2120,7 +2120,10 @@ function canvas(w, h) {
 const scene = (tones, cx = 20, rx = 15) => canvas(VIGNETTE_W, VIGNETTE_H).ground(cx, VIGNETTE_BASE + 0.6, rx, 2.6, tones);
 // An outlined sprite standing on the ground line, centred on cx; drop
 // sinks it that many rows.
-const stand = (c, rows, cx, drop = 0) => c.stamp(rows, Math.round(cx - rows[0].length / 2), VIGNETTE_BASE + 1 + drop - rows.length + 1);
+// The row a sprite's top lands on when its bottom row (its outline) sits
+// just under the ground line; drop sinks it that many rows.
+const groundTop = (rows, drop = 0) => VIGNETTE_BASE + 1 + drop - rows.length + 1;
+const stand = (c, rows, cx, drop = 0) => c.stamp(rows, Math.round(cx - rows[0].length / 2), groundTop(rows, drop));
 const STONE = outlined([".TT.", "TZTt", "Tttt"]);
 const STONE_S = outlined(["TZ", "tt"]);
 const EMBER_HEAP = [
@@ -2192,7 +2195,7 @@ const VIGNETTES = {
     const lid = outlined(["AAa....", "AAAa...", ".AAa...", ".AAAa..", "..AAa..", "..AAAa.", "...AAa.", "...AAAa", "....AAa"]);
     const c = scene(COOL);
     stand(c, crate, 18);
-    c.stamp(lid, 24, VIGNETTE_BASE + 1 - lid.length + 1);
+    c.stamp(lid, 24, groundTop(lid));
     return { frames: [c.rows()], hold: 1 };
   },
   // Professions: an anvil on a stump, a hammer propped by it. Cold:
@@ -2232,7 +2235,6 @@ const VIGNETTES = {
   // scrap that stirs. A small bird sits on the roof, hops along it to the
   // right in steps, pecking at each stop, flies off to the right and lands
   // back at the left end. It only ever moves forward, the way it faces.
-  // Chosen from prototypes/flagged-empty-state.html (variant F).
   flagged() {
     const face = (stir) => [
       "BBBBBBBBBBBBBBBB", "BBZBBBBBBBBBZBBB", "BBBBBBBBBBBB" + (stir ? "NN" : "NW") + "BB",
@@ -2248,7 +2250,7 @@ const VIGNETTES = {
       fly: ["T..T.", ".TTTO", ".tt..", "....."],
     };
     // Its feet stand on the roof's outline, so its own bottom outline goes.
-    const roof = VIGNETTE_BASE + 1 - board(false).length + 1;
+    const roof = groundTop(board(false));
     const path = [];
     [8, 12, 16, 20, 24].forEach((x, i) => {
       if (i > 0) path.push(["sit", x - 2, 1]);
@@ -2293,7 +2295,7 @@ function vignetteSheet() {
     const { frames, hold } = make();
     const cells = frames.map((rows) => {
       const key = rows.join("\n");
-      if (drawn.has(key)) return { ...drawn.get(key), again: true };
+      if (drawn.has(key)) return { ...drawn.get(key), drawnBefore: true };
       const x = (n % across) * cellW + 1, y = Math.floor(n / across) * cellH + 1;
       n++;
       drawn.set(key, { rows, x, y });
@@ -2304,8 +2306,8 @@ function vignetteSheet() {
   let height = 1;
   while (height < Math.ceil(n / across) * cellH) height *= 2;
   const img = image(VIGNETTE_FILE_W, height);
-  for (const { cells } of art) for (const { rows, x, y, again } of cells) {
-    if (again) continue;
+  for (const { cells } of art) for (const { rows, x, y, drawnBefore } of cells) {
+    if (drawnBefore) continue;
     rows.forEach((row, j) => [...row].forEach((ch, i) => set(img, x + i, y + j, VIGNETTE_PAL[ch])));
   }
   return { img, art };
