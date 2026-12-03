@@ -261,10 +261,6 @@ local function nameSegment(member, far)
   return { text = member.name, classFilename = member.classFilename, far = far or nil }
 end
 
-local function farSegments(member)
-  return { nameSegment(member, true), { text = (" · %d levels apart"):format(member.gap), dim = true } }
-end
-
 local function joinSegments(list)
   local segments = {}
   for i, member in ipairs(list) do
@@ -314,19 +310,10 @@ local function yourRow(quest, context)
   local who
   if #markers > 0 then
     who = { { text = wantText(markers, "it"), gold = true } }
-  elseif #picked == 1 then
-    local member = picked[1]
-    if #holders == 0 then
-      who = { { text = ("not in %s's log"):format(member.name), dim = true } }
-    elseif member.far then
-      who = farSegments(member)
-    else
-      who = { nameSegment(member) }
-    end
+  elseif #holders == 0 and #picked == 1 then
+    who = { { text = ("not in %s's log"):format(picked[1].name), dim = true } }
   elseif #holders == 0 then
     who = { { text = #picked > 0 and "not in their logs" or "only you", dim = true } }
-  elseif #holders == 1 and holders[1].far then
-    who = farSegments(holders[1])
   else
     who = joinSegments(holders)
   end
