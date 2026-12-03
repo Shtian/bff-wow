@@ -609,7 +609,7 @@ function Quests.tab(rows, logs, options)
   if tab == FLAGGED_TAB then
     view.zones = zonesOf(flagged, "flagged", {})
     if #flagged == 0 then
-      view.note = "No flagged quests yet. Flag one of yours on the Yours tab to tell the Crew you'd like company."
+      view.empty = { title = "The board is bare", text = "Flag a quest on the Yours tab to tell the Crew you'd like company." }
     end
   elseif tab == YOURS_TAB then
     yoursTab(view, context)

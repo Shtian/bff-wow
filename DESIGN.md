@@ -388,6 +388,7 @@ The vignettes are 40×22 art pixels each, drawn at the Camp band's art unit (a w
 | Play Times (The Crew) | nothing usual yet | an hourglass under the moon | Too soon to tell | Core's note: After 2 weeks of play, the hours the Crew usually plays show up here. | none |
 | Spares | no Crew Spares | the crate, emptied, its lid off | The crate is empty | Got something your Crew could use? Drop it on the slot below. | the drop slot already there |
 | Professions | nobody in the Crew has one | an anvil on a stump | No trades yet | When anyone learns a profession, it shows up here with their skill. | none |
+| Quests (Flagged) | no quest flagged | a notice board, bare pins and one torn scrap, a bird hopping along its roof | The board is bare | Flag a quest on the Yours tab to tell the Crew you'd like company. | none |
 | Catches | Core's `empty` | a rod over a pond | Core's words (No catches yet, with the waters for your level) | | none |
 | the Roster | alone, you started the Crew | a log by the fire, nobody on it | Your Crew hasn't arrived yet | Share your Crew code. Members join with /bff join, and show up here once one of them is online. | the Crew code in a read-only box that selects on focus, "Ctrl+C to copy" under it |
 | the same | alone, you joined with a code | the same | Waiting for the Crew | You're in. The rest of the Crew shows up here once one of them is online. | none |

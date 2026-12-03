@@ -407,6 +407,16 @@ local function drawZone(zone, y)
   return y
 end
 
+local function drawEmpty(empty, top)
+  if not empty then
+    view.empty:Hide()
+    return
+  end
+  view.empty:Set(ns.EmptyState.view({ art = "flagged", title = empty.title, text = empty.text },
+    not core:setting("camp")))
+  view.empty:Place(view, page.width, page.height - top, top)
+end
+
 local function createView()
   view = CreateFrame("Frame", nil, page.frame)
   view:SetAllPoints()
@@ -428,6 +438,7 @@ local function createView()
   view.invite = actionButton("", function(self) ns.Actions.invite(self.fullName) end)
 
   view.list = page:scrollView()
+  view.empty = ns.EmptyState.new(view)
   view.pools = { zone = { used = 0 }, quest = { used = 0 }, note = { used = 0 } }
 end
 
@@ -460,4 +471,5 @@ function QuestsTab.draw(thePage)
   for _, zone in ipairs(data.zones) do y = drawZone(zone, y) end
   endPools()
   view.list:Fit(y + 6)
+  drawEmpty(data.empty, top)
 end

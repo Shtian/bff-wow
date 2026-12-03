@@ -2120,7 +2120,10 @@ function canvas(w, h) {
 const scene = (tones, cx = 20, rx = 15) => canvas(VIGNETTE_W, VIGNETTE_H).ground(cx, VIGNETTE_BASE + 0.6, rx, 2.6, tones);
 // An outlined sprite standing on the ground line, centred on cx; drop
 // sinks it that many rows.
-const stand = (c, rows, cx, drop = 0) => c.stamp(rows, Math.round(cx - rows[0].length / 2), VIGNETTE_BASE + 1 + drop - rows.length + 1);
+// The row a sprite's top lands on when its bottom row (its outline) sits
+// just under the ground line; drop sinks it that many rows.
+const groundTop = (rows, drop = 0) => VIGNETTE_BASE + 1 + drop - rows.length + 1;
+const stand = (c, rows, cx, drop = 0) => c.stamp(rows, Math.round(cx - rows[0].length / 2), groundTop(rows, drop));
 const STONE = outlined([".TT.", "TZTt", "Tttt"]);
 const STONE_S = outlined(["TZ", "tt"]);
 const EMBER_HEAP = [
@@ -2192,7 +2195,7 @@ const VIGNETTES = {
     const lid = outlined(["AAa....", "AAAa...", ".AAa...", ".AAAa..", "..AAa..", "..AAAa.", "...AAa.", "...AAAa", "....AAa"]);
     const c = scene(COOL);
     stand(c, crate, 18);
-    c.stamp(lid, 24, VIGNETTE_BASE + 1 - lid.length + 1);
+    c.stamp(lid, 24, groundTop(lid));
     return { frames: [c.rows()], hold: 1 };
   },
   // Professions: an anvil on a stump, a hammer propped by it. Cold:
@@ -2228,6 +2231,44 @@ const VIGNETTES = {
     });
     return { frames, hold: 2 };
   },
+  // Quests' Flagged tab: a notice board, its pins bare but for one torn
+  // scrap that stirs. A small bird sits on the roof, hops along it to the
+  // right in steps, pecking at each stop, flies off to the right and lands
+  // back at the left end. It only ever moves forward, the way it faces.
+  flagged() {
+    const face = (stir) => [
+      "BBBBBBBBBBBBBBBB", "BBZBBBBBBBBBZBBB", "BBBBBBBBBBBB" + (stir ? "NN" : "NW") + "BB",
+      "BBBBBBZBBBBB" + (stir ? "BN" : "NB") + "BB", "BBBBBBBBBBBBBBBB", "BBBBBBBBBBBBBBBB", "bbbbbbbbbbbbbbbb",
+    ];
+    const board = (stir) => outlined([
+      "AAAAAAAAAAAAAAAAAAAAAa", "aaaaaaaaaaaaaaaaaaaaaa",
+      ...face(stir).map((r) => ".Aa" + r + "Aa."), ...Array(4).fill(".Aa................Aa."),
+    ]);
+    const bird = {
+      sit: ["..TT.", "TTTTO", ".ttt.", "..t.."],
+      peck: [".....", "TTT..", ".tTTT", "..t.O"],
+      fly: ["T..T.", ".TTTO", ".tt..", "....."],
+    };
+    // Its feet stand on the roof's outline, so its own bottom outline goes.
+    const roof = groundTop(board(false));
+    const path = [];
+    [8, 12, 16, 20, 24].forEach((x, i) => {
+      if (i > 0) path.push(["sit", x - 2, 1]);
+      path.push(["sit", x, 0], ["sit", x, 0], ["peck", x, 0], ["sit", x, 0]);
+    });
+    path.push(["fly", 28, 2], ["fly", 31, 5], ["fly", 34, 8], null, null, null, null, null, null, ["fly", 2, 5], ["fly", 5, 2]);
+    const frames = path.map((step, i) => {
+      const c = scene(COOL, 20, 16);
+      stand(c, board(i % 9 === 6), 20);
+      stand(c, STONE, 5); stand(c, STONE_S, 33, 1); stand(c, outlined(["t"]), 37, 1);
+      if (step) {
+        const [pose, x, lift] = step, rows = outlined(bird[pose]).slice(0, -1);
+        c.stamp(rows, x, roof + 1 - rows.length - lift);
+      }
+      return c.rows();
+    });
+    return { frames, hold: 3 };
+  },
   // The alone state: a log by the fire with nobody on it.
   alone() {
     const log = outlined([".BBBBBBBBBBBBBAAa.", "BBBbBBBBBbBBBAaaAa", "BbBBBBBbBBBBBAaAaA", ".bbbbbbbbbbbbbaaa."]);
@@ -2243,17 +2284,21 @@ const VIGNETTES = {
 };
 
 // Packs every vignette's frames in rows across a 256-wide file, each cell
-// with a 1-pixel gutter on every side.
+// with a 1-pixel gutter on every side. A frame drawn before, in this
+// vignette or another, isn't drawn again: its cell points at the first.
 const VIGNETTE_FILE_W = 256;
 function vignetteSheet() {
   const cellW = VIGNETTE_W + 2, cellH = VIGNETTE_H + 2, across = Math.floor(VIGNETTE_FILE_W / cellW);
-  const art = [];
+  const art = [], drawn = new Map();
   let n = 0;
   for (const [name, make] of Object.entries(VIGNETTES)) {
     const { frames, hold } = make();
     const cells = frames.map((rows) => {
+      const key = rows.join("\n");
+      if (drawn.has(key)) return { ...drawn.get(key), drawnBefore: true };
       const x = (n % across) * cellW + 1, y = Math.floor(n / across) * cellH + 1;
       n++;
+      drawn.set(key, { rows, x, y });
       return { rows, x, y };
     });
     art.push({ name, hold, cells });
@@ -2261,7 +2306,8 @@ function vignetteSheet() {
   let height = 1;
   while (height < Math.ceil(n / across) * cellH) height *= 2;
   const img = image(VIGNETTE_FILE_W, height);
-  for (const { cells } of art) for (const { rows, x, y } of cells) {
+  for (const { cells } of art) for (const { rows, x, y, drawnBefore } of cells) {
+    if (drawnBefore) continue;
     rows.forEach((row, j) => [...row].forEach((ch, i) => set(img, x + i, y + j, VIGNETTE_PAL[ch])));
   }
   return { img, art };
