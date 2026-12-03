@@ -656,21 +656,8 @@ function Core:setQuestTogether(questId, on)
 end
 
 function Core:quests(tab)
-  local now = self.now()
-  local rows = ns.Roster.rows(self.ledger, now)
-  local playTimes = {}
-  for _, row in ipairs(rows) do
-    local record = self.ledger:record(row.memberId)
-    playTimes[row.memberId] = record and record.playTimes
-  end
-  return ns.Quests.tab(rows, questLogs(self, rows), {
-    tab = tab,
-    title = self.questTitle,
-    done = self.questDone,
-    playTimes = playTimes,
-    now = now,
-    utcOffset = self.utcOffset,
-  })
+  local rows = ns.Roster.rows(self.ledger, self.now())
+  return ns.Quests.tab(rows, questLogs(self, rows), { tab = tab, title = self.questTitle, done = self.questDone })
 end
 
 

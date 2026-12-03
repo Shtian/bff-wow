@@ -18,17 +18,15 @@ local CHIP_PAD = 7
 local CHIP_GAP = 4
 local ONLINE_DOT = 5
 local HEAD_PAD = 7
-local HEAD_GAP = 3
 local ACTION_HEIGHT = 20
 local ACTION_GAP = 4
 local ZONE = 24
 local ROW = 22
 local NOTE = 24
 local FLAG = 10
-local LEVEL = 20
+local LEVEL = 30
 local WHO_SHARE = 0.58
 local FADED = 0.6
-local EMPTY_ART = "feed"
 
 local core
 local page
@@ -95,9 +93,7 @@ local function drawChip(button, entry)
   local text = entry.text
   if entry.count and entry.count > 0 then text = text .. " " .. Skin.hex(MUTED) .. entry.count .. "|r" end
   button.label:SetText(text)
-  if entry.unknown then
-    Skin.color(button.label, DIM)
-  elseif entry.classFilename then
+  if entry.classFilename then
     button.label:SetTextColor(Skin.classColor(entry.classFilename))
   else
     Skin.color(button.label, TEXT)
@@ -132,17 +128,6 @@ local function drawToolbar(tabs)
   return height
 end
 
-local function scrollToZone(name)
-  if not name then return end
-  zoneOpen[zoneKey(name)] = true
-  redraw()
-  local y = view.zoneTops[name]
-  if not y then return end
-  local list = view.list
-  list:SetVerticalScroll(math.min(list:GetVerticalScrollRange(), y))
-  list:Fit(view.listHeight)
-end
-
 local function actionButton(text, onClick)
   local button = Skin.button(view.head, text, onClick)
   button:SetHeight(ACTION_HEIGHT)
@@ -166,21 +151,14 @@ local function drawHead(data, top)
     view.head:Hide()
     return 0
   end
-  local plan = data.plan
   local right = INSET
-  right = placeAction(view.invite, plan and plan.invite, right)
-  right = placeAction(view.whisper, plan and plan.whisper, right)
-  local width = page.width - INSET - right - 6
-  view.headText:SetWidth(width)
+  right = placeAction(view.invite, data.invite, right)
+  right = placeAction(view.whisper, data.whisper, right)
+  view.headText:SetWidth(page.width - INSET - right - 6)
   view.headText:SetText(data.header)
-  view.planText:SetWidth(width)
-  view.planText:SetText(plan and plan.text or "")
-  view.planText:SetShown(plan ~= nil)
-  view.head.zone = plan and plan.zone
-  view.head.tip = plan and plan.tip
-  local height = view.headText:GetStringHeight() + HEAD_PAD * 2
-  if plan then height = height + HEAD_GAP + view.planText:GetStringHeight() end
-  height = math.max(height, ACTION_HEIGHT + HEAD_PAD * 2)
+  local height = math.max(view.headText:GetStringHeight(), ACTION_HEIGHT) + HEAD_PAD * 2
+  view.headText:ClearAllPoints()
+  view.headText:SetPoint("LEFT", view.head, "TOPLEFT", INSET, -height / 2)
   view.head:ClearAllPoints()
   view.head:SetPoint("TOPLEFT", view, "TOPLEFT", 0, -top)
   view.head:SetPoint("TOPRIGHT", view, "TOPRIGHT", 0, -top)
@@ -311,7 +289,7 @@ local function questLine()
     line.hover:Hide()
     hideTooltip()
   end)
-  line.level = Skin.label(line, "small", MUTED)
+  line.level = Skin.label(line, "text", MUTED)
   line.level:SetJustifyH("RIGHT")
   line.level:SetWidth(LEVEL)
   line.level:SetPoint("LEFT", INSET + FLAG + 4, 0)
@@ -374,7 +352,7 @@ local function drawQuest(quest, y)
     line.flag.mark:SetColorTexture(0, 0, 0, 0)
   end
   line.flag.edge:SetShown(not quest.together)
-  line.level:SetText(quest.levelText)
+  line.level:SetText(quest.levelText ~= "" and ("[%s]"):format(quest.levelText) or "")
   Skin.color(line.level, levelColor(quest.level))
   line.title:SetText(quest.title)
   Skin.color(line.title, quest.loading and MUTED or TEXT)
@@ -400,7 +378,6 @@ local function drawZone(zone, y)
   heading.count:SetText(zone.count)
   heading.summary:SetText(open and "" or segmentsText(zone.summary))
   heading.summary:SetWidth(math.min(heading.summary:GetUnboundedStringWidth(), math.floor(page.listWidth * WHO_SHARE)))
-  if not view.zoneTops[zone.name] then view.zoneTops[zone.name] = y end
   y = place(heading, y)
   if not open then return y end
   for _, quest in ipairs(zone.quests) do y = drawQuest(quest, y) end
@@ -416,27 +393,16 @@ local function createView()
   Skin.edge(view.toolbar, "BOTTOM", Skin.LINE)
   view.chips = {}
 
-  view.head = CreateFrame("Button", nil, view)
+  view.head = CreateFrame("Frame", nil, view)
   Skin.edge(view.head, "BOTTOM", Skin.LINE)
   view.headText = Skin.label(view.head, "text", TEXT)
   view.headText:SetJustifyH("LEFT")
   view.headText:SetWordWrap(true)
-  view.headText:SetPoint("TOPLEFT", INSET, -HEAD_PAD)
-  view.planText = Skin.label(view.head, "text", MUTED)
-  view.planText:SetJustifyH("LEFT")
-  view.planText:SetWordWrap(true)
-  view.planText:SetPoint("TOPLEFT", view.headText, "BOTTOMLEFT", 0, -HEAD_GAP)
-  view.head:SetScript("OnClick", function(self) scrollToZone(self.zone) end)
-  view.head:SetScript("OnEnter", function(self)
-    if self.tip and #self.tip > 0 then showLines(self, self.zone or "Questing together", self.tip) end
-  end)
-  view.head:SetScript("OnLeave", hideTooltip)
   view.whisper = actionButton("", function(self) ns.Actions.whisper(self.fullName) end)
   view.invite = actionButton("", function(self) ns.Actions.invite(self.fullName) end)
 
   view.list = page:scrollView()
   view.pools = { zone = { used = 0 }, quest = { used = 0 }, note = { used = 0 } }
-  view.empty = ns.EmptyState.new(view)
 end
 
 local function startPools()
@@ -462,25 +428,10 @@ function QuestsTab.draw(thePage)
   local top = drawToolbar(data.tabs)
   top = top + drawHead(data, top)
   view.list:Between(top, 0)
-  view.zoneTops = {}
   startPools()
-
-  if data.empty then
-    view.head:Hide()
-    view.list:Hide()
-    view.empty:Set(ns.EmptyState.view({ art = EMPTY_ART, title = data.empty.title,
-      text = data.empty.note and (data.empty.text .. "\n\n" .. data.empty.note) or data.empty.text },
-      not core:setting("camp")))
-    view.empty:Place(view, page.width, page.height - top, top)
-    endPools()
-    return
-  end
-  view.empty:Hide()
-  view.list:Show()
   local y = 0
   if data.note then y = drawNote(data.note, y) end
   for _, zone in ipairs(data.zones) do y = drawZone(zone, y) end
   endPools()
-  view.listHeight = y + 6
-  view.list:Fit(view.listHeight)
+  view.list:Fit(y + 6)
 end

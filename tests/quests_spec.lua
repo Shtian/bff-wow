@@ -189,7 +189,7 @@ describe("Quests", function()
       assert.equal("", whoText((questIn(view, HERMIT))))
       assert.equal("", whoText((questIn(view, BLACKROCK))))
       local pickup = questIn(view, DEFIAS)
-      assert.equal("you could pick it up · Ann can share it", whoText(pickup))
+      assert.equal("Ann can share it", whoText(pickup))
       assert.equal("Ann can share it in a party, if you've done the quests before it", pickup.tip[#pickup.tip])
     end)
 
@@ -283,7 +283,7 @@ describe("Quests", function()
       local view = c[1].core:quests("flagged")
       assert.same({ DEFIAS, WORGEN, HERMIT }, ids(view))
       assert.equal("You and Bob want to do it together · in your log", whoText((questIn(view, DEFIAS))))
-      assert.equal("Bob wants to do it together · you could pick it up · Bob can share it",
+      assert.equal("Bob wants to do it together · Bob can share it",
         whoText((questIn(view, WORGEN))))
       assert.equal("Cat wants to do it together", whoText((questIn(view, HERMIT))))
       for _, zone in ipairs(view.zones) do assert.is_true(zone.open) end
@@ -323,12 +323,12 @@ describe("Quests", function()
       assert.equal("", whoText(zoneIn(view, "Zone 1")))
     end)
 
-    it("sums up a friend's zone by what's in your log and what you could pick up", function()
+    it("sums up a friend's zone by what's in your log and what they can share", function()
       local net, c = crew({ { "Ann", 24 }, { "Bob", 23 } })
       c[1]:quests(log({ WORGEN, 24, "Duskwood" }))
-      c[2]:quests(log({ WORGEN, 24, "Duskwood" }, { WATCH, 25, "Duskwood" }, { HERMIT, 26, "Duskwood" }))
+      c[2]:quests(log({ WORGEN, 24, "Duskwood" }, { WATCH, 25, "Duskwood", true }, { HERMIT, 26, "Duskwood" }))
       net:run(70)
-      assert.equal("1 in your log · 2 to pick up", whoText(zoneIn(friendView(c[1], c[2]), "Duskwood")))
+      assert.equal("1 in your log · 1 Bob can share", whoText(zoneIn(friendView(c[1], c[2]), "Duskwood")))
     end)
 
     it("sends a together mark right away, shows it to friends, and drops it when the quest leaves the log", function()
@@ -396,68 +396,20 @@ describe("Quests", function()
       assert.truthy(questIn(friendView(c[2], c[1]), DEFIAS))
     end)
 
-    it("plans where to meet on a friend's tab, together marks first", function()
+    it("heads a friend's tab with their Character and where they are, with Whisper and Invite", function()
       local net, c = crew({ { "Ann", 24, { zone = "Darkshire" } }, { "Bob", 23, { zone = "Westfall" } } })
-      c[1]:quests(log({ DEFIAS, 22, "Westfall" }, { BANDANAS, 24, "The Deadmines" }, { WORGEN, 24, "Duskwood" }))
-      c[2]:quests(log({ DEFIAS, 22, "Westfall" }, { BANDANAS, 24, "The Deadmines" }, { WATCH, 25, "Westfall" },
-        { WORGEN, 24, "Duskwood" }))
+      c[1]:quests(log({ DEFIAS, 22, "Westfall" }, { WORGEN, 24, "Duskwood" }))
+      local quests = { { DEFIAS, 22, "Westfall" }, { WORGEN, 24, "Duskwood" } }
+      for i = 1, 12 do quests[#quests + 1] = { 3000 + i, 24, "Zone " .. (i % 3) } end
+      c[2]:quests(log(unpack(quests)))
       net:run(70)
       local view = friendView(c[1], c[2])
       assert.equal("Bob · level 23 · in Westfall", view.header)
-      assert.equal("Westfall", view.plan.zone)
-      assert.equal("Meet in Westfall: 2 quests to do together.", view.plan.text)
-      assert.equal("Whisper Bob", view.plan.whisper.text)
-      assert.equal("Bob", view.plan.whisper.fullName)
-      assert.equal("Bob", view.plan.invite.fullName)
+      assert.equal("Whisper Bob", view.whisper.text)
+      assert.equal("Bob", view.whisper.fullName)
+      assert.equal("Bob", view.invite.fullName)
       assert.is_true(zoneIn(view, "Westfall").open)
-
-      c[2].core:setQuestTogether(WORGEN, true)
-      net:run(5)
-      local plan = friendView(c[1], c[2]).plan
-      assert.equal("Duskwood", plan.zone)
-      assert.equal("Meet in Duskwood: 1 quest to do together, 1 wants company.", plan.text)
-    end)
-
-    it("says when a zone will suit a friend", function()
-      local net, c = crew({ { "Ann", 24 }, { "Cat", 16 } })
-      c[1]:quests(log({ HERMIT, 28, "Duskwood" }))
-      c[2]:quests(log({ HERMIT, 28, "Duskwood" }))
-      net:run(70)
-      local plan = friendView(c[1], c[2]).plan
-      assert.equal("Meet in Duskwood: 1 quest to do together.", plan.text)
-      assert.same({ "Duskwood's quests fit Cat in 8 levels", "Click to go to Duskwood in the list" }, plan.tip)
-    end)
-
-    it("says when a zone will suit you as well as the friend", function()
-      local net, c = crew({ { "Ann", 20 }, { "Bob", 22 } })
-      c[1]:quests(log({ HERMIT, 30, "Duskwood" }))
-      c[2]:quests(log({ HERMIT, 30, "Duskwood" }))
-      net:run(70)
-      local plan = friendView(c[1], c[2]).plan
-      assert.equal("Duskwood's quests fit you in 6 levels", plan.tip[1])
-      assert.equal("Duskwood's quests fit Bob in 4 levels", plan.tip[2])
-    end)
-
-    it("says when you usually both play, from Play times", function()
-      local net, c = crew({ { "Ann", 24 }, { "Bob", 23 } })
-      local PlayTimes = load().PlayTimes
-      local now = net.clock
-      local monday = now - (now + 3 * 86400) % PlayTimes.WEEK
-      local function played(client, day, hour)
-        local slots = {}
-        slots[(day - 1) * 24 + hour + 1] = 1200
-        local weeks = {}
-        for age = 0, 3 do weeks[PlayTimes.week(monday) - age] = slots end
-        client.db.crews[next(client.db.crews)].playTimes = { since = now - 40 * 86400, weeks = weeks }
-      end
-      for _, client in ipairs(c) do
-        played(client, 4, 20)
-        client:reload()
-      end
-      c[1]:quests(log({ DEFIAS, 22, "Westfall" }))
-      c[2]:quests(log({ DEFIAS, 22, "Westfall" }))
-      net:run(70)
-      assert.equal("You both usually play Thu, 20–21", friendView(c[1], c[2]).plan.tip[1])
+      assert.is_false(zoneIn(view, "Duskwood").open)
     end)
 
     it("shows Loading… until the game has a quest's name", function()
@@ -519,23 +471,28 @@ describe("Quests", function()
       assert.equal("2 quests in common", c[1]:rowFor(c[2]).sharedQuestsText)
     end)
 
-    it("says so when no friend has shared a quest log yet", function()
+    it("says so on Yours when no friend has shared a quest log yet", function()
       local net, c = crew({ { "Ann", 22 }, { "Bob", 23 } })
       c[1]:quests(log({ DEFIAS, 22, "Westfall" }))
       net:run(70)
       local view = c[1].core:quests()
-      assert.equal("No quests shared yet", view.empty.title)
-      assert.equal("Your own quests: 1 in Ann's log.", view.empty.note)
-      assert.is_nil(view.zones)
+      assert.equal("yours", view.tab)
+      assert.truthy(view.note:find("No friend has shared a quest log yet", 1, true))
+      assert.equal("only you", whoText((questIn(view, DEFIAS))))
       assert.equal("No quest log shared yet", tabFor(view, "Bob").tip[1])
     end)
 
-    it("says so when no one else is in the Crew", function()
+    it("shows your own log when no one else is in the Crew", function()
       local ns = load()
-      local net = ns.FakeNet.new()
-      local ann = net:add("Ann"):login()
+      local net = ns.FakeNet.new({ questTitles = TITLES })
+      local ann = net:add("Ann", { character = character("Ann", 22) }):login()
       ann:join()
-      assert.equal("No one to quest with yet", ann.core:quests().empty.title)
+      ann:quests(log({ DEFIAS, 22, "Westfall" }))
+      local view = ann.core:quests()
+      assert.equal("yours", view.tab)
+      assert.equal(2, #view.tabs)
+      assert.truthy(view.note:find("No one else in the Crew yet", 1, true))
+      assert.truthy(questIn(view, DEFIAS))
     end)
 
     it("keeps syncing with a Member on an older BFF, who passes the log on", function()
