@@ -13,6 +13,10 @@ local ONLINE = Skin.ONLINE
 
 local INSET = 12
 local TOOLBAR_LINE = 26
+local TOOLBAR_PAD = 5
+local DIVIDER_GAP = 8
+local FRIENDS_ROOM = 160
+local DIVIDER_ALPHA = 0.35
 local CHIP_HEIGHT = 20
 local CHIP_PAD = 7
 local CHIP_GAP = 4
@@ -110,20 +114,32 @@ end
 
 local function drawToolbar(tabs)
   local x, y = INSET, 0
+  local lineStart = INSET
   local room = page.width - INSET
+  local chipTop = TOOLBAR_PAD + (TOOLBAR_LINE - CHIP_HEIGHT) / 2
+  view.divider:Hide()
   for i, entry in ipairs(tabs) do
     local button = chip(i)
     drawChip(button, entry)
-    if x + button:GetWidth() > room and i > 1 then
-      x = INSET
+    local previous = tabs[i - 1]
+    if previous and previous.fixed and not entry.fixed then
+      x = x - CHIP_GAP + DIVIDER_GAP
+      view.divider:ClearAllPoints()
+      view.divider:SetPoint("TOPLEFT", view.toolbar, "TOPLEFT", x, -chipTop)
+      view.divider:Show()
+      x = x + 1 + DIVIDER_GAP
+      if room - x >= FRIENDS_ROOM then lineStart = x end
+    end
+    if x + button:GetWidth() > room and x > lineStart then
+      x = lineStart
       y = y + TOOLBAR_LINE
     end
     button:ClearAllPoints()
-    button:SetPoint("TOPLEFT", view.toolbar, "TOPLEFT", x, -y - (TOOLBAR_LINE - CHIP_HEIGHT) / 2)
+    button:SetPoint("TOPLEFT", view.toolbar, "TOPLEFT", x, -y - chipTop)
     x = x + button:GetWidth() + CHIP_GAP
   end
   Skin.hideFrom(view.chips, #tabs + 1)
-  local height = y + TOOLBAR_LINE
+  local height = y + TOOLBAR_LINE + TOOLBAR_PAD * 2
   view.toolbar:SetHeight(height)
   return height
 end
@@ -399,6 +415,9 @@ local function createView()
   view.toolbar:SetPoint("TOPRIGHT")
   Skin.edge(view.toolbar, "BOTTOM", Skin.LINE)
   view.chips = {}
+  view.divider = view.toolbar:CreateTexture(nil, "ARTWORK")
+  view.divider:SetColorTexture(MUTED[1], MUTED[2], MUTED[3], DIVIDER_ALPHA)
+  view.divider:SetSize(1, CHIP_HEIGHT)
 
   view.head = CreateFrame("Frame", nil, view)
   Skin.edge(view.head, "BOTTOM", Skin.LINE)

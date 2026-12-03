@@ -509,9 +509,9 @@ end
 
 local function tabsOf(others, flaggedCount, ownLog)
   local tabs = {
-    { key = FLAGGED_TAB, text = "Flagged", count = flaggedCount,
+    { key = FLAGGED_TAB, text = "Flagged", count = flaggedCount, fixed = true,
       tip = { "Quests someone in the Crew wants to do together" } },
-    { key = YOURS_TAB, text = "Yours", count = ownLog and #ownLog.list or 0,
+    { key = YOURS_TAB, text = "Yours", count = ownLog and #ownLog.list or 0, fixed = true,
       tip = { "Your quest log, with the friends who have each quest" } },
   }
   for _, member in ipairs(others) do
