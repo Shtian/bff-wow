@@ -290,9 +290,8 @@ local function questLine()
     hideTooltip()
   end)
   line.level = Skin.label(line, "text", MUTED)
-  line.level:SetJustifyH("RIGHT")
+  line.level:SetJustifyH("LEFT")
   line.level:SetWidth(LEVEL)
-  line.level:SetPoint("LEFT", INSET + FLAG + 4, 0)
   line.who = Skin.label(line, "small")
   line.who:SetJustifyH("RIGHT")
   line.who:SetWordWrap(false)
@@ -343,6 +342,8 @@ local function drawQuest(quest, y)
   line.quest = quest
   local flagged = quest.flagTip ~= nil
   line.flag:SetShown(flagged)
+  line.level:ClearAllPoints()
+  line.level:SetPoint("LEFT", flagged and INSET + FLAG + 6 or INSET, 0)
   line.flag.questId = flagged and quest.id or nil
   line.flag.together = quest.together == true
   line.flag.tip = quest.flagTip
