@@ -993,12 +993,16 @@ describe("Inside an instance, where the game allows 10 messages at once and then
     return table.concat(out)
   end
 
+  local function bigCharacter(name)
+    return { character = {
+      guid = "Player-0-" .. name, name = name, classFilename = "WARRIOR", level = 10, xp = 0, maxXp = 1000,
+      zone = noise(1200), deaths = 0,
+    } }
+  end
+
   local function busyCrew()
     local net, clients, ns = crew({ "Ann", "Bob", "Cat", "Dan", "Eve" }, {
-      Ann = { character = {
-        guid = "Player-0-Ann", name = "Ann", classFilename = "WARRIOR", level = 10, xp = 0, maxXp = 1000,
-        zone = noise(1200), deaths = 0,
-      } },
+      Ann = bigCharacter("Ann"),
     }, { throttle = LIMITED })
     net:run(120)
     return net, clients, ns
@@ -1089,6 +1093,67 @@ describe("Inside an instance, where the game allows 10 messages at once and then
     end
     assert.equal(4, digests)
     assert.is_true(went[last(went, "DATA")].time > handedOver + 5, "the DATA was done before the DIGEST")
+  end)
+
+  describe("a DIGEST handed over while own DATA goes out and friends' records come in", function()
+    local function bigRecordsCrew()
+      local net, clients = crew({ "Ann", "Bob", "Cat" }, {
+        Ann = bigCharacter("Ann"), Bob = bigCharacter("Bob"), Cat = bigCharacter("Cat"),
+      }, { throttle = LIMITED })
+      net:run(120)
+      local dataReceived = {}
+      clients[1].core:setTrace(function(line)
+        if line:find("^receive DATA") then dataReceived[#dataReceived + 1] = line end
+      end)
+      return net, clients, dataReceived
+    end
+
+    local function notMerged(dataReceived)
+      local lines = {}
+      for _, line in ipairs(dataReceived) do
+        if line:find("not merged", 1, true) then lines[#lines + 1] = line end
+      end
+      return lines
+    end
+
+    local function levelsSeen(viewer, ...)
+      local levels = {}
+      for i, other in ipairs({ ... }) do levels[i] = viewer:rowFor(other).level end
+      return levels
+    end
+
+    it("goes out before friends' records come in, so nobody sends them again", function()
+      local net, clients, dataReceived = bigRecordsCrew()
+      local a, b, c = clients[1], clients[2], clients[3]
+      b:play({ level = 11 })
+      c:play({ level = 11 })
+      a:play({ level = 11 })
+      net:step()
+      a.core.gossip:askAround()
+      net:run(60)
+
+      assert.same({}, notMerged(dataReceived))
+      assert.same({ 11, 11 }, levelsSeen(a, b, c))
+    end)
+
+    it("is still answered when it really is behind", function()
+      local net, clients, dataReceived = bigRecordsCrew()
+      local a, b, c = clients[1], clients[2], clients[3]
+      net.drop = function(_, _, to) return to == "Ann" end
+      b:play({ level = 11 })
+      c:play({ level = 11 })
+      net:run(40)
+      net.drop = nil
+      assert.same({ 10, 10 }, levelsSeen(a, b, c))
+      a:play({ level = 11 })
+      net:step()
+      local mark = #dataReceived
+      a.core.gossip:askAround()
+      net:run(30)
+
+      assert.same({ 11, 11 }, levelsSeen(a, b, c))
+      assert.is_true(#dataReceived > mark, "nobody answered Ann's DIGEST")
+    end)
   end)
 end)
 
