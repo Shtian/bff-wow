@@ -16,7 +16,7 @@ local TOOLBAR_LINE = 26
 local CHIP_HEIGHT = 20
 local CHIP_PAD = 7
 local CHIP_GAP = 4
-local ONLINE_DOT = 5
+local ONLINE_DOT = 6
 local HEAD_PAD = 7
 local ACTION_HEIGHT = 20
 local ACTION_GAP = 4
@@ -24,7 +24,6 @@ local ZONE = 24
 local ROW = 22
 local NOTE = 24
 local FLAG = 10
-local LEVEL = 30
 local WHO_SHARE = 0.58
 local FADED = 0.6
 
@@ -72,6 +71,7 @@ local function chip(index)
   button.dot:ClearAllPoints()
   button.dot:SetSize(ONLINE_DOT, ONLINE_DOT)
   button.dot:SetPoint("LEFT", CHIP_PAD, 0)
+  Skin.round(button, button.dot)
   button.label = Skin.label(button, "text")
   button:SetScript("OnClick", function(self)
     if tab == self.key then return end
@@ -289,9 +289,6 @@ local function questLine()
     line.hover:Hide()
     hideTooltip()
   end)
-  line.level = Skin.label(line, "text", MUTED)
-  line.level:SetJustifyH("LEFT")
-  line.level:SetWidth(LEVEL)
   line.who = Skin.label(line, "small")
   line.who:SetJustifyH("RIGHT")
   line.who:SetWordWrap(false)
@@ -299,7 +296,6 @@ local function questLine()
   line.title = Skin.label(line, "text", TEXT)
   line.title:SetWordWrap(false)
   line.title:SetJustifyH("LEFT")
-  line.title:SetPoint("LEFT", line.level, "RIGHT", 6, 0)
   line.title:SetPoint("RIGHT", line.who, "LEFT", -8, 0)
   line:SetScript("OnClick", function(self)
     local quest = self.quest
@@ -342,8 +338,7 @@ local function drawQuest(quest, y)
   line.quest = quest
   local flagged = quest.flagTip ~= nil
   line.flag:SetShown(flagged)
-  line.level:ClearAllPoints()
-  line.level:SetPoint("LEFT", flagged and INSET + FLAG + 6 or INSET, 0)
+  line.title:SetPoint("LEFT", flagged and INSET + FLAG + 6 or INSET, 0)
   line.flag.questId = flagged and quest.id or nil
   line.flag.together = quest.together == true
   line.flag.tip = quest.flagTip
@@ -353,9 +348,8 @@ local function drawQuest(quest, y)
     line.flag.mark:SetColorTexture(0, 0, 0, 0)
   end
   line.flag.edge:SetShown(not quest.together)
-  line.level:SetText(quest.levelText ~= "" and ("[%s]"):format(quest.levelText) or "")
-  Skin.color(line.level, levelColor(quest.level))
-  line.title:SetText(quest.title)
+  local level = quest.levelText ~= "" and ("%s[%s]|r "):format(Skin.hex(levelColor(quest.level)), quest.levelText) or ""
+  line.title:SetText(level .. quest.title)
   Skin.color(line.title, quest.loading and MUTED or TEXT)
   line.who:SetText(segmentsText(quest.who))
   line.who:SetWidth(math.min(line.who:GetUnboundedStringWidth(), math.floor(page.listWidth * WHO_SHARE)))

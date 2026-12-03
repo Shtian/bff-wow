@@ -343,7 +343,7 @@ local function yourRow(quest, context)
   if #holders == 0 then line.tip[#line.tip + 1] = "Only in your log" end
   if quest.shareable then line.tip[#line.tip + 1] = "You can share this in a party" end
   line.together = quest.together
-  line.flagTip = quest.together and "You want to do this together. Click to stop."
+  line.flagTip = quest.together and "You want to do this together"
     or "Do this together: tell the Crew you'd like company on this one"
   line.holders = holders
   line.rank = (#markers > 0 or quest.together) and FLAGGED or #holders > 0 and SHARED or REST
