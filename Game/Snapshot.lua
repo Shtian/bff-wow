@@ -241,6 +241,15 @@ function Snapshot.itemLink(itemString)
   return link
 end
 
+local GIVE_UP_LOADING = 10
+local questAsked, questUnknown = {}, {}
+
+-- WoW: QUEST_DATA_LOAD_RESULT passes (questID, success); success is false for
+-- an ID this client has no quest for.
+function Snapshot.questLoaded(questId, success)
+  if type(questId) == "number" and success == false then questUnknown[questId] = true end
+end
+
 -- WoW: asking for a quest outside your log starts loading it, and
 -- QUEST_DATA_LOAD_RESULT says when it has.
 function Snapshot.questTitle(questId)
@@ -248,7 +257,13 @@ function Snapshot.questTitle(questId)
   local title = C_QuestLog.GetTitleForQuestID(questId)
   if issecretvalue and issecretvalue(title) then return nil end
   if type(title) == "string" and title ~= "" then return title end
-  if C_QuestLog.RequestLoadQuestByID then C_QuestLog.RequestLoadQuestByID(questId) end
+  if questUnknown[questId] then return false end
+  local now = GetTime()
+  if questAsked[questId] and now - questAsked[questId] > GIVE_UP_LOADING then return false end
+  if not questAsked[questId] then
+    questAsked[questId] = now
+    if C_QuestLog.RequestLoadQuestByID then C_QuestLog.RequestLoadQuestByID(questId) end
+  end
   return nil
 end
 

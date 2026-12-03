@@ -281,7 +281,10 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     start((...))
   elseif event == "PLAYER_LOGOUT" then
     if ns.core then BFF_CharacterDB.syncLog = syncLog:save() end
-  elseif event == "GET_ITEM_INFO_RECEIVED" or event == "QUEST_DATA_LOAD_RESULT" then
+  elseif event == "GET_ITEM_INFO_RECEIVED" then
+    if ns.core then infoReceived() end
+  elseif event == "QUEST_DATA_LOAD_RESULT" then
+    ns.Snapshot.questLoaded(...)
     if ns.core then infoReceived() end
   elseif event == "BAG_UPDATE_DELAYED" then
     if ns.core then ns.core:bagsUpdated() end

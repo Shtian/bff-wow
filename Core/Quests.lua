@@ -298,6 +298,7 @@ end
 local function title(id, lookUp)
   local name = lookUp and lookUp(id)
   if type(name) == "string" and name ~= "" then return name, false end
+  if name == false then return ("Quest %d"):format(id), false end
   return LOADING, true
 end
 

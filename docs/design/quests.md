@@ -11,7 +11,7 @@ Each Member's client shares the quest log of the Character they played last in t
 - `Quests.read(api, last)` in Core reads the log through the functions Snapshot hands it: `C_QuestLog.GetNumQuestLogEntries`, `C_QuestLog.GetInfo`, `C_QuestLog.IsPushableQuest` and `issecretvalue`. Headers are the game's zone headers; each quest keeps its ID, quest level, header and whether it can be shared in a party. Hidden quests and tasks (bonus objectives) are left out, and the log stops at 40, Forever's quest log limit.
 - A value that reads secret, or a read that errors, keeps the last good log. Before the first good read of a session nothing is handed in, and the record keeps the log it has.
 - Snapshot reads at start and on `QUEST_ACCEPTED`, `QUEST_REMOVED` and `QUEST_LOG_UPDATE`, and hands the log to `core:questLog(log)`. Reading the same log again isn't a change.
-- Two optional deps work only for the viewer, like `itemLink`: `questTitle(id)` (the name in your client's language, or nil until the game has loaded it, which asking starts) and `questDone(id)` (`C_QuestLog.IsQuestFlaggedCompleted`). App redraws the panel on `QUEST_DATA_LOAD_RESULT`.
+- Two optional deps work only for the viewer, like `itemLink`: `questTitle(id)` (the name in your client's language, nil until the game has loaded it, which asking starts, or false once the game says it has no such quest or 10 s pass without a name; Core then shows "Quest 155") and `questDone(id)` (`C_QuestLog.IsQuestFlaggedCompleted`). App redraws the panel on `QUEST_DATA_LOAD_RESULT`.
 
 ## Sharing
 
