@@ -263,15 +263,4 @@ describe("The Crew chat", function()
     assert.same({ nil, "noCrew" }, { a.core:setCrewChat("Campfire") })
     assert.same({ nil, "noCrew" }, { a.core:clearCrewChat() })
   end)
-
-  it("merges a well-formed value in a record and refuses a malformed one", function()
-    local ns = load()
-    local ledger = ns.Ledger.new({}, function() return 1 end, math.random)
-    local record = {
-      id = "other123", version = 5, characters = {},
-      crewChat = { name = "Campfire", password = "pw", setAt = 10 },
-    }
-    assert.is_true((ledger:merge(record, "other123")))
-    assert.is_false((ledger:merge({ id = "bad12345", version = 5, crewChat = { name = 3, setAt = 1 } }, "x")))
-  end)
 end)

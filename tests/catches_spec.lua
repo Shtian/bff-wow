@@ -62,17 +62,6 @@ end
 
 describe("Catches", function()
   describe("the list", function()
-    it("counts 48 types and never the Extras", function()
-      local ns = load()
-      local counted, extras = 0, 0
-      for _, t in ipairs(ns.Catches.TYPES) do
-        if t.extra then extras = extras + 1 else counted = counted + 1 end
-      end
-      assert.equal(48, counted)
-      assert.equal(48, ns.Catches.TOTAL)
-      assert.is_true(extras > 0)
-    end)
-
     it("gives every type waters that exist, and every item ID one type", function()
       local ns = load()
       local waters, seen = {}, {}

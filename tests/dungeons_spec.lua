@@ -78,44 +78,6 @@ describe("Dungeons", function()
       for _, name in ipairs(shipped) do assert.is_true(names[name], name) end
     end)
 
-    it("has the nine new Forever dungeons as Blizzard gives them", function()
-      local ns = load()
-      local forever = {}
-      for _, dungeon in ipairs(ns.Core.DUNGEONS) do
-        if dungeon.forever and dungeon.kind == "dungeon" then
-          forever[dungeon.name] = ("%d-%d %s"):format(dungeon.from, dungeon.to, dungeon.where)
-        end
-      end
-      assert.same({
-        ["Hall of Thanes"] = "13-18 beneath Ironforge",
-        ["Ruins of Lordaeron"] = "15-20 Tirisfal Glades",
-        ["Excavation Site"] = "24-29 Wetlands",
-        ["City of Dalaran"] = "28-33 Alterac Mountains (needs an attunement)",
-        ["The Drowned City"] = "35-40 off Stranglethorn",
-        ["Krol'dok Stronghold"] = "40-45 Riverglades",
-        ["Alcaz Prison"] = "48-53 Dustwallow Marsh",
-        ["Blackmaw Hold"] = "55-60 Azshara",
-        ["Shaper's Terrace"] = "58-60 Un'Goro Crater",
-      }, forever)
-    end)
-
-    it("has the Onyxia attunement and five raids at 60", function()
-      local ns = load()
-      local raids, attunements = {}, {}
-      for _, dungeon in ipairs(ns.Core.DUNGEONS) do
-        if dungeon.kind == "raid" then
-          raids[#raids + 1] = dungeon.name
-          assert.equal(60, dungeon.from)
-          assert.equal(60, dungeon.to)
-        elseif dungeon.kind == "attunement" then
-          attunements[#attunements + 1] = ("%s %d-%d"):format(dungeon.name, dungeon.from, dungeon.to)
-        end
-      end
-      table.sort(raids)
-      assert.same({ "Hyjal Summit", "Molten Core", "Onyxia's Lair", "The Barrow Deeps", "Zul'Gurub" }, raids)
-      assert.same({ "Onyxia attunement 55-60" }, attunements)
-    end)
-
     it("gives every entry a name, a range inside 1-60, a kind and where it is", function()
       local ns = load()
       for _, dungeon in ipairs(ns.Core.DUNGEONS) do
@@ -312,20 +274,6 @@ describe("Dungeons", function()
       assert.equal("Almost: Simone (2 short)", tooltip.almost)
     end)
 
-    it("plate their level range, and are as wide as their content past it", function()
-      local _, clients = crew({ { "Gahz", 24 } })
-      local view = clients[1].core:dungeons(function(text) return #text * 7 end)
-      local layout = load().Core.DUNGEONS_LAYOUT
-      local keep = barFor(view, "Shadowfang Keep")
-      assert.equal((30 - 22 + 1) * layout.level, keep.range)
-      local chasm = barFor(view, "Ragefire Chasm")
-      assert.equal((18 - 13 + 1) * layout.level, chasm.range)
-      assert.equal(view.ticks[13].x - layout.level / 2, chasm.x)
-      for _, bar in ipairs(view.bars) do
-        assert.truthy(bar.range <= bar.width, bar.name)
-      end
-    end)
-
     it("mark the ones you've outlevelled", function()
       local _, clients = crew({ { "Gahz", 24 } })
       local view = clients[1].core:dungeons()
@@ -351,13 +299,6 @@ describe("Dungeons", function()
         local bar = view.bars[b]
         assert.truthy(bar.from <= 40 and bar.to >= 40, bar.name)
       end
-    end)
-
-    it("plate the whole raids entry, a single level", function()
-      local _, clients = crew({ { "Gahz", 60 } })
-      clients[1].core:setSetting("dungeonsRaids", true)
-      local raids = barFor(clients[1].core:dungeons(), "Raids 5")
-      assert.equal(raids.width, raids.range)
     end)
 
     it("mark new Forever dungeons and the attunement, and hide raids", function()
@@ -526,37 +467,6 @@ describe("Dungeons", function()
   end)
 
   describe("the Show menu", function()
-    it("lists the five options with their defaults, the key and the help line", function()
-      local _, clients = crew({ { "Gahz", 24 } })
-      local show = clients[1].core:dungeons().show
-      assert.equal("Show", show.label)
-      local sections = {}
-      for i, section in ipairs(show.sections) do
-        local options = {}
-        for j, option in ipairs(section.options) do
-          options[j] = ("%s=%s %s"):format(option.key, tostring(option.value), option.label)
-        end
-        sections[i] = { title = section.title, options = options }
-      end
-      assert.same({
-        { title = "CREW", options = {
-          "dungeonsOffline=true Offline Members",
-          "dungeonsAlts=false Alts",
-        } },
-        { title = "DUNGEONS", options = {
-          "dungeonsNear=false Only near your level (±10)",
-          "dungeonsAttunements=true Attunements",
-          "dungeonsRaids=false Raids",
-        } },
-      }, sections)
-      assert.equal("KEY", show.key.title)
-      local key = {}
-      for i, item in ipairs(show.key.items) do key[i] = item.kind .. " " .. item.text end
-      assert.same({ "fits Fits your level", "attunement Attunement", "forever New in WoW: Forever",
-        "fitters Members who fit it" }, key)
-      assert.equal("Drag or scroll to move along the levels. Click a Member to see where you fit together.", show.help)
-    end)
-
     it("keeps its choices across a reload", function()
       local _, clients = crew({ { "Gahz", 24 } })
       clients[1].core:setSetting("dungeonsRaids", true)

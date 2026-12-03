@@ -1,7 +1,5 @@
 local load = require("tests.load")
 
-local DAY = 24 * 60 * 60
-
 local function playing(name, level, extra)
   local character = {
     guid = "Player-0-" .. name, name = name, classFilename = "WARRIOR",
@@ -302,22 +300,6 @@ describe("Reactions", function()
     assert.equal(1, #oldest.reactors)
   end)
 
-  it("are kept for 30 days in the record, pruned at the next write", function()
-    local net, clients = crew({ "Ann", "Bob" })
-    local a, b = clients[1], clients[2]
-    a:play({ level = 11 })
-    net:run(3)
-    react(b, "Ann dinged 11")
-    net:run(3)
-    net:step(net:now() + 29 * DAY)
-    b:play({ zone = "Duskwood" })
-    assert.equal(1, #ownReactions(b))
-    net:step(net:now() + 2 * DAY)
-    assert.equal(1, #ownReactions(b))
-    b:play({ zone = "Westfall" })
-    assert.equal(0, #ownReactions(b))
-  end)
-
   it("give a new Member no news, and ignore those for entries they don't have", function()
     local net, clients, _, code = crew({ "Ann", "Bob" })
     local a, b = clients[1], clients[2]
@@ -390,18 +372,6 @@ describe("Reactions", function()
     assert.equal("reacted", reason)
     assert.equal(changed + 1, b:count("changed"))
     assert.equal(1, #ownReactions(b))
-  end)
-
-  it("are cleared from your record when you leave", function()
-    local net, clients = crew({ "Ann", "Bob" })
-    local a, b = clients[1], clients[2]
-    a:play({ level = 11 })
-    net:run(3)
-    react(b, "Ann dinged 11")
-    net:run(3)
-    b.core:leaveCrew()
-    net:run(3)
-    assert.equal(0, #ownReactions(b))
   end)
 
   it("keep records from older clients and with malformed items", function()

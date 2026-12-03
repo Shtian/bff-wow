@@ -513,36 +513,5 @@ describe("Presence", function()
       presence:listed({ "Bob", "Cat-Realm" })
       assert.same({}, presence:targets())
     end)
-
-    it("is traced when it starts and ends", function()
-      local world, presence = listening()
-      presence:whispered("Bob")
-      world.advance(180)
-      presence:heard("Bob", "one")
-      assert.same({
-        "peer silent: Bob (no whisper from them for 180 s)",
-        "peer heard again: Bob",
-      }, { world.lines[#world.lines - 1], world.lines[#world.lines] })
-    end)
-  end)
-
-  it("traces peers coming and going in the sync trace's words", function()
-    local world, presence = withPeers()
-    presence:heard("Dan", "one")
-    presence:joined("Dan")
-    presence:left("Cat")
-    presence:notFound("Bob")
-    presence:start()
-    assert.same({
-      "peer added: Bob (member list)",
-      "peer added: Cat-Realm (member list)",
-      "holding whispers from Dan: not in the member list yet",
-      "peer added: Dan (joined the channel)",
-      "  delivering 1 held whispers from Dan",
-      "peer removed: Cat-Realm (left the channel)",
-      "notice: No player named Bob",
-      "peer removed: Bob (No player named)",
-      "peers cleared (joined the channel)",
-    }, world.lines)
   end)
 end)

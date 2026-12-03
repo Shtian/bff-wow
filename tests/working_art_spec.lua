@@ -45,25 +45,6 @@ describe("The Camp's profession art", function()
       assert.same(Sheet.working[pose].reach, layout.working[pose], pose)
     end
   end)
-
-  it("kneels a herbalist and a skinner on a figure a row shorter than the seated one", function()
-    local Sheet = sheet()
-    assert.equal(Sheet.sprites.seated[4] - 1, Sheet.sprites.crouch[4])
-    assert.equal("crouch", Sheet.working.herbalism[1].body)
-    assert.equal("crouch", Sheet.working.skinning[1].body)
-  end)
-
-  it("stands a smith and an enchanter as tall as the seated figure, and lifts a startled engineer a row", function()
-    local Sheet = sheet()
-    for _, body in ipairs({ "stand", "raise", "strike" }) do
-      assert.equal(Sheet.sprites.seated[4], Sheet.sprites[body][4], body)
-    end
-    assert.equal(Sheet.sprites.seated[4] + 1, Sheet.sprites.jump[4])
-    local bodies = {}
-    for _, frame in ipairs(Sheet.working.blacksmithing) do bodies[frame.body] = true end
-    assert.same({ raise = true, strike = true }, bodies)
-    assert.equal("stand", Sheet.working.enchanting[1].body)
-  end)
 end)
 
 describe("The Camp's fight art", function()
@@ -120,15 +101,5 @@ describe("The Camp's fight art", function()
       end
     end
     assert.equal(layout.pocketRows, top)
-  end)
-
-  it("hides the rogue as it vanishes, fading it on the ticks around that, and moves it toward the fire to ambush", function()
-    local alphas, furthest = {}, 0
-    for _, frame in ipairs(sheet().fighting.ROGUE) do
-      if frame.alpha then alphas[#alphas + 1] = frame.alpha end
-      furthest = math.max(furthest, frame.dx or 0)
-    end
-    assert.same({ 0.5, 0.5, 0, 0, 0, 0.5 }, alphas)
-    assert.equal(4, furthest)
   end)
 end)

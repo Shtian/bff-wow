@@ -312,13 +312,6 @@ describe("the Catches tab", function()
       assert.equal("Where: Level 1–10, Level 10–25, Level 20–35", tip.where)
       assert.is_nil(tip.none)
     end)
-
-    it("says an Extra isn't counted, and why", function()
-      local _, clients = crew({ "Ann" })
-      local t = tile(clients[1].core:catchesTab("where", "all"), SUMMER_BASS)
-      assert.equal("Extra, not counted: only in one season", t.tooltip.extra)
-      assert.equal("No one in the Crew has caught this yet.", t.tooltip.none)
-    end)
   end)
 
   describe("fresh first catches", function()

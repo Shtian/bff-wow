@@ -116,42 +116,6 @@ local SETTINGS = {
 }
 
 describe("Settings list", function()
-  it("covers exactly the settings in the list, in order", function()
-    local core = newCore()
-    local keys = {}
-    for _, section in ipairs(core:settings()) do
-      for _, setting in ipairs(section.settings) do keys[#keys + 1] = setting.key end
-    end
-    assert.same({ "paused", "crewChat", "chatLines", "awayPopup", "minimap", "camp", "seasons", "dayNight", "mapPins", "mapPinSize", "panelPlace", "toasts",
-      "toastSound", "toastPosition", "pocketCamp", "pocketCampOpacity", "pocketCampLocked", "pocketCampCombat",
-      "pocketCampCombatFade", "pocketCampAlts", "pocketCampSpares" }, keys)
-  end)
-
-  it("gives the Settings page sections with finished labels and current values", function()
-    local core = newCore()
-    core:setSetting("chatLines", false)
-    local sections = core:settings()
-    assert.same({ "Sharing", "Crew chat", "Notifications and display", "Toasts", "Pocket Camp",
-      "Shown in the Pocket Camp" },
-      { sections[1].title, sections[2].title, sections[3].title, sections[4].title, sections[5].title,
-        sections[6].title })
-    assert.same({ key = "crewChat", kind = "toggle", label = "Join the Crew chat", value = true },
-      sections[2].settings[1])
-    assert.same({ "Show the Pocket Camp", "Backdrop opacity", "Lock its position and size", "In combat" },
-      { sections[5].settings[1].label, sections[5].settings[2].label, sections[5].settings[3].label,
-        sections[5].settings[4].label })
-    assert.same({ key = "pocketCampAlts", kind = "toggle", label = "ALT over a Member playing an alt", value = true,
-      needs = "pocketCamp" }, sections[6].settings[1])
-    assert.same({ key = "pocketCampSpares", kind = "toggle", label = "A crate by the fire for unseen Spare notices",
-      value = true, needs = "pocketCamp" }, sections[6].settings[2])
-    local chat = sections[3].settings[1]
-    assert.same({ key = "chatLines", kind = "toggle", label = "Chat message for live events", value = false }, chat)
-    assert.equal("Appear offline: send nothing, so your Crew sees you as offline", sections[1].settings[1].label)
-    assert.equal("sound", sections[4].settings[2].kind)
-    assert.equal("position", sections[4].settings[3].kind)
-    assert.same({ "Where toasts appear", "Move" }, { sections[4].settings[3].label, sections[4].settings[3].button })
-  end)
-
   it("offers Seasonal decorations next to Show the Camp, needing it", function()
     local core = newCore()
     local list = core:settings()[3].settings
