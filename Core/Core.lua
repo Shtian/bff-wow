@@ -294,6 +294,8 @@ function Core.new(deps)
     finalBosses = type(deps.finalBosses) == "table" and deps.finalBosses or ns.Clears.FINAL_BOSSES,
     itemLink = type(deps.itemLink) == "function" and deps.itemLink or nil,
     itemLook = type(deps.itemLook) == "function" and deps.itemLook or nil,
+    questTitle = type(deps.questTitle) == "function" and deps.questTitle or nil,
+    questDone = type(deps.questDone) == "function" and deps.questDone or nil,
     findItem = type(deps.findItem) == "function" and deps.findItem or nil,
     locate = type(deps.locate) == "function" and deps.locate or nil,
     lockdown = type(deps.lockdown) == "function" and deps.lockdown or function() return false end,
@@ -584,8 +586,87 @@ function Core:catchesTab(group, show)
   })
 end
 
+local function questLogs(self, rows)
+  local logs = {}
+  for _, row in ipairs(rows) do
+    local record = self.ledger:record(row.memberId)
+    logs[row.memberId] = record and record.quests
+  end
+  return logs
+end
+
+local function wordSharedQuests(self, rows)
+  local logs = questLogs(self, rows)
+  local own = rows[1] and rows[1].own and rows[1]
+  for _, row in ipairs(rows) do
+    if not row.own then ns.Quests.wordShared(own, own and logs[own.memberId], row, logs[row.memberId]) end
+  end
+  return rows
+end
+
 function Core:rows(order)
-  return ns.Camp.wordRows(ns.Roster.rows(self.ledger, self.now(), order), self:setting("camp"), order)
+  local rows = ns.Roster.rows(self.ledger, self.now(), order)
+  return ns.Camp.wordRows(wordSharedQuests(self, rows), self:setting("camp"), order)
+end
+
+local function questMarks(self, guid)
+  self.db.questMarks = type(self.db.questMarks) == "table" and self.db.questMarks or {}
+  local marks = self.db.questMarks[guid]
+  if type(marks) ~= "table" then
+    marks = {}
+    self.db.questMarks[guid] = marks
+  end
+  return marks
+end
+
+local function writeQuests(self, stored)
+  return self.ledger:changeOwn(function(record)
+    if ns.Quests.same(record.quests, stored) then return false end
+    record.quests = stored
+    return true
+  end)
+end
+
+function Core:questLog(log)
+  local guid = self.ledger:playing()
+  if not guid or not self.ledger:own() then return false end
+  local marks = questMarks(self, guid)
+  for questId in pairs(marks) do
+    if self.questDone and self.questDone(questId) then marks[questId] = nil end
+  end
+  local stored = ns.Quests.store(log, guid, marks)
+  if not stored then return false end
+  local changed = writeQuests(self, stored)
+  if changed then
+    self.gossip:ownChanged("later")
+    self.listener("changed")
+  end
+  return changed
+end
+
+function Core:questRemoved(questId)
+  local guid = self.ledger:playing()
+  if not guid then return end
+  questMarks(self, guid)[questId] = nil
+end
+
+function Core:setQuestTogether(questId, on)
+  local own = self.ledger:own()
+  local guid = self.ledger:playing()
+  local log = own and own.quests
+  if not guid or not ns.Quests.holds(log, questId) or log.c ~= guid then return false, "notInLog" end
+  questMarks(self, guid)[questId] = on and true or nil
+  local changed = writeQuests(self, ns.Quests.marked(log, questId, on == true))
+  if changed then
+    self.gossip:ownChanged("now")
+    self.listener("changed")
+  end
+  return true
+end
+
+function Core:quests(tab)
+  local rows = ns.Roster.rows(self.ledger, self.now())
+  return ns.Quests.tab(rows, questLogs(self, rows), { tab = tab, title = self.questTitle, done = self.questDone })
 end
 
 function Core:professions(order, sortBy)

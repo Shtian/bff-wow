@@ -49,7 +49,7 @@ describe("Commands", function()
       "BFF commands",
       " /bff  open or close the panel",
       " Open a tab: /bff roster, feed, trophies, playtimes, spares,",
-      "   professions, dungeons, catches, whatsnew",
+      "   professions, dungeons, quests, catches, whatsnew",
       " Crew: /bff start · join <code> · code · name <name> · leave",
       " /bff spares add <item>  put up a Spare from your bags",
       " /bff settings · minimap · report · debug sync",

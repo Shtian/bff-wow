@@ -25,6 +25,7 @@ local ENTRIES = {
   } },
   { name = "professions", group = "tab", forms = { form("", "open the Professions tab") } },
   { name = "dungeons", group = "tab", aliases = { "together" }, forms = { form("", "open the Dungeons tab") } },
+  { name = "quests", group = "tab", forms = { form("", "open the Quests tab") } },
   { name = "catches", group = "tab", forms = { form("", "open the Catches tab") } },
   { name = "whatsnew", group = "tab", forms = { form("", "open What's new") } },
   { name = "start", group = "crew", forms = { form("", "start a Crew and show its Crew code to share") } },
@@ -44,6 +45,7 @@ local ENTRIES = {
   } },
   { name = "sim", group = "dev", forms = {
     form("", "add simulated Members, to try BFF alone", "simulated Members, to try BFF alone"),
+    form("crowd", "add 12 simulated Members instead of 4, for a big Crew"),
     form("ding", "a simulated Member dings"),
     form("fish", "a simulated Member catches something"),
     form("stop", "log the simulated Members out"),

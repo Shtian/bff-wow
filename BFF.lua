@@ -174,12 +174,12 @@ local function utcOffset()
   return time(date("*t", now)) - time(date("!*t", now))
 end
 
-local itemRefreshDue = false
-local function itemInfoReceived()
-  if itemRefreshDue then return end
-  itemRefreshDue = true
+local panelRefreshDue = false
+local function refreshPanelSoon()
+  if panelRefreshDue then return end
+  panelRefreshDue = true
   C_Timer.After(0.2, function()
-    itemRefreshDue = false
+    panelRefreshDue = false
     ns.Panel.refresh()
   end)
 end
@@ -224,6 +224,8 @@ local function start(isInitialLogin)
     lockdown = function() return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() end,
     itemLink = ns.Snapshot.itemLink,
     itemLook = ns.Skin.itemLook,
+    questTitle = ns.Snapshot.questTitle,
+    questDone = ns.Snapshot.questDone,
     findItem = ns.Bags.findItem,
     version = version,
     changelog = ns.CHANGELOG_TEXT,
@@ -261,6 +263,7 @@ end
 eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 eventFrame:RegisterEvent("PLAYER_LOGOUT")
 eventFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+eventFrame:RegisterEvent("QUEST_DATA_LOAD_RESULT")
 -- WoW: after a real login the bags read as empty until the first BAG_UPDATE_DELAYED.
 eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
 eventFrame:RegisterEvent("ENCOUNTER_END")
@@ -279,7 +282,10 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
   elseif event == "PLAYER_LOGOUT" then
     if ns.core then BFF_CharacterDB.syncLog = syncLog:save() end
   elseif event == "GET_ITEM_INFO_RECEIVED" then
-    if ns.core then itemInfoReceived() end
+    if ns.core then refreshPanelSoon() end
+  elseif event == "QUEST_DATA_LOAD_RESULT" then
+    ns.Snapshot.questLoaded(...)
+    if ns.core then refreshPanelSoon() end
   elseif event == "BAG_UPDATE_DELAYED" then
     if ns.core then ns.core:bagsUpdated() end
   elseif event == "ENCOUNTER_END" then
@@ -399,6 +405,10 @@ function commands.dungeons()
   ns.Panel.show("dungeons")
 end
 
+function commands.quests()
+  ns.Panel.show("quests")
+end
+
 function commands.whatsnew()
   ns.Panel.show("whatsnew")
 end
@@ -427,7 +437,7 @@ function commands.sim(rest)
     local name, itemId = ns.Sim.fish()
     say(name and ("%s caught item %d. See /bff catches."):format(name, itemId) or "/bff sim isn't running.")
   else
-    local ok, reason = ns.Sim.start(ns.core)
+    local ok, reason = ns.Sim.start(ns.core, rest == "crowd")
     if ok then
       say("simulated Members joined. /bff sim ding, /bff sim fish, /bff sim stop.")
     elseif reason == "running" then

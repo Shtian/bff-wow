@@ -32,6 +32,44 @@ local function readProfessions()
   professions = ns.Professions.read(PROFESSION_API, professions)
 end
 
+local QUEST_EVENTS = { QUEST_ACCEPTED = true, QUEST_REMOVED = true, QUEST_LOG_UPDATE = true }
+local QUEST_READ_DELAY = 0.5
+local questLog
+local questReadDue = false
+local QUEST_API = C_QuestLog and {
+  getNumEntries = C_QuestLog.GetNumQuestLogEntries,
+  getInfo = C_QuestLog.GetInfo,
+  isPushable = C_QuestLog.IsPushableQuest,
+  isSecret = issecretvalue,
+}
+
+local function readQuests(core)
+  questReadDue = false
+  if not (QUEST_API and QUEST_API.getNumEntries and QUEST_API.getInfo and QUEST_API.isPushable) then return end
+  questLog = ns.Quests.read(QUEST_API, questLog)
+  if questLog then core:questLog(questLog) end
+end
+
+-- WoW: at login the quest log can read as empty until the first
+-- QUEST_LOG_UPDATE, which reads it again.
+local function readQuestsAtStart(core)
+  if not (QUEST_API and QUEST_API.getNumEntries and QUEST_API.getInfo and QUEST_API.isPushable) then return end
+  local log = ns.Quests.read(QUEST_API)
+  if log and #log.quests > 0 then
+    questLog = log
+    core:questLog(log)
+  end
+end
+
+-- WoW: QUEST_LOG_UPDATE fires often and in bursts; QUEST_REMOVED passes the
+-- questID of a quest handed in or abandoned.
+local function questEvent(core, event, questId)
+  if event == "QUEST_REMOVED" and type(questId) == "number" then core:questRemoved(questId) end
+  if questReadDue then return end
+  questReadDue = true
+  C_Timer.After(QUEST_READ_DELAY, function() readQuests(core) end)
+end
+
 local function read()
   local guid = UnitGUID("player")
   if not guid then return nil end
@@ -226,6 +264,39 @@ function Snapshot.itemLink(itemString)
   return link
 end
 
+local GIVE_UP_LOADING = 10
+local questAsked, questUnknown = {}, {}
+
+-- WoW: QUEST_DATA_LOAD_RESULT passes (questID, success); success is false for
+-- an ID this client has no quest for.
+function Snapshot.questLoaded(questId, success)
+  if type(questId) == "number" and success == false then questUnknown[questId] = true end
+end
+
+-- WoW: asking for a quest outside your log starts loading it, and
+-- QUEST_DATA_LOAD_RESULT says when it has.
+function Snapshot.questTitle(questId)
+  if not C_QuestLog or not C_QuestLog.GetTitleForQuestID then return nil end
+  local title = C_QuestLog.GetTitleForQuestID(questId)
+  if issecretvalue and issecretvalue(title) then return nil end
+  if type(title) == "string" and title ~= "" then return title end
+  if questUnknown[questId] then return false end
+  local now = GetTime()
+  if questAsked[questId] and now - questAsked[questId] > GIVE_UP_LOADING then return false end
+  if not questAsked[questId] then
+    questAsked[questId] = now
+    if C_QuestLog.RequestLoadQuestByID then C_QuestLog.RequestLoadQuestByID(questId) end
+  end
+  return nil
+end
+
+function Snapshot.questDone(questId)
+  if not C_QuestLog or not C_QuestLog.IsQuestFlaggedCompleted then return false end
+  local done = C_QuestLog.IsQuestFlaggedCompleted(questId)
+  if issecretvalue and issecretvalue(done) then return false end
+  return done == true
+end
+
 function Snapshot.requiredLevel(link)
   return (select(5, getItemInfo(link)))
 end
@@ -397,8 +468,10 @@ function Snapshot.start(core)
 
   local frame = CreateFrame("Frame")
   for _, event in ipairs(EVENTS) do frame:RegisterEvent(event) end
+  for event in pairs(QUEST_EVENTS) do frame:RegisterEvent(event) end
   readProfessions()
   frame:SetScript("OnEvent", function(_, event, ...)
+    if QUEST_EVENTS[event] then return questEvent(core, event, ...) end
     if event == "PLAYER_LEVEL_UP" then
       level = math.max(level, (...))
     elseif event == "PLAYER_DEAD" then
@@ -411,6 +484,7 @@ function Snapshot.start(core)
     update()
   end)
   update()
+  readQuestsAtStart(core)
   watchDoing(core)
   watchRares(core)
   watchGroup(core)

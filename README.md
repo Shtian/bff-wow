@@ -28,7 +28,7 @@ A World of Warcraft: Forever addon for friends who don't always play at the same
 </tr>
 <tr>
 <td><img src="docs/gallery/out/10-together.png" alt="Dungeons together"><br><b>Dungeons together.</b> See which friends are close to your level, and the dungeons you can run together.</td>
-<td></td>
+<td><b>Quest together.</b> Browse each friend's quest log to see what you share and what they can share with you. Flag a quest to tell the Crew you'd like company on it.</td>
 </tr>
 </table>
 
@@ -43,7 +43,7 @@ A World of Warcraft: Forever addon for friends who don't always play at the same
 | Command | What it does |
 |---|---|
 | `/bff` | Open or close the panel (also a key binding and the minimap button) |
-| `/bff roster`, `/bff feed`, `/bff trophies`, `/bff playtimes`, `/bff spares`, `/bff professions`, `/bff dungeons`, `/bff catches`, `/bff whatsnew` | Open the panel on that tab |
+| `/bff roster`, `/bff feed`, `/bff trophies`, `/bff playtimes`, `/bff spares`, `/bff professions`, `/bff dungeons`, `/bff quests`, `/bff catches`, `/bff whatsnew` | Open the panel on that tab |
 | `/bff spares add <item>` | Offer an item from your bags: shift-click it in after `add` |
 | `/bff start`, `/bff join <code>`, `/bff leave` | Start, join or leave a crew |
 | `/bff code` | Show your crew code |

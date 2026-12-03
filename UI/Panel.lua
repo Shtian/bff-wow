@@ -44,6 +44,7 @@ local TABS = {
   { key = "spares", label = "Spares", module = ns.SparesTab, badge = function(core) return core:unseenSpares() end },
   { key = "professions", label = "Professions", module = ns.ProfessionsTab },
   { key = "dungeons", label = "Dungeons", module = ns.DungeonsTab },
+  { key = "quests", label = "Quests", module = ns.QuestsTab },
   { key = "catches", label = "Catches", module = ns.CatchesTab },
   { key = "settings", label = "Settings", module = ns.SettingsTab, nav = "foot", withoutCrew = true },
   { key = "whatsnew", module = ns.WhatsNewTab, nav = "version" },

@@ -131,6 +131,26 @@ _Avoid_: In range, near, fits
 A Character fits a dungeon when its level is inside the dungeon's recommended range. Separate from Can play: a Member's Character can fit a dungeon you fit and still be too far from you to play together.
 _Avoid_: Can do, eligible
 
+**Quests (tab)**:
+The panel's view of quests in relation to the Crew, one tab at a time: **Flagged** (every quest someone has a Together mark on), **Yours** (your quest log by the game's zone headers, with the friends who have each quest), and a tab per Member (their log, with where you stand on each quest).
+_Avoid_: Shared quests tab, quest planner
+
+**Quest**:
+A quest in a Character's quest log, matched by its quest ID (names aren't unique). Each Member shares the log of the Character they played last, and only that one.
+_Avoid_: Task, mission
+
+**Shared quest**:
+A quest that is in your quest log and a friend's.
+_Avoid_: Common quest, quest in common (except in the tooltip's count)
+
+**Could pick up**:
+A quest in a friend's log that isn't in yours, that your Character hasn't finished, and whose level suits yours. A friend's tab says so only in the tooltip, and "Bob can share it" on the row when they can. A quest of yours a friend doesn't have is never worded as something they need, since their finished quests can't be known.
+_Avoid_: Needs, missing, available
+
+**Together mark**:
+A Member's flag on a quest in their own log: they'd like company on it. Friends see "Bob wants to do it together". It ends by itself when the quest is handed in or abandoned. Set with Do this together.
+_Avoid_: Saved quest, Save it for us, reservation
+
 **Quiet**:
 A Member who is online but hasn't been heard from for 12 minutes, while one of their Characters is still in the Crew's channel: usually in a battleground, where the game keeps BFF from sending. Shown as "online · quiet".
 _Avoid_: Busy, away
