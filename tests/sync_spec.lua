@@ -55,6 +55,66 @@ describe("Two Members", function()
     assert.equal("Duskwood", b:rowFor(a).zone)
   end)
 
+  local function ownData(net, mark, client)
+    local id = client.core.ledger:memberId()
+    local records = {}
+    for _, message in ipairs(net:sent(mark, client.name, "DATA")) do
+      for _, record in ipairs(message.records) do
+        if record.id == id then records[#records + 1] = record end
+      end
+    end
+    return records
+  end
+
+  local function zoneOf(record)
+    local _, character = next(record.characters)
+    return character.zone
+  end
+
+  it("send the zone once you land, not for each zone you fly over", function()
+    local net, clients = crew({ "Ann", "Bob" })
+    local a, b = clients[1], clients[2]
+
+    a.core:doing({ flying = true })
+    local mark = #net.wire
+    a:play({ zone = "Westfall" })
+    net:run(15)
+    a:play({ zone = "Duskwood" })
+    net:run(15)
+    assert.same({}, ownData(net, mark, a))
+    assert.equal("Elwynn Forest", b:rowFor(a).zone)
+
+    a.core:doing({})
+    net:run(5)
+    assert.same({}, ownData(net, mark, a))
+    net:run(6)
+    local sent = ownData(net, mark, a)
+    assert.equal(1, #sent)
+    assert.equal("Duskwood", zoneOf(sent[1]))
+    assert.equal("Duskwood", b:rowFor(a).zone)
+  end)
+
+  it("send a death in flight right away, with the zone you're over", function()
+    local net, clients = crew({ "Ann", "Bob" })
+    local a, b = clients[1], clients[2]
+
+    a.core:doing({ flying = true })
+    a:play({ zone = "Westfall" })
+    net:run(15)
+    local mark = #net.wire
+    a:play({ deaths = 1 })
+    net:run(2)
+    local sent = ownData(net, mark, a)
+    assert.equal(1, #sent)
+    assert.equal("Westfall", zoneOf(sent[1]))
+    assert.equal("Westfall", b:rowFor(a).zone)
+
+    mark = #net.wire
+    a.core:doing({})
+    net:run(15)
+    assert.same({}, ownData(net, mark, a))
+  end)
+
   it("sends a death right away, and XP along with the next send", function()
     local net, clients, ns = crew({ "Ann", "Bob" })
     local a, b = clients[1], clients[2]

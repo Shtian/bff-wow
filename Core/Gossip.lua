@@ -31,6 +31,8 @@ function Gossip.new(ledger, now, random, send, beforeOwnSend)
     open = false,
     dirty = false,
     dataDue = nil,
+    flying = false,
+    zoneHeld = false,
     lastOwnSent = 0,
     ownSent = nil,
     onWire = {},
@@ -123,7 +125,7 @@ end
 local function sendOwn(self)
   if self.beforeOwnSend then self.beforeOwnSend() end
   local own = self.ledger:own()
-  self.dirty, self.dataDue = false, nil
+  self.dirty, self.dataDue, self.zoneHeld = false, nil, false
   self.lastOwnSent = self.now()
   if own then
     self.ownSent = own.version
@@ -184,6 +186,10 @@ end
 
 function Gossip:ownChanged(urgency)
   self.dirty = true
+  if urgency == "soon" and self.flying then
+    self.zoneHeld = true
+    return
+  end
   local due
   if urgency == "now" then
     due = self.now()
@@ -193,6 +199,14 @@ function Gossip:ownChanged(urgency)
     due = self.now() + LATER_DELAY
   end
   if due and (self.dataDue == nil or due < self.dataDue) then self.dataDue = due end
+end
+
+function Gossip:setFlying(flying)
+  self.flying = flying
+  if not flying and self.zoneHeld then
+    self.zoneHeld = false
+    self:ownChanged("soon")
+  end
 end
 
 function Gossip.urgency(before, after)
