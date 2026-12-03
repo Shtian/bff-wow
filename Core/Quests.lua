@@ -464,7 +464,7 @@ local function grouped(list, order)
   return zones
 end
 
-local function outlook(zoneQuests, name, level)
+local function outlook(zone, zoneQuests, name, level)
   local lowest = math.huge
   for _, quest in ipairs(zoneQuests) do
     if quest.level > 0 then
@@ -474,8 +474,10 @@ local function outlook(zoneQuests, name, level)
   end
   if lowest == math.huge then return nil end
   local short = lowest - Quests.PICK_ABOVE - level
-  if short > 0 then return ("fits %s in %d %s"):format(name, short, plural(short, "level", "levels")) end
-  return name == "you" and "you're past it" or ("%s is past it"):format(name)
+  if short > 0 then
+    return ("%s's quests fit %s in %d %s"):format(zone, name, short, plural(short, "level", "levels"))
+  end
+  return name == "you" and ("You're past %s's quests"):format(zone) or ("%s is past %s's quests"):format(name, zone)
 end
 
 local function bestZone(picked, yourRows, pickupRows, order, yourLevel)
@@ -501,9 +503,11 @@ local function bestZone(picked, yourRows, pickupRows, order, yourLevel)
   for _, row in ipairs(yourRows) do count(row, row.together) end
   for _, row in ipairs(pickupRows) do count(row, false) end
   for _, zone in ipairs(zones) do
-    zone.outlooks = { outlook(zone.quests, "you", yourLevel) }
+    zone.outlooks = { outlook(zone.name, zone.quests, "you", yourLevel) }
     for _, member in ipairs(picked) do
-      if member.log then zone.outlooks[#zone.outlooks + 1] = outlook(zone.quests, member.name, member.level) end
+      if member.log then
+        zone.outlooks[#zone.outlooks + 1] = outlook(zone.name, zone.quests, member.name, member.level)
+      end
     end
   end
   table.sort(zones, function(a, b)
@@ -518,17 +522,17 @@ end
 
 local function planOf(picked, yourRows, pickupRows, order, context)
   local zone = bestZone(picked, yourRows, pickupRows, order, context.yourLevel)
-  local parts = {}
+  local parts, tip = {}, {}
   if zone then
+    local what = zone.doable > 0
+      and ("%d %s to do together"):format(zone.doable, plural(zone.doable, "quest", "quests"))
+      or ("%d shared %s"):format(zone.shared, plural(zone.shared, "quest", "quests"))
     local company = zone.wantCompany > 0
       and (", %d %s company"):format(zone.wantCompany, plural(zone.wantCompany, "wants", "want")) or ""
-    local what = zone.doable > 0
-      and ("%d %s you could do together"):format(zone.doable, plural(zone.doable, "quest", "quests"))
-      or ("%d shared %s"):format(zone.shared, plural(zone.shared, "quest", "quests"))
-    parts[#parts + 1] = ("Best place to meet: %s (%s%s)."):format(zone.name, what, company)
-    if #zone.outlooks > 0 then parts[#parts + 1] = ("%s %s."):format(zone.name, ns.Text.list(zone.outlooks)) end
+    parts[#parts + 1] = ("Meet in %s: %s%s."):format(zone.name, what, company)
+    for _, line in ipairs(zone.outlooks) do tip[#tip + 1] = line end
   else
-    parts[#parts + 1] = "You don't have quests in common yet."
+    parts[#parts + 1] = "No quests in common yet."
   end
   local where = {}
   for _, member in ipairs(picked) do
@@ -547,16 +551,17 @@ local function planOf(picked, yourRows, pickupRows, order, context)
     end
     local hours = all and ns.PlayTimes.togetherText(summaries, context.now, context.utcOffset)
     if hours then
-      parts[#parts + 1] = ("%s usually play %s."):format(#picked == 1 and "You both" or "You all", hours)
+      table.insert(tip, 1, ("%s usually play %s"):format(#picked == 1 and "You both" or "You all", hours))
     end
   end
   for _, member in ipairs(picked) do
     if member.far then
-      parts[#parts + 1] = ("%s is %d levels from you, so shared quests with %s are greyed."):format(member.name,
-        member.gap, member.name)
+      tip[#tip + 1] = ("%s is %d levels from you, so quests with %s are greyed"):format(member.name, member.gap,
+        member.name)
     end
   end
-  local plan = { text = table.concat(parts, " "), zone = zone and zone.name or nil }
+  if zone then tip[#tip + 1] = ("Click to go to %s in the list"):format(zone.name) end
+  local plan = { text = table.concat(parts, " "), tip = tip, zone = zone and zone.name or nil }
   local online = {}
   for _, member in ipairs(picked) do
     if member.online and member.row.fullName then online[#online + 1] = member end
@@ -663,6 +668,22 @@ function Quests.tab(rows, logs, options)
   local order = zoneOrder(yourRows, pickupRows)
   if #picked > 0 then view.plan = planOf(picked, yourRows, pickupRows, order, context) end
 
+  local shownRows, restRows = {}, {}
+  for _, row in ipairs(yourRows) do
+    local list = (row.rank == ONLY_YOURS and not row.together) and restRows or shownRows
+    list[#list + 1] = row
+  end
+  local rest
+  if #restRows > 0 then
+    local where = "only in your log"
+    if #picked == 1 then
+      where = ("not in %s's log"):format(picked[1].name)
+    elseif #picked > 1 then
+      where = "not in their logs"
+    end
+    rest = { text = ("%d %s"):format(#restRows, where), count = #restRows, zones = grouped(restRows, order) }
+  end
+
   local nothing = "Nothing to pick up around your level."
   if #picked == 1 then
     nothing = ("Nothing of %s's to pick up around your level."):format(picked[1].name)
@@ -674,12 +695,13 @@ function Quests.tab(rows, logs, options)
       key = "yours",
       title = "YOUR QUESTS",
       count = #yourRows,
-      zones = grouped(yourRows, order),
+      zones = grouped(shownRows, order),
+      rest = rest,
       empty = not ownLog and "BFF hasn't read your quest log yet." or #yourRows == 0 and "Your quest log is empty." or nil,
     },
     {
       key = "pickup",
-      title = "YOU COULD PICK UP",
+      title = "CREW'S QUESTS",
       count = #pickupRows,
       zones = grouped(pickupRows, order),
       empty = #pickupRows == 0 and nothing or nil,

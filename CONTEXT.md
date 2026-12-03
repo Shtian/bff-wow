@@ -148,7 +148,7 @@ A shared quest whose two Characters meet the Can play rule. Separate from a Toge
 _Avoid_: Together (alone), groupable
 
 **Could pick up**:
-A quest in a friend's log that isn't in yours, that your Character hasn't finished, and whose level suits yours. From a friend's side it's only ever worded "not in Cat's log", since their finished quests can't be known.
+A quest in a friend's log that isn't in yours, that your Character hasn't finished, and whose level suits yours. The tab lists them as **CREW'S QUESTS**. From a friend's side it's only ever worded "not in Cat's log", since their finished quests can't be known.
 _Avoid_: Needs, missing, available
 
 **Together mark**:

@@ -54,8 +54,16 @@ local function section(view, key)
   return nil
 end
 
+local function zonesOf(view, key)
+  local found = section(view, key)
+  local zones = {}
+  for _, zone in ipairs(found.zones) do zones[#zones + 1] = zone end
+  for _, zone in ipairs(found.rest and found.rest.zones or {}) do zones[#zones + 1] = zone end
+  return zones
+end
+
 local function questIn(view, key, id)
-  for _, zone in ipairs(section(view, key).zones) do
+  for _, zone in ipairs(zonesOf(view, key)) do
     for _, quest in ipairs(zone.quests) do
       if quest.id == id then return quest, zone.name end
     end
@@ -65,7 +73,7 @@ end
 
 local function ids(view, key)
   local list = {}
-  for _, zone in ipairs(section(view, key).zones) do
+  for _, zone in ipairs(zonesOf(view, key)) do
     for _, quest in ipairs(zone.quests) do list[#list + 1] = quest.id end
   end
   return list
@@ -268,6 +276,10 @@ describe("Quests", function()
       assert.is_false(view.with.everyone.on)
       assert.is_true(questIn(view, "yours", WATCH).faded)
       assert.is_nil(questIn(view, "yours", WORGEN).faded)
+      local yours = section(view, "yours")
+      assert.equal("1 not in Bob's log", yours.rest.text)
+      assert.equal(WATCH, yours.rest.zones[1].quests[1].id)
+      assert.equal(1, #yours.zones)
       assert.same({ DEFIAS }, ids(view, "pickup"))
 
       assert.same({ bob, idOf(c[1], c[3]) }, c[1].core.selectQuests({ bob }, { idOf(c[1], c[3]) }, true))
@@ -347,7 +359,7 @@ describe("Quests", function()
       local bob = idOf(c[1], c[2])
       local plan = c[1].core:quests({ bob }).plan
       assert.equal("Westfall", plan.zone)
-      assert.equal("Best place to meet: Westfall (2 quests you could do together). Bob is in Westfall.", plan.text)
+      assert.equal("Meet in Westfall: 2 quests to do together. Bob is in Westfall.", plan.text)
       assert.equal("Whisper Bob", plan.whisper.text)
       assert.equal("Bob", plan.whisper.fullName)
       assert.equal("Bob", plan.invite.fullName)
@@ -356,7 +368,7 @@ describe("Quests", function()
       net:run(5)
       plan = c[1].core:quests({ bob }).plan
       assert.equal("Duskwood", plan.zone)
-      assert.equal("Best place to meet: Duskwood (1 quest you could do together, 1 wants company). Bob is in Westfall.",
+      assert.equal("Meet in Duskwood: 1 quest to do together, 1 wants company. Bob is in Westfall.",
         plan.text)
     end)
 
@@ -366,8 +378,9 @@ describe("Quests", function()
       c[2]:quests(log({ HERMIT, 28, "Duskwood" }))
       net:run(70)
       local plan = c[1].core:quests({ idOf(c[1], c[2]) }).plan
-      assert.equal("Best place to meet: Duskwood (1 shared quest). Duskwood fits Cat in 8 levels."
-        .. " Cat is in Elwynn Forest. Cat is 8 levels from you, so shared quests with Cat are greyed.", plan.text)
+      assert.equal("Meet in Duskwood: 1 shared quest. Cat is in Elwynn Forest.", plan.text)
+      assert.same({ "Duskwood's quests fit Cat in 8 levels", "Cat is 8 levels from you, so quests with Cat are greyed",
+        "Click to go to Duskwood in the list" }, plan.tip)
     end)
 
     it("says when a zone will suit you as well as the friends picked", function()
@@ -376,7 +389,8 @@ describe("Quests", function()
       c[2]:quests(log({ HERMIT, 30, "Duskwood" }))
       net:run(70)
       local plan = c[1].core:quests({ idOf(c[1], c[2]) }).plan
-      assert.truthy(plan.text:find("Duskwood fits you in 6 levels and fits Bob in 4 levels.", 1, true), plan.text)
+      assert.equal("Duskwood's quests fit you in 6 levels", plan.tip[1])
+      assert.equal("Duskwood's quests fit Bob in 4 levels", plan.tip[2])
     end)
 
     it("says when you usually both play, from Play times", function()
@@ -399,7 +413,7 @@ describe("Quests", function()
       c[2]:quests(log({ DEFIAS, 22, "Westfall" }))
       net:run(70)
       local plan = c[1].core:quests({ idOf(c[1], c[2]) }).plan
-      assert.truthy(plan.text:find("You both usually play Thu, 20–21.", 1, true), plan.text)
+      assert.equal("You both usually play Thu, 20–21", plan.tip[1])
     end)
 
     it("shows Loading… until the game has a quest's name", function()
