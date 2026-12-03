@@ -206,7 +206,7 @@ A type that's shown but never counted towards the types caught, because not ever
 _Avoid_: Bonus, optional, rare
 
 **Unlisted catch**:
-A fished item that isn't on BFF's list, kept in the record anyway (up to a cap) so the list can grow. Not counted, never an Extra; adding it to the list later is one row of data.
+A fished item that isn't on BFF's list, kept in the record anyway (up to a cap) so the list can grow. Unlisted potions and unlisted items of uncommon quality or better are random world drops, so they're never kept. Not counted, never an Extra; adding it to the list later is one row of data.
 _Avoid_: Unknown catch, other
 
 **Rare find**:

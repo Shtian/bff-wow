@@ -164,11 +164,12 @@ end
 local CONSUMABLE, POTION = 0, 1
 local UNCOMMON = 2
 
-local function worldDrop(api, itemId, quality)
+local function unlistedGreenOrPotion(api, itemId, quality, isSecret)
   if TYPE_OF[itemId] then return false end
   if type(quality) == "number" and quality >= UNCOMMON then return true end
   if not api.itemClass then return false end
   local classId, subclassId = api.itemClass(itemId)
+  if isSecret(classId) or isSecret(subclassId) then return false end
   return classId == CONSUMABLE and subclassId == POTION
 end
 
@@ -188,7 +189,7 @@ local function readAll(api)
       if isSecret(values[i]) then return nil end
     end
     local itemId = type(link) == "string" and tonumber(link:match("|Hitem:(%d+)"))
-    if itemId and not isCoin and currencyId == nil and not worldDrop(api, itemId, quality) then
+    if itemId and not isCoin and currencyId == nil and not unlistedGreenOrPotion(api, itemId, quality, isSecret) then
       if not isItemId(quantity) then quantity = 1 end
       items[#items + 1] = { itemId = itemId, quantity = quantity }
     end

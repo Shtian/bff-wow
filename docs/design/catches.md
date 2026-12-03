@@ -23,9 +23,9 @@ The in-game check ticket may correct the list (research §5).
 ## Detecting a catch (own client only)
 
 - App listens for `LOOT_READY` and keeps each loot window's catch once, until `LOOT_CLOSED` (the event can fire more than once for one window). A window that doesn't read as fished is read again on the next `LOOT_READY`, in case `IsFishingLoot()` wasn't true yet. With auto-loot, the slots are still filled when it fires.
-- `Snapshot.catch()` hands `Catches.read(api)` the loot globals (`IsFishingLoot`, `GetNumLootItems`, `GetLootSlotLink`, `GetLootSlotInfo`), `GetRealZoneText`, `GetSubZoneText`, `C_Map.GetBestMapForUnit("player")` and `issecretvalue`. Offline tests hand it a fake.
+- `Snapshot.catch()` hands `Catches.read(api)` the loot globals (`IsFishingLoot`, `GetNumLootItems`, `GetLootSlotLink`, `GetLootSlotInfo`), `GetRealZoneText`, `GetSubZoneText`, `C_Map.GetBestMapForUnit("player")`, the item's class and subclass from `C_Item.GetItemInfoInstant` (which needs no item cache) and `issecretvalue`. Offline tests hand it a fake.
 - Only `IsFishingLoot()` says it was fished. Fishing's cast events can hide their spell ID from addons (`SecretWhenUnitSpellCastRestricted`), and Forever has 12 Fishing spells, so they aren't used.
-- Each slot with an item link is an item (its ID from the link, its quantity from `GetLootSlotInfo`). Coin and currency slots are skipped. Opening a fished chest later isn't fishing loot, so its contents aren't Catches.
+- Each slot with an item link is an item (its ID from the link, its quantity from `GetLootSlotInfo`). Coin and currency slots are skipped. So is an item that isn't on the list and is uncommon quality or better, or a potion: on Forever, fishing in wreckage and schools gives random world drops (potions, green gear) that would never end up on the list. A listed green, like a bloated fish, still counts. Opening a fished chest later isn't fishing loot, so its contents aren't Catches.
 - A value that reads secret, or a read that errors, reads nothing: it costs that catch, never anything else.
 - **Not built yet:** the `CHAT_MSG_LOOT` fallback. It's only needed if the in-game check finds that `IsFishingLoot()` misses catches (for example with auto-loot). Its text is localized and doesn't say how the item was got.
 

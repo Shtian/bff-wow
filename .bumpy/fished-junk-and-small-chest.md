@@ -2,4 +2,6 @@
 "bff": patch
 ---
 
-Catches: Small Chest, Old Skull and Rusted Engineering Parts are fished on Forever, so they're now Extras instead of "Not on the list yet".
+Catches lists Small Chest, Old Skull and Rusted Engineering Parts.
+
+They're fished on Forever, so they're Extras now instead of "Not on the list yet".
