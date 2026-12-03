@@ -10,8 +10,9 @@ Quests.PICK_ABOVE = 4
 local NAMES_SHOWN = 3
 local OTHER = "Other"
 local LOADING = "Loading…"
-local MARKED, SHARED, ONLY_YOURS = 1, 2, 3
-local SHAREABLE, OTHERS = 2, 3
+Quests.OPEN_ALL_UP_TO = 12
+local FLAGGED, SHARED, PICKUP, REST = 1, 2, 3, 4
+local FLAGGED_TAB, YOURS_TAB = "flagged", "yours"
 
 local function isCount(value)
   return type(value) == "number" and value >= 0 and value == math.floor(value)
@@ -197,7 +198,8 @@ local function names(list)
 end
 
 local function wantText(list, what)
-  return ("%s %s to do %s together"):format(names(list), #list > 1 and "want" or "wants", what)
+  local verb = (#list > 1 or list[1].you) and "want" or "wants"
+  return ("%s %s to do %s together"):format(names(list), verb, what)
 end
 
 local function characterText(member)
@@ -280,13 +282,6 @@ local function holderLines(holders)
   return lines
 end
 
-local function missingText(missing, everyone)
-  if #missing == 0 then return nil end
-  if #missing == #everyone and #missing > 1 then return "Only in your log" end
-  if #missing > 2 then return ("Not in %d friends' logs"):format(#missing) end
-  return ("Not in %s's %s"):format(names(missing), plural(#missing, "log", "logs"))
-end
-
 local function title(id, lookUp)
   local name = lookUp and lookUp(id)
   if type(name) == "string" and name ~= "" then return name, false end
@@ -294,149 +289,218 @@ local function title(id, lookUp)
   return LOADING, true
 end
 
-local function yourRow(quest, context)
-  local them, picked = context.them, context.picked
-  local holders = holdersOf(quest.id, them)
-  local markers = markersOf(quest.id, holders)
-  local who
-  if #markers > 0 then
-    who = { { text = wantText(markers, "it"), gold = true } }
-  elseif #holders == 0 and #picked == 1 then
-    who = { { text = ("not in %s's log"):format(picked[1].name), dim = true } }
-  elseif #holders == 0 then
-    who = { { text = #picked > 0 and "not in their logs" or "only you", dim = true } }
-  else
-    who = joinSegments(holders)
+local function without(list, left)
+  local rest = {}
+  for _, member in ipairs(list) do
+    if member ~= left then rest[#rest + 1] = member end
   end
+  return rest
+end
 
-  local tip = {}
-  if #markers > 0 then tip[#tip + 1] = wantText(markers, "this") end
-  for _, line in ipairs(holderLines(holders)) do tip[#tip + 1] = line end
-  local missing = {}
-  for _, member in ipairs(them) do
-    if member.log and not member.log.byId[quest.id] then missing[#missing + 1] = member end
-  end
-  tip[#tip + 1] = missingText(missing, them)
-  if quest.shareable and #missing > 0 then tip[#tip + 1] = "You can share this in a party" end
+local function sideOf(id, level, context)
+  if context.yours[id] then return "yours" end
+  if context.done and context.done(id) then return "done" end
+  if level > 0 and fitsLevel(level, context.yourLevel) then return "pickup" end
+  return nil
+end
 
-  local name, loading = title(quest.id, context.title)
+local SIDE_TEXT = { yours = "in your log", done = "done", pickup = "you could pick it up" }
+local SIDE_TIP = {
+  yours = "In your log",
+  done = "You've done this one",
+  pickup = "Not in your log, not done yet, and around your level",
+}
+local SIDE_RANK = { yours = SHARED, pickup = PICKUP }
+
+local function row(id, quest, context)
+  local name, loading = title(id, context.title)
   return {
-    id = quest.id,
+    id = id,
     level = quest.level,
     levelText = quest.level > 0 and tostring(quest.level) or "",
     title = name,
     loading = loading or nil,
     zone = quest.zone,
-    together = quest.together,
-    flagTip = quest.together and "You want to do this together. Click to stop."
-      or "Do this together: tell the Crew you'd like company on this one",
-    who = who,
-    tip = tip,
-    faded = #picked > 0 and #holders == 0 or nil,
-    rank = (#markers > 0 or (#holders > 0 and quest.together)) and MARKED or #holders > 0 and SHARED
-      or ONLY_YOURS,
+    inLog = context.yours[id] or nil,
     position = quest.position,
   }
 end
 
-local function pickupRow(id, holders, context)
-  local markers = markersOf(id, holders)
-  local first = holders[1].log.byId[id]
-  local sharer
-  for _, member in ipairs(holders) do
-    if not sharer and member.log.byId[id].shareable then sharer = member end
-  end
-  local who
+local function yourRow(quest, context)
+  local holders = holdersOf(quest.id, context.others)
+  local markers = markersOf(quest.id, holders)
+  local line = row(quest.id, quest, context)
   if #markers > 0 then
-    who = { { text = wantText(markers, "this"), gold = true } }
+    line.who = { { text = wantText(markers, "it"), gold = true } }
+  elseif #holders == 0 then
+    line.who = { { text = "only you", dim = true } }
   else
-    who = joinSegments(holders)
-    if sharer then who[#who + 1] = { text = (" · %s can share it"):format(sharer.name), dim = true } end
+    line.who = joinSegments(holders)
   end
-  local tip = { "Not in your log, not done yet, and around your level" }
-  if #markers > 0 then tip[#tip + 1] = wantText(markers, "this") end
-  for _, line in ipairs(holderLines(holders)) do tip[#tip + 1] = line end
-  if sharer then
+  line.tip = {}
+  if #markers > 0 then line.tip[#line.tip + 1] = wantText(markers, "this") end
+  for _, text in ipairs(holderLines(holders)) do line.tip[#line.tip + 1] = text end
+  if #holders == 0 then line.tip[#line.tip + 1] = "Only in your log" end
+  if quest.shareable then line.tip[#line.tip + 1] = "You can share this in a party" end
+  line.together = quest.together
+  line.flagTip = quest.together and "You want to do this together. Click to stop."
+    or "Do this together: tell the Crew you'd like company on this one"
+  line.holders = holders
+  line.rank = (#markers > 0 or quest.together) and FLAGGED or #holders > 0 and SHARED or REST
+  return line
+end
+
+local function sideSegments(side, sharer)
+  if not side then return {} end
+  local segments = { { text = SIDE_TEXT[side], dim = side == "done" or nil } }
+  if side == "pickup" and sharer then
+    segments[#segments + 1] = { text = (" · %s can share it"):format(sharer.name), dim = true }
+  end
+  return segments
+end
+
+local function appendSide(who, side, sharer)
+  for i, segment in ipairs(sideSegments(side, sharer)) do
+    if i == 1 and #who > 0 then segment = { text = " · " .. segment.text, dim = segment.dim } end
+    who[#who + 1] = segment
+  end
+  return who
+end
+
+local function sideTips(tip, side, sharer)
+  if side then tip[#tip + 1] = SIDE_TIP[side] end
+  if side == "pickup" and sharer then
     tip[#tip + 1] = ("%s can share it in a party, if you've done the quests before it"):format(sharer.name)
   end
-  local name, loading = title(id, context.title)
-  return {
-    id = id,
-    level = first.level,
-    levelText = tostring(first.level),
-    title = name,
-    loading = loading or nil,
-    zone = first.zone,
-    who = who,
-    tip = tip,
-    rank = #markers > 0 and MARKED or sharer and SHAREABLE or OTHERS,
-    fromFriends = true,
-    position = first.position,
-  }
+end
+
+local function friendRow(quest, member, context)
+  local side = sideOf(quest.id, quest.level, context)
+  local sharer = quest.shareable and member or nil
+  local line = row(quest.id, quest, context)
+  local who = {}
+  if quest.together then who[1] = { text = ("%s wants to do it together"):format(member.name), gold = true } end
+  line.who = appendSide(who, side, sharer)
+  line.tip = {}
+  sideTips(line.tip, side, sharer)
+  local also = without(holdersOf(quest.id, context.others), member)
+  if #also > 0 then line.tip[#line.tip + 1] = ("Also in %s's %s"):format(names(also), plural(#also, "log", "logs")) end
+  line.faded = side == "done" or nil
+  line.side = side
+  line.rank = quest.together and FLAGGED or SIDE_RANK[side] or REST
+  return line
+end
+
+local function flaggedRows(context)
+  local byId, list = {}, {}
+  local function add(id, quest, marker)
+    local entry = byId[id]
+    if not entry then
+      entry = { id = id, quest = quest, markers = {} }
+      byId[id] = entry
+      list[#list + 1] = entry
+    end
+    if marker then entry.markers[#entry.markers + 1] = marker end
+  end
+  for _, quest in ipairs(context.ownLog and context.ownLog.list or {}) do
+    if quest.together then add(quest.id, quest, context.you) end
+  end
+  for _, member in ipairs(context.others) do
+    for _, quest in ipairs(member.log and member.log.list or {}) do
+      if quest.together then add(quest.id, quest, member) end
+    end
+  end
+  local rows = {}
+  for _, entry in ipairs(list) do
+    local id = entry.id
+    local quest = context.ownLog and context.ownLog.byId[id] or entry.quest
+    local side = sideOf(id, quest.level, context)
+    local holders = holdersOf(id, context.others)
+    local sharer
+    for _, member in ipairs(holders) do
+      if not sharer and member.log.byId[id].shareable then sharer = member end
+    end
+    local line = row(id, quest, context)
+    line.who = appendSide({ { text = wantText(entry.markers, "it"), gold = true } }, side, sharer)
+    line.tip = { quest.zone }
+    sideTips(line.tip, side, sharer)
+    for _, text in ipairs(holderLines(holders)) do line.tip[#line.tip + 1] = text end
+    line.faded = side == "done" or nil
+    line.rank = side == "yours" and SHARED or side == "pickup" and PICKUP or REST
+    line.markers = #entry.markers
+    rows[#rows + 1] = line
+  end
+  return rows
 end
 
 local function rowBefore(a, b)
   if a.rank ~= b.rank then return a.rank < b.rank end
+  if (a.markers or 0) ~= (b.markers or 0) then return (a.markers or 0) > (b.markers or 0) end
   if a.level ~= b.level then return a.level < b.level end
   return a.id < b.id
 end
 
-local function pickups(yours, context)
-  local found, list = {}, {}
-  for _, member in ipairs(context.them) do
-    for _, quest in ipairs(member.log and member.log.list or {}) do
-      local id = quest.id
-      if not found[id] and not yours[id] and quest.level > 0 and fitsLevel(quest.level, context.yourLevel)
-        and not (context.done and context.done(id)) then
-        found[id] = true
-        list[#list + 1] = pickupRow(id, holdersOf(id, context.them), context)
+local function zoneSummary(zone, kind)
+  local segments = {}
+  local function add(segment)
+    if #segments > 0 then segments[#segments + 1] = { text = " · ", dim = true } end
+    segments[#segments + 1] = segment
+  end
+  if zone.flagged > 0 then add({ text = ("%d flagged"):format(zone.flagged), gold = true }) end
+  if kind == "yours" then
+    local seen, holders = {}, {}
+    for _, quest in ipairs(zone.quests) do
+      for _, member in ipairs(quest.holders or {}) do
+        if not seen[member] then
+          seen[member] = true
+          holders[#holders + 1] = member
+        end
       end
     end
+    if #holders > 0 then
+      if #segments > 0 then segments[#segments + 1] = { text = " · ", dim = true } end
+      for _, segment in ipairs(joinSegments(holders)) do segments[#segments + 1] = segment end
+    end
+  elseif kind == "friend" then
+    local counts = { yours = 0, pickup = 0 }
+    for _, quest in ipairs(zone.quests) do
+      if counts[quest.side] then counts[quest.side] = counts[quest.side] + 1 end
+    end
+    if counts.yours > 0 then add({ text = ("%d in your log"):format(counts.yours) }) end
+    if counts.pickup > 0 then add({ text = ("%d to pick up"):format(counts.pickup) }) end
   end
-  return list
+  return segments
 end
 
-local function zoneOrder(yourRows, pickupRows)
-  local zones, byName = {}, {}
-  local function add(row, position)
-    local zone = byName[row.zone]
+local function zonesOf(rows, kind, openZones)
+  local byName, zones = {}, {}
+  for _, line in ipairs(rows) do
+    local zone = byName[line.zone]
     if not zone then
-      zone = { name = row.zone, marks = 0, shared = 0, count = 0, first = position, fromFriends = row.fromFriends }
-      byName[row.zone] = zone
+      zone = { name = line.zone, quests = {}, best = line.rank, first = line.position or 0, flagged = 0 }
+      byName[line.zone] = zone
       zones[#zones + 1] = zone
     end
-    zone.count = zone.count + 1
-    if row.rank == MARKED then zone.marks = zone.marks + 1 end
-    if row.rank <= SHARED and not row.fromFriends then zone.shared = zone.shared + 1 end
+    zone.best = math.min(zone.best, line.rank)
+    zone.first = math.min(zone.first, line.position or 0)
+    if line.rank == FLAGGED or (kind == "flagged") then zone.flagged = zone.flagged + 1 end
+    zone.quests[#zone.quests + 1] = line
   end
-  for _, row in ipairs(yourRows) do add(row, row.position) end
-  for _, row in ipairs(pickupRows) do add(row, row.position) end
   table.sort(zones, function(a, b)
-    if a.marks ~= b.marks then return a.marks > b.marks end
-    if a.shared ~= b.shared then return a.shared > b.shared end
-    if a.fromFriends ~= b.fromFriends then return not a.fromFriends end
+    if a.best ~= b.best then return a.best < b.best end
     if a.first ~= b.first then return a.first < b.first end
     return a.name < b.name
   end)
-  local order = {}
-  for i, zone in ipairs(zones) do order[zone.name] = i end
-  return order
-end
-
-local function grouped(list, order)
-  table.sort(list, function(a, b)
-    if a.zone ~= b.zone then return order[a.zone] < order[b.zone] end
-    return rowBefore(a, b)
-  end)
-  local zones = {}
-  for _, row in ipairs(list) do
-    local zone = zones[#zones]
-    if not zone or zone.name ~= row.zone then
-      zone = { name = row.zone, quests = {} }
-      zones[#zones + 1] = zone
+  local openAll = #rows <= Quests.OPEN_ALL_UP_TO or kind == "flagged"
+  for _, zone in ipairs(zones) do
+    table.sort(zone.quests, rowBefore)
+    zone.count = #zone.quests
+    zone.open = openAll or zone.flagged > 0 or openZones[zone.name] == true
+    zone.summary = zoneSummary(zone, kind)
+    for _, line in ipairs(zone.quests) do
+      line.rank, line.position, line.holders, line.side, line.markers = nil, nil, nil, nil, nil
     end
-    row.rank, row.position, row.fromFriends = nil, nil, nil
-    zone.quests[#zone.quests + 1] = row
+    zone.best, zone.first, zone.flagged = nil, nil, nil
   end
   return zones
 end
@@ -457,90 +521,84 @@ local function outlook(zone, zoneQuests, name, level)
   return name == "you" and ("You're past %s's quests"):format(zone) or ("%s is past %s's quests"):format(name, zone)
 end
 
-local function bestZone(picked, yourRows, pickupRows, order, yourLevel)
+local function bestZone(member, context)
   local zones, byName = {}, {}
-  local function count(row, wantsCompany)
-    local holders = holdersOf(row.id, picked)
-    if #holders == 0 then return end
-    local zone = byName[row.zone]
+  local function count(quest, wantsCompany)
+    local zone = byName[quest.zone]
     if not zone then
-      zone = { name = row.zone, shared = 0, wantCompany = 0, quests = {} }
-      byName[row.zone] = zone
+      zone = { name = quest.zone, shared = 0, wantCompany = 0, quests = {}, first = quest.position }
+      byName[quest.zone] = zone
       zones[#zones + 1] = zone
     end
     zone.shared = zone.shared + 1
-    zone.quests[#zone.quests + 1] = row
-    if wantsCompany or #markersOf(row.id, holders) > 0 then zone.wantCompany = zone.wantCompany + 1 end
+    zone.quests[#zone.quests + 1] = quest
+    if wantsCompany then zone.wantCompany = zone.wantCompany + 1 end
   end
-  for _, row in ipairs(yourRows) do count(row, row.together) end
-  for _, row in ipairs(pickupRows) do count(row, false) end
-  for _, zone in ipairs(zones) do
-    zone.outlooks = { outlook(zone.name, zone.quests, "you", yourLevel) }
-    for _, member in ipairs(picked) do
-      if member.log then
-        zone.outlooks[#zone.outlooks + 1] = outlook(zone.name, zone.quests, member.name, member.level)
-      end
+  for _, quest in ipairs(member.log.list) do
+    local side = sideOf(quest.id, quest.level, context)
+    if side == "yours" then
+      count(quest, quest.together or context.ownLog.byId[quest.id].together)
+    elseif side == "pickup" then
+      count(quest, quest.together)
     end
+  end
+  for _, zone in ipairs(zones) do
+    zone.outlooks = { outlook(zone.name, zone.quests, "you", context.yourLevel) }
+    zone.outlooks[#zone.outlooks + 1] = outlook(zone.name, zone.quests, member.name, member.level)
   end
   table.sort(zones, function(a, b)
     if a.wantCompany ~= b.wantCompany then return a.wantCompany > b.wantCompany end
     if (#a.outlooks == 0) ~= (#b.outlooks == 0) then return #a.outlooks == 0 end
     if a.shared ~= b.shared then return a.shared > b.shared end
-    return order[a.name] < order[b.name]
+    return a.first < b.first
   end)
   return zones[1]
 end
 
-local function planOf(picked, yourRows, pickupRows, order, context)
-  local zone = bestZone(picked, yourRows, pickupRows, order, context.yourLevel)
-  local parts, tip = {}, {}
+local function planOf(member, context)
+  local zone = bestZone(member, context)
+  local tip = {}
+  local text
   if zone then
-    local what = ("%d %s to do together"):format(zone.shared, plural(zone.shared, "quest", "quests"))
     local company = zone.wantCompany > 0
       and (", %d %s company"):format(zone.wantCompany, plural(zone.wantCompany, "wants", "want")) or ""
-    parts[#parts + 1] = ("Meet in %s: %s%s."):format(zone.name, what, company)
+    text = ("Meet in %s: %d %s to do together%s."):format(zone.name, zone.shared,
+      plural(zone.shared, "quest", "quests"), company)
     for _, line in ipairs(zone.outlooks) do tip[#tip + 1] = line end
   else
-    parts[#parts + 1] = "No quests in common yet."
+    text = ("No quests to do with %s yet."):format(member.name)
   end
-  local where = {}
-  for _, member in ipairs(picked) do
-    if member.row.zone then
-      where[#where + 1] = ("%s %s %s"):format(member.name, member.online and "is in" or "was last in", member.row.zone)
-    end
-  end
-  if #where > 0 then parts[#parts + 1] = table.concat(where, ", ") .. "." end
   if context.playTimes then
-    local summaries = { context.playTimes[context.ownId] }
-    local all = summaries[1] ~= nil
-    for _, member in ipairs(picked) do
-      local summary = context.playTimes[member.memberId]
-      if summary == nil then all = false end
-      summaries[#summaries + 1] = summary
-    end
-    local hours = all and ns.PlayTimes.togetherText(summaries, context.now, context.utcOffset)
-    if hours then
-      table.insert(tip, 1, ("%s usually play %s"):format(#picked == 1 and "You both" or "You all", hours))
-    end
+    local summaries = { context.playTimes[context.ownId], context.playTimes[member.memberId] }
+    local hours = summaries[1] and summaries[2]
+      and ns.PlayTimes.togetherText(summaries, context.now, context.utcOffset)
+    if hours then table.insert(tip, 1, ("You both usually play %s"):format(hours)) end
   end
   if zone then tip[#tip + 1] = ("Click to go to %s in the list"):format(zone.name) end
-  local plan = { text = table.concat(parts, " "), tip = tip, zone = zone and zone.name or nil }
-  local online = {}
-  for _, member in ipairs(picked) do
-    if member.online and member.row.fullName then online[#online + 1] = member end
-  end
-  if #online == 1 then
-    local member = online[1]
+  local plan = { text = text, tip = tip, zone = zone and zone.name or nil }
+  if member.online and member.row.fullName then
     plan.whisper = { fullName = member.row.fullName, text = ("Whisper %s"):format(member.name) }
     plan.invite = { fullName = member.row.fullName, text = "Invite" }
   end
   return plan
 end
 
-local function pickerOf(others, picked)
-  local on = {}
-  for _, member in ipairs(picked) do on[member.memberId] = true end
-  local members = {}
+local function headerOf(member)
+  local parts = { member.log and characterText(member) or member.name }
+  if member.row.zone then
+    parts[#parts + 1] = ("%s %s"):format(member.online and "in" or "last in", member.row.zone)
+  end
+  if not member.online then parts[#parts + 1] = ("seen %s"):format(member.row.lastSeenText or "a while ago") end
+  return table.concat(parts, " · ")
+end
+
+local function tabsOf(others, flaggedCount, ownLog)
+  local tabs = {
+    { key = FLAGGED_TAB, text = "Flagged", count = flaggedCount,
+      tip = { "Quests someone in the Crew wants to do together" } },
+    { key = YOURS_TAB, text = "Yours", count = ownLog and #ownLog.list or 0,
+      tip = { "Your quest log, with the friends who have each quest" } },
+  }
   for _, member in ipairs(others) do
     local tip = {}
     if member.log then
@@ -551,18 +609,16 @@ local function pickerOf(others, picked)
       tip[#tip + 1] = "No quest log shared yet"
     end
     tip[#tip + 1] = member.online and "Online" or ("Seen %s"):format(member.row.lastSeenText or "a while ago")
-    tip[#tip + 1] = "Shift-click to add more"
-    members[#members + 1] = {
-      memberId = member.memberId,
+    tabs[#tabs + 1] = {
+      key = member.memberId,
       text = member.name,
       classFilename = member.classFilename,
       online = member.online or nil,
-      on = on[member.memberId] or nil,
       unknown = member.log == nil or nil,
       tip = tip,
     }
   end
-  return { label = "With", everyone = { text = "Everyone", on = #picked == 0 }, members = members }
+  return tabs
 end
 
 local function emptyOf(others, ownLog)
@@ -581,40 +637,53 @@ local function emptyOf(others, ownLog)
   return empty
 end
 
+local function friendTab(view, member, context)
+  view.header = headerOf(member)
+  if not member.log then
+    view.note = member.problem == "unreadable" and ("Couldn't read %s's quest log."):format(member.name)
+      or ("%s hasn't shared a quest log yet."):format(member.name)
+    view.zones = {}
+    return
+  end
+  view.plan = planOf(member, context)
+  local rows = {}
+  for _, quest in ipairs(member.log.list) do rows[#rows + 1] = friendRow(quest, member, context) end
+  local open = { [context.here or ""] = true }
+  if view.plan.zone then open[view.plan.zone] = true end
+  view.zones = zonesOf(rows, "friend", open)
+  if #rows == 0 then view.note = ("%s's quest log is empty."):format(member.name) end
+end
+
+local function yoursTab(view, context)
+  local ownLog = context.ownLog
+  local rows = {}
+  for _, quest in ipairs(ownLog and ownLog.list or {}) do rows[#rows + 1] = yourRow(quest, context) end
+  view.zones = zonesOf(rows, "yours", { [context.here or ""] = true })
+  if not ownLog then
+    view.note = "BFF hasn't read your quest log yet."
+  elseif #rows == 0 then
+    view.note = "Your quest log is empty."
+  end
+end
+
 function Quests.tab(rows, logs, options)
   local own = rows[1]
   if not own or not own.own then return nil end
   options = options or {}
   local ownLog = logOf(own, logs[own.memberId])
   local yourLevel = ownLog and ownLog.character.level or own.level
-  local others, notes = membersOf(rows, logs)
-  local byId = {}
-  for _, member in ipairs(others) do byId[member.memberId] = member end
+  local others = membersOf(rows, logs)
+  local view = { empty = emptyOf(others, ownLog) }
 
-  local picked, selected = {}, {}
-  for _, id in ipairs(options.selected or {}) do
-    local member = byId[id]
-    if member and not picked[id] then
-      picked[id] = true
-      picked[#picked + 1] = member
-      selected[#selected + 1] = id
-    end
-  end
-  local them = #picked > 0 and picked or others
-  local view = {
-    as = ownLog and { name = ownLog.character.name, classFilename = ownLog.character.classFilename,
-      level = yourLevel } or nil,
-    selected = selected,
-    with = pickerOf(others, picked),
-    notes = notes,
-    empty = emptyOf(others, ownLog),
-  }
-  if view.empty then return view end
-
+  local yours = {}
+  for _, quest in ipairs(ownLog and ownLog.list or {}) do yours[quest.id] = true end
   local context = {
-    them = them,
-    picked = picked,
+    others = others,
+    ownLog = ownLog,
+    yours = yours,
+    you = { name = "You", you = true },
     yourLevel = yourLevel,
+    here = own.zone,
     title = options.title,
     done = options.done,
     playTimes = options.playTimes,
@@ -622,54 +691,28 @@ function Quests.tab(rows, logs, options)
     now = options.now,
     utcOffset = options.utcOffset,
   }
-  local yourRows, yours = {}, {}
-  for _, quest in ipairs(ownLog and ownLog.list or {}) do
-    yours[quest.id] = true
-    yourRows[#yourRows + 1] = yourRow(quest, context)
-  end
-  local pickupRows = pickups(yours, context)
-  local order = zoneOrder(yourRows, pickupRows)
-  if #picked > 0 then view.plan = planOf(picked, yourRows, pickupRows, order, context) end
+  local flagged = flaggedRows(context)
+  view.tabs = tabsOf(others, #flagged, ownLog)
+  if view.empty then return view end
 
-  local shownRows, restRows = {}, {}
-  for _, row in ipairs(yourRows) do
-    local list = (row.rank == ONLY_YOURS and not row.together) and restRows or shownRows
-    list[#list + 1] = row
+  local byId = {}
+  for _, member in ipairs(others) do byId[member.memberId] = member end
+  local tab = options.tab
+  if tab ~= FLAGGED_TAB and tab ~= YOURS_TAB and not byId[tab] then
+    tab = #flagged > 0 and FLAGGED_TAB or YOURS_TAB
   end
-  local rest
-  if #restRows > 0 then
-    local where = "only in your log"
-    if #picked == 1 then
-      where = ("not in %s's log"):format(picked[1].name)
-    elseif #picked > 1 then
-      where = "not in their logs"
+  view.tab = tab
+  for _, entry in ipairs(view.tabs) do entry.on = entry.key == tab or nil end
+
+  if tab == FLAGGED_TAB then
+    view.zones = zonesOf(flagged, "flagged", {})
+    if #flagged == 0 then
+      view.note = "No flagged quests yet. Flag one of yours on the Yours tab to tell the Crew you'd like company."
     end
-    rest = { text = ("%d %s"):format(#restRows, where), count = #restRows, zones = grouped(restRows, order) }
+  elseif tab == YOURS_TAB then
+    yoursTab(view, context)
+  else
+    friendTab(view, byId[tab], context)
   end
-
-  local nothing = "Nothing to pick up around your level."
-  if #picked == 1 then
-    nothing = ("Nothing of %s's to pick up around your level."):format(picked[1].name)
-  elseif #picked > 1 then
-    nothing = "Nothing of theirs to pick up around your level."
-  end
-  view.sections = {
-    {
-      key = "yours",
-      title = "YOUR QUESTS",
-      count = #yourRows,
-      zones = grouped(shownRows, order),
-      rest = rest,
-      empty = not ownLog and "BFF hasn't read your quest log yet." or #yourRows == 0 and "Your quest log is empty." or nil,
-    },
-    {
-      key = "pickup",
-      title = "CREW'S QUESTS",
-      count = #pickupRows,
-      zones = grouped(pickupRows, order),
-      empty = #pickupRows == 0 and nothing or nil,
-    },
-  }
   return view
 end
-

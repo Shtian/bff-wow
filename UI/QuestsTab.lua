@@ -17,50 +17,49 @@ local CHIP_HEIGHT = 20
 local CHIP_PAD = 7
 local CHIP_GAP = 4
 local ONLINE_DOT = 5
-local PLAN_PAD = 7
+local HEAD_PAD = 7
+local HEAD_GAP = 3
 local ACTION_HEIGHT = 20
 local ACTION_GAP = 4
-local SECTION = 30
-local ZONE = 22
+local ZONE = 24
 local ROW = 22
-local NOTE = 20
+local NOTE = 24
 local FLAG = 10
 local LEVEL = 20
 local WHO_SHARE = 0.58
 local FADED = 0.6
-local PLAN_ART = "feed"
+local EMPTY_ART = "feed"
 
 local core
 local page
 local view
-local selected = {}
-local collapsed = {}
-local restOpen = false
+local tab
+local zoneOpen = {}
 
 local function redraw()
   if page then QuestsTab.draw(page) end
 end
 
-local function pick(memberId, add)
-  selected = ns.Core.selectQuests(selected, { memberId }, add)
-  redraw()
-end
-
-local function clearSelection()
-  if #selected == 0 then return end
-  selected = {}
-  redraw()
-end
-
-local function showLines(owner, title, lines)
+local function showLines(owner, title, lines, hints)
   GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
   GameTooltip:AddLine(title, TEXT[1], TEXT[2], TEXT[3])
   for _, line in ipairs(lines or {}) do GameTooltip:AddLine(line, MUTED[1], MUTED[2], MUTED[3], true) end
+  for _, line in ipairs(hints or {}) do GameTooltip:AddLine(line, DIM[1], DIM[2], DIM[3], true) end
   GameTooltip:Show()
 end
 
 local function hideTooltip()
   GameTooltip:Hide()
+end
+
+local function zoneKey(name)
+  return tostring(tab) .. "\n" .. name
+end
+
+local function isOpen(zone)
+  local chosen = zoneOpen[zoneKey(zone.name)]
+  if chosen == nil then return zone.open end
+  return chosen
 end
 
 local function chip(index)
@@ -77,20 +76,25 @@ local function chip(index)
   button.dot:SetPoint("LEFT", CHIP_PAD, 0)
   button.label = Skin.label(button, "text")
   button:SetScript("OnClick", function(self)
-    if self.memberId then pick(self.memberId, IsShiftKeyDown()) else clearSelection() end
+    if tab == self.key then return end
+    tab = self.key
+    redraw()
   end)
   button:SetScript("OnEnter", function(self)
-    if self.tip then showLines(self, self.label:GetText(), self.tip) end
+    if self.tip then showLines(self, self.title, self.tip) end
   end)
   button:SetScript("OnLeave", hideTooltip)
   view.chips[index] = button
   return button
 end
 
-local function drawChip(button, entry, memberId)
-  button.memberId = memberId
+local function drawChip(button, entry)
+  button.key = entry.key
   button.tip = entry.tip
-  button.label:SetText(entry.text)
+  button.title = entry.text
+  local text = entry.text
+  if entry.count and entry.count > 0 then text = text .. " " .. Skin.hex(MUTED) .. entry.count .. "|r" end
+  button.label:SetText(text)
   if entry.unknown then
     Skin.color(button.label, DIM)
   elseif entry.classFilename then
@@ -108,16 +112,12 @@ local function drawChip(button, entry, memberId)
   button:Show()
 end
 
-local function drawToolbar(with)
-  view.withLabel:SetText(with.label)
-  local x = INSET + view.withLabel:GetStringWidth() + 6
-  local y = 0
+local function drawToolbar(tabs)
+  local x, y = INSET, 0
   local room = page.width - INSET
-  local entries = { { entry = with.everyone } }
-  for _, member in ipairs(with.members) do entries[#entries + 1] = { entry = member, memberId = member.memberId } end
-  for i, item in ipairs(entries) do
+  for i, entry in ipairs(tabs) do
     local button = chip(i)
-    drawChip(button, item.entry, item.memberId)
+    drawChip(button, entry)
     if x + button:GetWidth() > room and i > 1 then
       x = INSET
       y = y + TOOLBAR_LINE
@@ -126,14 +126,17 @@ local function drawToolbar(with)
     button:SetPoint("TOPLEFT", view.toolbar, "TOPLEFT", x, -y - (TOOLBAR_LINE - CHIP_HEIGHT) / 2)
     x = x + button:GetWidth() + CHIP_GAP
   end
-  Skin.hideFrom(view.chips, #entries + 1)
+  Skin.hideFrom(view.chips, #tabs + 1)
   local height = y + TOOLBAR_LINE
   view.toolbar:SetHeight(height)
   return height
 end
 
 local function scrollToZone(name)
-  local y = name and view.zoneTops[name]
+  if not name then return end
+  zoneOpen[zoneKey(name)] = true
+  redraw()
+  local y = view.zoneTops[name]
   if not y then return end
   local list = view.list
   list:SetVerticalScroll(math.min(list:GetVerticalScrollRange(), y))
@@ -141,60 +144,59 @@ local function scrollToZone(name)
 end
 
 local function actionButton(text, onClick)
-  local button = Skin.button(view.plan, text, onClick)
+  local button = Skin.button(view.head, text, onClick)
   button:SetHeight(ACTION_HEIGHT)
   button.label:SetFontObject(Skin.fonts.small)
   return button
 end
 
-local function drawPlan(plan, top)
-  if not plan then
-    view.plan:Hide()
+local function placeAction(button, action, right)
+  button:SetShown(action ~= nil)
+  if not action then return right end
+  button.fullName = action.fullName
+  button:SetText(action.text)
+  button:SetWidth(button.label:GetStringWidth() + 16)
+  button:ClearAllPoints()
+  button:SetPoint("TOPRIGHT", view.head, "TOPRIGHT", -right, -HEAD_PAD)
+  return right + button:GetWidth() + ACTION_GAP
+end
+
+local function drawHead(data, top)
+  if not data.header then
+    view.head:Hide()
     return 0
   end
-  local buttons = {}
-  view.whisper:SetShown(plan.whisper ~= nil)
-  view.invite:SetShown(plan.invite ~= nil)
-  if plan.whisper then
-    view.whisper.fullName = plan.whisper.fullName
-    view.whisper:SetText(plan.whisper.text)
-    view.whisper:SetWidth(view.whisper.label:GetStringWidth() + 16)
-    buttons[#buttons + 1] = view.whisper
-  end
-  if plan.invite then
-    view.invite.fullName = plan.invite.fullName
-    view.invite:SetText(plan.invite.text)
-    view.invite:SetWidth(view.invite.label:GetStringWidth() + 16)
-    buttons[#buttons + 1] = view.invite
-  end
+  local plan = data.plan
   local right = INSET
-  for i = #buttons, 1, -1 do
-    local button = buttons[i]
-    button:ClearAllPoints()
-    button:SetPoint("TOPRIGHT", view.plan, "TOPRIGHT", -right, -PLAN_PAD)
-    right = right + button:GetWidth() + ACTION_GAP
-  end
-  view.planText:SetWidth(page.width - INSET - right - (#buttons > 0 and 6 or 0))
-  view.planText:SetText(plan.text)
-  view.plan.zone = plan.zone
-  view.plan.tip = plan.tip
-  local height = math.max(view.planText:GetStringHeight(), #buttons > 0 and ACTION_HEIGHT or 0) + PLAN_PAD * 2
-  view.plan:ClearAllPoints()
-  view.plan:SetPoint("TOPLEFT", view, "TOPLEFT", 0, -top)
-  view.plan:SetPoint("TOPRIGHT", view, "TOPRIGHT", 0, -top)
-  view.plan:SetHeight(height)
-  view.plan:Show()
+  right = placeAction(view.invite, plan and plan.invite, right)
+  right = placeAction(view.whisper, plan and plan.whisper, right)
+  local width = page.width - INSET - right - 6
+  view.headText:SetWidth(width)
+  view.headText:SetText(data.header)
+  view.planText:SetWidth(width)
+  view.planText:SetText(plan and plan.text or "")
+  view.planText:SetShown(plan ~= nil)
+  view.head.zone = plan and plan.zone
+  view.head.tip = plan and plan.tip
+  local height = view.headText:GetStringHeight() + HEAD_PAD * 2
+  if plan then height = height + HEAD_GAP + view.planText:GetStringHeight() end
+  height = math.max(height, ACTION_HEIGHT + HEAD_PAD * 2)
+  view.head:ClearAllPoints()
+  view.head:SetPoint("TOPLEFT", view, "TOPLEFT", 0, -top)
+  view.head:SetPoint("TOPRIGHT", view, "TOPRIGHT", 0, -top)
+  view.head:SetHeight(height)
+  view.head:Show()
   return height
 end
 
-local function whoText(who)
+local function segmentsText(segments)
   local parts = {}
-  for _, segment in ipairs(who) do
+  for _, segment in ipairs(segments) do
     local color
     if segment.gold then
       color = Skin.hex(GOLD)
     elseif segment.dim then
-      color = Skin.hex(MUTED)
+      color = Skin.hex(DIM)
     elseif segment.classFilename then
       local r, g, b = Skin.classColor(segment.classFilename)
       color = Skin.hex({ r, g, b })
@@ -218,45 +220,26 @@ local function pooled(kind, make)
   return item
 end
 
-local function sectionLine()
-  local line = CreateFrame("Button", nil, view.list.content)
-  line:SetHeight(SECTION)
-  line.label = Skin.sectionLabel(line, INSET, -4)
-  line.count = Skin.label(line, "small", MUTED)
-  line.count:SetPoint("LEFT", line.label, "RIGHT", 6, 0)
-  line.toggle = Skin.label(line, "small", MUTED)
-  line.toggle:SetPoint("RIGHT", -INSET, -4)
-  line.rule = Skin.rule(line)
-  line.rule:ClearAllPoints()
-  line.rule:SetPoint("LEFT", line.count, "RIGHT", 8, 0)
-  line.rule:SetPoint("RIGHT", line.toggle, "LEFT", -8, 0)
-  line:SetScript("OnClick", function(self)
-    collapsed[self.key] = not collapsed[self.key]
-    redraw()
-  end)
-  line:SetScript("OnEnter", function(self) Skin.color(self.toggle, TEXT) end)
-  line:SetScript("OnLeave", function(self) Skin.color(self.toggle, MUTED) end)
-  return line
-end
-
-local function restLine()
-  local line = CreateFrame("Button", nil, view.list.content)
-  line:SetHeight(ROW)
-  line.hover = Skin.fill(line, Skin.HOVER, "HIGHLIGHT")
-  line.text = Skin.label(line, "small", MUTED)
-  line.text:SetPoint("LEFT", INSET, 0)
-  line:SetScript("OnClick", function()
-    restOpen = not restOpen
-    redraw()
-  end)
-  return line
-end
-
 local function zoneLine()
-  local line = CreateFrame("Frame", nil, view.list.content)
+  local line = CreateFrame("Button", nil, view.list.content)
   line:SetHeight(ZONE)
+  Skin.fill(line, Skin.HOVER, "HIGHLIGHT")
+  line.mark = Skin.label(line, "text", MUTED)
+  line.mark:SetWidth(FLAG + 4)
+  line.mark:SetJustifyH("LEFT")
+  line.mark:SetPoint("BOTTOMLEFT", INSET, 4)
   line.name = Skin.label(line, "heading", TEXT)
-  line.name:SetPoint("BOTTOMLEFT", INSET, 3)
+  line.name:SetPoint("BOTTOMLEFT", line.mark, "BOTTOMRIGHT", 0, -1)
+  line.count = Skin.label(line, "small", MUTED)
+  line.count:SetPoint("BOTTOMLEFT", line.name, "BOTTOMRIGHT", 6, 1)
+  line.summary = Skin.label(line, "small")
+  line.summary:SetJustifyH("RIGHT")
+  line.summary:SetWordWrap(false)
+  line.summary:SetPoint("BOTTOMRIGHT", -INSET, 5)
+  line:SetScript("OnClick", function(self)
+    zoneOpen[zoneKey(self.zoneName)] = not self.open
+    redraw()
+  end)
   return line
 end
 
@@ -265,6 +248,8 @@ local function noteLine()
   line:SetHeight(NOTE)
   line.text = Skin.label(line, "small", MUTED)
   line.text:SetPoint("LEFT", INSET, 0)
+  line.text:SetPoint("RIGHT", -INSET, 0)
+  line.text:SetJustifyH("LEFT")
   return line
 end
 
@@ -275,10 +260,36 @@ local function toggleFlag(flag)
   if GameTooltip:IsOwned(flag) then hideTooltip() end
 end
 
+-- WoW: QuestMapFrame_OpenToQuestDetails opens the world map's quest log at a
+-- quest in your log.
+local function openInQuestLog(questId)
+  if QuestMapFrame_OpenToQuestDetails then QuestMapFrame_OpenToQuestDetails(questId) end
+end
+
+-- WoW: a quest link is |Hquest:id:level|h; the game names and colours it when
+-- clicked, so a fallback with the shown name works where GetQuestLink can't.
+local function linkInChat(quest)
+  local link = GetQuestLink and GetQuestLink(quest.id)
+  if not link and not quest.loading then
+    link = ("|cffffff00|Hquest:%d:%d|h[%s]|h|r"):format(quest.id, quest.level, quest.title)
+  end
+  if not link then return end
+  local insertLink = ChatFrameUtil and ChatFrameUtil.InsertLink or ChatEdit_InsertLink
+  if insertLink and insertLink(link) then return end
+  local openChat = ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
+  if openChat then openChat(link) end
+end
+
+local function questHints(quest)
+  local hints = {}
+  if quest.inLog and QuestMapFrame_OpenToQuestDetails then hints[#hints + 1] = "Click to open it in your quest log" end
+  hints[#hints + 1] = "Shift-click to link it in chat"
+  return hints
+end
+
 local function questLine()
-  local line = CreateFrame("Frame", nil, view.list.content)
+  local line = CreateFrame("Button", nil, view.list.content)
   line:SetHeight(ROW)
-  line:EnableMouse(true)
   line.hover = Skin.fill(line, Skin.HOVER, "BORDER")
   line.hover:Hide()
   line.flag = CreateFrame("Button", nil, line)
@@ -290,7 +301,7 @@ local function questLine()
   line.flag.edge = CreateFrame("Frame", nil, line.flag)
   line.flag.edge:SetSize(FLAG, FLAG)
   line.flag.edge:SetPoint("CENTER")
-  Skin.border(line.flag.edge, DIM)
+  Skin.border(line.flag.edge, MUTED)
   line.flag:SetScript("OnClick", toggleFlag)
   line.flag:SetScript("OnEnter", function(self)
     line.hover:Show()
@@ -313,9 +324,18 @@ local function questLine()
   line.title:SetJustifyH("LEFT")
   line.title:SetPoint("LEFT", line.level, "RIGHT", 6, 0)
   line.title:SetPoint("RIGHT", line.who, "LEFT", -8, 0)
+  line:SetScript("OnClick", function(self)
+    local quest = self.quest
+    if not quest then return end
+    if IsModifiedClick("CHATLINK") then
+      linkInChat(quest)
+    elseif quest.inLog then
+      openInQuestLog(quest.id)
+    end
+  end)
   line:SetScript("OnEnter", function(self)
     self.hover:Show()
-    showLines(self, self.title:GetText(), self.tip)
+    showLines(self, self.quest.title, self.quest.tip, questHints(self.quest))
   end)
   line:SetScript("OnLeave", function(self)
     self.hover:Hide()
@@ -340,11 +360,12 @@ local function levelColor(level)
   return { color.r, color.g, color.b }
 end
 
-local function drawQuest(quest, own, y)
+local function drawQuest(quest, y)
   local line = pooled("quest", questLine)
-  line.tip = quest.tip
-  line.flag:SetShown(own)
-  line.flag.questId = own and quest.id or nil
+  line.quest = quest
+  local flagged = quest.flagTip ~= nil
+  line.flag:SetShown(flagged)
+  line.flag.questId = flagged and quest.id or nil
   line.flag.together = quest.together == true
   line.flag.tip = quest.flagTip
   if quest.together then
@@ -357,7 +378,7 @@ local function drawQuest(quest, own, y)
   Skin.color(line.level, levelColor(quest.level))
   line.title:SetText(quest.title)
   Skin.color(line.title, quest.loading and MUTED or TEXT)
-  line.who:SetText(whoText(quest.who))
+  line.who:SetText(segmentsText(quest.who))
   line.who:SetWidth(math.min(line.who:GetUnboundedStringWidth(), math.floor(page.listWidth * WHO_SHARE)))
   line:SetAlpha(quest.faded and FADED or 1)
   return place(line, y)
@@ -369,34 +390,20 @@ local function drawNote(text, y)
   return place(line, y)
 end
 
-local function drawZones(zones, own, y)
-  for _, zone in ipairs(zones) do
-    local heading = pooled("zone", zoneLine)
-    heading.name:SetText(zone.name)
-    if not view.zoneTops[zone.name] then view.zoneTops[zone.name] = y end
-    y = place(heading, y)
-    for _, quest in ipairs(zone.quests) do y = drawQuest(quest, own, y) end
-  end
-  return y
-end
-
-local function drawSection(section, y)
-  local line = pooled("section", sectionLine)
-  line.key = section.key
-  line.label:SetText(section.title)
-  line.count:SetText(section.count)
-  line.toggle:SetText(collapsed[section.key] and "Show" or "Hide")
-  y = place(line, y)
-  if collapsed[section.key] then return y end
-  if section.empty then y = drawNote(section.empty, y) end
-  local own = section.key == "yours"
-  y = drawZones(section.zones, own, y)
-  if section.rest then
-    local rest = pooled("rest", restLine)
-    rest.text:SetText((restOpen and "- " or "+ ") .. section.rest.text)
-    y = place(rest, y)
-    if restOpen then y = drawZones(section.rest.zones, own, y) end
-  end
+local function drawZone(zone, y)
+  local heading = pooled("zone", zoneLine)
+  local open = isOpen(zone)
+  heading.zoneName = zone.name
+  heading.open = open
+  heading.mark:SetText(open and "-" or "+")
+  heading.name:SetText(zone.name)
+  heading.count:SetText(zone.count)
+  heading.summary:SetText(open and "" or segmentsText(zone.summary))
+  heading.summary:SetWidth(math.min(heading.summary:GetUnboundedStringWidth(), math.floor(page.listWidth * WHO_SHARE)))
+  if not view.zoneTops[zone.name] then view.zoneTops[zone.name] = y end
+  y = place(heading, y)
+  if not open then return y end
+  for _, quest in ipairs(zone.quests) do y = drawQuest(quest, y) end
   return y
 end
 
@@ -407,27 +414,28 @@ local function createView()
   view.toolbar:SetPoint("TOPLEFT")
   view.toolbar:SetPoint("TOPRIGHT")
   Skin.edge(view.toolbar, "BOTTOM", Skin.LINE)
-  view.withLabel = Skin.label(view.toolbar, "text", MUTED)
-  view.withLabel:SetPoint("TOPLEFT", INSET, -(TOOLBAR_LINE / 2) + 7)
   view.chips = {}
 
-  view.plan = CreateFrame("Button", nil, view)
-  Skin.edge(view.plan, "BOTTOM", Skin.LINE)
-  view.planText = Skin.label(view.plan, "text", MUTED)
+  view.head = CreateFrame("Button", nil, view)
+  Skin.edge(view.head, "BOTTOM", Skin.LINE)
+  view.headText = Skin.label(view.head, "text", TEXT)
+  view.headText:SetJustifyH("LEFT")
+  view.headText:SetWordWrap(true)
+  view.headText:SetPoint("TOPLEFT", INSET, -HEAD_PAD)
+  view.planText = Skin.label(view.head, "text", MUTED)
   view.planText:SetJustifyH("LEFT")
   view.planText:SetWordWrap(true)
-  view.planText:SetPoint("TOPLEFT", INSET, -PLAN_PAD)
-  view.plan:SetScript("OnClick", function(self) scrollToZone(self.zone) end)
-  view.plan:SetScript("OnEnter", function(self)
+  view.planText:SetPoint("TOPLEFT", view.headText, "BOTTOMLEFT", 0, -HEAD_GAP)
+  view.head:SetScript("OnClick", function(self) scrollToZone(self.zone) end)
+  view.head:SetScript("OnEnter", function(self)
     if self.tip and #self.tip > 0 then showLines(self, self.zone or "Questing together", self.tip) end
   end)
-  view.plan:SetScript("OnLeave", hideTooltip)
+  view.head:SetScript("OnLeave", hideTooltip)
   view.whisper = actionButton("", function(self) ns.Actions.whisper(self.fullName) end)
   view.invite = actionButton("", function(self) ns.Actions.invite(self.fullName) end)
 
   view.list = page:scrollView()
-  view.pools = { section = { used = 0 }, zone = { used = 0 }, quest = { used = 0 }, note = { used = 0 },
-    rest = { used = 0 } }
+  view.pools = { zone = { used = 0 }, quest = { used = 0 }, note = { used = 0 } }
   view.empty = ns.EmptyState.new(view)
 end
 
@@ -444,22 +452,23 @@ end
 function QuestsTab.draw(thePage)
   page, core = thePage, thePage.core
   if not view then createView() end
-  local data = core:quests(selected)
+  local data = core:quests(tab)
   if not data then
     view:Hide()
     return
   end
   view:Show()
-  selected = data.selected
-  local top = drawToolbar(data.with)
-  top = top + drawPlan(data.plan, top)
+  tab = data.tab
+  local top = drawToolbar(data.tabs)
+  top = top + drawHead(data, top)
   view.list:Between(top, 0)
   view.zoneTops = {}
   startPools()
 
   if data.empty then
+    view.head:Hide()
     view.list:Hide()
-    view.empty:Set(ns.EmptyState.view({ art = PLAN_ART, title = data.empty.title,
+    view.empty:Set(ns.EmptyState.view({ art = EMPTY_ART, title = data.empty.title,
       text = data.empty.note and (data.empty.text .. "\n\n" .. data.empty.note) or data.empty.text },
       not core:setting("camp")))
     view.empty:Place(view, page.width, page.height - top, top)
@@ -469,8 +478,8 @@ function QuestsTab.draw(thePage)
   view.empty:Hide()
   view.list:Show()
   local y = 0
-  for _, section in ipairs(data.sections) do y = drawSection(section, y) end
-  for _, note in ipairs(data.notes) do y = drawNote(note, y) end
+  if data.note then y = drawNote(data.note, y) end
+  for _, zone in ipairs(data.zones) do y = drawZone(zone, y) end
   endPools()
   view.listHeight = y + 6
   view.list:Fit(view.listHeight)

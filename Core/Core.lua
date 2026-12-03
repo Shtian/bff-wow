@@ -655,7 +655,7 @@ function Core:setQuestTogether(questId, on)
   return true
 end
 
-function Core:quests(selected)
+function Core:quests(tab)
   local now = self.now()
   local rows = ns.Roster.rows(self.ledger, now)
   local playTimes = {}
@@ -664,7 +664,7 @@ function Core:quests(selected)
     playTimes[row.memberId] = record and record.playTimes
   end
   return ns.Quests.tab(rows, questLogs(self, rows), {
-    selected = selected,
+    tab = tab,
     title = self.questTitle,
     done = self.questDone,
     playTimes = playTimes,
@@ -673,7 +673,6 @@ function Core:quests(selected)
   })
 end
 
-Core.selectQuests = ns.Dungeons.select
 
 function Core:professions(order, sortBy)
   return ns.Professions.tab(ns.Roster.rows(self.ledger, self.now(), order), sortBy)

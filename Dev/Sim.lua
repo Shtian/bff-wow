@@ -67,6 +67,19 @@ local MEMBERS = {
   } },
 }
 
+local CROWD = {
+  { name = "Simeon", characters = { { name = "Simeon", classFilename = "WARLOCK", levelOffset = 1, zone = "Duskwood" } } },
+  { name = "Simka", characters = { { name = "Simka", classFilename = "SHAMAN", levelOffset = -2, zone = "The Barrens" } } },
+  { name = "Simmy", characters = { { name = "Simmy", classFilename = "HUNTER", levelOffset = 3, zone = "Ashenvale" } } },
+  { name = "Simara", offline = true, characters = {
+    { name = "Simara", classFilename = "PRIEST", levelOffset = 0, zone = "Westfall" } } },
+  { name = "Simbo", characters = { { name = "Simbo", classFilename = "WARRIOR", levelOffset = -4, zone = "Redridge Mountains" } } },
+  { name = "Simrit", characters = { { name = "Simrit", classFilename = "ROGUE", levelOffset = 5, zone = "Stranglethorn Vale" } } },
+  { name = "Simeo", offline = true, characters = {
+    { name = "Simeo", classFilename = "DRUID", levelOffset = -1, zone = "Duskwood" } } },
+  { name = "Simonne", characters = { { name = "Simonne", classFilename = "PALADIN", levelOffset = 2, zone = "Elwynn Forest" } } },
+}
+
 local ZONES = {
   "Elwynn Forest", "Westfall", "Duskwood", "Redridge Mountains", "Stormwind City",
   "Durotar", "The Barrens", "Ashenvale", "Stranglethorn Vale", "Ironforge",
@@ -187,15 +200,15 @@ local function playTimesHistory(i, now)
   return { since = now - 30 * 24 * 60 * 60, weeks = weeks }
 end
 
--- WoW: Classic quest IDs, which Forever keeps; the game names them.
-local QUESTS = {
-  { 155, "Westfall", 0, true }, { 214, "The Deadmines", 1 }, { 221, "Duskwood", 2, true },
-  { 56, "Duskwood", 1 }, { 20, "Redridge Mountains", -1, true }, { 261, "Scarlet Monastery", 3 },
-  { 1052, "Scarlet Monastery", 4 },
+local QUEST_POOL = { first = 1000, size = 160 }
+local QUEST_ZONES = {
+  "Westfall", "Duskwood", "Redridge Mountains", "The Barrens", "Ashenvale", "Stranglethorn Vale",
+  "Wetlands", "Hillsbrad Foothills", "The Deadmines", "Scarlet Monastery",
 }
+local SHORTEST_LOG, LOG_SPREAD = 20, 16
 
 local function questLog(i, yourLevel, own)
-  local headers, quests, headerOf = {}, {}, {}
+  local headers, quests, headerOf, seen = {}, {}, {}, {}
   local function add(id, zone, level, shareable)
     if not headerOf[zone] then
       headers[#headers + 1] = zone
@@ -205,11 +218,22 @@ local function questLog(i, yourLevel, own)
   end
   if ns.Quests.valid(own) then
     for n, quest in ipairs(own.q) do
-      if (n + i) % 2 == 0 then add(quest[1], own.h[quest[3]] or "Other", quest[2], quest[4]) end
+      if (n + i) % 2 == 0 then
+        seen[quest[1]] = true
+        add(quest[1], own.h[quest[3]] or "Other", quest[2], quest[4])
+      end
     end
   end
-  for n, quest in ipairs(QUESTS) do
-    if (n + i) % 3 ~= 0 then add(quest[1], quest[2], math.max(1, yourLevel + quest[3] + i - 2), quest[4]) end
+  local wanted = SHORTEST_LOG + (i * 7) % LOG_SPREAD
+  local k = 0
+  while #quests < wanted and #quests < ns.Quests.MAX do
+    local id = QUEST_POOL.first + (i * 13 + k * 7) % QUEST_POOL.size
+    k = k + 1
+    if not seen[id] then
+      seen[id] = true
+      local zone = QUEST_ZONES[id % #QUEST_ZONES + 1]
+      add(id, zone, math.max(1, yourLevel - 5 + id % 10), id % 3 == 0)
+    end
   end
   return { headers = headers, quests = quests }
 end
@@ -255,7 +279,7 @@ local function tellGroup()
   yourCore:group(party)
 end
 
-function Sim.start(core)
+function Sim.start(core, crowd)
   if net then return nil, "running" end
   local crew = core:crew()
   if not crew or crew.leaving or not crew.alone then return nil, "notAlone" end
@@ -280,7 +304,12 @@ function Sim.start(core)
   end
   members = {}
   local current = members
-  for i, spec in ipairs(MEMBERS) do
+  local specs = {}
+  for _, spec in ipairs(MEMBERS) do specs[#specs + 1] = spec end
+  if crowd then
+    for _, spec in ipairs(CROWD) do specs[#specs + 1] = spec end
+  end
+  for i, spec in ipairs(specs) do
     local client = net:add(spec.name)
     client.characters = {}
     playHistory(client, i, spec, yourLevel, now)

@@ -28,7 +28,7 @@ A World of Warcraft: Forever addon for friends who don't always play at the same
 </tr>
 <tr>
 <td><img src="docs/gallery/out/10-together.png" alt="Dungeons together"><br><b>Dungeons together.</b> See which friends are close to your level, and the dungeons you can run together.</td>
-<td><b>Quest together.</b> See which quests you share with your friends, which of theirs you could pick up, and the best zone to meet. Flag a quest to tell the Crew you'd like company on it.</td>
+<td><b>Quest together.</b> Browse each friend's quest log to see what you share, what you could pick up and the best zone to meet. Flag a quest to tell the Crew you'd like company on it.</td>
 </tr>
 </table>
 

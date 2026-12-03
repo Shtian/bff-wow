@@ -437,7 +437,7 @@ function commands.sim(rest)
     local name, itemId = ns.Sim.fish()
     say(name and ("%s caught item %d. See /bff catches."):format(name, itemId) or "/bff sim isn't running.")
   else
-    local ok, reason = ns.Sim.start(ns.core)
+    local ok, reason = ns.Sim.start(ns.core, rest == "crowd")
     if ok then
       say("simulated Members joined. /bff sim ding, /bff sim fish, /bff sim stop.")
     elseif reason == "running" then

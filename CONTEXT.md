@@ -132,7 +132,7 @@ A Character fits a dungeon when its level is inside the dungeon's recommended ra
 _Avoid_: Can do, eligible
 
 **Quests (tab)**:
-The panel's view of quests in relation to the Crew: your quest log grouped by the game's zone headers, with the friends who have each quest, then the quests you could pick up, and a plan for where to meet with the Members picked.
+The panel's view of quests in relation to the Crew, one tab at a time: **Flagged** (every quest someone has a Together mark on), **Yours** (your quest log by the game's zone headers, with the friends who have each quest), and a tab per Member (their log, with where you stand on each quest and a plan for where to meet).
 _Avoid_: Shared quests tab, quest planner
 
 **Quest**:
@@ -144,7 +144,7 @@ A quest that is in your quest log and a friend's.
 _Avoid_: Common quest, quest in common (except in the tooltip's count)
 
 **Could pick up**:
-A quest in a friend's log that isn't in yours, that your Character hasn't finished, and whose level suits yours. The tab lists them as **CREW'S QUESTS**. From a friend's side it's only ever worded "not in Cat's log", since their finished quests can't be known.
+A quest in a friend's log that isn't in yours, that your Character hasn't finished, and whose level suits yours. A friend's tab says "you could pick it up". From a friend's side it's only ever worded "not in Cat's log", since their finished quests can't be known.
 _Avoid_: Needs, missing, available
 
 **Together mark**:
