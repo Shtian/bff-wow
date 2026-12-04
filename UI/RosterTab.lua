@@ -12,6 +12,7 @@ local INSET = 12
 local SMALL_BUTTON = 20
 local CODE_LINE = 15
 local ALONE_CARD_PAD = 16
+local XP_WIDTH = 180
 local SORTS = { { "online", "Online first" }, { "level", "Level" }, { "name", "Name" } }
 
 local GOLD = Skin.GOLD
@@ -168,11 +169,13 @@ local function createRow()
   row.more:SetPoint("TOPRIGHT", row.seen, "BOTTOMRIGHT", 0, -3)
 
   row.xp = CreateFrame("StatusBar", nil, row)
-  row.xp:SetPoint("BOTTOMLEFT", INSET + 38, 4)
-  row.xp:SetPoint("BOTTOMRIGHT", -INSET, 4)
-  row.xp:SetHeight(2)
+  row.xp:SetPoint("BOTTOMLEFT", INSET + 38, 2)
+  row.xp:SetSize(XP_WIDTH, 3)
   row.xp:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
-  Skin.fill(row.xp, Skin.TRACK)
+  row.xp:SetStatusBarColor(Skin.XP[1], Skin.XP[2], Skin.XP[3], 1)
+  Skin.fill(row.xp, Skin.XP_TRACK)
+  row.xpPercent = Skin.label(row, "tiny", DIM)
+  row.xpPercent:SetPoint("BOTTOMLEFT", row.xp, "BOTTOMRIGHT", 6, -1)
 
   rowFrames[#rowFrames + 1] = row
   return row
@@ -206,8 +209,8 @@ local function drawRow(row, data)
   local maxXp = data.maxXp or 0
   row.xp:SetMinMaxValues(0, math.max(maxXp, 1))
   row.xp:SetValue(maxXp > 0 and (data.xp or 0) or 0)
-  row.xp:SetStatusBarColor(Skin.BAR[1], Skin.BAR[2], Skin.BAR[3], Skin.BAR[4])
   row.xp:SetShown(maxXp > 0)
+  row.xpPercent:SetText(maxXp > 0 and ("%d%%"):format(math.floor(100 * (data.xp or 0) / maxXp)) or "")
   row:SetAlpha(data.online and 1 or 0.75)
   row:Show()
 end
