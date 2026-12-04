@@ -14,7 +14,7 @@ local ANIMATED = { ding = true, maxLevel = true, death = true, rareFind = true, 
 function Pocket.new(deps)
   return setmetatable({
     now = deps.now,
-    ledger = deps.ledger,
+    rows = deps.rows,
     feed = deps.feed,
     goals = deps.goals,
     spares = deps.spares,
@@ -140,7 +140,7 @@ end
 
 local function pocketView(self)
   local now = self.now()
-  local rows = ns.Roster.rows(self.ledger, now)
+  local rows = self.rows(now)
   local doing = doingOf(self, rows, now)
   local bedrolls = {}
   for id, since in pairs(self.bedrolls) do
@@ -187,7 +187,7 @@ local function notePoses(self)
     return
   end
   local now = self.now()
-  doingOf(self, ns.Roster.rows(self.ledger, now), now)
+  doingOf(self, self.rows(now), now)
 end
 
 function Pocket:tick()

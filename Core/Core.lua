@@ -181,6 +181,13 @@ local function mourning(self)
   return self.mourning and own ~= nil and ns.Look.pet(own.look) ~= nil
 end
 
+local function shownRows(self, now, order)
+  local rows = ns.Roster.rows(self.ledger, now, order)
+  if self:setting("raceHeads") then return rows end
+  for _, row in ipairs(rows) do row.race, row.sex = nil, nil end
+  return rows
+end
+
 local function strayRows(self, rows)
   local visit = strayWanted(self) and self.stray:visiting()
   if not visit then return nil end
@@ -240,7 +247,7 @@ local function bindSlot(self, slot, initialLogin)
   self.crewGoals = ns.Goals.new(slot, self.ledger, self.now, self.maxLevel)
   self.pocket = ns.Pocket.new({
     now = self.now,
-    ledger = self.ledger,
+    rows = function(now) return shownRows(self, now) end,
     feed = self.feedState,
     goals = self.crewGoals,
     spares = self.spareLife,
@@ -355,13 +362,6 @@ end
 
 local function outlets(self)
   return { chat = self:isChatLinesOn(), toast = self:isToastsOn() }
-end
-
-local function shownRows(self, now, order)
-  local rows = ns.Roster.rows(self.ledger, now, order)
-  if self:setting("raceHeads") then return rows end
-  for _, row in ipairs(rows) do row.race, row.sex = nil, nil end
-  return rows
 end
 
 local function liveEntry(self, entry)

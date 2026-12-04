@@ -987,7 +987,7 @@ describe("Race heads", function()
     assert.same({ "skyborne" }, row)
   end)
 
-  it("give way to the hood everywhere with Race heads off", function()
+  it("give way to the hood everywhere with Race heads off, the Pocket Camp too", function()
     local net, clients = crew({ "Ann", "Bob" }, {
       Bob = { character = character("Bob", { raceFile = "Dwarf", sex = 3 }),
         location = { mapId = 1429, x = 0.4, y = 0.6 } },
@@ -1001,6 +1001,8 @@ describe("Race heads", function()
     assert.same({}, { a.core:rows()[1].race, a.core:rows()[1].sex })
     local pin = a.core:mapPins()[1]
     assert.same({}, { pin.race, pin.sex })
+    local pocket = actorFor(a.core:pocketCamp(), b)
+    assert.same({}, { pocket.race, pocket.sex })
     local found
     b:play({ level = 11 })
     net:run(15)
@@ -1011,6 +1013,8 @@ describe("Race heads", function()
     a.core:setSetting("raceHeads", true)
     actor = figureOf(a, b)
     assert.same({ "dwarf", "f" }, actor)
+    pocket = actorFor(a.core:pocketCamp(), b)
+    assert.same({ "dwarf", "f" }, { pocket.race, pocket.sex })
   end)
 
   it("read an unknown, missing or malformed race as the Human look, keeping the record", function()
