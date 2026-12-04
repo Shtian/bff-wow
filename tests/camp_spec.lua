@@ -987,7 +987,7 @@ describe("Race heads", function()
     assert.same({ "skyborne" }, row)
   end)
 
-  it("give way to the hood everywhere with Race heads off, the Pocket Camp too", function()
+  it("give way to the hood everywhere with Race-specific heads off, the Pocket Camp too", function()
     local net, clients = crew({ "Ann", "Bob" }, {
       Bob = { character = character("Bob", { raceFile = "Dwarf", sex = 3 }),
         location = { mapId = 1429, x = 0.4, y = 0.6 } },

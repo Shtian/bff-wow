@@ -1469,7 +1469,7 @@ local SETTINGS = {
   },
   {
     key = "raceHeads", section = NOTIFICATIONS, kind = "toggle", needs = "camp",
-    label = "Race heads (off: everyone wears the hood)",
+    label = "Race-specific heads",
     saved = offFlag("raceHeadsOff"),
   },
   {

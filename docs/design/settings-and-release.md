@@ -27,7 +27,7 @@ A **Settings** view inside the BFF panel, drawn by `UI/SettingsTab.lua` in the p
 | | Show the Camp | on | #127, `docs/design/camp.md` |
 | | Seasonal decorations (greyed out while the Camp is off) | on | #243, `docs/design/camp.md` (Seasons) |
 | | Day and night (greyed out while the Camp is off) | on | `docs/design/camp.md` (Day and night) |
-| | Race heads (off: everyone wears the hood; greyed out while the Camp is off) | on | #399, `docs/design/camp.md` (Race heads) |
+| | Race-specific heads (off: the hood for everyone; greyed out while the Camp is off) | on | #399, `docs/design/camp.md` (Race heads) |
 | | Show your Crew on the world map | on | `docs/design/code-structure.md` (`mapPins()`, Where) |
 | | Map pin size: Small, Medium or Large (greyed out while the map pins are off) | Medium | `docs/design/code-structure.md` (`mapPins()`) |
 | | BFF window size and position, with a Reset button | | #109 |
