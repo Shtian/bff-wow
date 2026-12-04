@@ -18,6 +18,7 @@ colors:
   hover-wash: "rgba(255,236,200,0.05)"
   bar-fill: "rgba(255,255,255,0.30)"
   bar-track: "rgba(255,236,200,0.08)"
+  xp-purple: "#94008c"
   night-settle: "rgba(4,3,8,0.55)"
   online-green: "#70e370"
   offline-grey: "#54525e"
@@ -228,9 +229,10 @@ A night palette: one warm accent glowing against cool, slightly violet near-blac
 - **Dusk Dim** (dusk-dim): tertiary text: section labels, deaths counts, tiny captions.
 - **Firelight Cream** (firelight-cream, `Skin.WARM`): every wash and hairline in the game, at low alpha, so the neutrals read as lit by the fire rather than by a white lamp. Bar Fill stays white.
 - **Hairline** (hairline) and **Border** (border): dividers and 1px frame edges. Firelight Cream at low alpha, so they work on any plate.
-- **Bar Fill** (bar-fill) on **Bar Track** (bar-track): every progress bar (Roster XP, While you were away levels). Neutral, so colour on a bar means something. Open Crew goals fill in their track's hue (Trophy Colours Rule).
+- **Bar Fill** (bar-fill) on **Bar Track** (bar-track): every progress bar but Roster XP (While you were away levels, Crew goals, Professions). Neutral, so colour on a bar means something. Open Crew goals fill in their track's hue (Trophy Colours Rule).
 
 ### Semantic
+- **XP Purple** (xp-purple, `Skin.XP`): Roster XP only, on an 18% track of itself. It's the game's own XP bar colour, borrowed so the bar reads as XP at a glance, the way Catches borrow item quality colours. No other bar or UI accent is purple.
 - **Online Green** (online-green): online dots and map-pin rings, ding edges, levels gained (the bar's jump, "+N" and "new"). **Offline Grey** (offline-grey) for offline.
 - Feed kind edges: **feed-death** for deaths, **feed-crew** for new Characters and joining, **feed-spare** for Spares, **feed-left** for leaving.
 - Class colours come from the game (`RAID_CLASS_COLORS`) for Character names and map-pin dots. Don't redefine them.
@@ -340,7 +342,8 @@ Quiet and flat. Components are faint fills and hairlines, so the content and the
 A Label in capitals at the left, opened by a 5px spark (an ember cross at 75%, gold heart) on the panel, with a rule running from it to the right edge or to whatever sits at the right (a count, a small button): 11% cream by the label, fading out to its end. Used for every section and for the Feed's day labels; the timeline's line stops short of a day label, so it needs no back and the fire's light shows behind it. The While you were away popup's labels have no spark. No boxed chips for labels.
 
 ### Progress bar
-Bar Fill on Bar Track, square. 4px on Crew goal tiles and in While you were away, 2px for Roster XP. Colour replaces the fill only when it means something: green for levels gained, a Crew goal's track hue (Trophy Colours Rule), Ember Gold for a completed goal.
+Bar Fill on Bar Track, square. 4px on Crew goal tiles and in While you were away. Colour replaces the fill only when it means something: green for levels gained, a Crew goal's track hue (Trophy Colours Rule), Ember Gold for a completed goal.
+Roster XP is the exception: 3px of XP Purple, 180px long from the name's edge, 2px off the row's foot, with its percent in Tiny Dusk Dim 6px after it. It's short so it never reads as the row's divider, and hidden at max level (`Roster.xpPercent`).
 
 ### Medal
 A trophy for a Crew goal rung reached, on the Trophies tab: the track's icon (a profession's own for Every profession in the Crew), 40px on an opaque back, with a 1px edge and a 3px foot in its tier's quality colour, then its value (Small; Ember Gold while fresh) and date (Tiny, Dusk Dim) centred under it. Hover names the track, the value and the date. A clear's medal shows a dungeon's or raid's icon (`Skin.CLEAR_ICONS`) and the instance's name without "The "; hover names the instance, the date and the party. In the cabinet's dungeon and raid grids, an instance not cleared yet is a greyed slot: its icon desaturated at 35%, a faint edge, no foot, its name in Dusk Dim and its level range for the date. A Rare kill's medal shows a claw (`Skin.RARE_ICON`) and the Rare's name; hover names the Rare, its level and zone, the date and whose kill it was. The cabinet's Rares grid greys a Rare not slain yet the same way, with its level for the date. An unseen medal unveils once a visit: on the shelf, its edge flares Ember Gold and fades (0.45 s, 0.15 s apart, newest first). The latest-win plate's medal stamps in from 1.25× instead, with a soft gold sweep across the plate. The shelf's See all tile is the same size: a secondary plate with "+N" (or "…" when the shelf shows every trophy), "See all" and the total.
