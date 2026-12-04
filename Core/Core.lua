@@ -422,6 +422,33 @@ local function checkGoals(self, quiet)
   if #reached > 0 then announce(self, self.feedState:goalsReached(reached)) end
 end
 
+local function crewChatValue(self)
+  if not self.db.crew then return nil end
+  return ns.CrewChat.newest(self.ledger)
+end
+
+local function crewChatNews(self, value, seen)
+  if not value or value.by == self.ledger:memberId() then return nil end
+  if seen and value.setAt <= seen.setAt then return nil end
+  local who = traceName(self, value.by)
+  if not value.name then return ("%s cleared the Crew chat."):format(who) end
+  return ("%s set the Crew chat to %s."):format(who, value.name)
+end
+
+local function noticeCrewChat(self)
+  local crew = self.db.crew
+  if not crew or crew.leaving then return end
+  local value, seen = crewChatValue(self), self.db.crewChatSeen
+  if type(seen) ~= "table" then seen = nil end
+  if ns.CrewChat.same(value, seen) then return end
+  self.db.crewChatSeen = value
+  local before, after = seen and seen.name, value and value.name
+  self.refusedCrewChat = nil
+  local news = crewChatNews(self, value, seen)
+  if news then self.listener("crewChatNews", news) end
+  self.listener("crewChatChanged", before and not ns.CrewChat.sameName(before, after) and before or nil)
+end
+
 local function ownCharacter(self, guid)
   return self.ledger:own().characters[guid]
 end
@@ -453,6 +480,8 @@ local OWN_CHANGES = {
   reaction = {},
   playTimes = {},
   bffVersion = {},
+  quests = {},
+  crewChat = { notice = noticeCrewChat },
 }
 
 local function ownChanged(self, kind, urgency, change)
@@ -464,6 +493,7 @@ local function ownChanged(self, kind, urgency, change)
   petNews(self, entries, rules.petCue)
   self.gossip:ownChanged(#entries > 0 and "now" or urgency)
   if rules.movesGoals then checkGoals(self, rules.quietGoals and rules.quietGoals(self, change)) end
+  if rules.notice then rules.notice(self) end
   self.listener("changed")
 end
 
@@ -663,10 +693,7 @@ function Core:questLog(log)
   local stored = ns.Quests.store(log, guid, marks)
   if not stored then return false end
   local changed = writeQuests(self, stored)
-  if changed then
-    self.gossip:ownChanged("later")
-    self.listener("changed")
-  end
+  if changed then ownChanged(self, "quests", "later") end
   return changed
 end
 
@@ -682,11 +709,7 @@ function Core:setQuestTogether(questId, on)
   local log = own and own.quests
   if not guid or not ns.Quests.holds(log, questId) or log.c ~= guid then return false, "notInLog" end
   questMarks(self, guid)[questId] = on and true or nil
-  local changed = writeQuests(self, ns.Quests.marked(log, questId, on == true))
-  if changed then
-    self.gossip:ownChanged("now")
-    self.listener("changed")
-  end
+  if writeQuests(self, ns.Quests.marked(log, questId, on == true)) then ownChanged(self, "quests", "now") end
   return true
 end
 
@@ -935,39 +958,12 @@ end
 
 local CREW_CHAT_REFUSED = "The game won't let you into %s. Pick a new name."
 
-local function crewChatValue(self)
-  if not self.db.crew then return nil end
-  return ns.CrewChat.newest(self.ledger)
-end
-
 local function memberCount(self)
   local count = 0
   for _, record in self.ledger:records() do
     if not record.left then count = count + 1 end
   end
   return count
-end
-
-local function crewChatNews(self, value, seen)
-  if not value or value.by == self.ledger:memberId() then return nil end
-  if seen and value.setAt <= seen.setAt then return nil end
-  local who = traceName(self, value.by)
-  if not value.name then return ("%s cleared the Crew chat."):format(who) end
-  return ("%s set the Crew chat to %s."):format(who, value.name)
-end
-
-local function noticeCrewChat(self)
-  local crew = self.db.crew
-  if not crew or crew.leaving then return end
-  local value, seen = crewChatValue(self), self.db.crewChatSeen
-  if type(seen) ~= "table" then seen = nil end
-  if ns.CrewChat.same(value, seen) then return end
-  self.db.crewChatSeen = value
-  local before, after = seen and seen.name, value and value.name
-  self.refusedCrewChat = nil
-  local news = crewChatNews(self, value, seen)
-  if news then self.listener("crewChatNews", news) end
-  self.listener("crewChatChanged", before and not ns.CrewChat.sameName(before, after) and before or nil)
 end
 
 local function crewChatConfirm(members)
@@ -1007,9 +1003,7 @@ end
 local function writeCrewChat(self, write, current)
   write.setAt = math.max(self.now(), current and current.setAt + 1 or 0)
   self.ledger:writeOwn({ crewChat = write })
-  sendOwnNow(self)
-  noticeCrewChat(self)
-  self.listener("changed")
+  ownChanged(self, "crewChat", "now")
   return true
 end
 
