@@ -337,6 +337,8 @@ local function arrange(rows, entries, now, columns, options, petted)
         label = row.own and "You" or row.displayName or row.name,
         classFilename = row.classFilename,
         hat = row.hat,
+        race = row.race,
+        sex = row.sex,
         pet = petX and { key = pet, x = petX } or nil,
         x = x,
         width = figure,

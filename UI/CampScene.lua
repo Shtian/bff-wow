@@ -224,6 +224,22 @@ local function hatPlace(name, row)
   return { sprite = hat.sprite, x = math.floor((LAYOUT.seated - s[3]) / 2), bottom = top - s[4], top = top }
 end
 
+local function skinOf(body, race)
+  local art = race and Sheet.races[race]
+  return art and body .. art.skin or body
+end
+
+local function headPlace(race, sex, body, row, mirrored)
+  local art = race and Sheet.races[race]
+  local heads = art and (art[sex] or art.m or art)
+  local head = heads and heads[body == "hop" and "hop" or "seated"]
+  if not head then return nil end
+  local s = Sheet.sprites[head.sprite]
+  local bottom = row + head.bottom
+  return { sprite = head.sprite, x = mirrored and LAYOUT.seated - head.x - s[3] or head.x, bottom = bottom,
+    top = bottom + s[4] }
+end
+
 function CampScene.figure(parent)
   local frame = CreateFrame("Frame", nil, parent)
   frame.target = CampScene.FIGURE_TARGET
@@ -231,19 +247,29 @@ function CampScene.figure(parent)
   frame.cloth:SetPoint("BOTTOMLEFT")
   frame.skin = texture(frame, "ARTWORK", 1)
   frame.skin:SetPoint("BOTTOMLEFT")
-  frame.hat = texture(frame, "ARTWORK", 2)
+  frame.head = texture(frame, "ARTWORK", 2)
+  frame.hat = texture(frame, "ARTWORK", 3)
   frame.pet = texture(frame, "ARTWORK", 0)
   function frame:Layout()
     local unit = CampScene.artUnit(self, self.target)
     local s = Sheet.sprites.seated
-    local hat = hatPlace(self.hatName, 0)
-    local pet = self.petName and Sheet.pets[self.petName]
+    local look = self.look or {}
+    local hat = hatPlace(look.hat, 0)
+    local head = headPlace(look.race, look.sex, "seated", 0)
+    local pet = look.pet and Sheet.pets[look.pet]
     local left = pet and LAYOUT.pet + LAYOUT.petGap or 0
-    self:SetSize((left + s[3]) * unit, math.max(s[4], hat and hat.top or 0) * unit)
+    self:SetSize((left + s[3]) * unit, math.max(s[4], hat and hat.top or 0, head and head.top or 0) * unit)
     setSprite(self.cloth, "seatedCloth", unit)
-    setSprite(self.skin, "seated", unit)
+    setSprite(self.skin, skinOf("seated", look.race), unit)
     self.cloth:SetPoint("BOTTOMLEFT", left * unit, 0)
     self.skin:SetPoint("BOTTOMLEFT", left * unit, 0)
+    if head then
+      setSprite(self.head, head.sprite, unit)
+      self.head:ClearAllPoints()
+      self.head:SetPoint("BOTTOMLEFT", (left + head.x) * unit, head.bottom * unit)
+    else
+      self.head:Hide()
+    end
     if hat then
       setSprite(self.hat, hat.sprite, unit)
       self.hat:ClearAllPoints()
@@ -262,9 +288,8 @@ function CampScene.figure(parent)
   function frame:SetTarget(target)
     self.target = target
   end
-  function frame:SetClass(classFilename, hat, pet)
-    self.hatName = hat
-    self.petName = pet
+  function frame:SetClass(classFilename, look)
+    self.look = look
     self:Layout()
     tint(self.cloth, classFilename)
     self:Show()
@@ -508,6 +533,7 @@ local function drawAnimations(scene, parts, actor, f, row, top, away)
   local alpha = smoke and f % 2 == 0 and 0.3 or 1
   parts.cloth:SetAlpha(alpha)
   parts.skin:SetAlpha(alpha)
+  parts.head:SetAlpha(alpha)
 
   local burst = playing(scene, "maxLevel", id)
   if burst then
@@ -671,6 +697,7 @@ local function hideExtras(parts)
   for _, glint in ipairs(parts.cheer) do glint:Hide() end
   parts.cloth:SetAlpha(1)
   parts.skin:SetAlpha(1)
+  parts.head:SetAlpha(1)
   parts.back:SetAlpha(1)
 end
 
@@ -683,6 +710,25 @@ local function drawHat(scene, parts, actor, x, row, mirrored)
   setSprite(parts.hat, hat.sprite, scene.unit, mirrored)
   put(scene, parts.hat, x + hat.x, hat.bottom)
   return hat.top
+end
+
+local function drawHead(scene, parts, actor, x, row, body, mirrored)
+  local head = headPlace(actor.race, actor.sex, body, row, mirrored)
+  if head then
+    setSprite(parts.head, head.sprite, scene.unit, mirrored)
+    put(scene, parts.head, x + head.x, head.bottom)
+  else
+    parts.head:Hide()
+  end
+  local hatTop = drawHat(scene, parts, actor, x, row, mirrored)
+  local raised = head and head.top > row + Sheet.sprites.seated[4] and head.top
+  if not raised then return hatTop end
+  return math.max(hatTop or raised, raised)
+end
+
+local function hideHead(parts)
+  parts.head:Hide()
+  parts.hat:Hide()
 end
 
 local function drawArrival(scene, parts, actor, f, played)
@@ -703,17 +749,18 @@ local function drawArrival(scene, parts, actor, f, played)
     x = math.floor(edge + (actor.x - edge) * played / WALK_FOR + 0.5)
   end
   local sprite = walking and "walk" or "wave"
+  local body = sprite .. frame
   setSprite(parts.cloth, sprite .. "Cloth" .. frame, unit, fromRight)
-  setSprite(parts.skin, sprite .. frame, unit, fromRight)
+  setSprite(parts.skin, skinOf(body, actor.race), unit, fromRight)
   put(scene, parts.cloth, x, ROW.standing)
   put(scene, parts.skin, x, ROW.standing)
-  local hatTop = drawHat(scene, parts, actor, x, ROW.standing, fromRight)
+  local headTop = drawHead(scene, parts, actor, x, ROW.standing, body, fromRight)
   local top = ROW.standing + Sheet.sprites.seated[4]
   if not walking then
     setSprite(parts.mark, "hi", unit)
-    put(scene, parts.mark, x + HI.x, markRow(scene, "hi", top + HI.row + (hatTop and HAT_MARK_LIFT or 0)))
+    put(scene, parts.mark, x + HI.x, markRow(scene, "hi", top + HI.row + (headTop and HAT_MARK_LIFT or 0)))
   end
-  return x, top, hatTop
+  return x, top, headTop
 end
 
 local function drawForm(scene, parts, actor, f)
@@ -870,12 +917,13 @@ local function restingTop(actor)
   local row = (pose.standing and ROW.standing or ROW.seated) + (pose.lift or 0)
   local body = restingBody(actor)
   local hat = hatPlace(actor.hat, headRow(row, body))
-  return math.max(row + Sheet.sprites[body][4], hat and hat.top or 0)
+  local head = headPlace(actor.race, actor.sex, body, headRow(row, body))
+  return math.max(row + Sheet.sprites[body][4], hat and hat.top or 0, head and head.top or 0)
 end
 
 local function drawActor(scene, parts, actor, f)
   local x = actor.x
-  local top, hatTop
+  local top, headTop
   local belowSeated = 0
   local walkedIn = playing(scene, "arrive", actor.memberId)
   if actor.pose == "asleep" and walkedIn and walkedIn >= WALK_FOR then walkedIn = nil end
@@ -883,15 +931,16 @@ local function drawActor(scene, parts, actor, f)
   local dead = actor.pose ~= "asleep" and playing(scene, "death", actor.memberId) ~= nil
   parts.snow:Hide()
   parts.hat:SetAlpha(1)
+  parts.head:SetAlpha(1)
   parts.pet:SetAlpha(1)
   parts.alt:SetAlpha(1)
   drawPet(scene, parts, actor, f, dead or actor.form ~= nil or (walkedIn and walkedIn < WALK_FOR))
   if walkedIn or welcomed then
-    x, top, hatTop = drawArrival(scene, parts, actor, f, walkedIn)
+    x, top, headTop = drawArrival(scene, parts, actor, f, walkedIn)
   elseif actor.form and not playing(scene, "death", actor.memberId) then
     parts.seat:Hide()
     parts.cloth:Hide()
-    parts.hat:Hide()
+    hideHead(parts)
     hideExtras(parts)
     top = drawForm(scene, parts, actor, f)
     local alpha = parts.skin:GetAlpha()
@@ -927,15 +976,15 @@ local function drawActor(scene, parts, actor, f)
       setSprite(parts.skin, body, scene.unit)
     else
       setSprite(parts.cloth, body .. "Cloth", scene.unit)
-      setSprite(parts.skin, body, scene.unit)
+      setSprite(parts.skin, skinOf(body, actor.race), scene.unit)
     end
     put(scene, parts.cloth, x, row)
     put(scene, parts.skin, x, row)
     belowSeated = Sheet.sprites.seated[4] - Sheet.sprites[body][4]
-    if dead then parts.hat:Hide() else hatTop = drawHat(scene, parts, actor, x, headRow(row, body)) end
+    if dead then hideHead(parts) else headTop = drawHead(scene, parts, actor, x, headRow(row, body), body) end
     for _, z in ipairs(parts.sleep) do z:Hide() end
     top = row + Sheet.sprites[body][4]
-    local markTop = top + (hatTop and HAT_MARK_LIFT or 0)
+    local markTop = top + (headTop and HAT_MARK_LIFT or 0)
     if pose.tool then posePart(scene, parts.tool, actor, pose.tool, row) else parts.tool:Hide() end
     if pose.pond then drawFishing(scene, parts, actor, f, row) else hideFishing(parts) end
     if mount.back then
@@ -949,7 +998,7 @@ local function drawActor(scene, parts, actor, f)
     else
       parts.front:Hide()
     end
-    local crownLift = (hatTop or top) - FIGHT.headTop
+    local crownLift = (headTop or top) - FIGHT.headTop
     if work then drawWork(scene, parts, actor, work, hop, crownLift) else hideWork(parts) end
     drawCheer(scene, parts, actor, top, not dead and hopping(scene, actor))
     local marked = drawAnimations(scene, parts, actor, f, row, markTop, pose.away)
@@ -961,17 +1010,17 @@ local function drawActor(scene, parts, actor, f)
     end
     local fade = work and not hop and work.alpha
     if fade then
-      for _, part in ipairs({ parts.cloth, parts.skin, parts.hat, parts.pet, parts.alt }) do
+      for _, part in ipairs({ parts.cloth, parts.skin, parts.head, parts.hat, parts.pet, parts.alt }) do
         part:SetAlpha(part:GetAlpha() * fade)
       end
     end
   else
     parts.seat:Hide()
-    parts.hat:Hide()
+    hideHead(parts)
     hideExtras(parts)
     local breath = BREATH.frames[math.floor((f + actor.x * BREATH.stagger) / BREATH.ticks) % #BREATH.frames + 1]
     setSprite(parts.cloth, "asleepCloth" .. breath, scene.unit)
-    setSprite(parts.skin, "asleep" .. breath, scene.unit)
+    setSprite(parts.skin, skinOf("asleep" .. breath, actor.race), scene.unit)
     put(scene, parts.cloth, x, ROW.asleep)
     put(scene, parts.skin, x, ROW.asleep)
     local bed = ROW.asleep + Sheet.sprites.asleep[4]
@@ -996,7 +1045,7 @@ local function drawActor(scene, parts, actor, f)
   drawPuff(scene, parts, actor)
 
   local centre = x + actor.width / 2
-  local drawnTop = math.max(top, hatTop or top)
+  local drawnTop = math.max(top, headTop or top)
   local labelRow = nameRow(scene, drawnTop)
   local columns = drawName(scene, parts, actor, centre, labelRow)
   local halfName = (columns or actor.width) / 2
@@ -1746,26 +1795,27 @@ function CampScene.new(parent, options)
         seat = texture(band.art, "ARTWORK", 0),
         cloth = texture(band.art, "ARTWORK", 1),
         skin = texture(band.art, "ARTWORK", 2),
-        hat = texture(band.art, "ARTWORK", 3),
-        snow = texture(band.art, "ARTWORK", 3),
+        head = texture(band.art, "ARTWORK", 3),
+        hat = texture(band.art, "ARTWORK", 4),
+        snow = texture(band.art, "ARTWORK", 4),
         sleep = {
           texture(band.art, "ARTWORK", 2),
           texture(band.art, "ARTWORK", 2),
           texture(band.art, "ARTWORK", 2),
         },
-        tool = texture(band.art, "ARTWORK", 3),
-        front = texture(band.art, "ARTWORK", 4),
-        node = texture(band.art, "ARTWORK", 3),
-        held = texture(band.art, "ARTWORK", 4),
-        fleck = texture(band.art, "ARTWORK", 5),
-        find = texture(band.art, "ARTWORK", 6),
-        fill = texture(band.art, "ARTWORK", 4),
-        crown = texture(band.art, "ARTWORK", 5),
+        tool = texture(band.art, "ARTWORK", 4),
+        front = texture(band.art, "ARTWORK", 5),
+        node = texture(band.art, "ARTWORK", 4),
+        held = texture(band.art, "ARTWORK", 5),
+        fleck = texture(band.art, "ARTWORK", 6),
+        find = texture(band.art, "ARTWORK", 7),
+        fill = texture(band.art, "ARTWORK", 5),
+        crown = texture(band.art, "ARTWORK", 6),
         pond = texture(band.art, "ARTWORK", -2),
         pondJoin = texture(band.art, "ARTWORK", -2),
         ripple = texture(band.art, "ARTWORK", -1),
-        line = texture(band.art, "ARTWORK", 4),
-        leap = texture(band.art, "ARTWORK", 4),
+        line = texture(band.art, "ARTWORK", 5),
+        leap = texture(band.art, "ARTWORK", 5),
         spark = texture(band.art, "OVERLAY", 0),
         mark = texture(band.art, "OVERLAY", 1),
         alt = texture(band.art, "OVERLAY", 1),

@@ -184,7 +184,7 @@ local function drawRow(row, data)
   Skin.color(row.dot, data.online and ONLINE or Skin.OFFLINE)
   row.icon:SetAtlas("classicon-" .. (data.classFilename or ""):lower())
   row.icon:SetShown(not page.campShown)
-  if page.campShown then row.figure:SetClass(data.classFilename, data.hat) else row.figure:Hide() end
+  if page.campShown then row.figure:SetClass(data.classFilename, { hat = data.hat, race = data.race, sex = data.sex }) else row.figure:Hide() end
   row.name:SetText(data.name)
   row.name:SetTextColor(classColor(data.classFilename))
   row.level:SetText(data.level)

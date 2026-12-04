@@ -361,7 +361,9 @@ local function liveEntry(self, entry)
   local described = self.feedState:describe(entry)
   if described.memberId and described.kind ~= "rareFind" and self:setting("camp") then
     for _, row in ipairs(ns.Roster.rows(self.ledger, self.now())) do
-      if row.memberId == described.memberId then described.figure, described.hat = row.classFilename, row.hat end
+      if row.memberId == described.memberId then
+        described.figure, described.hat, described.race, described.sex = row.classFilename, row.hat, row.race, row.sex
+      end
     end
   end
   return described

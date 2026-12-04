@@ -936,3 +936,68 @@ describe("Day and night", function()
     assert.equal("night", a.core:camp(COLUMNS).phase)
   end)
 end)
+
+describe("Race heads", function()
+  local function receive(client, ns, net, from, saved)
+    saved.guid = "Player-0-" .. from
+    saved.name = from
+    saved.level = 20
+    saved.lastPlayed = net:now()
+    local record = { id = from, version = net:now(), displayName = from, characters = { [saved.guid] = saved } }
+    client.core:received(ns.Codec.encode({ type = "DATA", from = from, records = { record } }))
+  end
+
+  local function figureOf(viewer, client)
+    local actor = actorFor(viewer.core:camp(COLUMNS), client)
+    local row = viewer:rowFor(client)
+    return { actor.race, actor.sex }, { row.race, row.sex }
+  end
+
+  it("reach the others' Camps, roster rows and toasts from the Character shown", function()
+    local net, clients = crew({ "Ann", "Bob" }, {
+      Ann = { character = character("Ann", { raceFile = "Gnome", sex = 3 }) },
+      Bob = { character = character("Bob", { raceFile = "Tauren", sex = 2 }) },
+    })
+    local a, b = clients[1], clients[2]
+    local actor, row = figureOf(b, a)
+    assert.same({ "gnome", "f" }, actor)
+    assert.same({ "gnome", "f" }, row)
+    actor, row = figureOf(a, b)
+    assert.same({ "tauren" }, actor)
+    assert.same({ "tauren" }, row)
+    local found
+    a.events = {}
+    b:play({ level = 11 })
+    net:run(15)
+    for _, event in ipairs(a.events) do
+      if event[1] == "feedEntry" then found = event[2] end
+    end
+    assert.same({ "tauren" }, { found.race, found.sex })
+  end)
+
+  it("follow the Character you switch to, as the class colour does", function()
+    local net, clients = crew({ "Ann", "Bob" }, {
+      Ann = { character = character("Ann", { raceFile = "Dwarf", sex = 2 }) },
+    })
+    local a, b = clients[1], clients[2]
+    a:play({ guid = "Player-0-Alt", name = "Alt", raceFile = "Skyborne", sex = 3 })
+    net:run(5)
+    local actor, row = figureOf(b, a)
+    assert.same({ "skyborne" }, actor)
+    assert.same({ "skyborne" }, row)
+  end)
+
+  it("read an unknown, missing or malformed race as the Human look, keeping the record", function()
+    local net, clients, ns = crew({ "Ann" })
+    local a = clients[1]
+    receive(a, ns, net, "newer", { raceFile = "Vulpera", sex = 3 })
+    receive(a, ns, net, "older", {})
+    receive(a, ns, net, "junk", { raceFile = 7, sex = "female" })
+    local expected = { newer = { "human", "f" }, older = { "human", "m" }, junk = { "human", "m" } }
+    for id, look in pairs(expected) do
+      local row = a:rowFor({ memberId = id })
+      assert.equal(20, row.level, id)
+      assert.same(look, { row.race, row.sex }, id)
+    end
+  end)
+end)

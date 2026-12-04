@@ -50,6 +50,10 @@ _Avoid_: Nickname, username
 What a Member chooses for their Camp figure: a **head piece** (a hat or helmet, or none) and a **pet** (a small animal that sits beside the figure, or none). Part of their record, so the whole Crew sees it. In code a head piece is a `hat`, helmets too.
 _Avoid_: Skin, cosmetic, outfit, avatar
 
+**Race head**:
+The head a Camp figure shows for the race of the Character its row shows: the hood down, with that race's hair, skin and features. Read from the Character, not chosen, so it isn't part of the Look. A head piece sits over it.
+_Avoid_: Avatar, portrait
+
 **Character**:
 One in-game character owned by a Member.
 _Avoid_: Toon, player, alt (when meaning any character)

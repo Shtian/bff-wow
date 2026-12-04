@@ -70,7 +70,7 @@ local function questEvent(core, event, questId)
   C_Timer.After(QUEST_READ_DELAY, function() readQuests(core) end)
 end
 
-local function read()
+function Snapshot.character()
   local guid = UnitGUID("player")
   if not guid then return nil end
 
@@ -85,6 +85,7 @@ local function read()
   end
 
   local _, classFilename = UnitClass("player")
+  local _, raceFile = UnitRace("player")
   -- WoW: on Forever UnitName's second value is the last name (retail's realm).
   local name, lastName = UnitName("player")
   if (issecretvalue and issecretvalue(lastName)) or type(lastName) ~= "string" or lastName == "" then
@@ -95,6 +96,8 @@ local function read()
     name = name,
     lastName = lastName,
     classFilename = classFilename,
+    raceFile = raceFile,
+    sex = UnitSex("player"),
     level = level,
     xp = UnitXP("player"),
     maxXp = UnitXPMax("player"),
@@ -466,7 +469,7 @@ function Snapshot.start(core)
   ns.Deaths.checkAlive(BFF_CharacterDB, UnitIsDeadOrGhost("player"))
 
   local function update()
-    local character = read()
+    local character = Snapshot.character()
     if character then core:updateOwn(character) end
   end
 

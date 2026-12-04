@@ -8,7 +8,7 @@ local ID_LENGTH = 8
 local ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 
 local CHARACTER_FIELDS = {
-  "name", "lastName", "classFilename", "level", "xp", "maxXp", "zone", "deaths", "money", "professions",
+  "name", "lastName", "classFilename", "raceFile", "sex", "level", "xp", "maxXp", "zone", "deaths", "money", "professions",
 }
 local LOCATION_FIELDS = { "mapId", "x", "y", "instance" }
 
