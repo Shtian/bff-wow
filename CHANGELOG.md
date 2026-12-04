@@ -64,6 +64,15 @@
 
 
 
+
+## 2.28.1
+<sub>2026-12-04</sub>
+
+- *(patch)*
+  Roster XP bars are purple now, like the game's own.
+
+  Each bar shows its percent beside it, and it no longer looks like a line between rows.
+
 ## 2.28.0
 <sub>2026-12-04</sub>
 
