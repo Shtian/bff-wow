@@ -232,7 +232,7 @@ A night palette: one warm accent glowing against cool, slightly violet near-blac
 - **Bar Fill** (bar-fill) on **Bar Track** (bar-track): every progress bar but Roster XP (While you were away levels, Crew goals, Professions). Neutral, so colour on a bar means something. Open Crew goals fill in their track's hue (Trophy Colours Rule).
 
 ### Semantic
-- **XP Purple** (xp-purple, `Skin.XP`): Roster XP only, on an 18% track of itself. It's the game's own XP bar colour, borrowed so the bar reads as XP at a glance, the way Catches borrow item quality colours. Nothing else is purple.
+- **XP Purple** (xp-purple, `Skin.XP`): Roster XP only, on an 18% track of itself. It's the game's own XP bar colour, borrowed so the bar reads as XP at a glance, the way Catches borrow item quality colours. No other bar or UI accent is purple.
 - **Online Green** (online-green): online dots and map-pin rings, ding edges, levels gained (the bar's jump, "+N" and "new"). **Offline Grey** (offline-grey) for offline.
 - Feed kind edges: **feed-death** for deaths, **feed-crew** for new Characters and joining, **feed-spare** for Spares, **feed-left** for leaving.
 - Class colours come from the game (`RAID_CLASS_COLORS`) for Character names and map-pin dots. Don't redefine them.
@@ -343,7 +343,7 @@ A Label in capitals at the left, opened by a 5px spark (an ember cross at 75%, g
 
 ### Progress bar
 Bar Fill on Bar Track, square. 4px on Crew goal tiles and in While you were away. Colour replaces the fill only when it means something: green for levels gained, a Crew goal's track hue (Trophy Colours Rule), Ember Gold for a completed goal.
-Roster XP is the exception: 3px of XP Purple, 180px from the name's edge, 2px off the row's foot, with its percent in Tiny Dusk Dim 6px after it. It's short so it never reads as the row's divider, and hidden at max level.
+Roster XP is the exception: 3px of XP Purple, 180px long from the name's edge, 2px off the row's foot, with its percent in Tiny Dusk Dim 6px after it. It's short so it never reads as the row's divider, and hidden at max level (`Roster.xpPercent`).
 
 ### Medal
 A trophy for a Crew goal rung reached, on the Trophies tab: the track's icon (a profession's own for Every profession in the Crew), 40px on an opaque back, with a 1px edge and a 3px foot in its tier's quality colour, then its value (Small; Ember Gold while fresh) and date (Tiny, Dusk Dim) centred under it. Hover names the track, the value and the date. A clear's medal shows a dungeon's or raid's icon (`Skin.CLEAR_ICONS`) and the instance's name without "The "; hover names the instance, the date and the party. In the cabinet's dungeon and raid grids, an instance not cleared yet is a greyed slot: its icon desaturated at 35%, a faint edge, no foot, its name in Dusk Dim and its level range for the date. A Rare kill's medal shows a claw (`Skin.RARE_ICON`) and the Rare's name; hover names the Rare, its level and zone, the date and whose kill it was. The cabinet's Rares grid greys a Rare not slain yet the same way, with its level for the date. An unseen medal unveils once a visit: on the shelf, its edge flares Ember Gold and fades (0.45 s, 0.15 s apart, newest first). The latest-win plate's medal stamps in from 1.25× instead, with a soft gold sweep across the plate. The shelf's See all tile is the same size: a secondary plate with "+N" (or "…" when the shelf shows every trophy), "See all" and the total.

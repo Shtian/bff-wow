@@ -206,11 +206,12 @@ local function drawRow(row, data)
     row.more:SetText("")
   end
 
-  local maxXp = data.maxXp or 0
-  row.xp:SetMinMaxValues(0, math.max(maxXp, 1))
-  row.xp:SetValue(maxXp > 0 and (data.xp or 0) or 0)
-  row.xp:SetShown(maxXp > 0)
-  row.xpPercent:SetText(maxXp > 0 and ("%d%%"):format(math.floor(100 * (data.xp or 0) / maxXp)) or "")
+  local percent = data.xpPercent
+  row.xp:SetMinMaxValues(0, 100)
+  row.xp:SetValue(percent or 0)
+  row.xp:SetShown(percent ~= nil)
+  row.xpPercent:SetText(percent and ("%d%%"):format(percent) or "")
+  row.xpPercent:SetShown(percent ~= nil)
   row:SetAlpha(data.online and 1 or 0.75)
   row:Show()
 end

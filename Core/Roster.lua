@@ -287,11 +287,23 @@ local function buildRows(ledger, now)
   return ownRow, others, hiddenTotal
 end
 
-function Roster.rows(ledger, now, order)
+function Roster.xpPercent(character, maxLevel)
+  if maxLevel and character.level >= maxLevel then return nil end
+  if not character.maxXp or character.maxXp <= 0 then return nil end
+  return math.floor(100 * (character.xp or 0) / character.maxXp)
+end
+
+local function addXpPercents(row, maxLevel)
+  row.xpPercent = Roster.xpPercent(row, maxLevel)
+  for _, alt in ipairs(row.alts) do alt.xpPercent = Roster.xpPercent(alt, maxLevel) end
+end
+
+function Roster.rows(ledger, now, order, maxLevel)
   local ownRow, others = buildRows(ledger, now)
   table.sort(others, sorter(order))
   local rows = { ownRow }
   for _, row in ipairs(others) do rows[#rows + 1] = row end
+  for _, row in ipairs(rows) do addXpPercents(row, maxLevel) end
   return rows
 end
 

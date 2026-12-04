@@ -26,9 +26,7 @@ function CharacterTooltip.add(row, character)
     character.main and "(Main)" or "(Alt)"), 1, 1, 1)
   GameTooltip:AddLine(row.own and "Your Character" or ("%s's Character"):format(row.displayName or "?"), 1, 1, 1)
   if character.zone then GameTooltip:AddLine(character.zone) end
-  if character.maxXp and character.maxXp > 0 then
-    muted(("XP %d%%"):format(math.floor(100 * (character.xp or 0) / character.maxXp)))
-  end
+  if character.xpPercent then muted(("XP %d%%"):format(character.xpPercent)) end
   muted(("Deaths: %d"):format(character.deaths or 0))
   local gold = ns.Core.goldText(character.money)
   if gold then muted(gold) end

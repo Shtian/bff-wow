@@ -182,7 +182,7 @@ local function mourning(self)
 end
 
 local function shownRows(self, now, order)
-  local rows = ns.Roster.rows(self.ledger, now, order)
+  local rows = ns.Roster.rows(self.ledger, now, order, self.maxLevel)
   if self:setting("raceHeads") then return rows end
   for _, row in ipairs(rows) do row.race, row.sex = nil, nil end
   return rows
