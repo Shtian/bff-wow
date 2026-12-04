@@ -987,6 +987,32 @@ describe("Race heads", function()
     assert.same({ "skyborne" }, row)
   end)
 
+  it("give way to the hood everywhere with Race heads off", function()
+    local net, clients = crew({ "Ann", "Bob" }, {
+      Bob = { character = character("Bob", { raceFile = "Dwarf", sex = 3 }),
+        location = { mapId = 1429, x = 0.4, y = 0.6 } },
+    })
+    local a, b = clients[1], clients[2]
+    assert.is_true(a.core:setting("raceHeads"))
+    a.core:setSetting("raceHeads", false)
+    local actor, row = figureOf(a, b)
+    assert.same({}, actor)
+    assert.same({}, row)
+    assert.same({}, { a.core:rows()[1].race, a.core:rows()[1].sex })
+    local pin = a.core:mapPins()[1]
+    assert.same({}, { pin.race, pin.sex })
+    local found
+    b:play({ level = 11 })
+    net:run(15)
+    for _, event in ipairs(a.events) do
+      if event[1] == "feedEntry" then found = event[2] end
+    end
+    assert.same({}, { found.race, found.sex })
+    a.core:setSetting("raceHeads", true)
+    actor = figureOf(a, b)
+    assert.same({ "dwarf", "f" }, actor)
+  end)
+
   it("read an unknown, missing or malformed race as the Human look, keeping the record", function()
     local net, clients, ns = crew({ "Ann" })
     local a = clients[1]

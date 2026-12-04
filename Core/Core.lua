@@ -357,10 +357,17 @@ local function outlets(self)
   return { chat = self:isChatLinesOn(), toast = self:isToastsOn() }
 end
 
+local function shownRows(self, now, order)
+  local rows = ns.Roster.rows(self.ledger, now, order)
+  if self:setting("raceHeads") then return rows end
+  for _, row in ipairs(rows) do row.race, row.sex = nil, nil end
+  return rows
+end
+
 local function liveEntry(self, entry)
   local described = self.feedState:describe(entry)
   if described.memberId and described.kind ~= "rareFind" and self:setting("camp") then
-    for _, row in ipairs(ns.Roster.rows(self.ledger, self.now())) do
+    for _, row in ipairs(shownRows(self, self.now())) do
       if row.memberId == described.memberId then
         described.figure, described.hat, described.race, described.sex = row.classFilename, row.hat, row.race, row.sex
       end
@@ -663,7 +670,7 @@ local function wordSharedQuests(self, rows)
 end
 
 function Core:rows(order)
-  local rows = ns.Roster.rows(self.ledger, self.now(), order)
+  local rows = shownRows(self, self.now(), order)
   return ns.Camp.wordRows(wordSharedQuests(self, rows), self:setting("camp"), order)
 end
 
@@ -716,16 +723,16 @@ function Core:setQuestTogether(questId, on)
 end
 
 function Core:quests(tab)
-  local rows = ns.Roster.rows(self.ledger, self.now())
+  local rows = shownRows(self, self.now())
   return ns.Quests.tab(rows, questLogs(self, rows), { tab = tab, title = self.questTitle, done = self.questDone })
 end
 
 function Core:professions(order, sortBy)
-  return ns.Professions.tab(ns.Roster.rows(self.ledger, self.now(), order), sortBy)
+  return ns.Professions.tab(shownRows(self, self.now(), order), sortBy)
 end
 
 function Core:dungeons(measure, selected)
-  return ns.Dungeons.view(ns.Roster.rows(self.ledger, self.now()), measure, {
+  return ns.Dungeons.view(shownRows(self, self.now()), measure, {
     selected = selected,
     filters = {
       offline = self:setting("dungeonsOffline"),
@@ -744,7 +751,7 @@ function Core:mapPins()
   if not self:setting("mapPins") then return pins end
   local campOn = self:setting("camp")
   local size = self:setting("mapPinSize")
-  for _, row in ipairs(ns.Roster.rows(self.ledger, self.now())) do
+  for _, row in ipairs(shownRows(self, self.now())) do
     local spot = not row.own and shownSpot(self, row)
     if spot then
       pins[#pins + 1] = {
@@ -818,7 +825,7 @@ function Core:camp(columns)
     return ns.Camp.view(rows, entries, now, columns, { season = self:season(), phase = self:phase(),
       lanternCount = lanternCount, mourn = lanternCount and mourning(self) })
   end
-  local rows = ns.Roster.rows(self.ledger, now)
+  local rows = shownRows(self, now)
   local stray = strayRows(self, rows)
   local view = arrange(rows, self.feedState:since(now - ns.Camp.RECENT), saved and LANTERNS)
   view.saved = view.lanternSeats and saved or nil
@@ -895,7 +902,7 @@ end
 
 local function tellNewerBff(self)
   if not (self.db.crew and self.feedState:isSettled()) then return end
-  local line = self.whatsNewState:takeNewerBffLine(ns.Roster.rows(self.ledger, self.now()), self.bffVersionOf)
+  local line = self.whatsNewState:takeNewerBffLine(shownRows(self, self.now()), self.bffVersionOf)
   if line then self.listener("newerBff", line) end
 end
 
@@ -908,7 +915,7 @@ local function sendAway(self, summary)
   if self:setting("camp") then
     local now = self.now()
     local saved = savedSeats(self) ~= nil
-    summary.camp, summary.intro = ns.Camp.away(ns.Roster.rows(self.ledger, now),
+    summary.camp, summary.intro = ns.Camp.away(shownRows(self, now),
       self.feedState:since(now - ns.Camp.RECENT), now, summary,
       { season = self:season(), phase = self:phase(), lanternCount = saved and LANTERNS or nil,
         mourn = saved and mourning(self) })
@@ -1090,7 +1097,7 @@ end
 function Core:playTimes(memberId)
   local now = self.now()
   local PlayTimes = ns.PlayTimes
-  local rows = ns.Roster.rows(self.ledger, now)
+  local rows = shownRows(self, now)
   local function view(values, max)
     return {
       grid = PlayTimes.grid(values, self.utcOffset),
@@ -1163,7 +1170,7 @@ end
 function Core:spares()
   local view = self.spareLife:view()
   local claimFor = {}
-  local own = ns.Roster.rows(self.ledger, self.now())[1]
+  local own = shownRows(self, self.now())[1]
   if own and own.own then
     local characters = { own }
     for _, alt in ipairs(own.alts) do characters[#characters + 1] = alt end
@@ -1245,7 +1252,7 @@ function Core:leaveWhatsNew()
 end
 
 function Core:whatsNew()
-  return self.whatsNewState:view(ns.Roster.rows(self.ledger, self.now()), self.bffVersionOf)
+  return self.whatsNewState:view(shownRows(self, self.now()), self.bffVersionOf)
 end
 
 local function savedIn(db, parent)
@@ -1459,6 +1466,11 @@ local SETTINGS = {
     key = "dayNight", section = NOTIFICATIONS, kind = "toggle", needs = "camp",
     label = "Day and night",
     saved = offFlag("dayNightOff"),
+  },
+  {
+    key = "raceHeads", section = NOTIFICATIONS, kind = "toggle", needs = "camp",
+    label = "Race heads (off: everyone wears the hood)",
+    saved = offFlag("raceHeadsOff"),
   },
   {
     key = "mapPins", section = NOTIFICATIONS, kind = "toggle",

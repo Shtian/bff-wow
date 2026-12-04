@@ -65,6 +65,7 @@ Every local setting is an entry in one ordered list in `Core/Core.lua` (#85): it
   | `camp` | `campOff = true`, or nil while on |
   | `seasons` | `seasonsOff = true`, or nil while on |
   | `dayNight` | `dayNightOff = true`, or nil while on |
+  | `raceHeads` | `raceHeadsOff = true`, or nil while on |
   | `mapPins` | `mapPinsOff = true`, or nil while on |
   | `mapPinSize` | `"small"` or `"large"`, or nil for medium (anything else reads as medium) |
   | `pocketCamp` | `pocketCampOff = true`, or nil while on (a `pocketCamp = true` from when it was opt-in is ignored) |

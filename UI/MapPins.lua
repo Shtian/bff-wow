@@ -125,7 +125,7 @@ function MapPins.moved()
 end
 
 function MapPins.settingChanged(key)
-  if key == "mapPins" or key == "mapPinSize" or key == "camp" then MapPins.refresh() end
+  if key == "mapPins" or key == "mapPinSize" or key == "camp" or key == "raceHeads" then MapPins.refresh() end
 end
 
 function MapPins.start(c)
