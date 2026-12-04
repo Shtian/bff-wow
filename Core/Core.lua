@@ -481,7 +481,7 @@ local OWN_CHANGES = {
   playTimes = {},
   bffVersion = {},
   quests = {},
-  crewChat = { notice = noticeCrewChat },
+  crewChat = { markSeen = noticeCrewChat },
 }
 
 local function ownChanged(self, kind, urgency, change)
@@ -493,7 +493,7 @@ local function ownChanged(self, kind, urgency, change)
   petNews(self, entries, rules.petCue)
   self.gossip:ownChanged(#entries > 0 and "now" or urgency)
   if rules.movesGoals then checkGoals(self, rules.quietGoals and rules.quietGoals(self, change)) end
-  if rules.notice then rules.notice(self) end
+  if rules.markSeen then rules.markSeen(self) end
   self.listener("changed")
 end
 
