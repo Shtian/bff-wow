@@ -51,7 +51,7 @@ What a Member chooses for their Camp figure: a **head piece** (a hat or helmet, 
 _Avoid_: Skin, cosmetic, outfit, avatar
 
 **Race head**:
-The head a Camp figure shows for the race of the Character its row shows: the hood down, with that race's hair, skin and features. Read from the Character, not chosen, so it isn't part of the Look. A head piece sits over it.
+The head a Camp figure shows for the race of the Character its row shows: the hood down, with that race's hair, skin and features. Read from the Character, not chosen: Settings has nothing for it. A head piece sits over it.
 _Avoid_: Avatar, portrait
 
 **Character**:

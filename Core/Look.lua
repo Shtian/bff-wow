@@ -91,5 +91,5 @@ end
 
 function Look.sex(character)
   if not SEXED[Look.race(character)] then return nil end
-  return character.sex == FEMALE and "f" or "m"
+  return type(character) == "table" and character.sex == FEMALE and "f" or "m"
 end

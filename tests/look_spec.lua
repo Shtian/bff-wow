@@ -33,5 +33,6 @@ describe("Race looks", function()
       assert.equal("m", Look.sex({ raceFile = "Human", sex = sex }), tostring(sex))
     end
     assert.equal("m", Look.sex({ raceFile = "Human" }))
+    assert.equal("m", Look.sex(nil))
   end)
 end)
