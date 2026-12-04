@@ -404,7 +404,7 @@ local function petCanCue(self)
   return aloneByTheFire(self) and self.feedState:isSettled()
 end
 
-local function petNews(self, entries)
+local function petNews(self, entries, cue)
   if not petCanCue(self) then return end
   for _, entry in ipairs(entries) do
     if entry.own and entry.kind == "death" then
@@ -413,6 +413,7 @@ local function petNews(self, entries)
       self.listener("petCue", PET_NEWS[entry.kind])
     end
   end
+  if cue then self.listener("petCue", cue) end
 end
 
 local function checkGoals(self, quiet)
@@ -421,17 +422,89 @@ local function checkGoals(self, quiet)
   if #reached > 0 then announce(self, self.feedState:goalsReached(reached)) end
 end
 
+local function crewChatValue(self)
+  if not self.db.crew then return nil end
+  return ns.CrewChat.newest(self.ledger)
+end
+
+local function crewChatNews(self, value, seen)
+  if not value or value.by == self.ledger:memberId() then return nil end
+  if seen and value.setAt <= seen.setAt then return nil end
+  local who = traceName(self, value.by)
+  if not value.name then return ("%s cleared the Crew chat."):format(who) end
+  return ("%s set the Crew chat to %s."):format(who, value.name)
+end
+
+local function noticeCrewChat(self)
+  local crew = self.db.crew
+  if not crew or crew.leaving then return end
+  local value, seen = crewChatValue(self), self.db.crewChatSeen
+  if type(seen) ~= "table" then seen = nil end
+  if ns.CrewChat.same(value, seen) then return end
+  self.db.crewChatSeen = value
+  local before, after = seen and seen.name, value and value.name
+  self.refusedCrewChat = nil
+  local news = crewChatNews(self, value, seen)
+  if news then self.listener("crewChatNews", news) end
+  self.listener("crewChatChanged", before and not ns.CrewChat.sameName(before, after) and before or nil)
+end
+
+local function ownCharacter(self, guid)
+  return self.ledger:own().characters[guid]
+end
+
+local OWN_CHANGES = {
+  character = {
+    movesGoals = true,
+    entries = function(self, change) return self.feedState:ownChanged(change.before, change.guid) end,
+    pocket = function(self, change)
+      if not change.before then return end
+      self.pocket:practised(self.ledger:memberId(), change.before.professions, ownCharacter(self, change.guid).professions)
+    end,
+    quietGoals = function(self, change)
+      return ns.Goals.professionsFirstKnown(change.before, ownCharacter(self, change.guid))
+    end,
+  },
+  catch = {
+    movesGoals = true,
+    entries = function(self, change) return self.feedState:ownCaught(change.rareHeld) end,
+    pocket = function(self) self.pocket:caught(self.ledger:memberId()) end,
+  },
+  clear = { movesGoals = true },
+  rareKill = { movesGoals = true, petCue = "star" },
+  unlistedRareKill = { movesGoals = true },
+  look = {},
+  main = {},
+  displayName = {},
+  spare = {},
+  reaction = {},
+  playTimes = {},
+  bffVersion = {},
+  quests = {},
+  crewChat = { markSeen = noticeCrewChat },
+}
+
+local function runOwnChange(self, kind, urgency, change)
+  local rules = OWN_CHANGES[kind]
+  change = change or {}
+  local entries = self.db.crew and rules.entries and rules.entries(self, change) or {}
+  if rules.pocket then rules.pocket(self, change) end
+  self.pocket:animate(entries)
+  petNews(self, entries, rules.petCue)
+  self.gossip:ownChanged(#entries > 0 and "now" or urgency)
+  if rules.movesGoals then checkGoals(self, rules.quietGoals and rules.quietGoals(self, change)) end
+  if rules.markSeen then rules.markSeen(self) end
+  self.listener("changed")
+end
+
 local function writePlayTimes(self)
   if not (self.playTimesDue and self.ledger:own()) then return false end
   self.playTimesDue = false
   return self.ledger:setPlayTimes(self.playTracker:summary())
 end
 
-local function sharePlayTimes(self, otherChange)
-  if writePlayTimes(self) and not otherChange then
-    self.gossip:ownChanged("later")
-    self.listener("changed")
-  end
+local function sharePlayTimes(self)
+  if writePlayTimes(self) then runOwnChange(self, "playTimes", "later") end
 end
 
 local function sendOwnNow(self)
@@ -453,17 +526,11 @@ function Core:updateOwn(character)
   if type(character) == "table" then leaveOtherSlots(self, character.guid) end
   local versionChanged = self.whatsNewState.version ~= nil and self.ledger:writeOwn({ bff = self.whatsNewState.version })
   local changed, before = self.ledger:updateOwn(character)
-  if versionChanged and not changed then self.gossip:ownChanged("later") end
-  sharePlayTimes(self, changed)
+  local timesChanged = writePlayTimes(self)
   if changed then
-    local entries = self.db.crew and self.feedState:ownChanged(before, character.guid) or {}
-    self.pocket:animate(entries)
-    petNews(self, entries)
-    local after = self.ledger:own().characters[character.guid]
-    if before then self.pocket:practised(self.ledger:memberId(), before.professions, after.professions) end
-    self.gossip:ownChanged(#entries > 0 and "now" or ns.Gossip.urgency(before, character))
-    checkGoals(self, ns.Goals.professionsFirstKnown(before, self.ledger:own().characters[character.guid]))
-    self.listener("changed")
+    runOwnChange(self, "character", ns.Gossip.urgency(before, character), { before = before, guid = character.guid })
+  elseif timesChanged or versionChanged then
+    runOwnChange(self, timesChanged and "playTimes" or "bffVersion", "later")
   end
 end
 
@@ -502,11 +569,8 @@ function Core:encounterEnded(encounter)
   if not self.db.crew then return nil, "noCrew" end
   local members = partyMembers(self, encounter.party)
   local now = self.now()
-  local changed = self.ledger:changeOwn(function(record) return ns.Clears.add(record, name, now, members) end)
-  if changed then
-    self.gossip:ownChanged("now")
-    checkGoals(self)
-    self.listener("changed")
+  if self.ledger:changeOwn(function(record) return ns.Clears.add(record, name, now, members) end) then
+    runOwnChange(self, "clear", "now")
   end
   return name
 end
@@ -535,17 +599,9 @@ end
 function Core:caught(loot)
   if not self.ledger:own() then return false end
   local now, character = self.now(), self.ledger:playing()
-  local had = ns.Catches.rareHeld(self.ledger:own())
+  local rareHeld = ns.Catches.rareHeld(self.ledger:own())
   local changed = self.ledger:changeOwn(function(record) return ns.Catches.add(record, loot, now, character) end)
-  if changed then
-    local entries = self.db.crew and self.feedState:ownCaught(had) or {}
-    self.pocket:caught(self.ledger:memberId())
-    self.pocket:animate(entries)
-    petNews(self, entries)
-    self.gossip:ownChanged(#entries > 0 and "now" or "later")
-    checkGoals(self)
-    self.listener("changed")
-  end
+  if changed then runOwnChange(self, "catch", "later", { rareHeld = rareHeld }) end
   return changed
 end
 
@@ -558,11 +614,11 @@ function Core:rareKilled(kill)
     return changed
   end)
   if not changed then return false, reason end
-  local known = ns.Rares.byId(kill.npcId) ~= nil
-  self.gossip:ownChanged(known and "now" or "later")
-  if known and petCanCue(self) then self.listener("petCue", "star") end
-  checkGoals(self)
-  self.listener("changed")
+  if ns.Rares.byId(kill.npcId) then
+    runOwnChange(self, "rareKill", "now")
+  else
+    runOwnChange(self, "unlistedRareKill", "later")
+  end
   return true
 end
 
@@ -637,10 +693,7 @@ function Core:questLog(log)
   local stored = ns.Quests.store(log, guid, marks)
   if not stored then return false end
   local changed = writeQuests(self, stored)
-  if changed then
-    self.gossip:ownChanged("later")
-    self.listener("changed")
-  end
+  if changed then runOwnChange(self, "quests", "later") end
   return changed
 end
 
@@ -656,11 +709,7 @@ function Core:setQuestTogether(questId, on)
   local log = own and own.quests
   if not guid or not ns.Quests.holds(log, questId) or log.c ~= guid then return false, "notInLog" end
   questMarks(self, guid)[questId] = on and true or nil
-  local changed = writeQuests(self, ns.Quests.marked(log, questId, on == true))
-  if changed then
-    self.gossip:ownChanged("now")
-    self.listener("changed")
-  end
+  if writeQuests(self, ns.Quests.marked(log, questId, on == true)) then runOwnChange(self, "quests", "now") end
   return true
 end
 
@@ -909,39 +958,12 @@ end
 
 local CREW_CHAT_REFUSED = "The game won't let you into %s. Pick a new name."
 
-local function crewChatValue(self)
-  if not self.db.crew then return nil end
-  return ns.CrewChat.newest(self.ledger)
-end
-
 local function memberCount(self)
   local count = 0
   for _, record in self.ledger:records() do
     if not record.left then count = count + 1 end
   end
   return count
-end
-
-local function crewChatNews(self, value, seen)
-  if not value or value.by == self.ledger:memberId() then return nil end
-  if seen and value.setAt <= seen.setAt then return nil end
-  local who = traceName(self, value.by)
-  if not value.name then return ("%s cleared the Crew chat."):format(who) end
-  return ("%s set the Crew chat to %s."):format(who, value.name)
-end
-
-local function noticeCrewChat(self)
-  local crew = self.db.crew
-  if not crew or crew.leaving then return end
-  local value, seen = crewChatValue(self), self.db.crewChatSeen
-  if type(seen) ~= "table" then seen = nil end
-  if ns.CrewChat.same(value, seen) then return end
-  self.db.crewChatSeen = value
-  local before, after = seen and seen.name, value and value.name
-  self.refusedCrewChat = nil
-  local news = crewChatNews(self, value, seen)
-  if news then self.listener("crewChatNews", news) end
-  self.listener("crewChatChanged", before and not ns.CrewChat.sameName(before, after) and before or nil)
 end
 
 local function crewChatConfirm(members)
@@ -981,9 +1003,7 @@ end
 local function writeCrewChat(self, write, current)
   write.setAt = math.max(self.now(), current and current.setAt + 1 or 0)
   self.ledger:writeOwn({ crewChat = write })
-  sendOwnNow(self)
-  noticeCrewChat(self)
-  self.listener("changed")
+  runOwnChange(self, "crewChat", "now")
   return true
 end
 
@@ -1131,8 +1151,7 @@ function Core:react(key)
   key, reason, attached = self.feedState:react(key)
   if not key then return false, reason end
   self.ledger:addReaction(key)
-  self.gossip:ownChanged("now")
-  self.listener("changed")
+  runOwnChange(self, "reaction", "now")
   if ns.Reactions.forKind(key.kind) ~= "cheer" then playReaction(self, attached) end
   return true
 end
@@ -1153,15 +1172,10 @@ function Core:spares()
   return view
 end
 
-local function ownWrite(self)
-  self.gossip:ownChanged("now")
-  self.listener("changed")
-end
-
 -- WoW: bindType is the 14th return of C_Item.GetItemInfo.
 function Core:postSpare(link, level, inBags)
   local id, reason = self.spareLife:post(link, level, inBags)
-  if id then ownWrite(self) end
+  if id then runOwnChange(self, "spare", "now") end
   return id, reason
 end
 
@@ -1171,30 +1185,30 @@ end
 
 function Core:withdrawSpare(id)
   local ok, reason = self.spareLife:withdraw(id)
-  if ok then ownWrite(self) end
+  if ok then runOwnChange(self, "spare", "now") end
   return ok, reason
 end
 
 function Core:giveSpare(id, expected)
   local ok, reason = self.spareLife:give(id, expected)
-  if ok then ownWrite(self) end
+  if ok then runOwnChange(self, "spare", "now") end
   return ok, reason
 end
 
 -- WoW: the bags read as empty until the first BAG_UPDATE_DELAYED of a session.
 function Core:bagsUpdated()
-  if self.spareLife:bagsUpdated(function() ownWrite(self) end) then self.listener("changed") end
+  if self.spareLife:bagsUpdated(function() runOwnChange(self, "spare", "now") end) then self.listener("changed") end
 end
 
 function Core:claimSpare(owner, id, guid)
   local ok, reason = self.spareLife:claim(owner, id, guid)
-  if ok then ownWrite(self) end
+  if ok then runOwnChange(self, "spare", "now") end
   return ok, reason
 end
 
 function Core:withdrawClaim(owner, id)
   local ok, reason = self.spareLife:withdrawClaim(owner, id)
-  if ok then ownWrite(self) end
+  if ok then runOwnChange(self, "spare", "now") end
   return ok, reason
 end
 
@@ -2116,8 +2130,7 @@ function Core:setDisplayName(displayName)
   if not name then return nil, "invalidName" end
   if name ~= self.ledger:displayName() then
     self.ledger:writeOwn({ displayName = name })
-    sendOwnNow(self)
-    self.listener("changed")
+    runOwnChange(self, "displayName", "now")
   end
   return true
 end
@@ -2147,8 +2160,7 @@ function Core:setLook(look)
   if look.pet ~= nil then pet = chosenKey(look.pet) end
   if hat ~= oldHat or pet ~= oldPet then
     self.ledger:writeOwn({ look = (hat or pet) and { hat = hat, pet = pet } or false })
-    sendOwnNow(self)
-    self.listener("changed")
+    runOwnChange(self, "look", "now")
   end
   return true
 end
@@ -2160,10 +2172,7 @@ function Core:setMain(guid)
       return nil, "unknownCharacter"
     end
   end
-  if self.ledger:writeOwn({ main = guid or false }) then
-    sendOwnNow(self)
-    self.listener("changed")
-  end
+  if self.ledger:writeOwn({ main = guid or false }) then runOwnChange(self, "main", "now") end
   return true
 end
 
