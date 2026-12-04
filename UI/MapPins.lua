@@ -89,7 +89,7 @@ local function draw(frame, pin)
   if pin.figure then
     frame.icon:Hide()
     frame.figure:SetTarget(size.figure)
-    frame.figure:SetClass(pin.figure)
+    frame.figure:SetClass(pin.figure, { race = pin.race, sex = pin.sex })
     frame:SetSize(frame.figure:GetSize())
   else
     frame.figure:Hide()

@@ -760,6 +760,8 @@ function Core:mapPins()
         zone = row.zone,
         instance = spot.instance,
         figure = campOn and row.classFilename or nil,
+        race = row.race,
+        sex = row.sex,
         size = size,
         online = row.online,
         sinceSeen = row.sinceSeen,

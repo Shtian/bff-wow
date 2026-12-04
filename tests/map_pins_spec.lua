@@ -59,6 +59,8 @@ describe("Map pins", function()
       y = 0.655,
       zone = "Elwynn Forest",
       figure = "WARRIOR",
+      race = "human",
+      sex = "m",
       size = "medium",
       online = true,
       sinceSeen = 20,
@@ -341,6 +343,14 @@ describe("Map pins", function()
     assert.equal("WARRIOR", pinFor(a, b).figure)
     a.core:setSetting("camp", false)
     assert.is_nil(pinFor(a, b).figure)
+  end)
+
+  it("show the race and sex of the Character a pin shows", function()
+    local _, clients = crew({ "Ann", "Bob" }, {
+      Bob = { character = character("Bob", 10, { raceFile = "Dwarf", sex = 3 }) },
+    })
+    local a, b = clients[1], clients[2]
+    assert.same({ "dwarf", "f" }, { pinFor(a, b).race, pinFor(a, b).sex })
   end)
 
   it("are all gone while the map setting is off", function()
