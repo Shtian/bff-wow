@@ -63,6 +63,25 @@
 
 
 
+
+## 2.28.0
+<sub>2026-12-04</sub>
+
+- *(minor)*
+  Camp figures now look like their race.
+
+  Each race has its own head, with male and female heads for Humans, Dwarves and Gnomes. It follows the Character you're playing, like the class colour, and shows on map pins too. Prefer the old look? Turn off Race-specific heads in Settings.
+- *(patch)*
+  Internal: every change to your own record now goes through one path in Core: Feed entries, the Camp's cues, Gossip's urgency, Crew goals, then the update.
+- *(patch)*
+  Catches lists Small Chest, Old Skull and Rusted Engineering Parts.
+
+  They're fished on Forever, so they're Extras now instead of "Not on the list yet".
+- *(patch)*
+  Catches skips potions and greens that aren't on its list.
+
+  They're random loot from wreckage and schools, not catches. Bloated fish and other listed greens still count.
+
 ## 2.27.0
 <sub>2026-12-03</sub>
 
