@@ -44,40 +44,40 @@ end
 
 local MEMBERS = {
   { name = "Simone", characters = {
-    { name = "Simone", classFilename = "MAGE", levelOffset = 2, zone = "Westfall",
+    { name = "Simone", raceFile = "Gnome", sex = 3, classFilename = "MAGE", levelOffset = 2, zone = "Westfall",
       professions = professions("herbalism", 280, 300, "alchemy", 287, 300, "cooking", 300, 300) },
-    { name = "Simonette", classFilename = "PRIEST", levelOffset = -8, zone = "Darkshore", ago = 2 * DAY,
+    { name = "Simonette", raceFile = "Human", sex = 3, classFilename = "PRIEST", levelOffset = -8, zone = "Darkshore", ago = 2 * DAY,
       professions = professions("tailoring", 140, 150, "firstAid", 150, 150) },
   } },
   { name = "Simbad", main = 2, characters = {
-    { name = "Simbad", classFilename = "ROGUE", levelOffset = 10, zone = "Redridge Mountains",
+    { name = "Simbad", raceFile = "Dwarf", sex = 2, classFilename = "ROGUE", levelOffset = 10, zone = "Redridge Mountains",
       professions = professions("skinning", 120, 150, "fishing", 211, 225) },
-    { name = "Simbadsson", classFilename = "WARRIOR", levelOffset = -1, zone = "Wetlands", ago = DAY,
+    { name = "Simbadsson", raceFile = "Orc", sex = 2, classFilename = "WARRIOR", levelOffset = -1, zone = "Wetlands", ago = DAY,
       professions = professions("mining", 290, 300, "blacksmithing", 262, 300) },
   } },
   { name = "Simba", offline = true, characters = {
-    { name = "Simba", classFilename = "DRUID", levelOffset = 6, zone = "Teldrassil",
+    { name = "Simba", raceFile = "NightElf", sex = 2, classFilename = "DRUID", levelOffset = 6, zone = "Teldrassil",
       professions = professions("skinning", 240, 300, "leatherworking", 225, 300, "fishing", 90, 150) },
-    { name = "Simbalina", classFilename = "HUNTER", levelOffset = -15, zone = "Durotar", ago = 40 * DAY,
+    { name = "Simbalina", raceFile = "Troll", sex = 3, classFilename = "HUNTER", levelOffset = -15, zone = "Durotar", ago = 40 * DAY,
       professions = professions("engineering", 175, 225, "mining", 160, 225) },
   } },
   { name = "Mirelle", offline = true, characters = {
-    { name = "Mirelle", classFilename = "PALADIN", levelOffset = -5, zone = "Darkshore",
+    { name = "Mirelle", raceFile = "Dwarf", sex = 3, classFilename = "PALADIN", levelOffset = -5, zone = "Darkshore",
       professions = professions("enchanting", 260, 300, "tailoring", 300, 300, "firstAid", 225, 300, "cooking", 120, 150) },
   } },
 }
 
 local CROWD = {
-  { name = "Simeon", characters = { { name = "Simeon", classFilename = "WARLOCK", levelOffset = 1, zone = "Duskwood" } } },
-  { name = "Simka", characters = { { name = "Simka", classFilename = "SHAMAN", levelOffset = -2, zone = "The Barrens" } } },
-  { name = "Simmy", characters = { { name = "Simmy", classFilename = "HUNTER", levelOffset = 3, zone = "Ashenvale" } } },
+  { name = "Simeon", characters = { { name = "Simeon", raceFile = "Gnome", sex = 2, classFilename = "WARLOCK", levelOffset = 1, zone = "Duskwood" } } },
+  { name = "Simka", characters = { { name = "Simka", raceFile = "Tauren", sex = 3, classFilename = "SHAMAN", levelOffset = -2, zone = "The Barrens" } } },
+  { name = "Simmy", characters = { { name = "Simmy", raceFile = "Skyborne", sex = 2, classFilename = "HUNTER", levelOffset = 3, zone = "Ashenvale" } } },
   { name = "Simara", offline = true, characters = {
-    { name = "Simara", classFilename = "PRIEST", levelOffset = 0, zone = "Westfall" } } },
-  { name = "Simbo", characters = { { name = "Simbo", classFilename = "WARRIOR", levelOffset = -4, zone = "Redridge Mountains" } } },
-  { name = "Simrit", characters = { { name = "Simrit", classFilename = "ROGUE", levelOffset = 5, zone = "Stranglethorn Vale" } } },
+    { name = "Simara", raceFile = "Scourge", sex = 3, classFilename = "PRIEST", levelOffset = 0, zone = "Westfall" } } },
+  { name = "Simbo", characters = { { name = "Simbo", raceFile = "Human", sex = 2, classFilename = "WARRIOR", levelOffset = -4, zone = "Redridge Mountains" } } },
+  { name = "Simrit", characters = { { name = "Simrit", raceFile = "Troll", sex = 2, classFilename = "ROGUE", levelOffset = 5, zone = "Stranglethorn Vale" } } },
   { name = "Simeo", offline = true, characters = {
-    { name = "Simeo", classFilename = "DRUID", levelOffset = -1, zone = "Duskwood" } } },
-  { name = "Simonne", characters = { { name = "Simonne", classFilename = "PALADIN", levelOffset = 2, zone = "Elwynn Forest" } } },
+    { name = "Simeo", raceFile = "Tauren", sex = 2, classFilename = "DRUID", levelOffset = -1, zone = "Duskwood" } } },
+  { name = "Simonne", characters = { { name = "Simonne", raceFile = "Human", sex = 3, classFilename = "PALADIN", levelOffset = 2, zone = "Elwynn Forest" } } },
 }
 
 local ZONES = {
@@ -156,6 +156,7 @@ end
 local function character(i, j, spec, yourLevel)
   return {
     guid = guidFor(i, j), name = spec.name, classFilename = spec.classFilename,
+    raceFile = spec.raceFile, sex = spec.sex,
     level = math.max(1, math.min(MAX_LEVEL, yourLevel + spec.levelOffset)), xp = 300 * j, maxXp = 1000 + 200 * i,
     zone = spec.zone, deaths = i + j, professions = spec.professions,
   }
@@ -551,7 +552,7 @@ local AWAY = {
     if not j then
       j = #client.characters + 1
       client.characters[j] = {
-        guid = guidFor(i, j), name = "Simonetta", classFilename = "WARLOCK",
+        guid = guidFor(i, j), name = "Simonetta", raceFile = "Orc", sex = 3, classFilename = "WARLOCK",
         level = 1, xp = 0, maxXp = 400, zone = "Elwynn Forest", deaths = 0,
       }
     end

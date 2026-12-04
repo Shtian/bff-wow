@@ -26,6 +26,8 @@ A **Settings** view inside the BFF panel, drawn by `UI/SettingsTab.lua` in the p
 | | Show minimap button | on | #7 |
 | | Show the Camp | on | #127, `docs/design/camp.md` |
 | | Seasonal decorations (greyed out while the Camp is off) | on | #243, `docs/design/camp.md` (Seasons) |
+| | Day and night (greyed out while the Camp is off) | on | `docs/design/camp.md` (Day and night) |
+| | Race-specific heads (off: the hood for everyone; greyed out while the Camp is off) | on | #399, `docs/design/camp.md` (Race heads) |
 | | Show your Crew on the world map | on | `docs/design/code-structure.md` (`mapPins()`, Where) |
 | | Map pin size: Small, Medium or Large (greyed out while the map pins are off) | Medium | `docs/design/code-structure.md` (`mapPins()`) |
 | | BFF window size and position, with a Reset button | | #109 |
@@ -65,6 +67,7 @@ Every local setting is an entry in one ordered list in `Core/Core.lua` (#85): it
   | `camp` | `campOff = true`, or nil while on |
   | `seasons` | `seasonsOff = true`, or nil while on |
   | `dayNight` | `dayNightOff = true`, or nil while on |
+  | `raceHeads` | `raceHeadsOff = true`, or nil while on |
   | `mapPins` | `mapPinsOff = true`, or nil while on |
   | `mapPinSize` | `"small"` or `"large"`, or nil for medium (anything else reads as medium) |
   | `pocketCamp` | `pocketCampOff = true`, or nil while on (a `pocketCamp = true` from when it was opt-in is ignored) |

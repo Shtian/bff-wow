@@ -298,9 +298,9 @@ local function createLook()
   return row
 end
 
-local function ownClass()
+local function ownRow()
   for _, row in ipairs(core:rows()) do
-    if row.own then return row.classFilename end
+    if row.own then return row end
   end
 end
 
@@ -317,8 +317,12 @@ local function drawLook()
   local look = core:look()
   drawGrid(lookRow.hats, look.hat, look.hatLabel, function(art, key) art:SetHat(key) end)
   drawGrid(lookRow.pets, look.pet, look.petLabel, function(art, key) art:SetPet(key) end)
-  local class = ownClass()
-  if class then lookRow.preview:SetClass(class, look.hat, look.pet) else lookRow.preview:Hide() end
+  local own = ownRow()
+  if own and own.classFilename then
+    lookRow.preview:SetClass(own.classFilename, { hat = look.hat, pet = look.pet, race = own.race, sex = own.sex })
+  else
+    lookRow.preview:Hide()
+  end
 end
 
 -- WoW: addons can't copy to the clipboard.

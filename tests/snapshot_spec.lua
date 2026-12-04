@@ -78,3 +78,36 @@ describe("Snapshot doing form", function()
     assert.equal("wolf", snapshot.doing().form)
   end)
 end)
+
+describe("Snapshot character", function()
+  local CHARACTER_GLOBALS = {
+    "BFF_CharacterDB", "GetMoney", "GetRealZoneText", "UnitGUID", "UnitLevel", "UnitName", "UnitRace", "UnitSex",
+    "UnitXP", "UnitXPMax",
+  }
+  local saved = {}
+
+  before_each(function()
+    for _, name in ipairs(CHARACTER_GLOBALS) do saved[name] = _G[name] end
+    _G.BFF_CharacterDB = { deaths = 0 }
+    _G.GetMoney = function() return 0 end
+    _G.GetRealZoneText = function() return "Mulgore" end
+    _G.UnitGUID = function() return "Player-1" end
+    _G.UnitLevel = function() return 10 end
+    _G.UnitName = function() return "Moo" end
+    _G.UnitXP = function() return 0 end
+    _G.UnitXPMax = function() return 1000 end
+  end)
+
+  after_each(function()
+    for _, name in ipairs(CHARACTER_GLOBALS) do _G[name] = saved[name] end
+  end)
+
+  it("reads the race's file token and the sex", function()
+    _G.UnitRace = function() return "Tauren", "Tauren", 6 end
+    _G.UnitSex = function() return 3 end
+    playAs("HUNTER")
+    local character = snapshot.character()
+    assert.equal("Tauren", character.raceFile)
+    assert.equal(3, character.sex)
+  end)
+end)

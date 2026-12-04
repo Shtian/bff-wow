@@ -1694,6 +1694,122 @@ const cloth = (rows, tones) => rows.map((row) => [...row].map((ch) => tones[ch] 
 
 const hatSprite = (key) => "hat" + key[0].toUpperCase() + key.slice(1);
 
+// Race heads (#399), chosen over 9 rounds in prototypes/race-heads.html on
+// the prototype/race-heads branch: the hood down, with each race's hair,
+// skin and features. Head grids replace the seated figure's rows 0 to 3
+// (the hood's outline, so they cover it); features are [x, y, tone] in
+// figure columns and rows from the top, negative or past 11 sticking out,
+// each outlined in K where it borders empty space. A look with m and f
+// has separate male and female heads. skin names the look's recoloured
+// skin layers (the body's sprite name plus it), "" for the Human's, which
+// are today's.
+const RACE_FEATURE_PAL = { m: "#c9a27a", n: "#b8ae94", x: "#1d1b26" };
+const mirrored = (pts) => pts.flatMap(([x, y, c]) => [[x, y, c], [FIGURE_COLUMNS - 1 - x, y, c]]);
+const EARS = [[1, 3, "s"], [1, 2, "S"], [0, 1, "S"]];
+const TROLL_EARS = [[1, 3, "S"], [1, 4, "s"], [0, 3, "S"], [0, 4, "s"], [-1, 3, "S"], [-1, 4, "s"], [-2, 3, "S"]];
+const HORNS = [[1, 2, "N"], [1, 3, "n"], [0, 2, "N"], [0, 3, "n"], [-1, 1, "N"], [-1, 2, "n"], [-1, 0, "N"]];
+const MUZZLE = [[4, 5, "m"], [5, 5, "m"], [6, 5, "m"], [7, 5, "m"], [4, 6, "m"], [5, 6, "m"], [6, 6, "m"], [7, 6, "m"],
+  [4, 7, "K"], [5, 7, "K"], [6, 7, "K"], [7, 7, "K"]];
+const BEARD = [[3, 5, "H"], [8, 5, "H"], [3, 6, "h"], [4, 6, "H"], [5, 6, "h"], [6, 6, "H"], [7, 6, "h"], [8, 6, "h"],
+  [4, 7, "h"], [5, 7, "H"], [6, 7, "h"], [7, 7, "h"], [5, 8, "h"], [6, 8, "h"]];
+const HANDLEBAR = [[5, 5, "H"], [4, 5, "H"], [3, 5, "H"], [2, 5, "H"], [1, 5, "H"], [0, 4, "h"]];
+const POINTED = [[3, 6, "h"], [4, 6, "H"], [5, 6, "h"], [4, 7, "h"], [5, 7, "H"], [5, 8, "h"], [5, 9, "H"]];
+const GOGGLES = [[3, 3, "O"], [4, 3, "O"], [2, 4, "a"], [3, 4, "F"], [4, 4, "W"], [5, 4, "a"]];
+const GNOME_BUNS = [[1, 2, "H"], [0, 2, "H"], [0, 1, "h"], [1, 1, "h"]];
+const LONG_SIDES = [[2, 4, "h"], [2, 5, "h"], [2, 6, "h"], [1, 5, "h"], [1, 6, "h"]];
+const DWARF_HAIR = ["....KKKK....", "...KHHHhK...", "..KhHHHHhK..", "..KhSSSShK.."];
+const GNOME_HAIR = ["....KKKK....", "...KHHHHK...", "..KHHhHHhK..", "..KhSSSShK.."];
+const RACE_LOOKS = {
+  human: { name: "Human", skin: "", pal: { S: PAL.S, s: PAL.s, p: PAL.p, h: PAL.h, H: PAL.H },
+    m: { head: ["....KKKK....", "...KhHHhK...", "..KhHHHhhK..", "..KhSSShhK.."], features: [] },
+    f: { head: ["....KKKK....", "...KhHHhK...", "..KhHHHHhK..", "..KhHSShhK.."], features: mirrored(LONG_SIDES) } },
+  dwarf: { name: "Dwarf", skin: "Dwarf", pal: { S: "#eaa27e", s: "#b86f55", p: "#d9634f", h: "#8a3414", H: "#c2581f" },
+    m: { head: DWARF_HAIR, features: BEARD },
+    f: { head: DWARF_HAIR, features: mirrored([[1, 4, "H"], [0, 4, "h"], [1, 5, "h"], [0, 5, "H"], [1, 6, "G"]]) } },
+  gnome: { name: "Gnome", skin: "Gnome", pal: { S: "#f3d6c6", s: "#c9a08f", p: "#f29a9a", h: "#c2306f", H: "#f06aa8" },
+    m: { head: GNOME_HAIR, features: mirrored([...HANDLEBAR, ...POINTED, ...GOGGLES]) },
+    f: { head: GNOME_HAIR, features: mirrored([...GNOME_BUNS, ...GOGGLES]) } },
+  nightelf: { name: "NightElf", skin: "NightElf", eyes: "#e8f6ff",
+    pal: { S: "#a88fd0", s: "#7b65a6", p: "#9278c0", h: "#2f7d72", H: "#55b3a0" },
+    head: ["....KKKK....", "...KhHHhK...", "..KhHHHHhK..", "..KHSSSSHK.."], features: mirrored([...EARS, [1, 5, "H"], [1, 6, "h"]]) },
+  skyborne: { name: "Skyborne", skin: "Skyborne", pal: { S: "#a9d6f2", s: "#78a8cc", p: "#94c2e6", h: "#c9bff0", H: "#ece6fb" },
+    head: ["....KKKK....", "...KHHHHK...", "..KHHhHHHK..", "..KhSSSShK.."], features: mirrored(EARS) },
+  troll: { name: "Troll", skin: "Troll", pal: { S: "#4f93a6", s: "#356a7a", p: "#4a8597", h: "#a8322a", H: "#e0553d" },
+    head: ["....KHHK....", "...KShHSK...", "..KSSHhSsK..", "..KSSSSSsK.."],
+    features: [...mirrored([...TROLL_EARS, [2, 6, "N"], [3, 5, "N"]]), [5, -1, "H"], [6, -1, "h"], [5, -2, "H"], [6, -2, "H"]] },
+  orc: { name: "Orc", skin: "Orc", pal: { S: "#6e9c45", s: "#4c7230", p: "#5e8a3a", h: "#1d1b26", H: "#3a3545" },
+    head: ["....KKKK....", "...KhhhhK...", "..KhSSSShK..", "..KsSSSSsK.."], features: mirrored([[4, 5, "N"], [5, 5, "K"]]) },
+  undead: { name: "Undead", skin: "Undead", eyes: "#f2e85a",
+    pal: { S: "#a3ada6", s: "#727d77", p: "#727d77", h: "#3b3a33", H: "#5a5848" },
+    head: ["....KKKK....", "...KhSShK...", "..KhSSSShK..", "..KSSSSSsK.."], features: [] },
+  tauren: { name: "Tauren", skin: "Tauren", pal: { S: "#8a5c3a", s: "#64412a", p: "#a87850", h: "#3a2518", H: "#5a3a24" },
+    head: ["....KKKK....", "...KhHHhK...", "..KHhHHhHK..", "..KSShhSsK.."],
+    features: [...mirrored([...HORNS, [1, 4, "S"], [0, 5, "s"]]), ...MUZZLE, [5, 7, "G"], [6, 7, "G"], [5, 8, "K"], [6, 8, "K"]] },
+};
+const RACE_EYES = [[4, 4], [7, 4]];
+const RACE_SEXES = { m: "M", f: "F" };
+// Every body a figure with a race wears: the seated head's poses, the
+// hop's own, and the sleeper's, whose face takes the race's skin.
+const RACE_BODIES = {
+  seated: SIT, hop: HOP, asleep: BED[0], asleep2: BED[1], crouch: CROUCH, stand: STAND, raise: STAND_RAISED,
+  strike: STAND_STRIKE, jump: STAND_JUMP, walk1: WALK[0], walk2: WALK[1], wave1: WAVE[0], wave2: WAVE[1],
+};
+const raceSkin = (rows, look) => paint(rows, { ...PAL, S: look.pal.S, s: look.pal.s, p: look.pal.p });
+// The head over a body's top rows. Where the body moved an arm next to
+// the head (the hop's), the arm stays over the head's outline.
+function withHead(body, head) {
+  return body.map((row, y) => y >= head.length ? row : [...row].map((ch, x) => {
+    const own = head[y][x];
+    if (own === ".") return ch;
+    const arm = ch !== "." && ch !== SIT[y][x];
+    return own === "K" && arm ? ch : own;
+  }).join(""));
+}
+function raceFigure(body, look, head) {
+  const px = new Map();
+  const put = (x, y, c) => px.set(`${x},${y}`, c);
+  const rows = head ? withHead(body, head.head) : body;
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch !== ".") put(x, y, CLOTH[ch] ? "cloth" + ch : look.pal[ch] || PAL[ch]);
+  }));
+  if (!head) return px;
+  if (look.eyes) for (const [x, y] of RACE_EYES) put(x, y, look.eyes);
+  for (const [x, y, c] of head.features) put(x, y, look.pal[c] || RACE_FEATURE_PAL[c] || PAL[c]);
+  for (const [x, y] of head.features) {
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      if (!px.has(`${x + i},${y + j}`)) put(x + i, y + j, PAL.K);
+    }
+  }
+  return px;
+}
+// The head as one untinted sprite: what the head changes on the body's
+// recoloured skin and cloth, cropped, with where its top-left sits.
+function raceHead(body, look, head) {
+  const under = raceFigure(body, look, null), over = raceFigure(body, look, head);
+  const changed = [...over].filter(([key, color]) => under.get(key) !== color && !color.startsWith("cloth"))
+    .map(([key, color]) => [...key.split(",").map(Number), color]);
+  const xs = changed.map(([x]) => x), ys = changed.map(([, y]) => y);
+  const left = Math.min(...xs), top = Math.min(...ys);
+  const grid = Array.from({ length: Math.max(...ys) - top + 1 }, () => Array(Math.max(...xs) - left + 1).fill(null));
+  for (const [x, y, color] of changed) grid[y - top][x - left] = color;
+  return { grid, x: left, bottom: body.length - top - grid.length };
+}
+const RACE_HEAD_BODIES = { seated: SIT, hop: HOP };
+const RACES = Object.entries(RACE_LOOKS).map(([key, look]) => {
+  const sexes = look.m ? Object.keys(RACE_SEXES) : [null];
+  const heads = sexes.map((sex) => {
+    const head = sex ? look[sex] : look;
+    const placed = Object.entries(RACE_HEAD_BODIES).map(([body, rows]) => {
+      const art = raceHead(rows, look, head);
+      return { body, sprite: `race${look.name}${sex ? RACE_SEXES[sex] : ""}${body === "seated" ? "" : "Hop"}`, ...art };
+    });
+    return { sex, placed };
+  });
+  const skins = look.skin ? Object.entries(RACE_BODIES).map(([body, rows]) => [body + look.skin, raceSkin(rows, look)]) : [];
+  return { key, look, heads, skins };
+});
+const raceHeadLua = (head) => head.placed.map((p) => `${p.body} = { sprite = "${p.sprite}", x = ${p.x}, bottom = ${p.bottom} }`).join(", ");
+
 const SPRITES = [
   ["seatedCloth", cloth(SIT, CLOTH)], ["seated", skin(SIT)],
   ["hopCloth", cloth(HOP, CLOTH)], ["hop", skin(HOP)],
@@ -1769,6 +1885,7 @@ const SPRITES = [
   ["jumpCloth", cloth(STAND_JUMP, CLOTH)], ["jump", skin(STAND_JUMP)],
   ...WORK.sprites,
   ...FIGHT.sprites,
+  ...RACES.flatMap((race) => [...race.heads.flatMap((head) => head.placed.map((p) => [p.sprite, p.grid])), ...race.skins]),
 ];
 
 function hex(color) {
@@ -2391,6 +2508,9 @@ ${vignetteLines.join("\n")}
   },
   hats = {
 ${HATS.map((hat) => `    ${hat.key} = { sprite = "${hatSprite(hat.key)}", brow = ${hat.brow} },`).join("\n")}
+  },
+  races = {
+${RACES.map(({ key, look, heads }) => `    ${key} = { skin = "${look.skin}", ${heads.map((head) => head.sex ? `${head.sex} = { ${raceHeadLua(head)} }` : raceHeadLua(head)).join(", ")} },`).join("\n")}
   },
   pets = {
 ${Object.keys(PETS).map((key) => `    ${key} = { awake = "${petSprite(key)}", idle = "${petSprite(key, "Idle")}", asleep = "${petSprite(key, "Asleep")}" },`).join("\n")}

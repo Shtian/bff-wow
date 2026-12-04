@@ -55,6 +55,8 @@ local function describeCharacter(character, main, yourLevel, now)
     name = character.name,
     fullName = character.lastName and character.name .. " " .. character.lastName or character.name,
     classFilename = character.classFilename,
+    race = ns.Look.race(character),
+    sex = ns.Look.sex(character),
     level = character.level,
     xp = character.xp,
     maxXp = character.maxXp,

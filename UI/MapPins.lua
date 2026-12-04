@@ -89,7 +89,7 @@ local function draw(frame, pin)
   if pin.figure then
     frame.icon:Hide()
     frame.figure:SetTarget(size.figure)
-    frame.figure:SetClass(pin.figure)
+    frame.figure:SetClass(pin.figure, { race = pin.race, sex = pin.sex })
     frame:SetSize(frame.figure:GetSize())
   else
     frame.figure:Hide()
@@ -125,7 +125,7 @@ function MapPins.moved()
 end
 
 function MapPins.settingChanged(key)
-  if key == "mapPins" or key == "mapPinSize" or key == "camp" then MapPins.refresh() end
+  if key == "mapPins" or key == "mapPinSize" or key == "camp" or key == "raceHeads" then MapPins.refresh() end
 end
 
 function MapPins.start(c)

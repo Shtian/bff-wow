@@ -69,3 +69,27 @@ end
 function Look.pet(look)
   return chosen(petLabels, look, "pet")
 end
+
+local RACE_LOOKS = {
+  Human = "human",
+  Dwarf = "dwarf",
+  NightElf = "nightelf",
+  Gnome = "gnome",
+  Orc = "orc",
+  Scourge = "undead",
+  Tauren = "tauren",
+  Troll = "troll",
+  Skyborne = "skyborne",
+}
+local SEXED = { human = true, dwarf = true, gnome = true }
+local FEMALE = 3
+
+function Look.race(character)
+  local raceFile = type(character) == "table" and character.raceFile
+  return RACE_LOOKS[raceFile] or "human"
+end
+
+function Look.sex(character)
+  if not SEXED[Look.race(character)] then return nil end
+  return type(character) == "table" and character.sex == FEMALE and "f" or "m"
+end
