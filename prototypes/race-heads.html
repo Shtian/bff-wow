@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Race Heads Prototype</title>
+<!--
+  PROTOTYPE, throw away. Question: how should a Camp figure show its race
+  (WoW: Forever's 10 races as 9 looks; both Skyborne share one) on the
+  12x13 hooded seated figure?
+  Round 1 picked "through the hood" over skin-only and hood-down, and dropped the Skyborne crest.
+  Round 2 picked: Skyborne-shaped Night Elf ears, Tauren horns out then up, Troll ears straight out,
+  a grin with tusks for Orcs and a diagonal jaw tusk for Trolls.
+  Round 3 picked hood down, with per-race hair.
+  Round 4 picked the Tauren with snout, ears and nose ring; the horned helm over horns is fine.
+  Round 5 picked Human A, Dwarf B and Gnome women from B; the spiky hair for Gnome men didn't work.
+  Round 6: none of the four Gnome men landed; the user pointed to the classic gnome beard and moustache.
+  Round 7 picked the handlebar with the pointed beard, a pixel shorter; goggles wanted.
+  Round 8 picked small round lenses for the Gnome man.
+  Round 9 picked small round lenses for the Gnome woman too. FINAL.
+  Grids, hats and backdrops are the real ones from scripts/camp-art.mjs and Media/.
+  Built by a one-off script that inlines those; regenerate rather than hand-edit the data.
+-->
+<style>
+  :root { --bg:#14121c; --fg:#ece8d8; --muted:#9a96a8; --line:#2c2838; --chip:#221e2e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui, sans-serif; padding:16px 16px 96px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  h2 { font-size:14px; margin:24px 0 8px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+  p.lead { color:var(--muted); margin:0 0 12px; max-width:70ch; }
+  .controls { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:12px 0; }
+  .controls label { display:flex; gap:6px; align-items:center; color:var(--muted); }
+  select { background:var(--chip); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px 6px; }
+  canvas { image-rendering:pixelated; display:block; }
+  .lineup { display:flex; flex-wrap:wrap; gap:10px; }
+  .card { background:#070a1e; border:1px solid var(--line); border-radius:8px; padding:8px; text-align:center; }
+  .card b { display:block; font-size:12px; margin-top:4px; }
+  .card span { font-size:11px; color:var(--muted); }
+  .bands { display:grid; gap:10px; }
+  .band { overflow-x:auto; }
+  .band small { color:var(--muted); display:block; margin-bottom:4px; }
+  .matrix { overflow-x:auto; }
+  pre { background:var(--chip); border:1px solid var(--line); border-radius:8px; padding:10px; color:var(--muted); white-space:pre-wrap; }
+  .switcher { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); display:flex; align-items:center; gap:10px;
+    background:#fff; color:#111; border-radius:999px; padding:6px 10px; box-shadow:0 6px 24px rgba(0,0,0,.45); font-weight:600; z-index:9; }
+  .switcher button { border:0; background:#111; color:#fff; border-radius:999px; width:32px; height:32px; font-size:16px; cursor:pointer; }
+  .switcher span { min-width:200px; text-align:center; }
+</style>
+</head>
+<body>
+<h1>Race heads for Camp figures</h1>
+<p class="lead">Race heads for Camp figures: the final picks after 9 rounds. Hood down for everyone, with hair for each race. Night Elves and Skyborne share short swept-up ears; Night Elves are told apart by glowing eyes. Trolls have broad ears sticking straight out and a diagonal tusk at the jaw. Orcs grin with tusks. Tauren have horns going out then up, a snout, ears and a nose ring. Undead have glowing eyes. Humans and Dwarves come in male and female (Dwarf men have a beard; Dwarf women have side buns with a gold bead). Gnome men have a handlebar moustache, pointed beard and small round goggle lenses; Gnome women have buns and the same lenses. The top row compares the Gnome woman takes from round 9; the small lenses won.</p>
+
+<div class="controls">
+  <label>Head piece <select id="hat"></select></label>
+  <label>Classes <select id="classes"></select></label>
+</div>
+
+<h2>Gnome women with goggles, next to the locked Gnome man (10×)</h2>
+<div id="options"></div>
+
+
+<h2>Final lineup (10×; the head piece and classes selects apply)</h2>
+<div class="lineup" id="lineup"></div>
+
+<h2>In the Camp (4×, real backdrops)</h2>
+<div class="bands" id="bands"></div>
+
+<pre id="state" hidden></pre>
+
+<div class="switcher">
+  <button id="prev" aria-label="Previous variant">←</button>
+  <span id="label"></span>
+  <button id="next" aria-label="Next variant">→</button>
+</div>
+
+<script>
+const PAL = {
+  K: "#0b0a12", S: "#e8b890", s: "#b98465", W: "#fff3c4", Y: "#ffe9a0", G: "#ffd14a", O: "#f0a21c",
+  R: "#c9481c", B: "#5a3a24", b: "#3a2518", T: "#8c8796", t: "#5d5966", L: "#70e370", P: "#f2b8d0",
+  Z: "#adabb8", F: "#7fc4ee", f: "#3f7fb8", N: "#ece8d8", A: "#c89a5a", a: "#8f6a3a", r: "#5a1620",
+  p: "#e98f80", h: "#5e3b22", H: "#86562f",
+};
+const CLOTH = { 1: "#ffffff", 2: "#cccccc", 3: "#999999", 4: "#6b6b6b" };
+const SIT = [
+  "....KKKK....", "...K1112K...", "..K111223K..", "..K2hHhh3K..", "..KSKSSKsK..", "..KpSSSspK..", "...K2332K...",
+  "..K12GG23K..", ".K11244233K.", ".KSBBGBBBsK.", ".KK122233KK.", "..KBbKKBbK..", "..KKK..KKK..",
+];
+const FIRE = [
+  [".....R.....", "....RR.....", "....ROR..R.", "...ROOR.RR.", ".R.ROOORRR.", ".RRROGGORR.", ".RROOGGOOR.", "RROOGYYGOOR", "ROOGGYYGGOR", "ROGGYYYYGOR", ".ROGYYWYGO.", "..ROGGGGO.."],
+  [".........R.", "..R..R.....", "..RR.RR....", ".RORROR..R.", ".ROORROR.R.", ".ROOOOORRR.", ".ROGGOOGOR.", "RROGYGOGOOR", "ROOGYYGGGOR", "ROGGYYYYGOR", ".ROGYWYYGO.", "..ROGGGGO.."],
+  ["...R.......", "...RR...R..", "..RORR..R..", "..ROOR.RR..", ".RROOORRO..", ".ROOGOOROR.", ".ROGGGOOOR.", "RROGGYGGOOR", "ROOGYYYGGOR", "ROGGYYYYGOR", ".ROGYYWYGO.", "..ROGGGGO.."],
+];
+const LOGS = ["..BB.......BB..", ".BBBBb...bBBBB.", "bbBBBBBBBBBBBbb", "..bbbbbbbbbbb.."];
+const SEAT = ["BBBBBBBBBBBBBB", "bbbbbbbbbbbbbb", "bbbbbbbbbbbbbb"];
+function outlined(rows) {
+  const w = rows[0].length + 2, h = rows.length + 2;
+  const at = (x, y) => (rows[y - 1] && rows[y - 1][x - 1] && rows[y - 1][x - 1] !== "." ? rows[y - 1][x - 1] : null);
+  const out = [];
+  for (let y = 0; y < h; y++) {
+    let line = "";
+    for (let x = 0; x < w; x++) {
+      const own = at(x, y);
+      if (own) { line += own; continue; }
+      let near = false;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (at(x + i, y + j)) near = true;
+      line += near ? "K" : ".";
+    }
+    out.push(line);
+  }
+  return out;
+}
+const HAT_PAL = {
+  x: "#1d1b26", X: "#34303f", q: "#55506a",
+  g: "#2c5a33", h: "#468a46", i: "#6db35e",
+  v: "#2c1d4f", V: "#45307e", u: "#6f55b5",
+  d: "#1c2440", e: "#2c3a66", E: "#4a5d94",
+};
+const HATS = [
+  { key: "templar", brow: 3, rows: [
+    "....GO....",
+    "...ZGOT...",
+    "..ZNGOTt..",
+    ".ZNZGOTTt.",
+    ".ZZZGOTTt.",
+    "GGGGGGGGGO",
+    "ZKKKGOKKKt",
+    "GGGGGGGGOO",
+    ".TKTGOKTt.",
+  ] },
+  { key: "centurion", brow: 3, rows: [
+    "...RRRR...",
+    "....rR....",
+    "...ZZZT...",
+    "..ZNZZTt..",
+    ".ZNZZZTTt.",
+    ".ZZZZZTTt.",
+    "ZKKKKKKKKt",
+    "ZZZTKKZTTt",
+    ".ZZTKKTTt.",
+    ".ZT.KK.Tt.",
+  ] },
+  { key: "dwarf", brow: 2, rows: [
+    "...TZZT...",
+    "..TZNZTt..",
+    ".TZZZTTTt.",
+    "GGGGGGGGGO",
+    "T...GO...t",
+    "T...GO...t",
+    "aAaaaaaaAa",
+    ".aaAaaAaa.",
+    "...aaaa...",
+  ] },
+  { key: "wolfskin", brow: 4, rows: [
+    ".Tt....tT.",
+    "..TTTTTT..",
+    ".TYTTTTYT.",
+    ".tTTZZTTt.",
+    "TtTNZZNTtT",
+    "Tt......tT",
+    "t........t",
+  ] },
+  { key: "coonskin", brow: 3, rows: [
+    ".aAAAAAAa.",
+    ".AAaAAaAA.",
+    ".AaAAaAAAB",
+    ".BBBBBBBBA",
+    ".........b",
+    ".........A",
+    ".........b",
+  ] },
+  { key: "cowboy", brow: 4, rows: [
+    "....AAAA....",
+    "...AaAAAA...",
+    "...bbbbbb...",
+    "a..AAAAAA..a",
+    "aAAAAAAAAAAa",
+  ] },
+  { key: "straw", brow: 4, rows: [
+    "....GYYG....",
+    "...GYWYYGO..",
+    "...RRRRRR...",
+    ".OGYYYYYYGO.",
+    "aOGGGGGGGGOa",
+  ] },
+  { key: "fez", brow: 3, rows: [
+    "...RRRRr..",
+    "...RORRrG.",
+    "...RORRrG.",
+    "..RRRRRRr.",
+  ] },
+  { key: "beret", brow: 3, rows: [
+    ".....d....",
+    "..dEeeed..",
+    ".dEeeeeeed",
+    "..dddddddd",
+  ] },
+  { key: "circlet", brow: 1, rows: [
+    "....YG....",
+    ".GOGFfGOG.",
+  ] },
+  { key: "bandana", brow: 2, rows: [
+    "...RRRR...",
+    "..ROORRR..",
+    ".rRRRRRRrR",
+    "........rR",
+    ".........r",
+  ] },
+  { key: "cap", brow: 4, rows: [
+    ".........R",
+    "...hhh..RO",
+    "..hiihhRO.",
+    ".ghhhhhRhg",
+    "gggggggggg",
+  ] },
+  { key: "wizard", brow: 4, rows: [
+    "......vv..",
+    ".....uV...",
+    "...vuVVv..",
+    "..vuVGVVv.",
+    "vvuuVVVVvv",
+  ] },
+  { key: "horns", brow: 3, rows: [
+    "N........N",
+    "N..TZZT..N",
+    "NNTZZTTTNN",
+    ".tTTTTTTt.",
+  ] },
+  { key: "tophat", brow: 4, rows: [
+    "..XXXXXX..",
+    "..XqXXXx..",
+    "..XqXXXx..",
+    "..rrrrrr..",
+    "xXXXXXXXXx",
+  ] },
+];
+
+const BACKDROPS = {
+  night: "data:image/png;base64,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",
+  day: "data:image/png;base64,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",
+  winterNight: "data:image/png;base64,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",
+  winterDay: "data:image/png;base64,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"
+};
+
+const SKY = { night: "#070a1e", day: "#3b62a8" };
+const FEAT_PAL = { m: "#c9a27a", n: "#b8ae94", x: "#1d1b26" };
+const CLASSES = {
+  Warrior: "#C69B6D", Paladin: "#F48CBA", Hunter: "#AAD372", Rogue: "#FFF468", Priest: "#FFFFFF",
+  Shaman: "#0070DD", Mage: "#3FC7EB", Warlock: "#8788EE", Druid: "#FF7C0A",
+};
+const sym = (pts) => pts.flatMap(([x, y, c]) => [[x, y, c], [11 - x, y, c]]);
+
+const HOOD_DOWN = {
+  human: ["....KKKK....", "...KhHHhK...", "..KhHHHhhK..", "..KhSSShhK.."],
+  dwarf: ["....KKKK....", "...KHHHhK...", "..KhHHHHhK..", "..KhSSSShK.."],
+  gnome: ["....KKKK....", "...KHHHHK...", "..KHHhHHhK..", "..KhSSSShK.."],
+  nightelf: ["....KKKK....", "...KhHHhK...", "..KhHHHHhK..", "..KHSSSSHK.."],
+  skyborne: ["....KKKK....", "...KHHHHK...", "..KHHhHHHK..", "..KhSSSShK.."],
+  troll: ["....KHHK....", "...KShHSK...", "..KSSHhSsK..", "..KSSSSSsK.."],
+  orc: ["....KKKK....", "...KhhhhK...", "..KhSSSShK..", "..KsSSSSsK.."],
+  undead: ["....KKKK....", "...KhSShK...", "..KhSSSShK..", "..KSSSSSsK.."],
+};
+const EARS = [[1, 3, "s"], [1, 2, "S"], [0, 1, "S"]];
+const TROLL_EARS = [[1, 3, "S"], [1, 4, "s"], [0, 3, "S"], [0, 4, "s"], [-1, 3, "S"], [-1, 4, "s"], [-2, 3, "S"]];
+const HORNS = [[1, 2, "N"], [1, 3, "n"], [0, 2, "N"], [0, 3, "n"], [-1, 1, "N"], [-1, 2, "n"], [-1, 0, "N"]];
+const MUZZLE = [[4, 5, "m"], [5, 5, "m"], [6, 5, "m"], [7, 5, "m"], [4, 6, "m"], [5, 6, "m"], [6, 6, "m"], [7, 6, "m"],
+  [4, 7, "K"], [5, 7, "K"], [6, 7, "K"], [7, 7, "K"]];
+const TAUREN = {
+  today: { name: "Round 3", head: ["....KKKK....", "...KhHHhK...", "..KHhhhhHK..", "..KSSSSSsK.."],
+    feat: [...sym(HORNS), [4, 5, "m"], [5, 5, "m"], [6, 5, "m"], [7, 5, "m"]] },
+  ears: { name: "Snout and ears", head: ["....KKKK....", "...KhHHhK...", "..KHhHHhHK..", "..KSShhSsK.."],
+    feat: [...sym([...HORNS, [1, 4, "S"], [0, 5, "s"]]), ...MUZZLE] },
+  ring: { name: "Snout, ears and nose ring", head: ["....KKKK....", "...KhHHhK...", "..KHhHHhHK..", "..KSShhSsK.."],
+    feat: [...sym([...HORNS, [1, 4, "S"], [0, 5, "s"]]), ...MUZZLE, [5, 7, "G"], [6, 7, "G"], [5, 8, "K"], [6, 8, "K"]] },
+  broad: { name: "Broad head", head: ["...KKKKKK...", "..KhHHHHhK..", ".KHhhHHhhHK.", ".KSShhhhSsK."],
+    feat: [...sym([...HORNS.map(([x, y, c]) => [x - 1, y, c]), [2, 4, "S"], [1, 4, "K"], [2, 5, "S"], [1, 5, "K"]]),
+      [9, 4, "s"], [9, 5, "s"], ...MUZZLE] },
+};
+const HUMAN_SHORT = ["....KKKK....", "...KhHHhK...", "..KhHHHhhK..", "..KhSSShhK.."];
+const HUMAN_LONG = ["....KKKK....", "...KhHHhK...", "..KhHHHHhK..", "..KhHSShhK.."];
+const DWARF_HAIR = ["....KKKK....", "...KHHHhK...", "..KhHHHHhK..", "..KhSSSShK.."];
+const GNOME_HAIR = ["....KKKK....", "...KHHHHK...", "..KHHhHHhK..", "..KhSSSShK.."];
+const LONG_SIDES = [[2, 4, "h"], [2, 5, "h"], [2, 6, "h"], [1, 5, "h"], [1, 6, "h"]];
+const GNOME_SPIKES = [...[[3, 0, "H"], [2, -1, "H"]].flatMap(([x, y, c]) => [[x, y, c], [11 - x, y, c]]), [5, -1, "H"], [5, -2, "H"]];
+const GNOME_BUNS = [[1, 2, "H"], [0, 2, "H"], [0, 1, "h"], [1, 1, "h"]];
+const SEXED = {
+  A: { name: "Long hair down",
+    human: { m: { head: HUMAN_SHORT, feat: [] }, f: { head: HUMAN_LONG, feat: () => sym(LONG_SIDES) } },
+    dwarf: { m: { head: DWARF_HAIR, feat: () => BEARD }, f: { head: DWARF_HAIR, feat: () => sym([[2, 4, "h"], [1, 5, "H"], [1, 6, "h"], [1, 7, "H"], [1, 8, "h"]]) } },
+    gnome: { m: { head: GNOME_HAIR, feat: () => GNOME_SPIKES }, f: { head: GNOME_HAIR, feat: () => sym(LONG_SIDES) } } },
+  B: { name: "Hair tied up",
+    human: { m: { head: HUMAN_SHORT, feat: [] }, f: { head: HUMAN_LONG, feat: () => [[9, 1, "G"], [10, 1, "H"], [11, 2, "h"], [11, 3, "H"], [11, 4, "h"]] } },
+    dwarf: { m: { head: DWARF_HAIR, feat: () => BEARD }, f: { head: DWARF_HAIR, feat: () => sym([[1, 4, "H"], [0, 4, "h"], [1, 5, "h"], [0, 5, "H"], [1, 6, "G"]]) } },
+    gnome: { m: { head: GNOME_HAIR, feat: () => GNOME_SPIKES }, f: { head: GNOME_HAIR, feat: () => sym(GNOME_BUNS) } } },
+  C: { name: "Facial hair for men",
+    human: { m: { head: HUMAN_SHORT, feat: () => [...sym([[3, 5, "h"], [3, 6, "h"], [4, 6, "H"], [5, 6, "h"]])] }, f: { head: HUMAN_LONG, feat: () => sym(LONG_SIDES) } },
+    dwarf: { m: { head: DWARF_HAIR, feat: () => [...BEARD, ...sym([[4, 5, "H"]])] }, f: { head: DWARF_HAIR, feat: () => sym([[2, 4, "h"], [1, 5, "H"], [1, 6, "G"], [1, 7, "H"], [1, 8, "h"]]) } },
+    gnome: { m: { head: GNOME_HAIR, feat: () => [...GNOME_SPIKES, ...sym([[3, 5, "h"], [4, 5, "H"], [5, 5, "H"]])] }, f: { head: GNOME_HAIR, feat: () => sym(GNOME_BUNS) } } },
+};
+const HANDLEBAR = [[5, 5, "H"], [4, 5, "H"], [3, 5, "H"], [2, 5, "H"], [1, 5, "H"], [0, 4, "h"]];
+const POINTED = [[3, 6, "h"], [4, 6, "H"], [5, 6, "h"], [4, 7, "h"], [5, 7, "H"], [5, 8, "h"], [5, 9, "H"]];
+const GNOME_FACE = [...HANDLEBAR, ...POINTED];
+const GNOME_M = {
+  small: { name: "Small round lenses", feat: [[3, 3, "O"], [4, 3, "O"], [2, 4, "a"], [3, 4, "F"], [4, 4, "W"], [5, 4, "a"]] },
+  big: { name: "Big lenses", feat: [[3, 2, "O"], [4, 2, "O"], [2, 3, "O"], [3, 3, "W"], [4, 3, "F"], [5, 3, "O"], [2, 4, "O"], [3, 4, "F"], [4, 4, "f"], [5, 4, "O"]] },
+  welding: { name: "Dark welding lenses", feat: [[3, 2, "Z"], [4, 2, "Z"], [2, 3, "Z"], [3, 3, "L"], [4, 3, "x"], [5, 3, "Z"], [2, 4, "Z"], [3, 4, "x"], [4, 4, "x"], [5, 4, "Z"]] },
+  up: { name: "Pushed up on the hair", feat: [[3, 1, "O"], [4, 1, "O"], [2, 2, "a"], [3, 2, "F"], [4, 2, "W"], [5, 2, "a"]] },
+  monocle: { name: "One magnifier lens", one: [[6, 3, "O"], [7, 3, "O"], [8, 3, "O"], [9, 3, "O"], [6, 4, "O"], [7, 4, "W"], [8, 4, "F"], [9, 4, "O"], [7, 5, "O"], [8, 5, "O"], [2, 3, "a"], [3, 2, "a"], [4, 2, "a"], [5, 2, "a"]] },
+};
+const GOGGLES = Object.fromEntries(Object.entries(GNOME_M).map(([k, g]) => [k, g.feat || []]));
+const GNOME_F = {
+  none: { name: "Buns, no goggles", head: GNOME_HAIR, feat: () => sym(GNOME_BUNS) },
+  small: { name: "Small round lenses", head: GNOME_HAIR, feat: () => sym([...GNOME_BUNS, ...GOGGLES.small]) },
+  up: { name: "Pushed up on the hair", head: GNOME_HAIR, feat: () => sym([...GNOME_BUNS, ...GOGGLES.up]) },
+  big: { name: "Big lenses", head: GNOME_HAIR, feat: () => sym([...GNOME_BUNS, ...GOGGLES.big]) },
+};
+for (const g of Object.values(GNOME_M)) {
+  const goggles = g.feat || [];
+  g.head = GNOME_HAIR;
+  g.feat = () => [...sym([...GNOME_FACE, ...goggles]), ...(g.one || [])];
+}
+const LOCKED = { human: "A", dwarf: "B", gnome: "B" };
+const picked = (key, sex) => {
+  if (key === "gnome") return sex === "m" ? GNOME_M.small : GNOME_F[state.variant];
+  return LOCKED[key] ? SEXED[LOCKED[key]][key][sex] : null;
+};
+const BEARD = [[3, 5, "H"], [8, 5, "H"], [3, 6, "h"], [4, 6, "H"], [5, 6, "h"], [6, 6, "H"], [7, 6, "h"], [8, 6, "h"],
+  [4, 7, "h"], [5, 7, "H"], [6, 7, "h"], [7, 7, "h"], [5, 8, "h"], [6, 8, "h"]];
+
+const RACES = [
+  { key: "human", label: "Human", from: "Human", cls: "Paladin",
+    pal: { S: "#e8b890", s: "#b98465", p: "#e98f80", h: "#5e3b22", H: "#86562f" }, feat: () => [] },
+  { key: "dwarf", label: "Dwarf", from: "Dwarf", cls: "Priest",
+    pal: { S: "#eaa27e", s: "#b86f55", p: "#d9634f", h: "#8a3414", H: "#c2581f" }, feat: () => BEARD },
+  { key: "gnome", label: "Gnome", from: "Gnome", cls: "Warlock",
+    pal: { S: "#f3d6c6", s: "#c9a08f", p: "#f29a9a", h: "#c2306f", H: "#f06aa8" },
+    feat: (hood) => hood ? sym([[1, 5, "H"], [0, 6, "h"]]) : sym([[1, 2, "H"], [0, 2, "H"], [0, 1, "h"], [1, 1, "h"]]) },
+  { key: "nightelf", label: "Night Elf", from: "Night Elf", cls: "Druid", eyes: "#e8f6ff",
+    pal: { S: "#a88fd0", s: "#7b65a6", p: "#9278c0", h: "#2f7d72", H: "#55b3a0" },
+    feat: (hood) => sym(hood ? EARS : [...EARS, [1, 5, "H"], [1, 6, "h"]]) },
+  { key: "skyborne", label: "Skyborne", from: "High Order + Windshaper", cls: "Rogue",
+    pal: { S: "#a9d6f2", s: "#78a8cc", p: "#94c2e6", h: "#c9bff0", H: "#ece6fb" }, feat: () => sym(EARS) },
+  { key: "troll", label: "Troll", from: "Troll", cls: "Shaman",
+    pal: { S: "#4f93a6", s: "#356a7a", p: "#4a8597", h: "#a8322a", H: "#e0553d" },
+    feat: (hood) => [...sym([...TROLL_EARS, [2, 6, "N"], [3, 5, "N"]]),
+      ...(hood ? [] : [[5, -1, "H"], [6, -1, "h"], [5, -2, "H"], [6, -2, "H"]])] },
+  { key: "orc", label: "Orc", from: "Orc", cls: "Warrior",
+    pal: { S: "#6e9c45", s: "#4c7230", p: "#5e8a3a", h: "#1d1b26", H: "#3a3545" },
+    feat: () => sym([[4, 5, "N"], [5, 5, "K"]]) },
+  { key: "undead", label: "Undead", from: "Undead", cls: "Mage", eyes: "#f2e85a",
+    pal: { S: "#a3ada6", s: "#727d77", p: "#727d77", h: "#3b3a33", H: "#5a5848" }, feat: () => [] },
+  { key: "tauren", label: "Tauren", from: "Tauren", cls: "Hunter",
+    pal: { S: "#8a5c3a", s: "#64412a", p: "#a87850", h: "#3a2518", H: "#5a3a24" },
+    feat: () => TAUREN.ring.feat },
+];
+
+const CLASS_MODES = {
+  "Fitting per race": (r) => CLASSES[r.cls],
+  "All Priest (white)": () => CLASSES.Priest,
+  "All Shaman (blue)": () => CLASSES.Shaman,
+  "All Druid (orange)": () => CLASSES.Druid,
+  "All Warlock (purple)": () => CLASSES.Warlock,
+  "All Hunter (green)": () => CLASSES.Hunter,
+};
+
+const VARIANTS = Object.entries(GNOME_F).map(([key, t]) => ({ key, name: `Gnome woman: ${t.name}` }));
+const state = { variant: "small", hat: "none", classes: "Fitting per race" };
+const SEXES = { m: "male", f: "female" };
+const FIGS = RACES.flatMap((r) => SEXED.A[r.key] ? [{ r, sex: "m" }, { r, sex: "f" }] : [{ r }]);
+const figOf = (key) => { const [k, sex] = key.split(":"); return { r: RACES.find((x) => x.key === k), sex }; };
+const variant = () => VARIANTS.find((v) => v.key === state.variant);
+
+function tint(grey, cls) {
+  const g = parseInt(grey.slice(1, 3), 16) / 255;
+  const c = [1, 3, 5].map((i) => Math.round(parseInt(cls.slice(i, i + 2), 16) * g));
+  return `rgb(${c.join(",")})`;
+}
+
+function figure(race, clsHex, hatKey, hood = false, sex = "m") {
+  const sx = picked(race.key, sex);
+  const px = new Map();
+  const put = (x, y, c) => px.set(`${x},${y}`, c);
+  const head = sx ? sx.head : race.key === "tauren" ? TAUREN.ring.head : HOOD_DOWN[race.key];
+  const base = hood ? SIT : [...head, ...SIT.slice(4)];
+  base.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === ".") return;
+    if (CLOTH[ch]) return put(x, y, tint(CLOTH[ch], clsHex));
+    put(x, y, race.pal[ch] || PAL[ch]);
+  }));
+  if (race.eyes) { put(4, 4, race.eyes); put(7, 4, race.eyes); }
+  const feat = sx ? (typeof sx.feat === "function" ? sx.feat() : sx.feat) : race.feat(hood);
+  if (feat.length) {
+    const added = [];
+    for (const [x, y, c] of feat) { put(x, y, race.pal[c] || FEAT_PAL[c] || PAL[c]); added.push([x, y]); }
+    for (const [x, y] of added) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      if (!px.has(`${x + i},${y + j}`)) put(x + i, y + j, PAL.K);
+    }
+  }
+  const hat = HATS.find((h) => h.key === hatKey);
+  if (hat) {
+    const rows = outlined(hat.rows), x0 = Math.floor((12 - rows[0].length) / 2);
+    rows.forEach((row, i) => [...row].forEach((ch, x) => {
+      if (ch !== ".") put(x0 + x, i - hat.brow, HAT_PAL[ch] || PAL[ch]);
+    }));
+  }
+  return px;
+}
+
+function draw(ctx, px, ox, oy, scale) {
+  for (const [k, c] of px) {
+    const [x, y] = k.split(",").map(Number);
+    ctx.fillStyle = c; ctx.fillRect((ox + x) * scale, (oy + y) * scale, scale, scale);
+  }
+}
+function drawGrid(ctx, rows, ox, oy, scale, pal = PAL) {
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch !== ".") { ctx.fillStyle = pal[ch]; ctx.fillRect((ox + x) * scale, (oy + y) * scale, scale, scale); }
+  }));
+}
+const classOf = (r) => CLASS_MODES[state.classes](r);
+
+function renderLineup() {
+  const el = document.getElementById("lineup"); el.innerHTML = "";
+  for (const { r, sex } of FIGS) el.append(card(r, sex ? SEXES[sex] : r.from, false, state.hat, sex));
+}
+
+const BAND = { cols: 256, rows: 40, scale: 4, fire: 128 };
+const LEFT = ["skyborne", "gnome:f", "dwarf:f", "human:f", "nightelf"];
+const RIGHT = ["tauren", "gnome:m", "dwarf:m", "human:m", "troll"];
+const images = {};
+let touching = [];
+
+function bandPlacements() {
+  const at = [];
+  LEFT.forEach((k, i) => at.push({ k, x: BAND.fire - 9 - 12 - i * 16 }));
+  RIGHT.forEach((k, i) => at.push({ k, x: BAND.fire + 9 + i * 16 }));
+  return at;
+}
+
+function renderBands() {
+  const el = document.getElementById("bands"); el.innerHTML = "";
+  const { cols, rows, scale, fire } = BAND;
+  const figTop = rows - 4 - 13, seatTop = rows - 3 - 3;
+  const placed = bandPlacements().map((p) => {
+    const { r, sex } = figOf(p.k);
+    return { ...p, r, px: figure(r, classOf(r), state.hat, false, sex) };
+  });
+  touching = [];
+  const order = [...placed].sort((a, b) => a.x - b.x);
+  for (let i = 1; i < order.length; i++) {
+    const a = order[i - 1], b = order[i];
+    const bSet = new Set([...b.px.keys()].map((k) => { const [x, y] = k.split(",").map(Number); return `${x + b.x},${y}`; }));
+    let hit = false;
+    for (const k of a.px.keys()) {
+      const [x, y] = k.split(",").map(Number);
+      for (let j = -1; j <= 1 && !hit; j++) for (let d = -1; d <= 1 && !hit; d++) if (bSet.has(`${x + a.x + d},${y + j}`)) hit = true;
+      if (hit) break;
+    }
+    if (hit) touching.push(`${a.r.label} / ${b.r.label}`);
+  }
+  for (const [key, label] of [["night", "Night"], ["day", "Day"], ["winterNight", "Winter night"], ["winterDay", "Winter day"]]) {
+    const wrap = document.createElement("div"); wrap.className = "band";
+    wrap.innerHTML = `<small>${label}</small>`;
+    const cv = document.createElement("canvas"); cv.width = cols * scale; cv.height = rows * scale;
+    const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = key.toLowerCase().includes("day") ? SKY.day : SKY.night; ctx.fillRect(0, 0, cv.width, cv.height);
+    const img = images[key];
+    if (img) ctx.drawImage(img, 256 - fire, 64 - rows, cols, rows, 0, 0, cols * scale, rows * scale);
+    drawGrid(ctx, LOGS, fire - 7, rows - 2 - 4, scale);
+    drawGrid(ctx, FIRE[0], fire - 5, rows - 3 - 12, scale);
+    for (const p of placed) {
+      drawGrid(ctx, SEAT, p.x - 1, seatTop, scale);
+      draw(ctx, p.px, p.x, figTop, scale);
+    }
+    wrap.append(cv); el.append(wrap);
+  }
+}
+
+function renderMatrix(id, sky) {
+  const hats = [{ key: "none" }, ...HATS];
+  const S = 3, CW = 22, CH = 22, OX = 5, OY = 7;
+  const cv = document.getElementById(id);
+  cv.width = hats.length * CW * S; cv.height = FIGS.length * CH * S;
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, cv.width, cv.height);
+  FIGS.forEach(({ r, sex }, j) => hats.forEach((h, i) => draw(ctx, figure(r, classOf(r), h.key, false, sex), i * CW + OX, j * CH + OY, S)));
+}
+
+function card(race, sub, hood, hat = state.hat, sex = "m") {
+  const S = 10, W = 22, H = 21, OX = 5, OY = 7;
+  const el = document.createElement("div"); el.className = "card";
+  const cv = document.createElement("canvas"); cv.width = W * S; cv.height = H * S;
+  draw(cv.getContext("2d"), figure(race, classOf(race), hat, hood, sex), OX, OY, S);
+  el.append(cv); el.insertAdjacentHTML("beforeend", `<b>${race.label}</b><span>${sub}</span>`);
+  return el;
+}
+function renderCompare() {
+  const el = document.getElementById("options"); el.innerHTML = "";
+  const saved = state.variant, gnome = RACES.find((x) => x.key === "gnome");
+  const row = document.createElement("div"); row.className = "lineup"; row.style.marginBottom = "8px";
+  row.append(card(gnome, "man (locked): small round lenses", false, state.hat, "m"));
+  for (const k of Object.keys(GNOME_F)) {
+    state.variant = k;
+    const c = card(gnome, `woman: ${GNOME_F[k].name}`, false, state.hat, "f");
+    if (k === saved) c.style.outline = "2px solid #ffd14a";
+    row.append(c);
+  }
+  el.append(row);
+  state.variant = saved;
+}
+
+function renderState() {
+  const v = variant();
+  document.getElementById("label").textContent = v.name;
+  document.getElementById("state").textContent =
+    `variant     ${v.name}\nhead piece  ${state.hat}\nclasses     ${state.classes}\n` +
+    `band order  ${[...LEFT].reverse().join(", ")}  [fire]  ${RIGHT.join(", ")}\n` +
+    `neighbours touching (4-column gap): ${touching.length ? touching.join("; ") : "none"}\n` +
+    `matrix rows ${FIGS.map(({ r, sex }) => r.label + (sex ? ` (${sex})` : "")).join(", ")}\nmatrix cols none, ${HATS.map((h) => h.key).join(", ")}`;
+}
+
+function render() {
+  renderCompare(); renderLineup(); renderBands();
+  renderState();
+}
+
+function setVariant(k) {
+  state.variant = k;
+  const u = new URL(location.href); u.searchParams.set("variant", k); history.replaceState(null, "", u);
+  render();
+}
+const keys = VARIANTS.map((v) => v.key);
+const step = (d) => setVariant(keys[(keys.indexOf(state.variant) + d + keys.length) % keys.length]);
+document.getElementById("prev").onclick = () => step(-1);
+document.getElementById("next").onclick = () => step(1);
+addEventListener("keydown", (e) => {
+  if (e.target.closest("input, textarea, select, [contenteditable]")) return;
+  if (e.key === "ArrowLeft") step(-1);
+  if (e.key === "ArrowRight") step(1);
+});
+
+const hatSel = document.getElementById("hat");
+hatSel.innerHTML = `<option value="none">None</option>` + HATS.map((h) => `<option value="${h.key}">${h.key}</option>`).join("");
+hatSel.onchange = () => { state.hat = hatSel.value; render(); };
+const clsSel = document.getElementById("classes");
+clsSel.innerHTML = Object.keys(CLASS_MODES).map((k) => `<option>${k}</option>`).join("");
+clsSel.onchange = () => { state.classes = clsSel.value; render(); };
+
+const params = new URLSearchParams(location.search);
+state.variant = keys.includes(params.get("variant")) ? params.get("variant") : "small";
+let pending = Object.keys(BACKDROPS).length;
+for (const [k, src] of Object.entries(BACKDROPS)) {
+  const img = new Image();
+  img.onload = img.onerror = () => { images[k] = img.naturalWidth ? img : null; if (--pending === 0) render(); };
+  img.src = src;
+}
+render();
+</script>
+</body>
+</html>

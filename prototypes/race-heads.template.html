@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Race Heads Prototype</title>
+<!--
+  PROTOTYPE, throw away. Question: how should a Camp figure show its race
+  (WoW: Forever's 10 races as 9 looks; both Skyborne share one) on the
+  12x13 hooded seated figure?
+  Round 1 picked "through the hood" over skin-only and hood-down, and dropped the Skyborne crest.
+  Round 2 picked: Skyborne-shaped Night Elf ears, Tauren horns out then up, Troll ears straight out,
+  a grin with tusks for Orcs and a diagonal jaw tusk for Trolls.
+  Round 3 picked hood down, with per-race hair.
+  Round 4 picked the Tauren with snout, ears and nose ring; the horned helm over horns is fine.
+  Round 5 picked Human A, Dwarf B and Gnome women from B; the spiky hair for Gnome men didn't work.
+  Round 6: none of the four Gnome men landed; the user pointed to the classic gnome beard and moustache.
+  Round 7 picked the handlebar with the pointed beard, a pixel shorter; goggles wanted.
+  Round 8 picked small round lenses for the Gnome man.
+  Round 9 picked small round lenses for the Gnome woman too. FINAL.
+  Grids, hats and backdrops are the real ones from scripts/camp-art.mjs and Media/.
+  Built by a one-off script that inlines those; regenerate rather than hand-edit the data.
+-->
+<style>
+  :root { --bg:#14121c; --fg:#ece8d8; --muted:#9a96a8; --line:#2c2838; --chip:#221e2e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui, sans-serif; padding:16px 16px 96px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  h2 { font-size:14px; margin:24px 0 8px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+  p.lead { color:var(--muted); margin:0 0 12px; max-width:70ch; }
+  .controls { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:12px 0; }
+  .controls label { display:flex; gap:6px; align-items:center; color:var(--muted); }
+  select { background:var(--chip); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px 6px; }
+  canvas { image-rendering:pixelated; display:block; }
+  .lineup { display:flex; flex-wrap:wrap; gap:10px; }
+  .card { background:#070a1e; border:1px solid var(--line); border-radius:8px; padding:8px; text-align:center; }
+  .card b { display:block; font-size:12px; margin-top:4px; }
+  .card span { font-size:11px; color:var(--muted); }
+  .bands { display:grid; gap:10px; }
+  .band { overflow-x:auto; }
+  .band small { color:var(--muted); display:block; margin-bottom:4px; }
+  .matrix { overflow-x:auto; }
+  pre { background:var(--chip); border:1px solid var(--line); border-radius:8px; padding:10px; color:var(--muted); white-space:pre-wrap; }
+  .switcher { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); display:flex; align-items:center; gap:10px;
+    background:#fff; color:#111; border-radius:999px; padding:6px 10px; box-shadow:0 6px 24px rgba(0,0,0,.45); font-weight:600; z-index:9; }
+  .switcher button { border:0; background:#111; color:#fff; border-radius:999px; width:32px; height:32px; font-size:16px; cursor:pointer; }
+  .switcher span { min-width:200px; text-align:center; }
+</style>
+</head>
+<body>
+<h1>Race heads for Camp figures</h1>
+<p class="lead">Race heads for Camp figures: the final picks after 9 rounds. Hood down for everyone, with hair for each race. Night Elves and Skyborne share short swept-up ears; Night Elves are told apart by glowing eyes. Trolls have broad ears sticking straight out and a diagonal tusk at the jaw. Orcs grin with tusks. Tauren have horns going out then up, a snout, ears and a nose ring. Undead have glowing eyes. Humans and Dwarves come in male and female (Dwarf men have a beard; Dwarf women have side buns with a gold bead). Gnome men have a handlebar moustache, pointed beard and small round goggle lenses; Gnome women have buns and the same lenses. The top row compares the Gnome woman takes from round 9; the small lenses won.</p>
+
+<div class="controls">
+  <label>Head piece <select id="hat"></select></label>
+  <label>Classes <select id="classes"></select></label>
+</div>
+
+<h2>Gnome women with goggles, next to the locked Gnome man (10×)</h2>
+<div id="options"></div>
+
+
+<h2>Final lineup (10×; the head piece and classes selects apply)</h2>
+<div class="lineup" id="lineup"></div>
+
+<h2>In the Camp (4×, real backdrops)</h2>
+<div class="bands" id="bands"></div>
+
+<pre id="state" hidden></pre>
+
+<div class="switcher">
+  <button id="prev" aria-label="Previous variant">←</button>
+  <span id="label"></span>
+  <button id="next" aria-label="Next variant">→</button>
+</div>
+
+<script>
+/*GRIDS*/
+
+const BACKDROPS = {
+/*BACKDROPS*/
+};
+
+const SKY = { night: "#070a1e", day: "#3b62a8" };
+const FEAT_PAL = { m: "#c9a27a", n: "#b8ae94", x: "#1d1b26" };
+const CLASSES = {
+  Warrior: "#C69B6D", Paladin: "#F48CBA", Hunter: "#AAD372", Rogue: "#FFF468", Priest: "#FFFFFF",
+  Shaman: "#0070DD", Mage: "#3FC7EB", Warlock: "#8788EE", Druid: "#FF7C0A",
+};
+const sym = (pts) => pts.flatMap(([x, y, c]) => [[x, y, c], [11 - x, y, c]]);
+
+const HOOD_DOWN = {
+  human: ["....KKKK....", "...KhHHhK...", "..KhHHHhhK..", "..KhSSShhK.."],
+  dwarf: ["....KKKK....", "...KHHHhK...", "..KhHHHHhK..", "..KhSSSShK.."],
+  gnome: ["....KKKK....", "...KHHHHK...", "..KHHhHHhK..", "..KhSSSShK.."],
+  nightelf: ["....KKKK....", "...KhHHhK...", "..KhHHHHhK..", "..KHSSSSHK.."],
+  skyborne: ["....KKKK....", "...KHHHHK...", "..KHHhHHHK..", "..KhSSSShK.."],
+  troll: ["....KHHK....", "...KShHSK...", "..KSSHhSsK..", "..KSSSSSsK.."],
+  orc: ["....KKKK....", "...KhhhhK...", "..KhSSSShK..", "..KsSSSSsK.."],
+  undead: ["....KKKK....", "...KhSShK...", "..KhSSSShK..", "..KSSSSSsK.."],
+};
+const EARS = [[1, 3, "s"], [1, 2, "S"], [0, 1, "S"]];
+const TROLL_EARS = [[1, 3, "S"], [1, 4, "s"], [0, 3, "S"], [0, 4, "s"], [-1, 3, "S"], [-1, 4, "s"], [-2, 3, "S"]];
+const HORNS = [[1, 2, "N"], [1, 3, "n"], [0, 2, "N"], [0, 3, "n"], [-1, 1, "N"], [-1, 2, "n"], [-1, 0, "N"]];
+const MUZZLE = [[4, 5, "m"], [5, 5, "m"], [6, 5, "m"], [7, 5, "m"], [4, 6, "m"], [5, 6, "m"], [6, 6, "m"], [7, 6, "m"],
+  [4, 7, "K"], [5, 7, "K"], [6, 7, "K"], [7, 7, "K"]];
+const TAUREN = {
+  today: { name: "Round 3", head: ["....KKKK....", "...KhHHhK...", "..KHhhhhHK..", "..KSSSSSsK.."],
+    feat: [...sym(HORNS), [4, 5, "m"], [5, 5, "m"], [6, 5, "m"], [7, 5, "m"]] },
+  ears: { name: "Snout and ears", head: ["....KKKK....", "...KhHHhK...", "..KHhHHhHK..", "..KSShhSsK.."],
+    feat: [...sym([...HORNS, [1, 4, "S"], [0, 5, "s"]]), ...MUZZLE] },
+  ring: { name: "Snout, ears and nose ring", head: ["....KKKK....", "...KhHHhK...", "..KHhHHhHK..", "..KSShhSsK.."],
+    feat: [...sym([...HORNS, [1, 4, "S"], [0, 5, "s"]]), ...MUZZLE, [5, 7, "G"], [6, 7, "G"], [5, 8, "K"], [6, 8, "K"]] },
+  broad: { name: "Broad head", head: ["...KKKKKK...", "..KhHHHHhK..", ".KHhhHHhhHK.", ".KSShhhhSsK."],
+    feat: [...sym([...HORNS.map(([x, y, c]) => [x - 1, y, c]), [2, 4, "S"], [1, 4, "K"], [2, 5, "S"], [1, 5, "K"]]),
+      [9, 4, "s"], [9, 5, "s"], ...MUZZLE] },
+};
+const HUMAN_SHORT = ["....KKKK....", "...KhHHhK...", "..KhHHHhhK..", "..KhSSShhK.."];
+const HUMAN_LONG = ["....KKKK....", "...KhHHhK...", "..KhHHHHhK..", "..KhHSShhK.."];
+const DWARF_HAIR = ["....KKKK....", "...KHHHhK...", "..KhHHHHhK..", "..KhSSSShK.."];
+const GNOME_HAIR = ["....KKKK....", "...KHHHHK...", "..KHHhHHhK..", "..KhSSSShK.."];
+const LONG_SIDES = [[2, 4, "h"], [2, 5, "h"], [2, 6, "h"], [1, 5, "h"], [1, 6, "h"]];
+const GNOME_SPIKES = [...[[3, 0, "H"], [2, -1, "H"]].flatMap(([x, y, c]) => [[x, y, c], [11 - x, y, c]]), [5, -1, "H"], [5, -2, "H"]];
+const GNOME_BUNS = [[1, 2, "H"], [0, 2, "H"], [0, 1, "h"], [1, 1, "h"]];
+const SEXED = {
+  A: { name: "Long hair down",
+    human: { m: { head: HUMAN_SHORT, feat: [] }, f: { head: HUMAN_LONG, feat: () => sym(LONG_SIDES) } },
+    dwarf: { m: { head: DWARF_HAIR, feat: () => BEARD }, f: { head: DWARF_HAIR, feat: () => sym([[2, 4, "h"], [1, 5, "H"], [1, 6, "h"], [1, 7, "H"], [1, 8, "h"]]) } },
+    gnome: { m: { head: GNOME_HAIR, feat: () => GNOME_SPIKES }, f: { head: GNOME_HAIR, feat: () => sym(LONG_SIDES) } } },
+  B: { name: "Hair tied up",
+    human: { m: { head: HUMAN_SHORT, feat: [] }, f: { head: HUMAN_LONG, feat: () => [[9, 1, "G"], [10, 1, "H"], [11, 2, "h"], [11, 3, "H"], [11, 4, "h"]] } },
+    dwarf: { m: { head: DWARF_HAIR, feat: () => BEARD }, f: { head: DWARF_HAIR, feat: () => sym([[1, 4, "H"], [0, 4, "h"], [1, 5, "h"], [0, 5, "H"], [1, 6, "G"]]) } },
+    gnome: { m: { head: GNOME_HAIR, feat: () => GNOME_SPIKES }, f: { head: GNOME_HAIR, feat: () => sym(GNOME_BUNS) } } },
+  C: { name: "Facial hair for men",
+    human: { m: { head: HUMAN_SHORT, feat: () => [...sym([[3, 5, "h"], [3, 6, "h"], [4, 6, "H"], [5, 6, "h"]])] }, f: { head: HUMAN_LONG, feat: () => sym(LONG_SIDES) } },
+    dwarf: { m: { head: DWARF_HAIR, feat: () => [...BEARD, ...sym([[4, 5, "H"]])] }, f: { head: DWARF_HAIR, feat: () => sym([[2, 4, "h"], [1, 5, "H"], [1, 6, "G"], [1, 7, "H"], [1, 8, "h"]]) } },
+    gnome: { m: { head: GNOME_HAIR, feat: () => [...GNOME_SPIKES, ...sym([[3, 5, "h"], [4, 5, "H"], [5, 5, "H"]])] }, f: { head: GNOME_HAIR, feat: () => sym(GNOME_BUNS) } } },
+};
+const HANDLEBAR = [[5, 5, "H"], [4, 5, "H"], [3, 5, "H"], [2, 5, "H"], [1, 5, "H"], [0, 4, "h"]];
+const POINTED = [[3, 6, "h"], [4, 6, "H"], [5, 6, "h"], [4, 7, "h"], [5, 7, "H"], [5, 8, "h"], [5, 9, "H"]];
+const GNOME_FACE = [...HANDLEBAR, ...POINTED];
+const GNOME_M = {
+  small: { name: "Small round lenses", feat: [[3, 3, "O"], [4, 3, "O"], [2, 4, "a"], [3, 4, "F"], [4, 4, "W"], [5, 4, "a"]] },
+  big: { name: "Big lenses", feat: [[3, 2, "O"], [4, 2, "O"], [2, 3, "O"], [3, 3, "W"], [4, 3, "F"], [5, 3, "O"], [2, 4, "O"], [3, 4, "F"], [4, 4, "f"], [5, 4, "O"]] },
+  welding: { name: "Dark welding lenses", feat: [[3, 2, "Z"], [4, 2, "Z"], [2, 3, "Z"], [3, 3, "L"], [4, 3, "x"], [5, 3, "Z"], [2, 4, "Z"], [3, 4, "x"], [4, 4, "x"], [5, 4, "Z"]] },
+  up: { name: "Pushed up on the hair", feat: [[3, 1, "O"], [4, 1, "O"], [2, 2, "a"], [3, 2, "F"], [4, 2, "W"], [5, 2, "a"]] },
+  monocle: { name: "One magnifier lens", one: [[6, 3, "O"], [7, 3, "O"], [8, 3, "O"], [9, 3, "O"], [6, 4, "O"], [7, 4, "W"], [8, 4, "F"], [9, 4, "O"], [7, 5, "O"], [8, 5, "O"], [2, 3, "a"], [3, 2, "a"], [4, 2, "a"], [5, 2, "a"]] },
+};
+const GOGGLES = Object.fromEntries(Object.entries(GNOME_M).map(([k, g]) => [k, g.feat || []]));
+const GNOME_F = {
+  none: { name: "Buns, no goggles", head: GNOME_HAIR, feat: () => sym(GNOME_BUNS) },
+  small: { name: "Small round lenses", head: GNOME_HAIR, feat: () => sym([...GNOME_BUNS, ...GOGGLES.small]) },
+  up: { name: "Pushed up on the hair", head: GNOME_HAIR, feat: () => sym([...GNOME_BUNS, ...GOGGLES.up]) },
+  big: { name: "Big lenses", head: GNOME_HAIR, feat: () => sym([...GNOME_BUNS, ...GOGGLES.big]) },
+};
+for (const g of Object.values(GNOME_M)) {
+  const goggles = g.feat || [];
+  g.head = GNOME_HAIR;
+  g.feat = () => [...sym([...GNOME_FACE, ...goggles]), ...(g.one || [])];
+}
+const LOCKED = { human: "A", dwarf: "B", gnome: "B" };
+const picked = (key, sex) => {
+  if (key === "gnome") return sex === "m" ? GNOME_M.small : GNOME_F[state.variant];
+  return LOCKED[key] ? SEXED[LOCKED[key]][key][sex] : null;
+};
+const BEARD = [[3, 5, "H"], [8, 5, "H"], [3, 6, "h"], [4, 6, "H"], [5, 6, "h"], [6, 6, "H"], [7, 6, "h"], [8, 6, "h"],
+  [4, 7, "h"], [5, 7, "H"], [6, 7, "h"], [7, 7, "h"], [5, 8, "h"], [6, 8, "h"]];
+
+const RACES = [
+  { key: "human", label: "Human", from: "Human", cls: "Paladin",
+    pal: { S: "#e8b890", s: "#b98465", p: "#e98f80", h: "#5e3b22", H: "#86562f" }, feat: () => [] },
+  { key: "dwarf", label: "Dwarf", from: "Dwarf", cls: "Priest",
+    pal: { S: "#eaa27e", s: "#b86f55", p: "#d9634f", h: "#8a3414", H: "#c2581f" }, feat: () => BEARD },
+  { key: "gnome", label: "Gnome", from: "Gnome", cls: "Warlock",
+    pal: { S: "#f3d6c6", s: "#c9a08f", p: "#f29a9a", h: "#c2306f", H: "#f06aa8" },
+    feat: (hood) => hood ? sym([[1, 5, "H"], [0, 6, "h"]]) : sym([[1, 2, "H"], [0, 2, "H"], [0, 1, "h"], [1, 1, "h"]]) },
+  { key: "nightelf", label: "Night Elf", from: "Night Elf", cls: "Druid", eyes: "#e8f6ff",
+    pal: { S: "#a88fd0", s: "#7b65a6", p: "#9278c0", h: "#2f7d72", H: "#55b3a0" },
+    feat: (hood) => sym(hood ? EARS : [...EARS, [1, 5, "H"], [1, 6, "h"]]) },
+  { key: "skyborne", label: "Skyborne", from: "High Order + Windshaper", cls: "Rogue",
+    pal: { S: "#a9d6f2", s: "#78a8cc", p: "#94c2e6", h: "#c9bff0", H: "#ece6fb" }, feat: () => sym(EARS) },
+  { key: "troll", label: "Troll", from: "Troll", cls: "Shaman",
+    pal: { S: "#4f93a6", s: "#356a7a", p: "#4a8597", h: "#a8322a", H: "#e0553d" },
+    feat: (hood) => [...sym([...TROLL_EARS, [2, 6, "N"], [3, 5, "N"]]),
+      ...(hood ? [] : [[5, -1, "H"], [6, -1, "h"], [5, -2, "H"], [6, -2, "H"]])] },
+  { key: "orc", label: "Orc", from: "Orc", cls: "Warrior",
+    pal: { S: "#6e9c45", s: "#4c7230", p: "#5e8a3a", h: "#1d1b26", H: "#3a3545" },
+    feat: () => sym([[4, 5, "N"], [5, 5, "K"]]) },
+  { key: "undead", label: "Undead", from: "Undead", cls: "Mage", eyes: "#f2e85a",
+    pal: { S: "#a3ada6", s: "#727d77", p: "#727d77", h: "#3b3a33", H: "#5a5848" }, feat: () => [] },
+  { key: "tauren", label: "Tauren", from: "Tauren", cls: "Hunter",
+    pal: { S: "#8a5c3a", s: "#64412a", p: "#a87850", h: "#3a2518", H: "#5a3a24" },
+    feat: () => TAUREN.ring.feat },
+];
+
+const CLASS_MODES = {
+  "Fitting per race": (r) => CLASSES[r.cls],
+  "All Priest (white)": () => CLASSES.Priest,
+  "All Shaman (blue)": () => CLASSES.Shaman,
+  "All Druid (orange)": () => CLASSES.Druid,
+  "All Warlock (purple)": () => CLASSES.Warlock,
+  "All Hunter (green)": () => CLASSES.Hunter,
+};
+
+const VARIANTS = Object.entries(GNOME_F).map(([key, t]) => ({ key, name: `Gnome woman: ${t.name}` }));
+const state = { variant: "small", hat: "none", classes: "Fitting per race" };
+const SEXES = { m: "male", f: "female" };
+const FIGS = RACES.flatMap((r) => SEXED.A[r.key] ? [{ r, sex: "m" }, { r, sex: "f" }] : [{ r }]);
+const figOf = (key) => { const [k, sex] = key.split(":"); return { r: RACES.find((x) => x.key === k), sex }; };
+const variant = () => VARIANTS.find((v) => v.key === state.variant);
+
+function tint(grey, cls) {
+  const g = parseInt(grey.slice(1, 3), 16) / 255;
+  const c = [1, 3, 5].map((i) => Math.round(parseInt(cls.slice(i, i + 2), 16) * g));
+  return `rgb(${c.join(",")})`;
+}
+
+function figure(race, clsHex, hatKey, hood = false, sex = "m") {
+  const sx = picked(race.key, sex);
+  const px = new Map();
+  const put = (x, y, c) => px.set(`${x},${y}`, c);
+  const head = sx ? sx.head : race.key === "tauren" ? TAUREN.ring.head : HOOD_DOWN[race.key];
+  const base = hood ? SIT : [...head, ...SIT.slice(4)];
+  base.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === ".") return;
+    if (CLOTH[ch]) return put(x, y, tint(CLOTH[ch], clsHex));
+    put(x, y, race.pal[ch] || PAL[ch]);
+  }));
+  if (race.eyes) { put(4, 4, race.eyes); put(7, 4, race.eyes); }
+  const feat = sx ? (typeof sx.feat === "function" ? sx.feat() : sx.feat) : race.feat(hood);
+  if (feat.length) {
+    const added = [];
+    for (const [x, y, c] of feat) { put(x, y, race.pal[c] || FEAT_PAL[c] || PAL[c]); added.push([x, y]); }
+    for (const [x, y] of added) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      if (!px.has(`${x + i},${y + j}`)) put(x + i, y + j, PAL.K);
+    }
+  }
+  const hat = HATS.find((h) => h.key === hatKey);
+  if (hat) {
+    const rows = outlined(hat.rows), x0 = Math.floor((12 - rows[0].length) / 2);
+    rows.forEach((row, i) => [...row].forEach((ch, x) => {
+      if (ch !== ".") put(x0 + x, i - hat.brow, HAT_PAL[ch] || PAL[ch]);
+    }));
+  }
+  return px;
+}
+
+function draw(ctx, px, ox, oy, scale) {
+  for (const [k, c] of px) {
+    const [x, y] = k.split(",").map(Number);
+    ctx.fillStyle = c; ctx.fillRect((ox + x) * scale, (oy + y) * scale, scale, scale);
+  }
+}
+function drawGrid(ctx, rows, ox, oy, scale, pal = PAL) {
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch !== ".") { ctx.fillStyle = pal[ch]; ctx.fillRect((ox + x) * scale, (oy + y) * scale, scale, scale); }
+  }));
+}
+const classOf = (r) => CLASS_MODES[state.classes](r);
+
+function renderLineup() {
+  const el = document.getElementById("lineup"); el.innerHTML = "";
+  for (const { r, sex } of FIGS) el.append(card(r, sex ? SEXES[sex] : r.from, false, state.hat, sex));
+}
+
+const BAND = { cols: 256, rows: 40, scale: 4, fire: 128 };
+const LEFT = ["skyborne", "gnome:f", "dwarf:f", "human:f", "nightelf"];
+const RIGHT = ["tauren", "gnome:m", "dwarf:m", "human:m", "troll"];
+const images = {};
+let touching = [];
+
+function bandPlacements() {
+  const at = [];
+  LEFT.forEach((k, i) => at.push({ k, x: BAND.fire - 9 - 12 - i * 16 }));
+  RIGHT.forEach((k, i) => at.push({ k, x: BAND.fire + 9 + i * 16 }));
+  return at;
+}
+
+function renderBands() {
+  const el = document.getElementById("bands"); el.innerHTML = "";
+  const { cols, rows, scale, fire } = BAND;
+  const figTop = rows - 4 - 13, seatTop = rows - 3 - 3;
+  const placed = bandPlacements().map((p) => {
+    const { r, sex } = figOf(p.k);
+    return { ...p, r, px: figure(r, classOf(r), state.hat, false, sex) };
+  });
+  touching = [];
+  const order = [...placed].sort((a, b) => a.x - b.x);
+  for (let i = 1; i < order.length; i++) {
+    const a = order[i - 1], b = order[i];
+    const bSet = new Set([...b.px.keys()].map((k) => { const [x, y] = k.split(",").map(Number); return `${x + b.x},${y}`; }));
+    let hit = false;
+    for (const k of a.px.keys()) {
+      const [x, y] = k.split(",").map(Number);
+      for (let j = -1; j <= 1 && !hit; j++) for (let d = -1; d <= 1 && !hit; d++) if (bSet.has(`${x + a.x + d},${y + j}`)) hit = true;
+      if (hit) break;
+    }
+    if (hit) touching.push(`${a.r.label} / ${b.r.label}`);
+  }
+  for (const [key, label] of [["night", "Night"], ["day", "Day"], ["winterNight", "Winter night"], ["winterDay", "Winter day"]]) {
+    const wrap = document.createElement("div"); wrap.className = "band";
+    wrap.innerHTML = `<small>${label}</small>`;
+    const cv = document.createElement("canvas"); cv.width = cols * scale; cv.height = rows * scale;
+    const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = key.toLowerCase().includes("day") ? SKY.day : SKY.night; ctx.fillRect(0, 0, cv.width, cv.height);
+    const img = images[key];
+    if (img) ctx.drawImage(img, 256 - fire, 64 - rows, cols, rows, 0, 0, cols * scale, rows * scale);
+    drawGrid(ctx, LOGS, fire - 7, rows - 2 - 4, scale);
+    drawGrid(ctx, FIRE[0], fire - 5, rows - 3 - 12, scale);
+    for (const p of placed) {
+      drawGrid(ctx, SEAT, p.x - 1, seatTop, scale);
+      draw(ctx, p.px, p.x, figTop, scale);
+    }
+    wrap.append(cv); el.append(wrap);
+  }
+}
+
+function renderMatrix(id, sky) {
+  const hats = [{ key: "none" }, ...HATS];
+  const S = 3, CW = 22, CH = 22, OX = 5, OY = 7;
+  const cv = document.getElementById(id);
+  cv.width = hats.length * CW * S; cv.height = FIGS.length * CH * S;
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, cv.width, cv.height);
+  FIGS.forEach(({ r, sex }, j) => hats.forEach((h, i) => draw(ctx, figure(r, classOf(r), h.key, false, sex), i * CW + OX, j * CH + OY, S)));
+}
+
+function card(race, sub, hood, hat = state.hat, sex = "m") {
+  const S = 10, W = 22, H = 21, OX = 5, OY = 7;
+  const el = document.createElement("div"); el.className = "card";
+  const cv = document.createElement("canvas"); cv.width = W * S; cv.height = H * S;
+  draw(cv.getContext("2d"), figure(race, classOf(race), hat, hood, sex), OX, OY, S);
+  el.append(cv); el.insertAdjacentHTML("beforeend", `<b>${race.label}</b><span>${sub}</span>`);
+  return el;
+}
+function renderCompare() {
+  const el = document.getElementById("options"); el.innerHTML = "";
+  const saved = state.variant, gnome = RACES.find((x) => x.key === "gnome");
+  const row = document.createElement("div"); row.className = "lineup"; row.style.marginBottom = "8px";
+  row.append(card(gnome, "man (locked): small round lenses", false, state.hat, "m"));
+  for (const k of Object.keys(GNOME_F)) {
+    state.variant = k;
+    const c = card(gnome, `woman: ${GNOME_F[k].name}`, false, state.hat, "f");
+    if (k === saved) c.style.outline = "2px solid #ffd14a";
+    row.append(c);
+  }
+  el.append(row);
+  state.variant = saved;
+}
+
+function renderState() {
+  const v = variant();
+  document.getElementById("label").textContent = v.name;
+  document.getElementById("state").textContent =
+    `variant     ${v.name}\nhead piece  ${state.hat}\nclasses     ${state.classes}\n` +
+    `band order  ${[...LEFT].reverse().join(", ")}  [fire]  ${RIGHT.join(", ")}\n` +
+    `neighbours touching (4-column gap): ${touching.length ? touching.join("; ") : "none"}\n` +
+    `matrix rows ${FIGS.map(({ r, sex }) => r.label + (sex ? ` (${sex})` : "")).join(", ")}\nmatrix cols none, ${HATS.map((h) => h.key).join(", ")}`;
+}
+
+function render() {
+  renderCompare(); renderLineup(); renderBands();
+  renderState();
+}
+
+function setVariant(k) {
+  state.variant = k;
+  const u = new URL(location.href); u.searchParams.set("variant", k); history.replaceState(null, "", u);
+  render();
+}
+const keys = VARIANTS.map((v) => v.key);
+const step = (d) => setVariant(keys[(keys.indexOf(state.variant) + d + keys.length) % keys.length]);
+document.getElementById("prev").onclick = () => step(-1);
+document.getElementById("next").onclick = () => step(1);
+addEventListener("keydown", (e) => {
+  if (e.target.closest("input, textarea, select, [contenteditable]")) return;
+  if (e.key === "ArrowLeft") step(-1);
+  if (e.key === "ArrowRight") step(1);
+});
+
+const hatSel = document.getElementById("hat");
+hatSel.innerHTML = `<option value="none">None</option>` + HATS.map((h) => `<option value="${h.key}">${h.key}</option>`).join("");
+hatSel.onchange = () => { state.hat = hatSel.value; render(); };
+const clsSel = document.getElementById("classes");
+clsSel.innerHTML = Object.keys(CLASS_MODES).map((k) => `<option>${k}</option>`).join("");
+clsSel.onchange = () => { state.classes = clsSel.value; render(); };
+
+const params = new URLSearchParams(location.search);
+state.variant = keys.includes(params.get("variant")) ? params.get("variant") : "small";
+let pending = Object.keys(BACKDROPS).length;
+for (const [k, src] of Object.entries(BACKDROPS)) {
+  const img = new Image();
+  img.onload = img.onerror = () => { images[k] = img.naturalWidth ? img : null; if (--pending === 0) render(); };
+  img.src = src;
+}
+render();
+</script>
+</body>
+</html>
