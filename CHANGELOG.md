@@ -65,6 +65,24 @@
 
 
 
+
+## 2.28.2
+<sub>2026-12-05</sub>
+
+- *(patch)*
+  Internal: the panel's Camp, the While you were away Camp and the Pocket Camp are now dressed from one read of the scene facts in Core: the season, day or night, the lantern seats, mourning, the stray and the walk-in.
+- *(patch)*
+  The Crew chat's "The game won't let you into …" warning no longer stays after you switch to another Crew and back. It shows again only if the game refuses the name again.
+- *(patch)*
+  Internal: the Crew bound to your Character is now one Crew session in Core. It holds that Crew's Ledger, Feed, Spares, Goals, Pocket, Stray, Gossip and Play times and its flags, and switching, starting, joining, rejoining or leaving a Crew builds a new one.
+- *(patch)* Your group stays seated next to you in the Pocket Camp after you switch Crew. Before, it waited for the group to change.
+- *(patch)*
+  Internal: Core opens Slots once for the current Ruleset and faction and works on that entry, and every read of a Crew's records, including other Crews', goes through Ledger.
+- *(patch)*
+  Your Main no longer follows the Character you play last.
+
+  Your first Character is now your Main until you choose another with Set as Main, and a friend whose BFF hasn't set one yet gets their highest-level Character. Before, a friend on an Alt made their Main's dings show as "Alt" in While you were away and the Feed. "Main: most recently played" is gone from the menu.
+
 ## 2.28.1
 <sub>2026-12-04</sub>
 
