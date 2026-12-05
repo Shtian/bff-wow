@@ -852,6 +852,17 @@ describe("Playing together", function()
     assert.is_nil(view.actors[1].group)
   end)
 
+  it("keeps your group seated with you after you leave another Crew and join this one", function()
+    local net, clients = crew({ "Ann", "Bob", "Cid" })
+    local a, c = clients[1], clients[3]
+    local code = a.core:crew().code
+    a.core:startCrew("Ann")
+    a.core:group({ unit(a), unit(c) })
+    a.core:joinCrew(code)
+    net:run(40)
+    assert.same({ "You", "Cid", "Bob" }, order(a.core:pocketCamp()))
+  end)
+
   it("matches a Character by first and last name when the GUID can't be read", function()
     local net, clients = crew({ "Ann", "Bob", "Cid" })
     local a, b, c = clients[1], clients[2], clients[3]

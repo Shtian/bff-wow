@@ -244,6 +244,7 @@ end
 
 local function openSession(self, id, initialLogin)
   self.session = ns.CrewSession.new(self.host, id, self.account.crews[id], initialLogin)
+  if self.party then self.session.pocket:group(self.party) end
   refreshMembers(self)
 end
 
@@ -441,6 +442,7 @@ function Core:gathered(spellId)
 end
 
 function Core:group(party)
+  self.party = party
   self.session.pocket:group(party)
 end
 
@@ -776,7 +778,7 @@ function Core:previewAwayUpdate(update)
 end
 
 local function audience(self)
-  local talking = self.session.gossip.open == true and not (self.session.slot.crew and self.session.slot.crew.leaving)
+  local talking = self.session.gossip.open == true and not self.session:leaving()
   local others = 0
   for id in pairs(self.online) do
     if id ~= self.session.ledger:memberId() then others = others + 1 end
@@ -1846,7 +1848,7 @@ local function alsoInLine(rows)
 end
 
 function switchBlocked(self)
-  if self.session.slot.crew and self.session.slot.crew.leaving then return "leaving", STILL_LEAVING end
+  if self.session:leaving() then return "leaving", STILL_LEAVING end
   if self.lockdown() then return "lockdown", LOCKED end
   return nil
 end
@@ -2062,7 +2064,7 @@ end
 Core.MAX_MOVES = ns.CrewSession.MAX_MOVES
 
 function Core:channelBroken()
-  if not self.session:crew() then return end
+  if not self.session.slot.crew then return end
   if self.session:channelBroken() == "leave" then finishLeaving(self) end
 end
 
@@ -2090,7 +2092,7 @@ function Core:up()
   self.linkUp = true
   self.session.linkFailed = nil
   self.session.slot.joinFailure = nil
-  if self.session.slot.crew and self.session.slot.crew.leaving then
+  if self.session:leaving() then
     finishLeaving(self)
   else
     updateLink(self)

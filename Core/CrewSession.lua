@@ -50,8 +50,9 @@ function CrewSession.new(host, id, slot, initialLogin)
   return self
 end
 
-function CrewSession:crew()
-  return self.slot.crew
+function CrewSession:leaving()
+  local crew = self.slot.crew
+  return crew ~= nil and crew.leaving == true
 end
 
 function CrewSession:aloneByTheFire()
