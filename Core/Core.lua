@@ -1,8 +1,15 @@
 local _, ns = ...
 
 local Core = {}
-Core.__index = Core
 ns.Core = Core
+
+local SEEN_THROUGH_SESSION = { db = "slot", ledger = "ledger", gossip = "gossip" }
+
+function Core.__index(self, key)
+  local found = Core[key]
+  if found ~= nil or not SEEN_THROUGH_SESSION[key] then return found end
+  return rawget(self, "session")[SEEN_THROUGH_SESSION[key]]
+end
 
 local required = {
   db = "table",
@@ -57,8 +64,8 @@ function Core:setTrace(trace)
 end
 
 local function traceName(self, id, displayName)
-  if id == self.ledger:memberId() then return self:displayName() or id end
-  local record = self.ledger:record(id)
+  if id == self.session.ledger:memberId() then return self:displayName() or id end
+  local record = self.session.ledger:record(id)
   return displayName or (record and record.displayName) or tostring(id)
 end
 
@@ -105,7 +112,7 @@ local function traceReceived(self, record, kept)
 end
 
 local function sendMessage(self, message, to, progress, kind)
-  message.from = self.ledger:memberId()
+  message.from = self.session.ledger:memberId()
   local encoded = ns.Codec.encode(message)
   if self.trace then self.trace(sentLine(self, message, #encoded, to)) end
   self.link.send(encoded, to, progress, kind)
@@ -118,12 +125,12 @@ local function knownMembers(ledger)
 end
 
 local function refreshMembers(self)
-  self.online = ns.Roster.online(self.ledger, self.now())
-  self.known = knownMembers(self.ledger)
+  self.online = ns.Roster.online(self.session.ledger, self.now())
+  self.known = knownMembers(self.session.ledger)
 end
 
 local function shownSpot(self, row)
-  local record = self.ledger:record(row.memberId)
+  local record = self.session.ledger:record(row.memberId)
   local live = record and self.where:spot(row.memberId, row.guid, record.version)
   if live then return { mapId = live.mapId, x = live.x, y = live.y } end
   if row.mapId and row.x and row.y then
@@ -139,8 +146,8 @@ local SAVED_HINT = "Click to invite in chat. Right-click for the code."
 local INVITE = "Join my Crew in BFF: /bff join %s"
 
 local function savedSeats(self)
-  local crew = self.db.crew
-  if not crew or crew.leaving or self.ledger:knowsOthers() then return nil end
+  local crew = self.session.slot.crew
+  if not crew or crew.leaving or self.session.ledger:knowsOthers() then return nil end
   if crew.joined then return { tooltip = { title = SAVED_TITLE, lines = { SAVED_WAITING } } } end
   return {
     code = crew.code,
@@ -160,23 +167,8 @@ local function ownRowOf(rows)
   return {}
 end
 
-local function aloneByTheFire(self)
-  local crew = self.db.crew
-  return crew ~= nil and not crew.leaving and not self.ledger:knowsOthers() and self:setting("camp")
-end
-
-local function strayWanted(self)
-  local own = self.ledger:own()
-  return aloneByTheFire(self) and own ~= nil and ns.Look.pet(own.look) == nil
-end
-
-local function mourning(self)
-  local own = self.ledger:own()
-  return self.mourning and own ~= nil and ns.Look.pet(own.look) ~= nil
-end
-
 local function shownRows(self, now, order)
-  local rows = ns.Roster.rows(self.ledger, now, order, self.maxLevel)
+  local rows = ns.Roster.rows(self.session.ledger, now, order, self.maxLevel)
   if self:setting("raceHeads") then return rows end
   for _, row in ipairs(rows) do row.race, row.sex = nil, nil end
   return rows
@@ -184,74 +176,74 @@ end
 
 local function sceneOf(self)
   local saved = savedSeats(self)
-  local visit = strayWanted(self) and self.stray:visiting()
+  local visit = self.session:strayWanted() and self.session.stray:visiting()
   return {
     season = self:season(),
     phase = self:phase(),
     saved = saved,
-    mourn = mourning(self),
-    walkIn = self.db.crew and self.db.crew.walkIn or nil,
+    mourn = self.session:mourns(),
+    walkIn = self.session.slot.crew and self.session.slot.crew.walkIn or nil,
     stray = visit and ns.Stray.describe(visit) or nil,
   }
-end
-
-local function noteWalkIn(self, records)
-  for _, record in ipairs(records) do
-    local id = type(record) == "table" and record.id
-    local known = id and id ~= self.ledger:memberId() and self.ledger:record(id)
-    if known and not known.left then
-      self.db.crew.walkIn = id
-      return
-    end
-  end
 end
 
 local function sendBeforeOwn(self)
   if not self.locate then return nil end
   return function()
     local location = self.where:read()
-    local changed = self.ledger:locate(location)
-    local own = self.ledger:own()
-    if not changed and own and self.where:sentSince(own.version) then self.ledger:touch() end
+    local changed = self.session.ledger:locate(location)
+    local own = self.session.ledger:own()
+    if not changed and own and self.where:sentSince(own.version) then self.session.ledger:touch() end
     self.where:dataSent(location)
   end
 end
 
-local function bindSlot(self, slot, initialLogin)
-  self.db = slot
-  self.ledger = ns.Ledger.new(slot, self.now, self.random, initialLogin, self.inChannel)
-  self.feedState = ns.Feed.new(slot, self.ledger, self.now, self.maxLevel, initialLogin, self.itemLink, self.itemLook)
-  self.spareLife = ns.Spares.new({
-    db = slot,
-    ledger = self.ledger,
-    feed = self.feedState,
+local announce, shareWhere, shareDoing, awaySummary, tellNewerBff, settingIn
+
+local function crewHost(self)
+  return {
     now = self.now,
+    random = self.random,
     listener = self.listener,
-    initialLogin = initialLogin,
+    maxLevel = self.maxLevel,
+    inChannel = self.inChannel,
     itemLink = self.itemLink,
+    itemLook = self.itemLook,
     findItem = self.findItem,
-  })
-  self.crewGoals = ns.Goals.new(slot, self.ledger, self.now, self.maxLevel)
-  self.pocket = ns.Pocket.new({
-    now = self.now,
-    rows = function(now) return shownRows(self, now) end,
-    feed = self.feedState,
-    goals = self.crewGoals,
-    spares = self.spareLife,
     doings = self.doings,
-    listener = self.listener,
-    on = function() return self.db.crew ~= nil and self:setting("camp") and self:setting("pocketCamp") end,
+    Gossip = self.Gossip,
+    sessionStart = self.sessionStart,
+    beforeOwn = sendBeforeOwn(self),
+    send = function(message, to, progress, kind) sendMessage(self, message, to, progress, kind) end,
     setting = function(key) return self:setting(key) end,
+    paused = function(slot) return settingIn(slot, "paused") end,
+    rows = function(now) return shownRows(self, now) end,
     spot = function(row) return shownSpot(self, row) end,
-  })
-  self.stray = ns.Stray.new(slot, self.now, self.random)
-  self.gossip = self.Gossip.new(self.ledger, self.now, self.random, function(message, to, progress, kind)
-    sendMessage(self, message, to, progress, kind)
-  end, sendBeforeOwn(self))
-  self.gossip:setPaused(self:isPaused())
-  self.playTracker = ns.PlayTimes.new(slot, self.now)
-  self.playTimesDue = true
-  if initialLogin or type(slot.channelMoves) ~= "table" then slot.channelMoves = { count = 0 } end
+    scene = function() return sceneOf(self) end,
+    announce = function(entries, reactions, notices) announce(self, entries, reactions, notices) end,
+    catches = function() return self:catches() end,
+    shareLive = function()
+      shareWhere(self)
+      shareDoing(self)
+    end,
+    settled = function()
+      awaySummary(self)
+      tellNewerBff(self)
+    end,
+    newerBff = function() tellNewerBff(self) end,
+    trace = function(line)
+      if self.trace then self.trace(line) end
+    end,
+    traceData = function(from, record, kept)
+      if self.trace then
+        self.trace(("receive DATA from %s · ok · %s"):format(traceName(self, from), traceReceived(self, record, kept)))
+      end
+    end,
+  }
+end
+
+local function openSession(self, id, initialLogin)
+  self.session = ns.CrewSession.new(self.host, id, self.account.crews[id], initialLogin)
   refreshMembers(self)
 end
 
@@ -296,19 +288,18 @@ function Core.new(deps)
   self.facts = ns.Slots.facts(deps.ruleset)
   local opened = ns.Slots.open(deps.db, self.facts, deps.random, deps.now())
   self.rulesetKey, self.rulesetEntry, self.rulesetRepair = opened.key, opened.entry, repairText(opened.repaired)
-  self.slotId = opened.id
   self.openingLines = {}
   if self.rulesetRepair then self.openingLines[1] = "ruleset " .. self.rulesetRepair end
   if opened.placed then
     self.openingLines[#self.openingLines + 1] = ("ruleset %s placed the Crew saved before Rulesets here%s"):format(
       opened.key, opened.slot.provisional and " (provisional)" or "")
   end
-  bindSlot(self, opened.slot, self.initialLogin)
+  self.host = crewHost(self)
+  openSession(self, opened.id, self.initialLogin)
   self.whatsNewState = ns.WhatsNew.new(self.account, deps.version, deps.changelog, fresh)
-  self.generationFrom = "saved"
   self:raiseGeneration(true)
   self.bffVersionOf = function(id)
-    local record = self.ledger:record(id)
+    local record = self.session.ledger:record(id)
     return record and record.bff
   end
   return self
@@ -326,7 +317,7 @@ local function hearsEveryone(self, now)
 end
 
 local function updateLink(self)
-  local up = self.linkUp and self.db.crew ~= nil
+  local up = self.linkUp and self.session.slot.crew ~= nil
   local now = self.now()
   if up then
     if not self.upSince or deaf(self, now) then self.upSince = now end
@@ -334,9 +325,7 @@ local function updateLink(self)
   elseif self.upSince then
     self.downSince = self.downSince or now
   end
-  if up then self.feedState:linkUp() else self.feedState:linkDown() end
-  if up then self.crewGoals:linkUp() else self.crewGoals:linkDown() end
-  self.gossip:setLink(up)
+  self.session:setLink(up)
 end
 
 local function outlets(self)
@@ -344,7 +333,7 @@ local function outlets(self)
 end
 
 local function liveEntry(self, entry)
-  local described = self.feedState:describe(entry)
+  local described = self.session.feed:describe(entry)
   if described.memberId and described.kind ~= "rareFind" and self:setting("camp") then
     for _, row in ipairs(shownRows(self, self.now())) do
       if row.memberId == described.memberId then
@@ -355,148 +344,25 @@ local function liveEntry(self, entry)
   return described
 end
 
-local function playReaction(self, item)
-  local played = self:setting("camp") and self.feedState:campReaction(item)
-  if played then self.listener("campReaction", played) end
-end
-
-local function playReactions(self, attached)
-  if not self.feedState:isSettled() then return end
-  for _, item in ipairs(attached) do playReaction(self, item) end
-end
-
-local function announce(self, entries, reactions, notices)
-  if not self.feedState:isSettled() then return end
-  self.pocket:animate(entries, sceneOf(self))
+function announce(self, entries, reactions, notices)
+  if not self.session.feed:isSettled() then return end
+  self.session.pocket:animate(entries, sceneOf(self))
   local to = outlets(self)
   if not (to.chat or to.toast) then return end
   for _, entry in ipairs(entries) do
     if not entry.seen then
-      self.feedState:markSeen(entry)
+      self.session.feed:markSeen(entry)
       self.listener("feedEntry", liveEntry(self, entry), to)
     end
   end
   for _, item in ipairs(reactions or {}) do
-    self.feedState:markSeen(item.reaction)
-    self.listener("reaction", self.feedState:news(item), to)
+    self.session.feed:markSeen(item.reaction)
+    self.listener("reaction", self.session.feed:news(item), to)
   end
   for _, news in ipairs(notices or {}) do
-    self.spareLife:markSeen(news)
-    self.listener("spare", self.spareLife:describe(news), to)
+    self.session.spares:markSeen(news)
+    self.listener("spare", self.session.spares:describe(news), to)
   end
-end
-
-local PET_NEWS = { ding = "hop", maxLevel = "hop", rareFind = "fish" }
-
-local function petCanCue(self)
-  return aloneByTheFire(self) and self.feedState:isSettled()
-end
-
-local function petNews(self, entries, cue)
-  if not petCanCue(self) then return end
-  for _, entry in ipairs(entries) do
-    if entry.own and entry.kind == "death" then
-      self.mourning = true
-    elseif entry.own and PET_NEWS[entry.kind] then
-      self.listener("petCue", PET_NEWS[entry.kind])
-    end
-  end
-  if cue then self.listener("petCue", cue) end
-end
-
-local function checkGoals(self, quiet)
-  if not self.db.crew then return end
-  local reached = self.crewGoals:check(quiet)
-  if #reached > 0 then announce(self, self.feedState:goalsReached(reached)) end
-end
-
-local function crewChatValue(self)
-  if not self.db.crew then return nil end
-  return ns.CrewChat.newest(self.ledger)
-end
-
-local function crewChatNews(self, value, seen)
-  if not value or value.by == self.ledger:memberId() then return nil end
-  if seen and value.setAt <= seen.setAt then return nil end
-  local who = traceName(self, value.by)
-  if not value.name then return ("%s cleared the Crew chat."):format(who) end
-  return ("%s set the Crew chat to %s."):format(who, value.name)
-end
-
-local function noticeCrewChat(self)
-  local crew = self.db.crew
-  if not crew or crew.leaving then return end
-  local value, seen = crewChatValue(self), self.db.crewChatSeen
-  if type(seen) ~= "table" then seen = nil end
-  if ns.CrewChat.same(value, seen) then return end
-  self.db.crewChatSeen = value
-  local before, after = seen and seen.name, value and value.name
-  self.refusedCrewChat = nil
-  local news = crewChatNews(self, value, seen)
-  if news then self.listener("crewChatNews", news) end
-  self.listener("crewChatChanged", before and not ns.CrewChat.sameName(before, after) and before or nil)
-end
-
-local function ownCharacter(self, guid)
-  return self.ledger:own().characters[guid]
-end
-
-local OWN_CHANGES = {
-  character = {
-    movesGoals = true,
-    entries = function(self, change) return self.feedState:ownChanged(change.before, change.guid) end,
-    pocket = function(self, change)
-      if not change.before then return end
-      self.pocket:practised(self.ledger:memberId(), change.before.professions, ownCharacter(self, change.guid).professions)
-    end,
-    quietGoals = function(self, change)
-      return ns.Goals.professionsFirstKnown(change.before, ownCharacter(self, change.guid))
-    end,
-  },
-  catch = {
-    movesGoals = true,
-    entries = function(self, change) return self.feedState:ownCaught(change.rareHeld) end,
-    pocket = function(self) self.pocket:caught(self.ledger:memberId()) end,
-  },
-  clear = { movesGoals = true },
-  rareKill = { movesGoals = true, petCue = "star" },
-  unlistedRareKill = { movesGoals = true },
-  look = {},
-  main = {},
-  displayName = {},
-  spare = {},
-  reaction = {},
-  playTimes = {},
-  bffVersion = {},
-  quests = {},
-  crewChat = { markSeen = noticeCrewChat },
-}
-
-local function runOwnChange(self, kind, urgency, change)
-  local rules = OWN_CHANGES[kind]
-  change = change or {}
-  local entries = self.db.crew and rules.entries and rules.entries(self, change) or {}
-  if rules.pocket then rules.pocket(self, change) end
-  self.pocket:animate(entries, sceneOf(self))
-  petNews(self, entries, rules.petCue)
-  self.gossip:ownChanged(#entries > 0 and "now" or urgency)
-  if rules.movesGoals then checkGoals(self, rules.quietGoals and rules.quietGoals(self, change)) end
-  if rules.markSeen then rules.markSeen(self) end
-  self.listener("changed")
-end
-
-local function writePlayTimes(self)
-  if not (self.playTimesDue and self.ledger:own()) then return false end
-  self.playTimesDue = false
-  return self.ledger:setPlayTimes(self.playTracker:summary())
-end
-
-local function sharePlayTimes(self)
-  if writePlayTimes(self) then runOwnChange(self, "playTimes", "later") end
-end
-
-local function sendOwnNow(self)
-  self.gossip:ownChanged("now")
 end
 
 local function leaveOtherSlots(self, guid)
@@ -512,22 +378,22 @@ end
 function Core:updateOwn(character)
   self.character = character
   if type(character) == "table" then leaveOtherSlots(self, character.guid) end
-  local versionChanged = self.whatsNewState.version ~= nil and self.ledger:writeOwn({ bff = self.whatsNewState.version })
-  local changed, before = self.ledger:updateOwn(character)
-  local timesChanged = writePlayTimes(self)
+  local versionChanged = self.whatsNewState.version ~= nil and self.session.ledger:writeOwn({ bff = self.whatsNewState.version })
+  local changed, before = self.session.ledger:updateOwn(character)
+  local timesChanged = self.session:writePlayTimes()
   if changed then
-    runOwnChange(self, "character", ns.Gossip.urgency(before, character), { before = before, guid = character.guid })
+    self.session:ownChanged("character", ns.Gossip.urgency(before, character), { before = before, guid = character.guid })
   elseif timesChanged or versionChanged then
-    runOwnChange(self, timesChanged and "playTimes" or "bffVersion", "later")
+    self.session:ownChanged(timesChanged and "playTimes" or "bffVersion", "later")
   end
 end
 
 local function partyMembers(self, party)
-  local you = self.ledger:memberId()
+  local you = self.session.ledger:memberId()
   local found = { [you] = true }
   local list = { you }
   local function owner(guid, name)
-    for id, record in self.ledger:records() do
+    for id, record in self.session.ledger:records() do
       if not record.left then
         for _, character in pairs(record.characters) do
           if guid and character.guid == guid then return id end
@@ -554,11 +420,11 @@ end
 function Core:encounterEnded(encounter)
   local name, reason = ns.Clears.cleared(encounter, self.finalBosses)
   if not name then return nil, reason end
-  if not self.db.crew then return nil, "noCrew" end
+  if not self.session.slot.crew then return nil, "noCrew" end
   local members = partyMembers(self, encounter.party)
   local now = self.now()
-  if self.ledger:changeOwn(function(record) return ns.Clears.add(record, name, now, members) end) then
-    runOwnChange(self, "clear", "now")
+  if self.session.ledger:changeOwn(function(record) return ns.Clears.add(record, name, now, members) end) then
+    self.session:ownChanged("clear", "now")
   end
   return name
 end
@@ -566,61 +432,61 @@ end
 function Core:doing(facts)
   facts = type(facts) == "table" and facts or {}
   self.doings:set(facts)
-  self.gossip:setFlying(facts.flying == true)
-  if self.doings:noteState() and self.pocket:on() then self.listener("changed") end
+  self.session.gossip:setFlying(facts.flying == true)
+  if self.doings:noteState() and self.session.pocket:on() then self.listener("changed") end
 end
 
 function Core:gathered(spellId)
-  if self.doings:gathered(spellId) and self.doings:noteState() and self.pocket:on() then self.listener("changed") end
+  if self.doings:gathered(spellId) and self.doings:noteState() and self.session.pocket:on() then self.listener("changed") end
 end
 
 function Core:group(party)
-  self.pocket:group(party)
+  self.session.pocket:group(party)
 end
 
 function Core:questHandedIn()
-  if not self.db.crew then return end
+  if not self.session.slot.crew then return end
   self.doings:questHandedIn()
-  self.pocket:animateMember("quest", self.ledger:memberId(), sceneOf(self))
+  self.session.pocket:animateMember("quest", self.session.ledger:memberId(), sceneOf(self))
 end
 
 function Core:caught(loot)
-  if not self.ledger:own() then return false end
-  local now, character = self.now(), self.ledger:playing()
-  local rareHeld = ns.Catches.rareHeld(self.ledger:own())
-  local changed = self.ledger:changeOwn(function(record) return ns.Catches.add(record, loot, now, character) end)
-  if changed then runOwnChange(self, "catch", "later", { rareHeld = rareHeld }) end
+  if not self.session.ledger:own() then return false end
+  local now, character = self.now(), self.session.ledger:playing()
+  local rareHeld = ns.Catches.rareHeld(self.session.ledger:own())
+  local changed = self.session.ledger:changeOwn(function(record) return ns.Catches.add(record, loot, now, character) end)
+  if changed then self.session:ownChanged("catch", "later", { rareHeld = rareHeld }) end
   return changed
 end
 
 function Core:rareKilled(kill)
-  if not self.ledger:own() then return false, "noRecord" end
-  local now, character = self.now(), self.ledger:playing()
+  if not self.session.ledger:own() then return false, "noRecord" end
+  local now, character = self.now(), self.session.ledger:playing()
   local changed, reason
-  self.ledger:changeOwn(function(record)
+  self.session.ledger:changeOwn(function(record)
     changed, reason = ns.Rares.add(record, kill, now, character)
     return changed
   end)
   if not changed then return false, reason end
   if ns.Rares.byId(kill.npcId) then
-    runOwnChange(self, "rareKill", "now")
+    self.session:ownChanged("rareKill", "now")
   else
-    runOwnChange(self, "unlistedRareKill", "later")
+    self.session:ownChanged("unlistedRareKill", "later")
   end
   return true
 end
 
 function Core:catches()
   local records = {}
-  for _, record in self.ledger:records() do
+  for _, record in self.session.ledger:records() do
     if not record.left then records[#records + 1] = record end
   end
-  return ns.Catches.collect(records, self.ledger:memberId(), self.now())
+  return ns.Catches.collect(records, self.session.ledger:memberId(), self.now())
 end
 
 function Core:catchesTab(group, show)
-  local own = self.ledger:own()
-  local playing = own and own.characters and own.characters[self.ledger:playing() or ""]
+  local own = self.session.ledger:own()
+  local playing = own and own.characters and own.characters[self.session.ledger:playing() or ""]
   return ns.Catches.tab(self:catches(), {
     group = group,
     show = show,
@@ -633,7 +499,7 @@ end
 local function questLogs(self, rows)
   local logs = {}
   for _, row in ipairs(rows) do
-    local record = self.ledger:record(row.memberId)
+    local record = self.session.ledger:record(row.memberId)
     logs[row.memberId] = record and record.quests
   end
   return logs
@@ -653,18 +519,8 @@ function Core:rows(order)
   return ns.Camp.wordRows(wordSharedQuests(self, rows), self:setting("camp"), order)
 end
 
-local function questMarks(self, guid)
-  self.db.questMarks = type(self.db.questMarks) == "table" and self.db.questMarks or {}
-  local marks = self.db.questMarks[guid]
-  if type(marks) ~= "table" then
-    marks = {}
-    self.db.questMarks[guid] = marks
-  end
-  return marks
-end
-
 local function writeQuests(self, stored)
-  return self.ledger:changeOwn(function(record)
+  return self.session.ledger:changeOwn(function(record)
     if ns.Quests.same(record.quests, stored) then return false end
     record.quests = stored
     return true
@@ -672,32 +528,32 @@ local function writeQuests(self, stored)
 end
 
 function Core:questLog(log)
-  local guid = self.ledger:playing()
-  if not guid or not self.ledger:own() then return false end
-  local marks = questMarks(self, guid)
+  local guid = self.session.ledger:playing()
+  if not guid or not self.session.ledger:own() then return false end
+  local marks = self.session:questMarks(guid)
   for questId in pairs(marks) do
     if self.questDone and self.questDone(questId) then marks[questId] = nil end
   end
   local stored = ns.Quests.store(log, guid, marks)
   if not stored then return false end
   local changed = writeQuests(self, stored)
-  if changed then runOwnChange(self, "quests", "later") end
+  if changed then self.session:ownChanged("quests", "later") end
   return changed
 end
 
 function Core:questRemoved(questId)
-  local guid = self.ledger:playing()
+  local guid = self.session.ledger:playing()
   if not guid then return end
-  questMarks(self, guid)[questId] = nil
+  self.session:questMarks(guid)[questId] = nil
 end
 
 function Core:setQuestTogether(questId, on)
-  local own = self.ledger:own()
-  local guid = self.ledger:playing()
+  local own = self.session.ledger:own()
+  local guid = self.session.ledger:playing()
   local log = own and own.quests
   if not guid or not ns.Quests.holds(log, questId) or log.c ~= guid then return false, "notInLog" end
-  questMarks(self, guid)[questId] = on and true or nil
-  if writeQuests(self, ns.Quests.marked(log, questId, on == true)) then runOwnChange(self, "quests", "now") end
+  self.session:questMarks(guid)[questId] = on and true or nil
+  if writeQuests(self, ns.Quests.marked(log, questId, on == true)) then self.session:ownChanged("quests", "now") end
   return true
 end
 
@@ -802,7 +658,7 @@ function Core:camp(columns)
   local scene = sceneOf(self)
   local rows = shownRows(self, now)
   ns.Camp.seatStray(rows, scene)
-  local view = ns.Camp.view(rows, self.feedState:since(now - ns.Camp.RECENT), now, columns,
+  local view = ns.Camp.view(rows, self.session.feed:since(now - ns.Camp.RECENT), now, columns,
     ns.Camp.shown(scene, LANTERNS))
   return ns.Camp.dress(view, scene, function()
     return ns.Camp.view(ownRowOf(rows), {}, now, columns, ns.Camp.lanterned(scene, LANTERNS))
@@ -810,46 +666,46 @@ function Core:camp(columns)
 end
 
 function Core:keepStray()
-  local key, line = self.stray:keep()
+  local key, line = self.session.stray:keep()
   if not key then return nil end
   self:setLook({ pet = key })
   return line
 end
 
 function Core:strayNotNow()
-  if self.stray:notNow() then self.listener("changed") end
+  if self.session.stray:notNow() then self.listener("changed") end
 end
 
 function Core:panelClosed()
-  if self.stray:wanderOff() then self.listener("changed") end
+  if self.session.stray:wanderOff() then self.listener("changed") end
 end
 
 function Core:walkedIn()
-  if self.db.crew then self.db.crew.walkIn = nil end
+  if self.session.slot.crew then self.session.slot.crew.walkIn = nil end
 end
 
 function Core:pocketCamp()
-  return self.pocket:view(sceneOf(self))
+  return self.session.pocket:view(sceneOf(self))
 end
 
 function Core:rosterCounts()
-  local counts = ns.Roster.counts(self.ledger, self.now())
-  counts.spares = self.spareLife:usableCount()
+  local counts = ns.Roster.counts(self.session.ledger, self.now())
+  counts.spares = self.session.spares:usableCount()
   counts.header = ns.Camp.header(counts, self:setting("camp"))
   return counts
 end
 
 local function onlineChanged(self)
   local now = self.now()
-  local online = ns.Roster.online(self.ledger, now)
+  local online = ns.Roster.online(self.session.ledger, now)
   local differs = false
   local arrived = {}
   for id, presence in pairs(online) do
     if self.online[id] and self.online[id] ~= presence then differs = true end
     if not self.online[id] then
       differs = true
-      if id ~= self.ledger:memberId() then self.doings:newcomer() end
-      self.pocket:cameOnline(id)
+      if id ~= self.session.ledger:memberId() then self.doings:newcomer() end
+      self.session.pocket:cameOnline(id)
       if self.known[id] then arrived[#arrived + 1] = id end
     end
   end
@@ -857,17 +713,17 @@ local function onlineChanged(self)
     if not online[id] then
       differs = true
       self.doings:forget(id)
-      local record = self.ledger:record(id)
+      local record = self.session.ledger:record(id)
       if not deaf(self, now) and record and not record.left then
-        self.pocket:wentOffline(id)
+        self.session.pocket:wentOffline(id)
       end
     end
   end
   self.online = online
-  self.known = knownMembers(self.ledger)
-  if self.feedState:isSettled() and hearsEveryone(self, now) then
+  self.known = knownMembers(self.session.ledger)
+  if self.session.feed:isSettled() and hearsEveryone(self, now) then
     local scene = arrived[1] and sceneOf(self)
-    for _, id in ipairs(arrived) do self.pocket:animateMember("arrive", id, scene) end
+    for _, id in ipairs(arrived) do self.session.pocket:animateMember("arrive", id, scene) end
   end
   return differs
 end
@@ -876,8 +732,8 @@ local function checkOnline(self)
   if onlineChanged(self) then self.listener("changed") end
 end
 
-local function tellNewerBff(self)
-  if not (self.db.crew and self.feedState:isSettled()) then return end
+function tellNewerBff(self)
+  if not (self.session.slot.crew and self.session.feed:isSettled()) then return end
   local line = self.whatsNewState:takeNewerBffLine(shownRows(self, self.now()), self.bffVersionOf)
   if line then self.listener("newerBff", line) end
 end
@@ -891,21 +747,21 @@ local function sendAway(self, summary)
   if self:setting("camp") then
     local now = self.now()
     summary.camp, summary.intro = ns.Camp.away(shownRows(self, now),
-      self.feedState:since(now - ns.Camp.RECENT), now, summary, ns.Camp.shown(sceneOf(self), LANTERNS))
+      self.session.feed:since(now - ns.Camp.RECENT), now, summary, ns.Camp.shown(sceneOf(self), LANTERNS))
   end
   self.listener("awaySummary", summary)
   self.listener("changed")
 end
 
-local function awaySummary(self)
+function awaySummary(self)
   if not self:isAwayPopupOn() then
     self.whatsNewState:takeAwayLine()
     return
   end
-  local view, told = self:catches(), self.db.catchTypesTold
+  local view, told = self:catches(), self.session.slot.catchTypesTold
   local newTypesLine = told and ns.Catches.newTypesLine(view, told)
-  self.db.catchTypesTold = ns.Catches.markTold(told or {}, view)
-  local summary = self.feedState:takeSummary(self.spareLife:takeNews(), newTypesLine)
+  self.session.slot.catchTypesTold = ns.Catches.markTold(told or {}, view)
+  local summary = self.session.feed:takeSummary(self.session.spares:takeNews(), newTypesLine)
   local update = self.whatsNewState:takeAwayLine()
   if not summary and update then summary = emptySummary(self) end
   if not summary then return end
@@ -920,31 +776,31 @@ function Core:previewAwayUpdate(update)
 end
 
 local function audience(self)
-  local talking = self.gossip.open == true and not (self.db.crew and self.db.crew.leaving)
+  local talking = self.session.gossip.open == true and not (self.session.slot.crew and self.session.slot.crew.leaving)
   local others = 0
   for id in pairs(self.online) do
-    if id ~= self.ledger:memberId() then others = others + 1 end
+    if id ~= self.session.ledger:memberId() then others = others + 1 end
   end
   return talking, others
 end
 
-local function shareWhere(self)
+function shareWhere(self)
   local talking, others = audience(self)
-  local own = self.ledger:own()
-  local message = self.where:tick(talking, others, self.ledger:playing(), own and own.version)
+  local own = self.session.ledger:own()
+  local message = self.where:tick(talking, others, self.session.ledger:playing(), own and own.version)
   if message then sendMessage(self, message, nil, nil, "WHERE") end
 end
 
-local function shareDoing(self)
+function shareDoing(self)
   local message = self.doings:tick(audience(self))
   if message then sendMessage(self, message, nil, nil, "DOING") end
 end
 
-local CREW_CHAT_REFUSED = "The game won't let you into %s. Pick a new name."
+local CREW_CHAT_REFUSED = ns.CrewSession.CREW_CHAT_REFUSED
 
 local function memberCount(self)
   local count = 0
-  for _, record in self.ledger:records() do
+  for _, record in self.session.ledger:records() do
     if not record.left then count = count + 1 end
   end
   return count
@@ -956,14 +812,14 @@ local function crewChatConfirm(members)
 end
 
 function Core:crewChat()
-  local crew = self.db.crew
+  local crew = self.session.slot.crew
   if not crew or crew.leaving then return nil end
   local members = memberCount(self)
-  local value = crewChatValue(self) or {}
-  local refused = value.name ~= nil and self.refusedCrewChat == value.name
+  local value = self.session:crewChatValue() or {}
+  local refused = value.name ~= nil and self.session.refusedCrewChat == value.name
   local setText
   if value.by then
-    local who = value.by == self.ledger:memberId() and "you" or traceName(self, value.by)
+    local who = value.by == self.session.ledger:memberId() and "you" or traceName(self, value.by)
     setText = ("%s by %s, %s"):format(value.name and "set" or "cleared", who, ns.Text.since(self.now() - value.setAt))
   end
   return {
@@ -977,72 +833,50 @@ function Core:crewChat()
 end
 
 function Core:crewChatJoin()
-  local crew = self.db.crew
+  local crew = self.session.slot.crew
   if not crew or crew.leaving or not self:setting("crewChat") then return nil end
-  local value = crewChatValue(self)
+  local value = self.session:crewChatValue()
   if not (value and value.name) then return nil end
   return { name = value.name, password = value.password }
 end
 
 local function writeCrewChat(self, write, current)
   write.setAt = math.max(self.now(), current and current.setAt + 1 or 0)
-  self.ledger:writeOwn({ crewChat = write })
-  runOwnChange(self, "crewChat", "now")
+  self.session.ledger:writeOwn({ crewChat = write })
+  self.session:ownChanged("crewChat", "now")
   return true
 end
 
 function Core:checkCrewChat(name, password)
-  if not self.db.crew then return nil, "noCrew" end
-  local current = crewChatValue(self)
+  if not self.session.slot.crew then return nil, "noCrew" end
+  local current = self.session:crewChatValue()
   return ns.CrewChat.check(name, password, current and current.name)
 end
 
 function Core:setCrewChat(name, password)
   local write, reason = self:checkCrewChat(name, password)
   if not write then return nil, reason end
-  return writeCrewChat(self, write, crewChatValue(self))
+  return writeCrewChat(self, write, self.session:crewChatValue())
 end
 
 function Core:clearCrewChat()
-  if not self.db.crew then return nil, "noCrew" end
-  local current = crewChatValue(self)
+  if not self.session.slot.crew then return nil, "noCrew" end
+  local current = self.session:crewChatValue()
   if not (current and current.name) then return true end
   return writeCrewChat(self, {}, current)
 end
 
 function Core:crewChatRefused(name)
-  local value = crewChatValue(self)
-  if not (value and type(name) == "string" and ns.CrewChat.sameName(value.name, name)) then return end
-  if self.refusedCrewChat == value.name then return end
-  self.refusedCrewChat = value.name
-  self.listener("crewChatNews", CREW_CHAT_REFUSED:format(value.name))
-  self.listener("changed")
+  self.session:crewChatRefused(name)
 end
 
 function Core:tick()
-  if self.playTracker:tick() then self.playTimesDue = true end
-  sharePlayTimes(self)
-  self.gossip:tick()
-  shareWhere(self)
-  shareDoing(self)
-  if self.feedState:tick() then
-    self.pocket:syncSettled()
-    awaySummary(self)
-    tellNewerBff(self)
-  end
-  if self.db.crew and self.crewGoals:tick() then
-    self.db.catchTypesTold = self.db.catchTypesTold or ns.Catches.markTold({}, self:catches())
-    self.listener("changed")
-  end
-  if self.db.crew then self.spareLife:tick() end
-  if self.stray:tick(strayWanted(self), self.doings:fighting()) then self.listener("changed") end
-  self.pocket:tick()
-  noticeCrewChat(self)
+  self.session:tick()
   checkOnline(self)
 end
 
 function Core:goals()
-  local rows = self.crewGoals:rows()
+  local rows = self.session.goals:rows()
   for _, row in ipairs(rows) do
     if row.last then row.last.date = ns.Text.shortDate(row.last.time, self.utcOffset) end
   end
@@ -1050,21 +884,21 @@ function Core:goals()
 end
 
 function Core:trophies()
-  local trophies = self.crewGoals:trophies()
+  local trophies = self.session.goals:trophies()
   for _, trophy in ipairs(trophies.shelf) do trophy.date = ns.Text.shortDate(trophy.time, self.utcOffset) end
   return trophies
 end
 
 function Core:openTrophies()
-  self.crewGoals:open()
+  self.session.goals:open()
 end
 
 function Core:leaveTrophies()
-  self.crewGoals:leave()
+  self.session.goals:leave()
 end
 
 function Core:feed()
-  return self.feedState:view(self.utcOffset)
+  return self.session.feed:view(self.utcOffset)
 end
 
 function Core:playTimes(memberId)
@@ -1085,7 +919,7 @@ function Core:playTimes(memberId)
   if memberId == nil then
     local summaries = {}
     for _, row in ipairs(rows) do
-      summaries[#summaries + 1] = self.ledger:record(row.memberId).playTimes
+      summaries[#summaries + 1] = self.session.ledger:record(row.memberId).playTimes
     end
     local result = view(PlayTimes.usuallyPlaying(summaries, now), #rows)
     result.title = "The Crew"
@@ -1099,7 +933,7 @@ function Core:playTimes(memberId)
 
   for _, row in ipairs(rows) do
     if row.memberId == memberId then
-      local summary = self.ledger:record(memberId).playTimes
+      local summary = self.session.ledger:record(memberId).playTimes
       local since = summary and summary.since
       local result = view(PlayTimes.weeksPlayed(summary, now), PlayTimes.WEEKS)
       result.memberId = memberId
@@ -1127,21 +961,21 @@ function Core:playTimes(memberId)
 end
 
 function Core:unseen()
-  return self.feedState:unseen()
+  return self.session.feed:unseen()
 end
 
 function Core:react(key)
   local reason, attached
-  key, reason, attached = self.feedState:react(key)
+  key, reason, attached = self.session.feed:react(key)
   if not key then return false, reason end
-  self.ledger:addReaction(key)
-  runOwnChange(self, "reaction", "now")
-  if ns.Reactions.forKind(key.kind) ~= "cheer" then playReaction(self, attached) end
+  self.session.ledger:addReaction(key)
+  self.session:ownChanged("reaction", "now")
+  if ns.Reactions.forKind(key.kind) ~= "cheer" then self.session:playReaction(attached) end
   return true
 end
 
 function Core:spares()
-  local view = self.spareLife:view()
+  local view = self.session.spares:view()
   local claimFor = {}
   local own = shownRows(self, self.now())[1]
   if own and own.own then
@@ -1158,58 +992,58 @@ end
 
 -- WoW: bindType is the 14th return of C_Item.GetItemInfo.
 function Core:postSpare(link, level, inBags)
-  local id, reason = self.spareLife:post(link, level, inBags)
-  if id then runOwnChange(self, "spare", "now") end
+  local id, reason = self.session.spares:post(link, level, inBags)
+  if id then self.session:ownChanged("spare", "now") end
   return id, reason
 end
 
 function Core:spareItems()
-  return self.spareLife:items()
+  return self.session.spares:items()
 end
 
 function Core:withdrawSpare(id)
-  local ok, reason = self.spareLife:withdraw(id)
-  if ok then runOwnChange(self, "spare", "now") end
+  local ok, reason = self.session.spares:withdraw(id)
+  if ok then self.session:ownChanged("spare", "now") end
   return ok, reason
 end
 
 function Core:giveSpare(id, expected)
-  local ok, reason = self.spareLife:give(id, expected)
-  if ok then runOwnChange(self, "spare", "now") end
+  local ok, reason = self.session.spares:give(id, expected)
+  if ok then self.session:ownChanged("spare", "now") end
   return ok, reason
 end
 
 -- WoW: the bags read as empty until the first BAG_UPDATE_DELAYED of a session.
 function Core:bagsUpdated()
-  if self.spareLife:bagsUpdated(function() runOwnChange(self, "spare", "now") end) then self.listener("changed") end
+  if self.session.spares:bagsUpdated(function() self.session:ownChanged("spare", "now") end) then self.listener("changed") end
 end
 
 function Core:claimSpare(owner, id, guid)
-  local ok, reason = self.spareLife:claim(owner, id, guid)
-  if ok then runOwnChange(self, "spare", "now") end
+  local ok, reason = self.session.spares:claim(owner, id, guid)
+  if ok then self.session:ownChanged("spare", "now") end
   return ok, reason
 end
 
 function Core:withdrawClaim(owner, id)
-  local ok, reason = self.spareLife:withdrawClaim(owner, id)
-  if ok then runOwnChange(self, "spare", "now") end
+  local ok, reason = self.session.spares:withdrawClaim(owner, id)
+  if ok then self.session:ownChanged("spare", "now") end
   return ok, reason
 end
 
 function Core:unseenSpares()
-  return self.spareLife:unseen()
+  return self.session.spares:unseen()
 end
 
 function Core:sparesSeen()
-  if self.spareLife:markAllSeen() then self.listener("changed") end
+  if self.session.spares:markAllSeen() then self.listener("changed") end
 end
 
 function Core:openFeed()
-  if self.feedState:open() then self.listener("changed") end
+  if self.session.feed:open() then self.listener("changed") end
 end
 
 function Core:leaveFeed()
-  self.feedState:leave()
+  self.session.feed:leave()
 end
 
 function Core:hasNewChanges()
@@ -1537,19 +1371,23 @@ end
 
 local ON_CHANGE = {
   paused = function(self, paused)
-    self.gossip:setPaused(paused)
-    if self.db.crew then self.listener("crewChanged") end
+    self.session.gossip:setPaused(paused)
+    if self.session.slot.crew then self.listener("crewChanged") end
   end,
 }
 
 local function savedFor(self, setting)
-  if setting.inSlot then return self.db end
+  if setting.inSlot then return self.session.slot end
   return self.account
+end
+
+function settingIn(saved, key)
+  return settingFor(key).saved.read(saved)
 end
 
 function Core:setting(key)
   local setting = settingFor(key)
-  return setting.saved.read(savedFor(self, setting))
+  return settingIn(savedFor(self, setting), key)
 end
 
 function Core:setSetting(key, value)
@@ -1675,7 +1513,7 @@ function Core:ruleset()
     serverIds = serverIds,
     name = entry.name,
     unplacedCrew = ns.Slots.waiting(self.account),
-    provisional = self.db.provisional == true,
+    provisional = self.session.slot.provisional == true,
     repair = self.rulesetRepair,
   }
 end
@@ -1714,9 +1552,9 @@ function Core:elsewhere()
 end
 
 local function confirmRuleset(self)
-  self.db.syncedAt = self.now()
-  if not self.db.provisional then return end
-  self.db.provisional = nil
+  self.session.slot.syncedAt = self.now()
+  if not self.session.slot.provisional then return end
+  self.session.slot.provisional = nil
   traceRuleset(self, "confirmed by a Member")
 end
 
@@ -1747,15 +1585,15 @@ local function footerOf(status, alsoIn)
 end
 
 function Core:crew()
-  local saved = self.db.crew
+  local saved = self.session.slot.crew
   if not saved then return nil end
   local generation = saved.generation or 0
   local channel, password = ns.CrewCode.channel(saved.code, generation)
-  local alone = not self.ledger:knowsOthers()
+  local alone = not self.session.ledger:knowsOthers()
   local status, waiting
   if saved.leaving then
     status = LEAVING
-  elseif self.channelCapped then
+  elseif self.session.channelCapped then
     status, waiting = CAPPED, alone or nil
   elseif self:isPaused() then
     status = PAUSED
@@ -1772,10 +1610,10 @@ function Core:crew()
     status = status,
     waiting = waiting,
     footer = footerOf(not waiting and status or nil, self:crews().alsoIn),
-    capped = self.channelCapped == true,
+    capped = self.session.channelCapped == true,
     generation = generation,
-    generationFrom = self.generationFrom,
-    moves = self.db.channelMoves.count,
+    generationFrom = self.session.generationFrom,
+    moves = self.session:moveCount(),
   }
 end
 
@@ -1808,25 +1646,20 @@ local function nameInEarlierCrew(self, code)
 end
 
 function Core:displayName(code)
-  return nameInEarlierCrew(self, code) or self.ledger:displayName()
+  return nameInEarlierCrew(self, code) or self.session.ledger:displayName()
 end
 
 local function nameOrCurrent(self, displayName)
-  if displayName == nil then return self.ledger:displayName() end
+  if displayName == nil then return self.session.ledger:displayName() end
   return validName(displayName)
 end
 
 local function switchSlot(self, id, carryFrom)
-  self.slotId = id
-  bindSlot(self, self.account.crews[id], false)
-  if carryFrom then self.ledger:carryOwn(carryFrom) end
-  self.linkFailed = nil
-  self.channelCapped = nil
-  self.toldOutOfDate = nil
-  self.mourning = nil
-  self.generationFrom = "saved"
-  if self.whatsNewState.version then self.ledger:writeOwn({ bff = self.whatsNewState.version }) end
-  if self.character then self.ledger:updateOwn(self.character) end
+  openSession(self, id, false)
+  local ledger = self.session.ledger
+  if carryFrom then ledger:carryOwn(carryFrom) end
+  if self.whatsNewState.version then ledger:writeOwn({ bff = self.whatsNewState.version }) end
+  if self.character then ledger:updateOwn(self.character) end
   self.linkUp = false
   updateLink(self)
 end
@@ -1844,26 +1677,26 @@ local function enter(self, code, displayName, joining)
     switchSlot(self, id)
     ns.Slots.rejoin(self.account, self.rulesetKey, id, guidOf(self))
   else
-    ns.Slots.adopt(self.account, self.rulesetKey, self.slotId, guidOf(self))
-    self.crewGoals:clear()
+    local adopted, playing = self.session.id, self.session.ledger:playing()
+    ns.Slots.adopt(self.account, self.rulesetKey, adopted, guidOf(self))
+    openSession(self, adopted, self.session.initialLogin)
+    self.session.ledger:keepPlaying(playing)
+    self.session.goals:clear()
   end
-  self.db.catchTypesTold = nil
+  self.session.slot.catchTypesTold = nil
   local generation = left and left.generation or nil
-  self.ledger:writeOwn({ displayName = displayName, left = false, joinedAt = self.now(), generation = generation or false })
-  sendOwnNow(self)
-  self.db.crew = { code = code, joined = joining or nil, generation = generation }
-  self.generationFrom = "saved"
-  self.linkFailed = nil
-  self.channelCapped = nil
+  self.session.ledger:writeOwn({ displayName = displayName, left = false, joinedAt = self.now(), generation = generation or false })
+  self.session:sendOwnNow()
+  self.session.slot.crew = { code = code, joined = joining or nil, generation = generation }
   if left then self:raiseGeneration(true) end
-  if joining then self.feedState:ownJoined() end
+  if joining then self.session.feed:ownJoined() end
   self.listener("crewChanged")
   updateLink(self)
   return self:crew()
 end
 
 local function cardAnswer(self, answer)
-  if self.db.crew then return nil, "inCrew" end
+  if self.session.slot.crew then return nil, "inCrew" end
   local result = answer()
   if not result then return nil, "notWaiting" end
   return result
@@ -1871,9 +1704,9 @@ end
 
 local function takeSlot(self, id, how, displayName)
   switchSlot(self, id)
-  if displayName and displayName ~= self.ledger:displayName() then self.ledger:writeOwn({ displayName = displayName }) end
+  if displayName and displayName ~= self.session.ledger:displayName() then self.session.ledger:writeOwn({ displayName = displayName }) end
   self:raiseGeneration(true)
-  sendOwnNow(self)
+  self.session:sendOwnNow()
   traceRuleset(self, how)
   self.listener("crewChanged")
   return self:crew()
@@ -1905,7 +1738,7 @@ end
 local stepOut, switchBlocked
 
 local function joinWaiting(self, id, name)
-  local blocked = self.db.crew and switchBlocked(self)
+  local blocked = self.session.slot.crew and switchBlocked(self)
   if blocked then return nil, blocked end
   local _, replaced = ns.Slots.placeWaiting(self.account, self.rulesetKey, id, guidOf(self))
   local how = "placed the Crew saved before Rulesets here (joined its code%s)"
@@ -1923,7 +1756,7 @@ end
 function Core:joinCrew(code, displayName)
   code = ns.CrewCode.normalise(code)
   if not code then return nil, "invalidCode" end
-  local current = self.db.crew
+  local current = self.session.slot.crew
   local name = nameOrCurrent(self, displayName)
   if not name then return nil, "invalidName" end
   local waiting = ns.Slots.waitingWithCode(self.account, code)
@@ -1938,8 +1771,8 @@ function Core:joinCrew(code, displayName)
 
   if current.leaving then
     current.leaving = nil
-    self.ledger:writeOwn({ displayName = name, left = false })
-    sendOwnNow(self)
+    self.session.ledger:writeOwn({ displayName = name, left = false })
+    self.session:sendOwnNow()
   end
   return self:crew()
 end
@@ -1984,7 +1817,7 @@ end
 local function crewRow(self, id, locked)
   local slot = self.account.crews[id]
   local label = labelOf(slot)
-  local current = id == self.slotId
+  local current = id == self.session.id
   local lastPlayed = sinceText(self, ns.Slots.lastPlayed(slot), "last played ", nil)
   return {
     id = id,
@@ -2013,7 +1846,7 @@ local function alsoInLine(rows)
 end
 
 function switchBlocked(self)
-  if self.db.crew and self.db.crew.leaving then return "leaving", STILL_LEAVING end
+  if self.session.slot.crew and self.session.slot.crew.leaving then return "leaving", STILL_LEAVING end
   if self.lockdown() then return "lockdown", LOCKED end
   return nil
 end
@@ -2022,7 +1855,7 @@ function Core:crews()
   local ids, leftIds = ns.Slots.ids(self.account, self.rulesetKey)
   local _, lockedText = switchBlocked(self)
   local locked = lockedText ~= nil
-  local inCrew = self.db.crew ~= nil
+  local inCrew = self.session.slot.crew ~= nil
   local list, left = {}, {}
   for _, id in ipairs(ids) do list[#list + 1] = crewRow(self, id, locked) end
   for _, id in ipairs(leftIds) do
@@ -2035,7 +1868,7 @@ function Core:crews()
     list = list,
     left = left,
     leftButton = #left > 0 and ("Left Crews (%d)"):format(#left) or nil,
-    current = inCrew and crewRow(self, self.slotId) or nil,
+    current = inCrew and crewRow(self, self.session.id) or nil,
     header = inCrew or nil,
     menu = (inCrew or #list > 0) or nil,
     alsoIn = inCrew and alsoInLine(list) or nil,
@@ -2053,7 +1886,7 @@ local function listed(list, id)
 end
 
 function Core:switchCrew(id)
-  if id == self.slotId and self.db.crew then return self:crew() end
+  if id == self.session.id and self.session.slot.crew then return self:crew() end
   if not listed((ns.Slots.ids(self.account, self.rulesetKey)), id) then return nil, "unknownCrew" end
   local blocked = switchBlocked(self)
   if blocked then return nil, blocked end
@@ -2070,18 +1903,18 @@ function bindCrew(self, id)
 end
 
 function stepOut(self)
-  if not self.db.crew then return true end
+  if not self.session.slot.crew then return true end
   local blocked = switchBlocked(self)
   if blocked then return nil, blocked end
-  local name = self.ledger:displayName()
+  local name = self.session.ledger:displayName()
   switchSlot(self, (ns.Slots.blank(self.account, self.rulesetKey, self.random)))
-  if name then self.ledger:writeOwn({ displayName = name }) end
+  if name then self.session.ledger:writeOwn({ displayName = name }) end
   traceRuleset(self, "stepped out to start or join another Crew")
   return true
 end
 
 function Core:startAnother()
-  if not self.db.crew then return true end
+  if not self.session.slot.crew then return true end
   local ok, blocked = stepOut(self)
   if not ok then return nil, blocked end
   self.listener("crewChanged")
@@ -2089,11 +1922,11 @@ function Core:startAnother()
 end
 
 function Core:renameCrew(label)
-  if not self.db.crew then return nil, "noCrew" end
+  if not self.session.slot.crew then return nil, "noCrew" end
   if label ~= nil and type(label) ~= "string" then return nil, "invalidLabel" end
   label = label and label:match("^%s*(.-)%s*$") or ""
   if #utf8Chars(label) > MAX_LABEL then return nil, "invalidLabel" end
-  self.db.label = label ~= "" and label or nil
+  self.session.slot.label = label ~= "" and label or nil
   self.listener("changed")
   return true
 end
@@ -2101,7 +1934,7 @@ end
 function Core:rejoinCrew(id)
   local _, leftIds = ns.Slots.ids(self.account, self.rulesetKey)
   if not listed(leftIds, id) then return nil, "unknownCrew" end
-  local blocked = self.db.crew and switchBlocked(self)
+  local blocked = self.session.slot.crew and switchBlocked(self)
   if blocked then return nil, blocked end
   local slot = self.account.crews[id]
   local name = validName(ns.Slots.ownDisplayName(slot)) or nameOrCurrent(self, nil)
@@ -2117,15 +1950,15 @@ end
 function Core:setDisplayName(displayName)
   local name = validName(displayName)
   if not name then return nil, "invalidName" end
-  if name ~= self.ledger:displayName() then
-    self.ledger:writeOwn({ displayName = name })
-    runOwnChange(self, "displayName", "now")
+  if name ~= self.session.ledger:displayName() then
+    self.session.ledger:writeOwn({ displayName = name })
+    self.session:ownChanged("displayName", "now")
   end
   return true
 end
 
 local function ownLook(self)
-  local own = self.ledger:own()
+  local own = self.session.ledger:own()
   local look = own and own.look
   return ns.Look.hat(look), ns.Look.pet(look)
 end
@@ -2148,48 +1981,41 @@ function Core:setLook(look)
   if look.hat ~= nil then hat = chosenKey(look.hat) end
   if look.pet ~= nil then pet = chosenKey(look.pet) end
   if hat ~= oldHat or pet ~= oldPet then
-    self.ledger:writeOwn({ look = (hat or pet) and { hat = hat, pet = pet } or false })
-    runOwnChange(self, "look", "now")
+    self.session.ledger:writeOwn({ look = (hat or pet) and { hat = hat, pet = pet } or false })
+    self.session:ownChanged("look", "now")
   end
   return true
 end
 
 function Core:setMain(guid)
   if guid ~= nil then
-    local own = self.ledger:own()
+    local own = self.session.ledger:own()
     if not (own and type(guid) == "string" and own.characters[guid]) then
       return nil, "unknownCharacter"
     end
   end
-  if self.ledger:writeOwn({ main = guid or false }) then runOwnChange(self, "main", "now") end
+  if self.session.ledger:writeOwn({ main = guid or false }) then self.session:ownChanged("main", "now") end
   return true
 end
 
 function Core:removeMember(id)
-  if not self.ledger:remove(id) then return nil, "unknownMember" end
-  self.gossip:forget(id)
+  if not self.session:removeMember(id) then return nil, "unknownMember" end
   self.where:forget(id)
-  self.feedState:dropMember(id)
-  self.spareLife:memberRemoved()
   self.online[id] = nil
-  self.pocket:forget(id)
   self.doings:forget(id)
-  checkGoals(self, true)
-  noticeCrewChat(self)
   self.listener("changed")
   return true
 end
 
 function Core:readdMember(id)
-  if not self.ledger:readd(id) then return nil, "unknownMember" end
-  self.gossip:askAround()
+  if not self.session:readdMember(id) then return nil, "unknownMember" end
   self.listener("changed")
   return true
 end
 
 function Core:removed()
   local removed = {}
-  for id, member in self.ledger:removed() do
+  for id, member in self.session.ledger:removed() do
     removed[#removed + 1] = { memberId = id, displayName = member.displayName }
   end
   table.sort(removed, function(a, b)
@@ -2201,27 +2027,27 @@ function Core:removed()
 end
 
 local function finishLeaving(self)
-  local crew = self.db.crew
-  if self.linkUp then self.gossip:sendOwnNow(self.ledger:tombstone()) end
-  self.spareLife:clear()
-  local label = labelOf(self.account.crews[self.slotId])
+  local crew = self.session.slot.crew
+  if self.linkUp then self.session:sendTombstone() end
+  self.session.spares:clear()
+  local label = labelOf(self.session.slot)
   crew.leaving, crew.left = nil, true
-  self.db.leftAt = self.now()
-  local joinFailure = self.db.joinFailure
-  switchSlot(self, ns.Slots.leave(self.account, self.rulesetKey, self.slotId, self.random), self.ledger)
-  self.db.joinFailure = joinFailure
+  self.session.slot.leftAt = self.now()
+  local joinFailure = self.session.slot.joinFailure
+  switchSlot(self, ns.Slots.leave(self.account, self.rulesetKey, self.session.id, self.random), self.session.ledger)
+  self.session.slot.joinFailure = joinFailure
   self.doings:clear()
   self.listener("crewChanged")
   self.listener("notice", "leftCrew", { crew = label })
 end
 
 function Core:leaveCrew()
-  local crew = self.db.crew
+  local crew = self.session.slot.crew
   if not crew then return nil, "noCrew" end
   if crew.leaving then return true end
   crew.leaving = true
-  self.ledger:writeOwn({ left = true })
-  if self.linkUp or self.linkFailed or self.channelCapped then
+  self.session.ledger:writeOwn({ left = true })
+  if self.linkUp or self.session.linkFailed or self.session.channelCapped then
     finishLeaving(self)
   else
     self.listener(self:isPaused() and "crewChanged" or "changed")
@@ -2229,57 +2055,24 @@ function Core:leaveCrew()
   return true
 end
 
-local function moveTo(self, generation, from)
-  self.db.crew.generation = generation
-  self.generationFrom = from
-  self.channelCapped = nil
-  self.ledger:writeOwn({ generation = generation })
-  sendOwnNow(self)
-  if self.trace then self.trace(("channel generation %d (%s)"):format(generation, from)) end
-end
-
 function Core:raiseGeneration(quiet)
-  local crew = self.db.crew
-  if not crew then return false end
-  local highest, from = self.ledger:highestGeneration()
-  if highest <= (crew.generation or 0) then return false end
-  moveTo(self, highest, ("%s's record"):format(self.ledger:record(from).displayName or from))
-  if not quiet then self.listener("crewChanged") end
-  return true
+  return self.session:raiseGeneration(quiet)
 end
 
-Core.MAX_MOVES = 5
+Core.MAX_MOVES = ns.CrewSession.MAX_MOVES
 
 function Core:channelBroken()
-  local crew = self.db.crew
-  if not crew then return end
-  local moves = self.db.channelMoves
-  if moves.count >= Core.MAX_MOVES then
-    if self.trace then self.trace(("channel broken, not moving: %d moves this session already"):format(moves.count)) end
-    self.channelCapped = true
-    if crew.leaving then
-      finishLeaving(self)
-      return
-    end
-    if not moves.told then
-      moves.told = true
-      self.listener("notice", "noChannel")
-    end
-    self.listener("changed")
-    return
-  end
-  moves.count = moves.count + 1
-  moveTo(self, (crew.generation or 0) + 1, "moved this session")
-  self.listener("crewChanged")
+  if not self.session:crew() then return end
+  if self.session:channelBroken() == "leave" then finishLeaving(self) end
 end
 
 local JOIN_FAILURES = { wrongPassword = true, tooManyChannels = true, stuckChannel = true }
 
 function Core:joinFailed(kind)
-  local crew = self.db.crew
+  local crew = self.session.slot.crew
   if not crew or not JOIN_FAILURES[kind] then return end
-  self.linkFailed = true
-  self.db.joinFailure = { kind = kind, at = self.now() }
+  self.session.linkFailed = true
+  self.session.slot.joinFailure = { kind = kind, at = self.now() }
   if crew.leaving then
     finishLeaving(self)
   else
@@ -2288,16 +2081,16 @@ function Core:joinFailed(kind)
 end
 
 function Core:joinFailure()
-  local saved = self.db.joinFailure
+  local saved = self.session.slot.joinFailure
   if type(saved) ~= "table" or not JOIN_FAILURES[saved.kind] or type(saved.at) ~= "number" then return nil end
   return { kind = saved.kind, at = saved.at }
 end
 
 function Core:up()
   self.linkUp = true
-  self.linkFailed = nil
-  self.db.joinFailure = nil
-  if self.db.crew and self.db.crew.leaving then
+  self.session.linkFailed = nil
+  self.session.slot.joinFailure = nil
+  if self.session.slot.crew and self.session.slot.crew.leaving then
     finishLeaving(self)
   else
     updateLink(self)
@@ -2312,69 +2105,34 @@ end
 -- WoW: a Character leaving the channel has logged out.
 function Core:gone(name)
   if type(name) ~= "string" then return end
-  self.gossip:peerGone(name)
-  if self.ledger:wentAway(name) then checkOnline(self) end
+  self.session.gossip:peerGone(name)
+  if self.session.ledger:wentAway(name) then checkOnline(self) end
 end
 
 -- WoW: some clients get no channel member list, so a whisper can come from a
 -- Character not seen in the channel.
 function Core:fromKnownMember(message)
-  if type(message) ~= "string" or not self.db.crew then return false end
+  if type(message) ~= "string" or not self.session.slot.crew then return false end
   local decoded = ns.Codec.decode(message)
   local id = type(decoded) == "table" and decoded.from
-  return type(id) == "string" and id ~= self.ledger:memberId()
-    and self.ledger:record(id) ~= nil and not self.ledger:isRemoved(id)
+  return type(id) == "string" and id ~= self.session.ledger:memberId()
+    and self.session.ledger:record(id) ~= nil and not self.session.ledger:isRemoved(id)
 end
 
 function Core:sendFailed(name)
-  if type(name) == "string" then self.gossip:sendFailed(name) end
-end
-
-local function dataReceived(self, records, from, whispered)
-  local changed = false
-  local alone = self.db.crew ~= nil and not self.ledger:knowsOthers()
-  for _, record in ipairs(records) do
-    local kept, before = self.ledger:merge(record, from)
-    if self.trace then
-      self.trace(("receive DATA from %s · ok · %s"):format(traceName(self, from),
-        traceReceived(self, record, kept)))
-    end
-    if kept then
-      changed = true
-      self.feedState:dataMerged()
-      self.crewGoals:dataMerged()
-      if before and not record.left and self.feedState:isSettled() then self.pocket:merged(before, record) end
-      local entries, reactions, attached = self.feedState:recordChanged(before, record)
-      announce(self, entries, reactions, self.spareLife:recordChanged(before, record))
-      playReactions(self, attached)
-      if ns.Goals.countedChanged(before, record) then checkGoals(self, true) end
-    end
-    if type(record) == "table" and type(record.id) == "string" and type(record.version) == "number" then
-      self.gossip:recordSeen(record.id, record.version, record.id == from or not whispered)
-    end
-  end
-  if changed then
-    self:raiseGeneration()
-    noticeCrewChat(self)
-    if alone then noteWalkIn(self, records) end
-    checkGoals(self)
-    tellNewerBff(self)
-    local told = self.db.catchTypesTold
-    if told then ns.Catches.markTold(told, self:catches(), self.sessionStart) end
-  end
-  return changed
+  if type(name) == "string" then self.session.gossip:sendFailed(name) end
 end
 
 -- WoW: the channel echoes your own messages back to you.
 function Core:received(message, from)
-  if type(message) ~= "string" or not self.db.crew then return end
+  if type(message) ~= "string" or not self.session.slot.crew then return end
   local decoded, reason = ns.Codec.decode(message)
   if self.trace and reason then
     self.trace(("receive · %s · %d B"):format(reason, #message))
   end
   if reason == "newer" then
-    if not self.toldOutOfDate then
-      self.toldOutOfDate = true
+    if not self.session.toldOutOfDate then
+      self.session.toldOutOfDate = true
       self.listener("notice", "outOfDate")
     end
     return
@@ -2383,28 +2141,28 @@ function Core:received(message, from)
     if self.trace and not reason then self.trace(("receive · invalid (no sender) · %d B"):format(#message)) end
     return
   end
-  if decoded.from == self.ledger:memberId() then
+  if decoded.from == self.session.ledger:memberId() then
     if self.trace then self.trace(("receive %s from you · ignored"):format(tostring(decoded.type))) end
     return
   end
 
-  self.ledger:heard(decoded.from)
+  self.session.ledger:heard(decoded.from)
   local changed = false
   if decoded.type == "WHERE" then
-    local kept = not self.ledger:isRemoved(decoded.from) and self.where:heard(decoded.from, decoded)
+    local kept = not self.session.ledger:isRemoved(decoded.from) and self.where:heard(decoded.from, decoded)
     if self.trace then
       self.trace(("receive WHERE from %s · %s"):format(traceName(self, decoded.from), kept and "ok" or "ignored"))
     end
     if kept then self.listener("moved") end
   elseif decoded.type == "DOING" then
     local kept, quest = false, false
-    if not self.ledger:isRemoved(decoded.from) then kept, quest = self.doings:heard(decoded.from, decoded) end
+    if not self.session.ledger:isRemoved(decoded.from) then kept, quest = self.doings:heard(decoded.from, decoded) end
     if self.trace then
       self.trace(("receive DOING from %s · %s"):format(traceName(self, decoded.from), kept and "ok" or "ignored"))
     end
-    if kept and self.pocket:on() then
+    if kept and self.session.pocket:on() then
       changed = true
-      if quest and self.feedState:isSettled() then self.pocket:animateMember("quest", decoded.from, sceneOf(self)) end
+      if quest and self.session.feed:isSettled() then self.session.pocket:animateMember("quest", decoded.from, sceneOf(self)) end
     end
   elseif decoded.type == "DIGEST" and type(decoded.versions) == "table" then
     confirmRuleset(self)
@@ -2413,10 +2171,10 @@ function Core:received(message, from)
       self.trace(("receive DIGEST from %s · ok%s · %s"):format(traceName(self, decoded.from),
         partial and " (more in turn)" or "", traceVersions(self, decoded.versions)))
     end
-    self.gossip:digestReceived(decoded.versions, partial, decoded.turns == true, from)
+    self.session.gossip:digestReceived(decoded.versions, partial, decoded.turns == true, from)
   elseif decoded.type == "DATA" and type(decoded.records) == "table" then
     confirmRuleset(self)
-    changed = dataReceived(self, decoded.records, decoded.from, type(from) == "string")
+    changed = self.session:dataReceived(decoded.records, decoded.from, type(from) == "string")
   elseif self.trace then
     self.trace(("receive %s from %s · ignored (unknown)"):format(tostring(decoded.type), traceName(self, decoded.from)))
   end

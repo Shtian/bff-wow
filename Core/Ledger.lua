@@ -191,6 +191,10 @@ function Ledger:playing()
   return self.playingGuid
 end
 
+function Ledger:keepPlaying(guid)
+  self.playingGuid = guid
+end
+
 function Ledger:displayName()
   local record = self:own()
   return record and record.displayName

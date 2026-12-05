@@ -64,17 +64,17 @@ ADR 0010 (#317) replaced `active` and `left` with `crews`, `left` (lists), `last
     Placing and bringing rebind through `switchSlot`, raise the generation and fire `crewChanged`. They keep your Characters.
   - Joining the code of the Crew from before Rulesets (`joinCrew`, `Slots.waitingWithCode`) places it here as "It's here" does, keeping its Member id, even from inside a Crew with that code joined since (that slot is deleted, and the sync log says so). The join dialog fills in its display name. Starting fresh fires `crewChanged` too. Each answer goes to the sync log.
   - `rulesetNamed` fires `changed` when the name changes, so the views redraw.
-- **`Core.new`** takes `db` (still the whole `BFF_DB`), plus `ruleset` (the facts). It keeps `self.account` for settings, What's new and `fresh` (the first-install check), and `self.db` for the active slot. A new `bindSlot(slot)` builds the modules that hold a slot:
+- **`Core.new`** takes `db` (still the whole `BFF_DB`), plus `ruleset` (the facts). It keeps `self.account` for settings, What's new and `fresh` (the first-install check), and the active slot in its Crew session (`Core/CrewSession.lua`, #348), which builds the modules that hold a slot:
   - Ledger, Feed, Spares, Goals, Stray, PlayTimes;
   - Gossip, which holds the Ledger;
   - Pocket, which holds Ledger, Feed, Goals and Spares.
 
-  `Core.new` calls it once; starting, joining and leaving call it again.
+  `Core.new` builds one; switching, starting, joining, rejoining and leaving build a new one.
 - **Leave and rejoin.** `putAway`/`bringBack` and `keptCrew` go away:
   - Leaving marks the slot's `crew` left (`crew.left = true`). It moves to the entry's `left`, and a fresh slot with no Crew becomes `active`. Its own record starts as a copy of the left one's display name, Characters, Main and look (`Ledger:carryOwn`), and `joinFailure` moves with it.
   - Joining the left slot's code makes it active again and deletes the fresh slot.
   - Starting or joining any other code deletes the left slot.
-  - The `Slots` helpers are `left`, `leave`, `rejoin` and `dropLeft`. Core rebinds through `bindSlot`, replays the last Character into the new Ledger, and fires `crewChanged`.
+  - The `Slots` helpers are `left`, `leave`, `rejoin` and `dropLeft`. Core builds a new Crew session, replays the last Character into the new Ledger, and fires `crewChanged`.
 - **Confirmation.** The first DATA or DIGEST from another Member while `provisional` clears the flag.
 - **`/bff report`** shows the key, the realm name, the record ID, the faction and the name, the current server ID and those seen, whether the slot is provisional, and any repair this session. Without a Crew it also shows whether a Crew from before Rulesets waits unplaced, and the no-Crew card's lines.
 

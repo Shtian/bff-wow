@@ -1,0 +1,346 @@
+local _, ns = ...
+
+local CrewSession = {}
+CrewSession.__index = CrewSession
+ns.CrewSession = CrewSession
+
+CrewSession.MAX_MOVES = 5
+CrewSession.CREW_CHAT_REFUSED = "The game won't let you into %s. Pick a new name."
+
+function CrewSession.new(host, id, slot, initialLogin)
+  local self = setmetatable({
+    host = host,
+    id = id,
+    slot = slot,
+    initialLogin = initialLogin == true,
+    listener = host.listener,
+    generationFrom = "saved",
+    playTimesDue = true,
+  }, CrewSession)
+  self.ledger = ns.Ledger.new(slot, host.now, host.random, initialLogin, host.inChannel)
+  self.feed = ns.Feed.new(slot, self.ledger, host.now, host.maxLevel, initialLogin, host.itemLink, host.itemLook)
+  self.spares = ns.Spares.new({
+    db = slot,
+    ledger = self.ledger,
+    feed = self.feed,
+    now = host.now,
+    listener = host.listener,
+    initialLogin = initialLogin,
+    itemLink = host.itemLink,
+    findItem = host.findItem,
+  })
+  self.goals = ns.Goals.new(slot, self.ledger, host.now, host.maxLevel)
+  self.pocket = ns.Pocket.new({
+    now = host.now,
+    rows = host.rows,
+    feed = self.feed,
+    goals = self.goals,
+    spares = self.spares,
+    doings = host.doings,
+    listener = host.listener,
+    on = function() return slot.crew ~= nil and host.setting("camp") and host.setting("pocketCamp") end,
+    setting = host.setting,
+    spot = host.spot,
+  })
+  self.stray = ns.Stray.new(slot, host.now, host.random)
+  self.gossip = host.Gossip.new(self.ledger, host.now, host.random, host.send, host.beforeOwn)
+  self.gossip:setPaused(host.paused(slot))
+  self.playTimes = ns.PlayTimes.new(slot, host.now)
+  if initialLogin or type(slot.channelMoves) ~= "table" then slot.channelMoves = { count = 0 } end
+  return self
+end
+
+function CrewSession:crew()
+  return self.slot.crew
+end
+
+function CrewSession:aloneByTheFire()
+  local crew = self.slot.crew
+  return crew ~= nil and not crew.leaving and not self.ledger:knowsOthers() and self.host.setting("camp")
+end
+
+function CrewSession:strayWanted()
+  local own = self.ledger:own()
+  return self:aloneByTheFire() and own ~= nil and ns.Look.pet(own.look) == nil
+end
+
+function CrewSession:mourns()
+  local own = self.ledger:own()
+  return self.mourning and own ~= nil and ns.Look.pet(own.look) ~= nil
+end
+
+function CrewSession:questMarks(guid)
+  local slot = self.slot
+  slot.questMarks = type(slot.questMarks) == "table" and slot.questMarks or {}
+  local marks = slot.questMarks[guid]
+  if type(marks) ~= "table" then
+    marks = {}
+    slot.questMarks[guid] = marks
+  end
+  return marks
+end
+
+function CrewSession:moveCount()
+  return self.slot.channelMoves.count
+end
+
+function CrewSession:checkGoals(quiet)
+  if not self.slot.crew then return end
+  local reached = self.goals:check(quiet)
+  if #reached > 0 then self.host.announce(self.feed:goalsReached(reached)) end
+end
+
+function CrewSession:crewChatValue()
+  if not self.slot.crew then return nil end
+  return ns.CrewChat.newest(self.ledger)
+end
+
+local function memberName(self, id)
+  local record = self.ledger:record(id)
+  return record and record.displayName or tostring(id)
+end
+
+local function crewChatNews(self, value, seen)
+  if not value or value.by == self.ledger:memberId() then return nil end
+  if seen and value.setAt <= seen.setAt then return nil end
+  local who = memberName(self, value.by)
+  if not value.name then return ("%s cleared the Crew chat."):format(who) end
+  return ("%s set the Crew chat to %s."):format(who, value.name)
+end
+
+function CrewSession:noticeCrewChat()
+  local crew = self.slot.crew
+  if not crew or crew.leaving then return end
+  local value, seen = self:crewChatValue(), self.slot.crewChatSeen
+  if type(seen) ~= "table" then seen = nil end
+  if ns.CrewChat.same(value, seen) then return end
+  self.slot.crewChatSeen = value
+  local before, after = seen and seen.name, value and value.name
+  self.refusedCrewChat = nil
+  local news = crewChatNews(self, value, seen)
+  if news then self.listener("crewChatNews", news) end
+  self.listener("crewChatChanged", before and not ns.CrewChat.sameName(before, after) and before or nil)
+end
+
+function CrewSession:crewChatRefused(name)
+  local value = self:crewChatValue()
+  if not (value and type(name) == "string" and ns.CrewChat.sameName(value.name, name)) then return end
+  if self.refusedCrewChat == value.name then return end
+  self.refusedCrewChat = value.name
+  self.listener("crewChatNews", CrewSession.CREW_CHAT_REFUSED:format(value.name))
+  self.listener("changed")
+end
+
+local function ownCharacter(self, guid)
+  return self.ledger:own().characters[guid]
+end
+
+local OWN_CHANGES = {
+  character = {
+    movesGoals = true,
+    entries = function(self, change) return self.feed:ownChanged(change.before, change.guid) end,
+    pocket = function(self, change)
+      if not change.before then return end
+      self.pocket:practised(self.ledger:memberId(), change.before.professions, ownCharacter(self, change.guid).professions)
+    end,
+    quietGoals = function(self, change)
+      return ns.Goals.professionsFirstKnown(change.before, ownCharacter(self, change.guid))
+    end,
+  },
+  catch = {
+    movesGoals = true,
+    entries = function(self, change) return self.feed:ownCaught(change.rareHeld) end,
+    pocket = function(self) self.pocket:caught(self.ledger:memberId()) end,
+  },
+  clear = { movesGoals = true },
+  rareKill = { movesGoals = true, petCue = "star" },
+  unlistedRareKill = { movesGoals = true },
+  look = {},
+  main = {},
+  displayName = {},
+  spare = {},
+  reaction = {},
+  playTimes = {},
+  bffVersion = {},
+  quests = {},
+  crewChat = { markSeen = CrewSession.noticeCrewChat },
+}
+
+local PET_NEWS = { ding = "hop", maxLevel = "hop", rareFind = "fish" }
+
+local function petNews(self, entries, cue)
+  if not (self:aloneByTheFire() and self.feed:isSettled()) then return end
+  for _, entry in ipairs(entries) do
+    if entry.own and entry.kind == "death" then
+      self.mourning = true
+    elseif entry.own and PET_NEWS[entry.kind] then
+      self.listener("petCue", PET_NEWS[entry.kind])
+    end
+  end
+  if cue then self.listener("petCue", cue) end
+end
+
+function CrewSession:ownChanged(kind, urgency, change)
+  local rules = OWN_CHANGES[kind]
+  change = change or {}
+  local entries = self.slot.crew and rules.entries and rules.entries(self, change) or {}
+  if rules.pocket then rules.pocket(self, change) end
+  self.pocket:animate(entries, self.host.scene())
+  petNews(self, entries, rules.petCue)
+  self.gossip:ownChanged(#entries > 0 and "now" or urgency)
+  if rules.movesGoals then self:checkGoals(rules.quietGoals and rules.quietGoals(self, change)) end
+  if rules.markSeen then rules.markSeen(self) end
+  self.listener("changed")
+end
+
+function CrewSession:writePlayTimes()
+  if not (self.playTimesDue and self.ledger:own()) then return false end
+  self.playTimesDue = false
+  return self.ledger:setPlayTimes(self.playTimes:summary())
+end
+
+function CrewSession:sendOwnNow()
+  self.gossip:ownChanged("now")
+end
+
+function CrewSession:sendTombstone()
+  self.gossip:sendOwnNow(self.ledger:tombstone())
+end
+
+function CrewSession:moveTo(generation, from)
+  self.slot.crew.generation = generation
+  self.generationFrom = from
+  self.channelCapped = nil
+  self.ledger:writeOwn({ generation = generation })
+  self:sendOwnNow()
+  self.host.trace(("channel generation %d (%s)"):format(generation, from))
+end
+
+function CrewSession:raiseGeneration(quiet)
+  local crew = self.slot.crew
+  if not crew then return false end
+  local highest, from = self.ledger:highestGeneration()
+  if highest <= (crew.generation or 0) then return false end
+  self:moveTo(highest, ("%s's record"):format(self.ledger:record(from).displayName or from))
+  if not quiet then self.listener("crewChanged") end
+  return true
+end
+
+function CrewSession:channelBroken()
+  local crew = self.slot.crew
+  local moves = self.slot.channelMoves
+  if moves.count >= CrewSession.MAX_MOVES then
+    self.host.trace(("channel broken, not moving: %d moves this session already"):format(moves.count))
+    self.channelCapped = true
+    if crew.leaving then return "leave" end
+    if not moves.told then
+      moves.told = true
+      self.listener("notice", "noChannel")
+    end
+    self.listener("changed")
+    return "capped"
+  end
+  moves.count = moves.count + 1
+  self:moveTo((crew.generation or 0) + 1, "moved this session")
+  self.listener("crewChanged")
+  return "moved"
+end
+
+function CrewSession:setLink(up)
+  if up then self.feed:linkUp() else self.feed:linkDown() end
+  if up then self.goals:linkUp() else self.goals:linkDown() end
+  self.gossip:setLink(up)
+end
+
+function CrewSession:tick()
+  local host = self.host
+  if self.playTimes:tick() then self.playTimesDue = true end
+  if self:writePlayTimes() then self:ownChanged("playTimes", "later") end
+  self.gossip:tick()
+  host.shareLive()
+  if self.feed:tick() then
+    self.pocket:syncSettled()
+    host.settled()
+  end
+  if self.slot.crew and self.goals:tick() then
+    self.slot.catchTypesTold = self.slot.catchTypesTold or ns.Catches.markTold({}, host.catches())
+    self.listener("changed")
+  end
+  if self.slot.crew then self.spares:tick() end
+  if self.stray:tick(self:strayWanted(), host.doings:fighting()) then self.listener("changed") end
+  self.pocket:tick()
+  self:noticeCrewChat()
+end
+
+function CrewSession:removeMember(id)
+  if not self.ledger:remove(id) then return false end
+  self.gossip:forget(id)
+  self.feed:dropMember(id)
+  self.spares:memberRemoved()
+  self.pocket:forget(id)
+  self:checkGoals(true)
+  self:noticeCrewChat()
+  return true
+end
+
+function CrewSession:readdMember(id)
+  if not self.ledger:readd(id) then return false end
+  self.gossip:askAround()
+  return true
+end
+
+function CrewSession:playReaction(item)
+  local played = self.host.setting("camp") and self.feed:campReaction(item)
+  if played then self.listener("campReaction", played) end
+end
+
+local function playReactions(self, attached)
+  if not self.feed:isSettled() then return end
+  for _, item in ipairs(attached) do self:playReaction(item) end
+end
+
+local function noteWalkIn(self, records)
+  for _, record in ipairs(records) do
+    local id = type(record) == "table" and record.id
+    local known = id and id ~= self.ledger:memberId() and self.ledger:record(id)
+    if known and not known.left then
+      self.slot.crew.walkIn = id
+      return
+    end
+  end
+end
+
+local function mergeRecord(self, record, from)
+  local kept, before = self.ledger:merge(record, from)
+  self.host.traceData(from, record, kept)
+  if not kept then return false end
+  self.feed:dataMerged()
+  self.goals:dataMerged()
+  if before and not record.left and self.feed:isSettled() then self.pocket:merged(before, record) end
+  local entries, reactions, attached = self.feed:recordChanged(before, record)
+  self.host.announce(entries, reactions, self.spares:recordChanged(before, record))
+  playReactions(self, attached)
+  if ns.Goals.countedChanged(before, record) then self:checkGoals(true) end
+  return true
+end
+
+function CrewSession:dataReceived(records, from, whispered)
+  local changed = false
+  local alone = self.slot.crew ~= nil and not self.ledger:knowsOthers()
+  for _, record in ipairs(records) do
+    if mergeRecord(self, record, from) then changed = true end
+    if type(record) == "table" and type(record.id) == "string" and type(record.version) == "number" then
+      self.gossip:recordSeen(record.id, record.version, record.id == from or not whispered)
+    end
+  end
+  if changed then
+    self:raiseGeneration()
+    self:noticeCrewChat()
+    if alone then noteWalkIn(self, records) end
+    self:checkGoals()
+    self.host.newerBff()
+    local told = self.slot.catchTypesTold
+    if told then ns.Catches.markTold(told, self.host.catches(), self.host.sessionStart) end
+  end
+  return changed
+end
