@@ -63,10 +63,7 @@ local function showMenu(owner)
     root:CreateTitle(character.fullName)
     if row.own then
       local setMain = root:CreateButton("Set as Main", function() core:setMain(character.guid) end)
-      setMain:SetEnabled(not (character.main and row.mainSet))
-      if row.mainSet then
-        root:CreateButton("Main: most recently played", function() core:setMain(nil) end)
-      end
+      setMain:SetEnabled(not character.main)
     else
       root:CreateButton("Whisper", function() ns.Actions.whisper(character.fullName) end):SetEnabled(character.playing)
       root:CreateButton("Invite", function() ns.Actions.invite(character.fullName) end):SetEnabled(character.playing)

@@ -59,7 +59,7 @@ One in-game character owned by a Member.
 _Avoid_: Toon, player, alt (when meaning any character)
 
 **Main**:
-The Character a Member has chosen to represent them.
+The Character that represents a Member. Until they choose one, it's their highest-level Character (ties go to the most recently played), so a new Member's first Character is their Main.
 _Avoid_: Primary
 
 **Alt**:

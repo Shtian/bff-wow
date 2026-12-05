@@ -648,10 +648,10 @@ describe("The Spares tab's words", function()
     b.character = playing("Jaina", 30, { guid = "Player-0-Jaina" })
     b:play()
     net:run(3)
-    assert.same({ { guid = "Player-0-Jaina", label = "Jaina (30)" }, { guid = main, label = "Bob (20)" } },
-      view(b).claimFor)
-    b.core:setMain(main)
     assert.same({ { guid = main, label = "Bob (20)" }, { guid = "Player-0-Jaina", label = "Jaina (30)" } },
+      view(b).claimFor)
+    b.core:setMain("Player-0-Jaina")
+    assert.same({ { guid = "Player-0-Jaina", label = "Jaina (30)" }, { guid = main, label = "Bob (20)" } },
       view(b).claimFor)
   end)
 end)

@@ -32,7 +32,7 @@ local function mainOf(record, characters)
   for _, character in ipairs(characters) do
     if character.guid == record.main then return character end
   end
-  return characters[1]
+  return ns.Ledger.likelyMain(characters)
 end
 
 function Roster.main(record, now)
@@ -89,7 +89,6 @@ local function rowFor(record, characters, presence, yourLevel, now)
   row.pet = ns.Look.pet(record.look)
   row.online = online
   row.onAlt = shown ~= main
-  row.mainSet = record.main ~= nil and record.main == main.guid
   row.lastSeen = characters[1].lastPlayed
   row.sinceSeen = now - row.lastSeen
   row.quiet = presence == "quiet"
