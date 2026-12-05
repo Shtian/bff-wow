@@ -163,43 +163,6 @@ local function migrate(db, random)
   db.crews[id] = slot
 end
 
-local function ownRecord(slot)
-  local record = tableOr(slot.records)[slot.memberId]
-  return type(record) == "table" and type(record.characters) == "table" and record or nil
-end
-
-function Slots.lastPlayed(slot)
-  local own = ownRecord(slot)
-  local latest
-  for _, character in pairs(own and own.characters or {}) do
-    if type(character.lastPlayed) == "number" and (not latest or character.lastPlayed > latest) then
-      latest = character.lastPlayed
-    end
-  end
-  return latest
-end
-
-function Slots.otherNames(slot)
-  local names = {}
-  local removed = tableOr(slot.removed)
-  for id, record in pairs(tableOr(slot.records)) do
-    if id ~= slot.memberId and type(record) == "table" and not record.left and not removed[id]
-      and type(record.displayName) == "string" then
-      names[#names + 1] = record.displayName
-    end
-  end
-  table.sort(names, function(a, b)
-    if a:lower() ~= b:lower() then return a:lower() < b:lower() end
-    return a < b
-  end)
-  return names
-end
-
-function Slots.ownDisplayName(slot)
-  local own = ownRecord(slot)
-  return own and own.displayName
-end
-
 local function migrateEntry(db, entry)
   if type(entry.crews) == "table" then return end
   local active, left = entry.active, entry.left
@@ -207,8 +170,7 @@ local function migrateEntry(db, entry)
   local slot = db.crews[active]
   if hasCrew(slot) then
     entry.crews[1] = active
-    local own = ownRecord(slot)
-    for guid in pairs(own and own.characters or {}) do entry.lastUsed[guid] = active end
+    for _, guid in ipairs(ns.Ledger.of(slot):characterGuids()) do entry.lastUsed[guid] = active end
   elseif type(slot) == "table" then
     entry.blank = active
   end
@@ -237,28 +199,6 @@ local function shapeAll(db)
   end
 end
 
-local function othersServerIds(slot)
-  local ids = {}
-  for id, record in pairs(tableOr(slot.records)) do
-    if id ~= slot.memberId and type(record) == "table" then
-      for guid in pairs(tableOr(record.characters)) do
-        local serverId = Slots.serverIdOf(guid)
-        if serverId then ids[serverId] = true end
-      end
-    end
-  end
-  return ids
-end
-
-local function crewServerIds(slot, now)
-  local others = othersServerIds(slot)
-  if next(others) then return others end
-  local own = ownRecord(slot)
-  local main = own and ns.Roster.main(own, now)
-  local serverId = main and Slots.serverIdOf(main.guid)
-  return serverId and { [serverId] = true } or {}
-end
-
 local function unplacedIds(db)
   local ids = {}
   for _, id in ipairs(sortedKeys(db.crews)) do
@@ -269,7 +209,7 @@ local function unplacedIds(db)
 end
 
 local function placeable(slot, key, facts, now)
-  if facts.serverId then return crewServerIds(slot, now)[facts.serverId] == true, true end
+  if facts.serverId then return ns.Ledger.of(slot):crewServerIds(now)[facts.serverId] == true, true end
   return key == DEFAULT, false
 end
 
@@ -305,93 +245,11 @@ local function placeByServerId(db, key, facts, now)
   return false
 end
 
-function Slots.blank(db, key, random)
-  local entry = db.rulesets[key]
-  if entry.blank == nil then entry.blank = newSlot(db, key, random) end
-  return entry.blank, db.crews[entry.blank]
-end
-
 local function chosen(entry, guid)
   local used = guid and entry.lastUsed[guid]
   if used then return used end
   if used == nil and #entry.crews == 1 then return entry.crews[1] end
   return nil
-end
-
-function Slots.use(db, key, id, guid)
-  local entry = db.rulesets[key]
-  if guid and holds(entry.crews, id) then entry.lastUsed[guid] = id end
-  return db.crews[id]
-end
-
-function Slots.open(db, facts, random, now)
-  if type(db.crews) ~= "table" then db.crews = {} end
-  if type(db.rulesets) ~= "table" then db.rulesets = {} end
-  migrate(db, random)
-  shapeAll(db)
-  local key = keyOf(facts)
-  local repaired = repair(db, key, facts)
-  local entry = shaped(db, db.rulesets[key])
-  recordFacts(entry, facts)
-  local placed = placeByServerId(db, key, facts, now)
-  local id = chosen(entry, facts.guid)
-  if id then
-    Slots.use(db, key, id, facts.guid)
-  else
-    id = Slots.blank(db, key, random)
-  end
-  return { key = key, entry = entry, id = id, slot = db.crews[id], repaired = repaired, placed = placed }
-end
-
-function Slots.adopt(db, key, id, guid)
-  local entry = db.rulesets[key]
-  if entry.blank == id then entry.blank = nil end
-  append(entry.crews, id)
-  return Slots.use(db, key, id, guid)
-end
-
-function Slots.withCode(db, key, code)
-  local entry = db.rulesets[key]
-  for _, list in ipairs({ entry.crews, entry.left }) do
-    for _, id in ipairs(list) do
-      local crew = db.crews[id].crew
-      if type(crew) == "table" and crew.code == code then return id, list == entry.left end
-    end
-  end
-  return nil
-end
-
-function Slots.leave(db, key, id, random)
-  local entry = db.rulesets[key]
-  remove(entry.crews, id)
-  remove(entry.left, id)
-  table.insert(entry.left, 1, id)
-  forget(entry, id)
-  dropBlank(db, entry)
-  return Slots.blank(db, key, random)
-end
-
-function Slots.rejoin(db, key, id, guid)
-  local entry = db.rulesets[key]
-  if not remove(entry.left, id) then return nil end
-  dropBlank(db, entry)
-  append(entry.crews, id)
-  return Slots.use(db, key, id, guid)
-end
-
-function Slots.delete(db, key, id)
-  local entry = db.rulesets[key]
-  if not remove(entry.left, id) then return false end
-  db.crews[id] = nil
-  return true
-end
-
-function Slots.ids(db, key)
-  local entry = db.rulesets[key]
-  local crews, left = {}, {}
-  for i, id in ipairs(entry.crews) do crews[i] = id end
-  for i, id in ipairs(entry.left) do left[i] = id end
-  return crews, left
 end
 
 function Slots.find(db, facts)
@@ -402,15 +260,6 @@ function Slots.find(db, facts)
   return tableOr(db.crews)[id]
 end
 
-function Slots.outside(db, key)
-  local list = {}
-  for _, id in ipairs(sortedKeys(db.crews)) do
-    local slot = db.crews[id]
-    if type(slot) == "table" and slot.ruleset ~= key then list[#list + 1] = slot end
-  end
-  return list
-end
-
 local function baseOf(key, entry)
   local faction = entry.faction
   if not faction then return key end
@@ -419,15 +268,7 @@ local function baseOf(key, entry)
 end
 
 local function latestName(slot, serverIds)
-  local own = ownRecord(slot)
-  local latest
-  for guid, character in pairs(own and own.characters or {}) do
-    local onServer = serverIds == nil or serverIds[Slots.serverIdOf(guid)] == true
-    if onServer and type(character.lastPlayed) == "number"
-      and (not latest or character.lastPlayed > latest.lastPlayed) then
-      latest = character
-    end
-  end
+  local latest = ns.Ledger.of(slot):latestCharacter(serverIds)
   return latest and latest.name
 end
 
@@ -477,11 +318,11 @@ local function serverIdsElsewhere(db, key)
 end
 
 local function reachableServerIds(db, key, slot, now)
-  local own = ownRecord(slot)
+  local ledger = ns.Ledger.of(slot)
   local elsewhere = serverIdsElsewhere(db, key)
   local reachable = {}
-  for serverId in pairs(crewServerIds(slot, now)) do
-    for guid in pairs(own and own.characters or {}) do
+  for serverId in pairs(ledger:crewServerIds(now)) do
+    for _, guid in ipairs(ledger:characterGuids()) do
       if elsewhere[serverId] and Slots.serverIdOf(guid) == serverId then reachable[serverId] = true end
     end
   end
@@ -503,14 +344,6 @@ local function waitingCrew(db, key, now)
   return id, slot, reachableServerIds(db, key, slot, now)
 end
 
-function Slots.waiting(db)
-  return waitingId(db) ~= nil
-end
-
-function Slots.waitingWithCode(db, code)
-  return waitingId(db, code)
-end
-
 local function dropSameCode(db, entry, code)
   local dropped = false
   for _, list in ipairs({ entry.crews, entry.left }) do
@@ -527,12 +360,6 @@ local function dropSameCode(db, entry, code)
   return dropped
 end
 
-function Slots.placeWaiting(db, key, id, guid)
-  local replaced = dropSameCode(db, db.rulesets[key], db.crews[id].crew.code)
-  place(db, key, id)
-  return Slots.use(db, key, id, guid), replaced
-end
-
 local function askedAbout(db, key, now)
   local id, _, serverIds = waitingCrew(db, key, now)
   if not id or next(serverIds) or db.rulesets[key].declined then return nil end
@@ -543,7 +370,130 @@ local function crewAt(entry, slot)
   return { name = entry.name or entry.realmName, faction = entry.faction, character = latestName(slot) }
 end
 
-function Slots.elsewhere(db, key, now)
+local Entry = {}
+Entry.__index = Entry
+
+function Entry:slot(id)
+  return self.db.crews[id]
+end
+
+function Entry:ledger(id)
+  return ns.Ledger.of(self.db.crews[id], self.now)
+end
+
+function Entry:rename(name)
+  if not name or self.entry.name == name then return false end
+  self.entry.name = name
+  return true
+end
+
+function Entry:blank()
+  local entry = self.entry
+  if entry.blank == nil then entry.blank = newSlot(self.db, self.key, self.random) end
+  return entry.blank, self.db.crews[entry.blank]
+end
+
+function Entry:use(id, guid)
+  if guid and holds(self.entry.crews, id) then self.entry.lastUsed[guid] = id end
+  return self.db.crews[id]
+end
+
+function Slots.open(db, facts, random, now)
+  if type(db.crews) ~= "table" then db.crews = {} end
+  if type(db.rulesets) ~= "table" then db.rulesets = {} end
+  migrate(db, random)
+  shapeAll(db)
+  local key = keyOf(facts)
+  local repaired = repair(db, key, facts)
+  local entry = shaped(db, db.rulesets[key])
+  recordFacts(entry, facts)
+  local opened = setmetatable({ db = db, key = key, entry = entry, random = random, now = now }, Entry)
+  opened.repaired = repaired
+  opened.placed = placeByServerId(db, key, facts, now())
+  local id = chosen(entry, facts.guid)
+  if id then
+    opened:use(id, facts.guid)
+  else
+    id = opened:blank()
+  end
+  opened.openedId = id
+  return opened
+end
+
+function Entry:adopt(id, guid)
+  if self.entry.blank == id then self.entry.blank = nil end
+  append(self.entry.crews, id)
+  return self:use(id, guid)
+end
+
+function Entry:withCode(code)
+  local entry = self.entry
+  for _, list in ipairs({ entry.crews, entry.left }) do
+    for _, id in ipairs(list) do
+      local crew = self.db.crews[id].crew
+      if type(crew) == "table" and crew.code == code then return id, list == entry.left end
+    end
+  end
+  return nil
+end
+
+function Entry:leave(id)
+  local entry = self.entry
+  remove(entry.crews, id)
+  remove(entry.left, id)
+  table.insert(entry.left, 1, id)
+  forget(entry, id)
+  dropBlank(self.db, entry)
+  return self:blank()
+end
+
+function Entry:rejoin(id, guid)
+  if not remove(self.entry.left, id) then return nil end
+  dropBlank(self.db, self.entry)
+  append(self.entry.crews, id)
+  return self:use(id, guid)
+end
+
+function Entry:delete(id)
+  if not remove(self.entry.left, id) then return false end
+  self.db.crews[id] = nil
+  return true
+end
+
+function Entry:ids()
+  local crews, left = {}, {}
+  for i, id in ipairs(self.entry.crews) do crews[i] = id end
+  for i, id in ipairs(self.entry.left) do left[i] = id end
+  return crews, left
+end
+
+function Entry:leaveOtherSlots(guid)
+  if self.leftOtherSlotsAs == guid then return end
+  self.leftOtherSlotsAs = guid
+  for _, id in ipairs(sortedKeys(self.db.crews)) do
+    local slot = self.db.crews[id]
+    if type(slot) == "table" and slot.ruleset ~= self.key then
+      ns.Ledger.of(slot, self.now):keepCharacters(function(other) return other ~= guid end)
+    end
+  end
+end
+
+function Entry:waiting()
+  return waitingId(self.db) ~= nil
+end
+
+function Entry:waitingWithCode(code)
+  return waitingId(self.db, code)
+end
+
+function Entry:placeWaiting(id, guid)
+  local replaced = dropSameCode(self.db, self.entry, self.db.crews[id].crew.code)
+  place(self.db, self.key, id)
+  return self:use(id, guid), replaced
+end
+
+function Entry:elsewhere()
+  local db, key, now = self.db, self.key, self.now()
   local crews = {}
   local offer = offered(db, key)
   for _, other in ipairs(firstPerRuleset(otherCrews(db, key))) do
@@ -558,23 +508,23 @@ function Slots.elsewhere(db, key, now)
   }
 end
 
-function Slots.placeHere(db, key, now, guid)
-  local id = askedAbout(db, key, now)
+function Entry:placeHere(guid)
+  local id = askedAbout(self.db, self.key, self.now())
   if not id then return nil end
-  return (Slots.placeWaiting(db, key, id, guid)), id
+  return (self:placeWaiting(id, guid)), id
 end
 
-function Slots.decline(db, key, now)
-  if not askedAbout(db, key, now) then return false end
-  db.rulesets[key].declined = true
+function Entry:decline()
+  if not askedAbout(self.db, self.key, self.now()) then return false end
+  self.entry.declined = true
   return true
 end
 
-function Slots.bringHere(db, key, guid)
-  local from = offered(db, key)
+function Entry:bringHere(guid)
+  local from = offered(self.db, self.key)
   if not from then return nil end
   remove(from.entry.crews, from.id)
   forget(from.entry, from.id)
-  place(db, key, from.id)
-  return Slots.use(db, key, from.id, guid), from.id
+  place(self.db, self.key, from.id)
+  return self:use(from.id, guid), from.id
 end

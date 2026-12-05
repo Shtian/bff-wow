@@ -42,6 +42,10 @@ end
 
 local function nobody() return false end
 
+local function tableOr(value)
+  return type(value) == "table" and value or {}
+end
+
 function Ledger.new(db, now, random, initialLogin, inChannel)
   db.memberId = db.memberId or Ledger.newMemberId(random)
   db.records = db.records or {}
@@ -49,6 +53,17 @@ function Ledger.new(db, now, random, initialLogin, inChannel)
   db.removed = db.removed or {}
   if initialLogin or not db.heard then db.heard = {} end
   return setmetatable({ db = db, now = now, channelHas = inChannel or nobody }, Ledger)
+end
+
+function Ledger.of(slot, now)
+  local db = {
+    memberId = slot.memberId,
+    records = tableOr(slot.records),
+    via = tableOr(slot.via),
+    removed = tableOr(slot.removed),
+    heard = tableOr(slot.heard),
+  }
+  return setmetatable({ db = db, now = now, channelHas = nobody }, Ledger)
 end
 
 function Ledger:memberId()
@@ -193,6 +208,67 @@ end
 
 function Ledger:keepPlaying(guid)
   self.playingGuid = guid
+end
+
+local function ownCharacters(self)
+  local record = self:own()
+  return type(record) == "table" and tableOr(record.characters) or {}
+end
+
+function Ledger:characterGuids()
+  local guids = {}
+  for guid in pairs(ownCharacters(self)) do guids[#guids + 1] = guid end
+  table.sort(guids)
+  return guids
+end
+
+function Ledger:latestCharacter(serverIds)
+  local latest
+  for guid, character in pairs(ownCharacters(self)) do
+    local onServer = serverIds == nil or serverIds[ns.Slots.serverIdOf(guid)] == true
+    if onServer and type(character.lastPlayed) == "number"
+      and (not latest or character.lastPlayed > latest.lastPlayed) then
+      latest = character
+    end
+  end
+  return latest
+end
+
+function Ledger:otherNames()
+  local names = {}
+  for id, record in pairs(self.db.records) do
+    if id ~= self.db.memberId and type(record) == "table" and not record.left and not self.db.removed[id]
+      and type(record.displayName) == "string" then
+      names[#names + 1] = record.displayName
+    end
+  end
+  table.sort(names, function(a, b)
+    if a:lower() ~= b:lower() then return a:lower() < b:lower() end
+    return a < b
+  end)
+  return names
+end
+
+local function othersServerIds(self)
+  local ids = {}
+  for id, record in pairs(self.db.records) do
+    if id ~= self.db.memberId and type(record) == "table" then
+      for guid in pairs(tableOr(record.characters)) do
+        local serverId = ns.Slots.serverIdOf(guid)
+        if serverId then ids[serverId] = true end
+      end
+    end
+  end
+  return ids
+end
+
+function Ledger:crewServerIds(now)
+  local others = othersServerIds(self)
+  if next(others) then return others end
+  local own = self:own()
+  local main = type(own) == "table" and type(own.characters) == "table" and ns.Roster.main(own, now)
+  local serverId = main and ns.Slots.serverIdOf(main.guid)
+  return serverId and { [serverId] = true } or {}
 end
 
 function Ledger:displayName()
