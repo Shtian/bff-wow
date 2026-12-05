@@ -180,11 +180,12 @@ local function describeCharacter(character, yourLevel)
 end
 
 local function buildGroups(context)
-  local chosen, measure = context.chosen, context.measure
+  local members, yourLevel, measure, filters, chosen =
+    context.members, context.yourLevel, context.measure, context.filters, context.chosen
   local byLevel, levels = {}, {}
-  for _, member in ipairs(context.members) do
+  for _, member in ipairs(members) do
     for _, character in ipairs(member.characters) do
-      if visible(character, context.filters) then
+      if visible(character, filters) then
         local level = character.level
         if not byLevel[level] then
           byLevel[level] = {}
@@ -217,7 +218,7 @@ local function buildGroups(context)
     }
     local seen = {}
     for i, character in ipairs(pins) do
-      group.characters[i] = describeCharacter(character, context.yourLevel)
+      group.characters[i] = describeCharacter(character, yourLevel)
       if character.played then group.online = true end
       local member = character.member
       if not member.own and not seen[member.id] then
@@ -308,10 +309,10 @@ local function questsTooltip(quests)
 end
 
 local function describeDungeon(dungeon, context)
-  local yourLevel = context.yourLevel
+  local others, yourLevel = context.others, context.yourLevel
   local fitters = {}
   local almost = {}
-  for _, member in ipairs(context.others) do
+  for _, member in ipairs(others) do
     local character = closest(member, yourLevel, function(c) return fits(c.level, dungeon) end)
     if character then
       fitters[#fitters + 1] = character
@@ -413,11 +414,12 @@ local function sharedBy(dungeon, context)
 end
 
 local function buildBars(dungeons, context)
-  local measure, yourLevel = context.measure, context.yourLevel
+  local yourLevel, measure, chosen, questsByHeader =
+    context.yourLevel, context.measure, context.chosen, context.questsByHeader
   local bars = {}
   for _, dungeon in ipairs(dungeons) do
     local fitters, tooltip = describeDungeon(dungeon, context)
-    local quests = questsFor(dungeon, context.questsByHeader)
+    local quests = questsFor(dungeon, questsByHeader)
     tooltip.quests = questsTooltip(quests)
     local questsText = #quests > 0 and questCount(quests) or nil
     local dots = {}
@@ -450,7 +452,7 @@ local function buildBars(dungeons, context)
       range = raids and math.max(span, content) or span,
       tooltip = tooltip,
       shared = shared,
-      faded = context.chosen.any and not shared,
+      faded = #chosen > 0 and not shared,
     }
   end
 
