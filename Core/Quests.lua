@@ -278,9 +278,9 @@ local function title(id, lookUp)
   return LOADING, true
 end
 
-local function tagOf(id, lookUp)
-  local tag = lookUp and lookUp(id)
-  if type(tag) == "string" and tag ~= "" then return tag end
+local function tag(id, lookUp)
+  local name = lookUp and lookUp(id)
+  if type(name) == "string" and name ~= "" then return name end
   return nil
 end
 
@@ -315,7 +315,7 @@ local function row(id, quest, context)
     levelText = quest.level > 0 and tostring(quest.level) or "",
     title = name,
     loading = loading or nil,
-    tag = tagOf(id, context.tag),
+    tag = not loading and tag(id, context.tag) or nil,
     zone = quest.zone,
     inLog = context.yours[id] or nil,
     position = quest.position,

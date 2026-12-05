@@ -485,12 +485,18 @@ describe("Quests", function()
       assert.equal("Raid", questIn(friend, BLACKROCK).tag)
     end)
 
-    it("leaves out a tag the game hasn't loaded or names blank", function()
-      local net, c = crew({ { "Ann", 22 }, { "Bob", 23 } }, { tags = { [BANDANAS] = "" } })
-      c[1]:quests(log({ BANDANAS, 24, "The Deadmines" }))
+    it("leaves out a blank tag, and the tag of a quest still loading", function()
+      local net, c = crew({ { "Ann", 22 }, { "Bob", 23 } },
+        { titles = { [BANDANAS] = "Red Silk Bandanas" }, tags = { [BANDANAS] = "", [DEFIAS] = "Dungeon" } })
+      c[1]:quests(log({ BANDANAS, 24, "The Deadmines" }, { DEFIAS, 22, "Westfall" }))
       c[2]:quests(log())
       net:run(70)
-      assert.is_nil(questIn(c[1].core:quests("yours"), BANDANAS).tag)
+      local view = c[1].core:quests("yours")
+      assert.is_nil(questIn(view, BANDANAS).tag)
+      assert.is_true(questIn(view, DEFIAS).loading)
+      assert.is_nil(questIn(view, DEFIAS).tag)
+      net.questTitles[DEFIAS] = "The Defias Brotherhood"
+      assert.equal("Dungeon", questIn(c[1].core:quests("yours"), DEFIAS).tag)
     end)
 
     it("ignores a malformed log from another client and keeps the rest of the record", function()

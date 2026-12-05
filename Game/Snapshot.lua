@@ -303,12 +303,19 @@ local GROUP_TAGS = {
   [Enum and Enum.QuestTag and Enum.QuestTag.Raid or 62] = true,
 }
 
+local tagAsked = {}
+
 -- WoW: GetQuestTagInfo answers nil until the quest's data has loaded, and its
 -- tagName is in the client's language.
 function Snapshot.questTag(questId)
   if not C_QuestLog or not C_QuestLog.GetQuestTagInfo then return nil end
   local info = C_QuestLog.GetQuestTagInfo(questId)
-  if type(info) ~= "table" or (issecretvalue and issecretvalue(info)) then return nil end
+  if issecretvalue and issecretvalue(info) then return nil end
+  if info == nil and not tagAsked[questId] then
+    tagAsked[questId] = true
+    if C_QuestLog.RequestLoadQuestByID then C_QuestLog.RequestLoadQuestByID(questId) end
+  end
+  if type(info) ~= "table" then return nil end
   local id, name = info.tagID, info.tagName
   if issecretvalue and (issecretvalue(id) or issecretvalue(name)) then return nil end
   if not GROUP_TAGS[id] or type(name) ~= "string" or name == "" then return nil end
