@@ -198,7 +198,7 @@ describe("Your own Character", function()
     assert.same({ { name = "Thrallbane", classFilename = "WARRIOR", level = 24 } }, alts(core:rows()[1]))
   end)
 
-  it("leaves no Main when the deleted Character was the Main", function()
+  it("moves the Main to the highest-level Character left when the Main was deleted", function()
     local deps = newDeps()
     local core = load().Core.new(deps)
     core:updateOwn(character({ guid = "Player-1-0000CCCC", name = "Healbot", level = 5 }))
@@ -209,8 +209,9 @@ describe("Your own Character", function()
 
     local row = core:rows()[1]
     assert.equal(1, row.level)
-    assert.is_false(row.mainSet)
+    assert.is_true(row.onAlt)
     assert.same({ { name = "Healbot", classFilename = "WARRIOR", level = 5 } }, alts(row))
+    assert.is_true(row.alts[1].main)
   end)
 
   it("keeps a Character that only shares the first name, or plays on another server", function()

@@ -1979,13 +1979,11 @@ function Core:setLook(look)
 end
 
 function Core:setMain(guid)
-  if guid ~= nil then
-    local own = self.session.ledger:own()
-    if not (own and type(guid) == "string" and own.characters[guid]) then
-      return nil, "unknownCharacter"
-    end
+  local own = self.session.ledger:own()
+  if not (own and type(guid) == "string" and own.characters[guid]) then
+    return nil, "unknownCharacter"
   end
-  if self.session.ledger:writeOwn({ main = guid or false }) then self.session:ownChanged("main", "now") end
+  if self.session.ledger:writeOwn({ main = guid }) then self.session:ownChanged("main", "now") end
   return true
 end
 

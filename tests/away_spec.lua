@@ -289,6 +289,27 @@ describe("While you were away", function()
     }, rows(ann))
   end)
 
+  it("keeps a ding on the first Character while its player is on a lower-level Alt", function()
+    local net, clients = crew({ "Ann", "Bob" }, { Ann = 18 })
+    local a, b = clients[1], clients[2]
+    b:logout()
+    net:run(5)
+    a:play({ level = 20 })
+    net:run(5)
+    a.character = playing("Jaina", 10, { guid = "Player-0-Jaina", classFilename = "PALADIN" })
+    a:play()
+    net:run(5)
+
+    relog(net, b)
+    local ann = summaries(b)[1].members[1]
+    assert.equal("Ann", ann.main)
+    assert.equal("WARRIOR", ann.classFilename)
+    assert.same({
+      { name = "Ann", main = true, from = 18, level = 20 },
+      { name = "Jaina", new = true, level = 10 },
+    }, rows(ann))
+  end)
+
   it("gives each row a Cheer and Respects, and a joined Member a Welcome", function()
     local net, clients, code = crew({ "Ann", "Bob", "Cid" }, { Ann = 22 })
     local a, c = clients[1], clients[3]

@@ -46,9 +46,32 @@ local function altNames(row)
   return result
 end
 
+local function viewing()
+  local net, clients, ns = crew({ "Ann" })
+  local core = clients[1].core
+  local view = { core = core }
+  function view.played(name, level, ago)
+    return character(name, level, { lastPlayed = net:now() - ago })
+  end
+  function view.receive(id, characters, extra, from)
+    local record = { id = id, version = net:now(), displayName = id, characters = {} }
+    for _, c in ipairs(characters) do record.characters[c.guid] = c end
+    for k, v in pairs(extra or {}) do record[k] = v end
+    core:received(ns.Codec.encode({ type = "DATA", from = from or "relay000", records = { record } }))
+  end
+  function view.others(order)
+    local result = {}
+    for _, row in ipairs(core:rows(order)) do
+      if not row.own then result[#result + 1] = row end
+    end
+    return result
+  end
+  return view
+end
+
 describe("Roster", function()
   describe("Main", function()
-    it("is the most recently played Character while no Main is set", function()
+    it("is your first Character until you choose one, so an Alt you play shows as on alt", function()
       local net, clients = crew({ "Ann", "Bob" })
       local a, b = clients[1], clients[2]
       net:run(5)
@@ -57,11 +80,29 @@ describe("Roster", function()
 
       local row = b:rowFor(a)
       assert.equal("Annalt", row.name)
-      assert.is_true(row.main)
-      assert.is_false(row.onAlt)
+      assert.is_false(row.main)
+      assert.is_true(row.onAlt)
       assert.same({ "Ann" }, altNames(row))
+      assert.is_true(row.alts[1].main)
+
+      a:logout()
+      net:run(2)
+      assert.equal("Ann", b:rowFor(a).name)
+    end)
+
+    it("is the highest-level Character of a record that names no Main", function()
+      local view = viewing()
+      view.receive("cat00000", { view.played("Cat", 10, 2 * DAY), view.played("Catalt", 4, DAY) })
+      local row = view.others()[1]
+      assert.equal("Cat", row.name)
+      assert.same({ "Catalt" }, altNames(row))
       assert.is_false(row.alts[1].main)
-      assert.is_false(row.mainSet)
+    end)
+
+    it("goes to the most recently played of the highest-level Characters", function()
+      local view = viewing()
+      view.receive("cat00000", { view.played("Cat", 10, 2 * DAY), view.played("Catalt", 10, DAY) })
+      assert.equal("Catalt", view.others()[1].name)
     end)
 
     it("is the Character set as Main, shown while offline, everywhere after sync", function()
@@ -74,7 +115,6 @@ describe("Roster", function()
       net:run(5)
 
       local own = a.core:rows()[1]
-      assert.is_true(own.mainSet)
       assert.equal("Annalt", own.name)
       assert.is_true(own.onAlt)
       assert.is_true(own.alts[1].main)
@@ -97,26 +137,13 @@ describe("Roster", function()
       assert.same({ "Annalt" }, altNames(row))
     end)
 
-    it("goes back to the most recently played when cleared", function()
-      local net, clients = crew({ "Ann", "Bob" })
-      local a, b = clients[1], clients[2]
-      net:run(5)
-      switchTo(a, "Annalt", 4)
-      a.core:setMain("Player-0-Ann")
-      net:run(5)
-      assert.is_true(a.core:setMain(nil))
-      net:run(5)
-      assert.is_false(a.core:rows()[1].mainSet)
-      a:logout()
-      net:run(2)
-
-      assert.equal("Annalt", b:rowFor(a).name)
-    end)
-
     it("can only be one of your own Characters", function()
       local _, clients = crew({ "Ann", "Bob" })
       local a = clients[1]
       local ok, reason = a.core:setMain("Player-0-Bob")
+      assert.is_nil(ok)
+      assert.equal("unknownCharacter", reason)
+      ok, reason = a.core:setMain(nil)
       assert.is_nil(ok)
       assert.equal("unknownCharacter", reason)
     end)
@@ -165,7 +192,7 @@ describe("Roster", function()
       skip(net, 2 * DAY)
       local row = b:rowFor(a)
       assert.equal("2d ago", row.lastSeenText)
-      assert.same({ "Ann" }, altNames(row))
+      assert.same({ "Jaina" }, altNames(row))
       assert.equal("2d ago", row.alts[1].lastSeenText)
     end)
   end)
@@ -257,7 +284,7 @@ describe("Roster", function()
       b:logout()
       c:logout()
       skip(net, 29 * DAY)
-      assert.same({ "Bob" }, altNames(a:rowFor(b)))
+      assert.same({ "Bobalt" }, altNames(a:rowFor(b)))
       assert.equal(0, a.core:rosterCounts().hidden)
 
       b:login()
@@ -471,29 +498,6 @@ describe("Roster", function()
   end)
 
   describe("one person on two installs", function()
-    local function viewing()
-      local net, clients, ns = crew({ "Ann" })
-      local core = clients[1].core
-      local view = { core = core }
-      function view.played(name, level, ago)
-        return character(name, level, { lastPlayed = net:now() - ago })
-      end
-      function view.receive(id, characters, extra, from)
-        local record = { id = id, version = net:now(), displayName = id, characters = {} }
-        for _, c in ipairs(characters) do record.characters[c.guid] = c end
-        for k, v in pairs(extra or {}) do record[k] = v end
-        core:received(ns.Codec.encode({ type = "DATA", from = from or "relay000", records = { record } }))
-      end
-      function view.others(order)
-        local result = {}
-        for _, row in ipairs(core:rows(order)) do
-          if not row.own then result[#result + 1] = row end
-        end
-        return result
-      end
-      return view
-    end
-
     local function levelsOf(row)
       local result = { [row.name] = row.level }
       for _, alt in ipairs(row.alts) do result[alt.name] = alt.level end
@@ -509,7 +513,7 @@ describe("Roster", function()
       assert.equal("away0000", rows[1].memberId)
       assert.equal("away0000", rows[1].displayName)
       assert.same({ Cat = 10, Catalt = 4 }, levelsOf(rows[1]))
-      assert.equal("Catalt", rows[1].name)
+      assert.equal("Cat", rows[1].name)
     end)
 
     it("keeps the chosen record's Main when it's among the merged Characters", function()
@@ -519,7 +523,6 @@ describe("Roster", function()
       local row = view.others()[1]
       assert.equal("Cat", row.name)
       assert.equal(10, row.level)
-      assert.is_true(row.mainSet)
     end)
 
     it("picks the lower Member id when both records were played at the same time", function()
@@ -582,7 +585,6 @@ describe("Roster", function()
       assert.equal(2, #rows)
       assert.same({ "aaaa0000", "bbbb0000" }, { rows[1].memberId, rows[2].memberId })
       assert.equal("Catalt", rows[1].name)
-      assert.is_true(rows[1].mainSet)
       assert.same({ "Cat" }, altNames(rows[1]))
       assert.equal("Bob", rows[2].name)
     end)

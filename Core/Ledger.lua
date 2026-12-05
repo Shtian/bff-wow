@@ -40,6 +40,26 @@ function Ledger.newMemberId(random)
   return table.concat(chars)
 end
 
+local function ranksAboveAsMain(a, b)
+  if a.level ~= b.level then return a.level > b.level end
+  if a.lastPlayed ~= b.lastPlayed then return a.lastPlayed > b.lastPlayed end
+  return a.guid < b.guid
+end
+
+function Ledger.mainAmong(characters, chosen)
+  local best
+  for _, character in pairs(characters) do
+    if character.guid == chosen then return character end
+    if not best or ranksAboveAsMain(character, best) then best = character end
+  end
+  return best
+end
+
+local function settleMain(record)
+  local main = Ledger.mainAmong(record.characters, record.main)
+  record.main = main and main.guid
+end
+
 local function nobody() return false end
 
 local function tableOr(value)
@@ -111,7 +131,7 @@ function Ledger:keepCharacters(keeps)
         dropped = true
       end
     end
-    if dropped and record.main ~= nil and record.characters[record.main] == nil then record.main = nil end
+    if dropped then settleMain(record) end
     return dropped
   end)
 end
@@ -126,7 +146,6 @@ local function dropTakenName(record, character)
   for guid, other in pairs(record.characters) do
     if guid ~= character.guid and sameFullNameOnServer(character, other) then
       record.characters[guid] = nil
-      if record.main == guid then record.main = nil end
     end
   end
 end
@@ -154,6 +173,7 @@ function Ledger:updateOwn(character)
   for _, field in ipairs(LOCATION_FIELDS) do saved[field] = before and before[field] end
   saved.lastPlayed = self.now()
   record.characters[character.guid] = saved
+  settleMain(record)
   bump(self, record)
   return true, before
 end
