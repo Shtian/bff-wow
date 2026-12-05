@@ -40,23 +40,23 @@ function Ledger.newMemberId(random)
   return table.concat(chars)
 end
 
-local function likelierMain(a, b)
+local function ranksAboveAsMain(a, b)
   if a.level ~= b.level then return a.level > b.level end
   if a.lastPlayed ~= b.lastPlayed then return a.lastPlayed > b.lastPlayed end
   return a.guid < b.guid
 end
 
-function Ledger.likelyMain(characters)
+function Ledger.mainAmong(characters, chosen)
   local best
   for _, character in pairs(characters) do
-    if not best or likelierMain(character, best) then best = character end
+    if character.guid == chosen then return character end
+    if not best or ranksAboveAsMain(character, best) then best = character end
   end
   return best
 end
 
 local function settleMain(record)
-  if record.main ~= nil and record.characters[record.main] ~= nil then return end
-  local main = Ledger.likelyMain(record.characters)
+  local main = Ledger.mainAmong(record.characters, record.main)
   record.main = main and main.guid
 end
 

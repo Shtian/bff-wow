@@ -46,6 +46,29 @@ local function altNames(row)
   return result
 end
 
+local function viewing()
+  local net, clients, ns = crew({ "Ann" })
+  local core = clients[1].core
+  local view = { core = core }
+  function view.played(name, level, ago)
+    return character(name, level, { lastPlayed = net:now() - ago })
+  end
+  function view.receive(id, characters, extra, from)
+    local record = { id = id, version = net:now(), displayName = id, characters = {} }
+    for _, c in ipairs(characters) do record.characters[c.guid] = c end
+    for k, v in pairs(extra or {}) do record[k] = v end
+    core:received(ns.Codec.encode({ type = "DATA", from = from or "relay000", records = { record } }))
+  end
+  function view.others(order)
+    local result = {}
+    for _, row in ipairs(core:rows(order)) do
+      if not row.own then result[#result + 1] = row end
+    end
+    return result
+  end
+  return view
+end
+
 describe("Roster", function()
   describe("Main", function()
     it("is your first Character until you choose one, so an Alt you play shows as on alt", function()
@@ -67,19 +90,19 @@ describe("Roster", function()
       assert.equal("Ann", b:rowFor(a).name)
     end)
 
-    it("is a Member's highest-level Character while their record names no Main", function()
-      local net, clients = crew({ "Ann", "Bob" })
-      local a, b = clients[1], clients[2]
-      net:run(5)
-      switchTo(a, "Annalt", 4)
-      net:run(5)
-      local record = b.core.session.ledger:record(a.core.session.ledger:memberId())
-      record.main = nil
+    it("is the highest-level Character of a record that names no Main", function()
+      local view = viewing()
+      view.receive("cat00000", { view.played("Cat", 10, 2 * DAY), view.played("Catalt", 4, DAY) })
+      local row = view.others()[1]
+      assert.equal("Cat", row.name)
+      assert.same({ "Catalt" }, altNames(row))
+      assert.is_false(row.alts[1].main)
+    end)
 
-      local row = b:rowFor(a)
-      assert.equal("Annalt", row.name)
-      assert.is_true(row.onAlt)
-      assert.is_true(row.alts[1].main)
+    it("goes to the most recently played of the highest-level Characters", function()
+      local view = viewing()
+      view.receive("cat00000", { view.played("Cat", 10, 2 * DAY), view.played("Catalt", 10, DAY) })
+      assert.equal("Catalt", view.others()[1].name)
     end)
 
     it("is the Character set as Main, shown while offline, everywhere after sync", function()
@@ -475,29 +498,6 @@ describe("Roster", function()
   end)
 
   describe("one person on two installs", function()
-    local function viewing()
-      local net, clients, ns = crew({ "Ann" })
-      local core = clients[1].core
-      local view = { core = core }
-      function view.played(name, level, ago)
-        return character(name, level, { lastPlayed = net:now() - ago })
-      end
-      function view.receive(id, characters, extra, from)
-        local record = { id = id, version = net:now(), displayName = id, characters = {} }
-        for _, c in ipairs(characters) do record.characters[c.guid] = c end
-        for k, v in pairs(extra or {}) do record[k] = v end
-        core:received(ns.Codec.encode({ type = "DATA", from = from or "relay000", records = { record } }))
-      end
-      function view.others(order)
-        local result = {}
-        for _, row in ipairs(core:rows(order)) do
-          if not row.own then result[#result + 1] = row end
-        end
-        return result
-      end
-      return view
-    end
-
     local function levelsOf(row)
       local result = { [row.name] = row.level }
       for _, alt in ipairs(row.alts) do result[alt.name] = alt.level end

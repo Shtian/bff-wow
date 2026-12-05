@@ -29,10 +29,7 @@ local function visibleCharacters(record, now)
 end
 
 local function mainOf(record, characters)
-  for _, character in ipairs(characters) do
-    if character.guid == record.main then return character end
-  end
-  return ns.Ledger.likelyMain(characters)
+  return ns.Ledger.mainAmong(characters, record.main)
 end
 
 function Roster.main(record, now)
