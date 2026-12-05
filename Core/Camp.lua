@@ -712,14 +712,17 @@ function Camp.walkIn(view, memberId, alone)
   return nil
 end
 
-function Camp.shown(scene, lanterns)
-  local lit = scene.saved ~= nil
+function Camp.lanterned(scene, lanternCount)
   return {
     season = scene.season,
     phase = scene.phase,
-    lanternCount = lit and lanterns or nil,
-    mourn = lit and scene.mourn or nil,
+    lanternCount = lanternCount,
+    mourn = lanternCount and scene.mourn or nil,
   }
+end
+
+function Camp.shown(scene, lanterns)
+  return Camp.lanterned(scene, scene.saved and lanterns or nil)
 end
 
 function Camp.seatStray(rows, scene)
@@ -731,17 +734,18 @@ end
 
 local function markStray(view, stray)
   if not stray then return end
+  local found
   for _, seat in ipairs(view.lanternSeats or {}) do
-    if seat.pet == stray.key then
-      seat.stray = true
-      view.stray = stray
-    end
+    if seat.pet == stray.key then found = seat end
   end
+  if not found then return end
+  found.stray = true
+  view.stray = stray
 end
 
-function Camp.dress(view, scene, alone)
+function Camp.dress(view, scene, arrangeAlone)
   view.saved = view.lanternSeats and scene.saved or nil
-  view.walkIn = scene.walkIn and Camp.walkIn(view, scene.walkIn, alone and alone()) or nil
+  view.walkIn = scene.walkIn and Camp.walkIn(view, scene.walkIn, arrangeAlone and arrangeAlone()) or nil
   markStray(view, scene.stray)
   return view
 end

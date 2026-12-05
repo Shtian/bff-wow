@@ -189,7 +189,7 @@ local function sceneOf(self)
     season = self:season(),
     phase = self:phase(),
     saved = saved,
-    mourn = saved ~= nil and mourning(self),
+    mourn = mourning(self),
     walkIn = self.db.crew and self.db.crew.walkIn or nil,
     stray = visit and ns.Stray.describe(visit) or nil,
   }
@@ -805,9 +805,7 @@ function Core:camp(columns)
   local view = ns.Camp.view(rows, self.feedState:since(now - ns.Camp.RECENT), now, columns,
     ns.Camp.shown(scene, LANTERNS))
   return ns.Camp.dress(view, scene, function()
-    local shown = ns.Camp.shown(scene, LANTERNS)
-    shown.lanternCount = LANTERNS
-    return ns.Camp.view(ownRowOf(rows), {}, now, columns, shown)
+    return ns.Camp.view(ownRowOf(rows), {}, now, columns, ns.Camp.lanterned(scene, LANTERNS))
   end)
 end
 
@@ -868,7 +866,8 @@ local function onlineChanged(self)
   self.online = online
   self.known = knownMembers(self.ledger)
   if self.feedState:isSettled() and hearsEveryone(self, now) then
-    for _, id in ipairs(arrived) do self.pocket:animateMember("arrive", id, sceneOf(self)) end
+    local scene = arrived[1] and sceneOf(self)
+    for _, id in ipairs(arrived) do self.pocket:animateMember("arrive", id, scene) end
   end
   return differs
 end
