@@ -293,10 +293,10 @@ function Core.new(deps)
   if self.rulesetRepair then self.openingLines[1] = "ruleset " .. self.rulesetRepair end
   if self.slots.placed then
     self.openingLines[#self.openingLines + 1] = ("ruleset %s placed the Crew saved before Rulesets here%s"):format(
-      self.slots.key, self.slots:slot(self.slots.id).provisional and " (provisional)" or "")
+      self.slots.key, self.slots:slot(self.slots.openedId).provisional and " (provisional)" or "")
   end
   self.host = crewHost(self)
-  openSession(self, self.slots.id, self.initialLogin)
+  openSession(self, self.slots.openedId, self.initialLogin)
   self.whatsNewState = ns.WhatsNew.new(self.account, deps.version, deps.changelog, fresh)
   self:raiseGeneration(true)
   self.bffVersionOf = function(id)
@@ -1552,9 +1552,7 @@ end
 
 function Core:rulesetNamed(name)
   name = ns.Slots.facts({ name = name }).name
-  local entry = self.slots.entry
-  if not name or entry.name == name then return end
-  entry.name = name
+  if not self.slots:rename(name) then return end
   traceRuleset(self, "named " .. name)
   self.listener("changed")
 end

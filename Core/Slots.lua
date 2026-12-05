@@ -370,24 +370,30 @@ local function crewAt(entry, slot)
   return { name = entry.name or entry.realmName, faction = entry.faction, character = latestName(slot) }
 end
 
-local Ruleset = {}
-Ruleset.__index = Ruleset
+local Entry = {}
+Entry.__index = Entry
 
-function Ruleset:slot(id)
+function Entry:slot(id)
   return self.db.crews[id]
 end
 
-function Ruleset:ledger(id)
-  return ns.Ledger.of(self.db.crews[id])
+function Entry:ledger(id)
+  return ns.Ledger.of(self.db.crews[id], self.now)
 end
 
-function Ruleset:blank()
+function Entry:rename(name)
+  if not name or self.entry.name == name then return false end
+  self.entry.name = name
+  return true
+end
+
+function Entry:blank()
   local entry = self.entry
   if entry.blank == nil then entry.blank = newSlot(self.db, self.key, self.random) end
   return entry.blank, self.db.crews[entry.blank]
 end
 
-function Ruleset:use(id, guid)
+function Entry:use(id, guid)
   if guid and holds(self.entry.crews, id) then self.entry.lastUsed[guid] = id end
   return self.db.crews[id]
 end
@@ -401,26 +407,26 @@ function Slots.open(db, facts, random, now)
   local repaired = repair(db, key, facts)
   local entry = shaped(db, db.rulesets[key])
   recordFacts(entry, facts)
-  local ruleset = setmetatable({ db = db, key = key, entry = entry, random = random, now = now }, Ruleset)
-  ruleset.repaired = repaired
-  ruleset.placed = placeByServerId(db, key, facts, now())
+  local opened = setmetatable({ db = db, key = key, entry = entry, random = random, now = now }, Entry)
+  opened.repaired = repaired
+  opened.placed = placeByServerId(db, key, facts, now())
   local id = chosen(entry, facts.guid)
   if id then
-    ruleset:use(id, facts.guid)
+    opened:use(id, facts.guid)
   else
-    id = ruleset:blank()
+    id = opened:blank()
   end
-  ruleset.id = id
-  return ruleset
+  opened.openedId = id
+  return opened
 end
 
-function Ruleset:adopt(id, guid)
+function Entry:adopt(id, guid)
   if self.entry.blank == id then self.entry.blank = nil end
   append(self.entry.crews, id)
   return self:use(id, guid)
 end
 
-function Ruleset:withCode(code)
+function Entry:withCode(code)
   local entry = self.entry
   for _, list in ipairs({ entry.crews, entry.left }) do
     for _, id in ipairs(list) do
@@ -431,7 +437,7 @@ function Ruleset:withCode(code)
   return nil
 end
 
-function Ruleset:leave(id)
+function Entry:leave(id)
   local entry = self.entry
   remove(entry.crews, id)
   remove(entry.left, id)
@@ -441,27 +447,27 @@ function Ruleset:leave(id)
   return self:blank()
 end
 
-function Ruleset:rejoin(id, guid)
+function Entry:rejoin(id, guid)
   if not remove(self.entry.left, id) then return nil end
   dropBlank(self.db, self.entry)
   append(self.entry.crews, id)
   return self:use(id, guid)
 end
 
-function Ruleset:delete(id)
+function Entry:delete(id)
   if not remove(self.entry.left, id) then return false end
   self.db.crews[id] = nil
   return true
 end
 
-function Ruleset:ids()
+function Entry:ids()
   local crews, left = {}, {}
   for i, id in ipairs(self.entry.crews) do crews[i] = id end
   for i, id in ipairs(self.entry.left) do left[i] = id end
   return crews, left
 end
 
-function Ruleset:leaveOtherSlots(guid)
+function Entry:leaveOtherSlots(guid)
   if self.leftOtherSlotsAs == guid then return end
   self.leftOtherSlotsAs = guid
   for _, id in ipairs(sortedKeys(self.db.crews)) do
@@ -472,21 +478,21 @@ function Ruleset:leaveOtherSlots(guid)
   end
 end
 
-function Ruleset:waiting()
+function Entry:waiting()
   return waitingId(self.db) ~= nil
 end
 
-function Ruleset:waitingWithCode(code)
+function Entry:waitingWithCode(code)
   return waitingId(self.db, code)
 end
 
-function Ruleset:placeWaiting(id, guid)
+function Entry:placeWaiting(id, guid)
   local replaced = dropSameCode(self.db, self.entry, self.db.crews[id].crew.code)
   place(self.db, self.key, id)
   return self:use(id, guid), replaced
 end
 
-function Ruleset:elsewhere()
+function Entry:elsewhere()
   local db, key, now = self.db, self.key, self.now()
   local crews = {}
   local offer = offered(db, key)
@@ -502,19 +508,19 @@ function Ruleset:elsewhere()
   }
 end
 
-function Ruleset:placeHere(guid)
+function Entry:placeHere(guid)
   local id = askedAbout(self.db, self.key, self.now())
   if not id then return nil end
   return (self:placeWaiting(id, guid)), id
 end
 
-function Ruleset:decline()
+function Entry:decline()
   if not askedAbout(self.db, self.key, self.now()) then return false end
   self.entry.declined = true
   return true
 end
 
-function Ruleset:bringHere(guid)
+function Entry:bringHere(guid)
   local from = offered(self.db, self.key)
   if not from then return nil end
   remove(from.entry.crews, from.id)
