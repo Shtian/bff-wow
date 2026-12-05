@@ -30,13 +30,13 @@ local DUNGEONS = {
   { name = "Alcaz Prison", from = 48, to = 53, where = "Dustwallow Marsh", forever = true, finals = { 3409 } },
   { name = "Sunken Temple", from = 50, to = 60, where = "Swamp of Sorrows", finals = { 3584, 2959, 493 } },
   { name = "Blackrock Depths", from = 52, to = 60, where = "Blackrock Mountain", finals = { 2790 } },
-  { name = "Lower Blackrock Spire", from = 55, to = 60, where = "Blackrock Mountain", finals = { 275 } },
+  { name = "Lower Blackrock Spire", questHeader = "Blackrock Spire", from = 55, to = 60, where = "Blackrock Mountain", finals = { 275 } },
   { name = "Blackmaw Hold", from = 55, to = 60, where = "Azshara", forever = true, finals = { 3336, 3323 } },
   { name = "Onyxia attunement", from = 55, to = 60, where = "a quest chain for Onyxia's Lair", kind = "attunement" },
   { name = "Dire Maul", from = 56, to = 60, where = "Feralas", finals = { 346, 361, 368 } },
   { name = "Scholomance", from = 58, to = 60, where = "Western Plaguelands", finals = { 2801 } },
   { name = "Stratholme", from = 58, to = 60, where = "Eastern Plaguelands", finals = { 478, 484 } },
-  { name = "Upper Blackrock Spire", from = 58, to = 60, where = "Blackrock Mountain", finals = { 3069 } },
+  { name = "Upper Blackrock Spire", questHeader = "Blackrock Spire", from = 58, to = 60, where = "Blackrock Mountain", finals = { 3069 } },
   { name = "Shaper's Terrace", from = 58, to = 60, where = "Un'Goro Crater", forever = true, finals = { 3502 } },
   { name = "Molten Core", from = 60, to = 60, where = "Blackrock Mountain", kind = "raid", size = 40, finals = { 672 } },
   { name = "Onyxia's Lair", from = 60, to = 60, where = "Dustwallow Marsh", kind = "raid", size = 40, finals = { 1084 } },
@@ -297,12 +297,13 @@ local function questsFor(dungeon, byHeader)
   return list
 end
 
+local function questCount(quests)
+  return ("%d %s"):format(#quests, plural(#quests, "quest", "quests"))
+end
+
 local function questsTooltip(quests)
   if #quests == 0 then return nil end
-  return {
-    title = ("%d Crew %s here"):format(#quests, plural(#quests, "quest", "quests")),
-    list = quests,
-  }
+  return { title = ("%s for it in the Crew"):format(questCount(quests)), list = quests }
 end
 
 local function describeDungeon(dungeon, others, yourLevel)
@@ -414,7 +415,7 @@ local function buildBars(dungeons, others, yourLevel, measure, chosen, questsByH
     local fitters, tooltip = describeDungeon(dungeon, others, yourLevel)
     local quests = questsFor(dungeon, questsByHeader)
     tooltip.quests = questsTooltip(quests)
-    local questsText = #quests > 0 and ("%d %s"):format(#quests, plural(#quests, "quest", "quests")) or nil
+    local questsText = #quests > 0 and questCount(quests) or nil
     local dots = {}
     for i = 1, math.min(#fitters, LAYOUT.dots) do dots[i] = fitters[i].classFilename end
     local moreDots = math.max(#fitters - LAYOUT.dots, 0)
@@ -436,7 +437,6 @@ local function buildBars(dungeons, others, yourLevel, measure, chosen, questsByH
       index = dungeon.index,
       fits = tooltip.fits,
       count = #fitters,
-      quests = #quests > 0 and #quests or nil,
       questsText = questsText,
       dots = dots,
       moreDots = moreDots,
@@ -637,7 +637,7 @@ function Dungeons.view(rows, measure, options)
   local rowsUsed = 1
   for _, group in ipairs(groups) do rowsUsed = math.max(rowsUsed, group.row or 0) end
   local bars, lanes = buildBars(shownDungeons(filters, yourLevel), others, yourLevel, measure, chosen,
-    options.quests or {})
+    options.questsByHeader or {})
 
   link(groups, bars)
 

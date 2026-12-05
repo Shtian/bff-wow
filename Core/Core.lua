@@ -562,7 +562,7 @@ function Core:dungeons(measure, selected)
   local rows = shownRows(self, self.now())
   return ns.Dungeons.view(rows, measure, {
     selected = selected,
-    quests = ns.Quests.byHeader(rows, questLogs(self, rows), self.questTitle),
+    questsByHeader = ns.Quests.byHeader(rows, questLogs(self, rows), self.questTitle),
     filters = {
       offline = self:setting("dungeonsOffline"),
       alts = self:setting("dungeonsAlts"),

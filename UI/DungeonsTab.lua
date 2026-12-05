@@ -173,9 +173,9 @@ local function holderNames(holders)
   return table.concat(names, ", ")
 end
 
-local function questsTooltip(quests)
+local function addQuestLines(quests)
   GameTooltip:AddLine(" ")
-  line(quests.title, GOLD)
+  line(quests.title, TEXT)
   for _, quest in ipairs(quests.list) do
     local name = colored(quest.title, quest.loading and MUTED or TEXT)
     if quest.level > 0 then name = name .. " " .. colored(tostring(quest.level), MUTED) end
@@ -201,7 +201,7 @@ local function dungeonTooltip(owner)
   end
   if tooltip.none then line(tooltip.none, DIM) end
   if tooltip.almost then line(tooltip.almost, DIM) end
-  if tooltip.quests then questsTooltip(tooltip.quests) end
+  if tooltip.quests then addQuestLines(tooltip.quests) end
 end
 
 local function redraw()
@@ -946,7 +946,7 @@ local function createBarFrame()
   frame.forever = Skin.foreverMark(frame.inner)
   frame.dots = {}
   frame.more = Skin.label(frame.inner, TINY, MUTED)
-  frame.quests = Skin.label(frame.inner, TINY, GOLD)
+  frame.quests = Skin.label(frame.inner, TINY, MUTED)
   return frame
 end
 

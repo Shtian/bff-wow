@@ -667,10 +667,9 @@ describe("Dungeons", function()
 
       local view = c[1].core:dungeons()
       local deadmines = barFor(view, "The Deadmines")
-      assert.equal(2, deadmines.quests)
       assert.equal("2 quests", deadmines.questsText)
       local tip = deadmines.tooltip.quests
-      assert.equal("2 Crew quests here", tip.title)
+      assert.equal("2 quests for it in the Crew", tip.title)
       assert.equal(2, #tip.list)
       assert.equal("The Defias Brotherhood", tip.list[1].title)
       assert.equal("Bob", holders(tip.list[1]))
@@ -679,9 +678,9 @@ describe("Dungeons", function()
       assert.is_true(tip.list[2].holders[1].you)
       assert.equal("WARRIOR", tip.list[2].holders[2].classFilename)
 
-      assert.equal(1, barFor(view, "Uldaman").quests)
-      assert.equal("1 Crew quest here", barFor(view, "Uldaman").tooltip.quests.title)
-      assert.is_nil(barFor(view, "Wailing Caverns").quests)
+      assert.equal("1 quest", barFor(view, "Uldaman").questsText)
+      assert.equal("1 quest for it in the Crew", barFor(view, "Uldaman").tooltip.quests.title)
+      assert.is_nil(barFor(view, "Wailing Caverns").questsText)
       assert.is_nil(barFor(view, "Wailing Caverns").tooltip.quests)
     end)
 
@@ -691,8 +690,17 @@ describe("Dungeons", function()
       net:run(70)
       local view = c[1].core:dungeons()
       for _, wing in ipairs({ "SM Graveyard", "SM Library", "SM Armory", "SM Cathedral" }) do
-        assert.equal(1, barFor(view, wing).quests, wing)
+        assert.equal("1 quest", barFor(view, wing).questsText, wing)
       end
+    end)
+
+    it("shows a Blackrock Spire quest on both Lower and Upper", function()
+      local net, c = questCrew({ { "Ann", 56 }, { "Bob", 57 } })
+      c[2]:quests(log({ SIGN, 57, "Blackrock Spire" }))
+      net:run(70)
+      local view = c[1].core:dungeons()
+      assert.equal("1 quest", barFor(view, "Lower Blackrock Spire").questsText)
+      assert.equal("1 quest", barFor(view, "Upper Blackrock Spire").questsText)
     end)
 
     it("collects raid quests on the Raids bar", function()
@@ -704,7 +712,7 @@ describe("Dungeons", function()
       for _, bar in ipairs(c[1].core:dungeons().bars) do
         if bar.kind == "raids" then raids = bar end
       end
-      assert.equal(1, raids.quests)
+      assert.equal("1 quest", raids.questsText)
       assert.equal("Attunement to the Core", raids.tooltip.quests.list[1].title)
     end)
   end)
