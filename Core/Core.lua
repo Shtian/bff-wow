@@ -274,6 +274,7 @@ function Core.new(deps)
     itemLink = type(deps.itemLink) == "function" and deps.itemLink or nil,
     itemLook = type(deps.itemLook) == "function" and deps.itemLook or nil,
     questTitle = type(deps.questTitle) == "function" and deps.questTitle or nil,
+    questTag = type(deps.questTag) == "function" and deps.questTag or nil,
     questDone = type(deps.questDone) == "function" and deps.questDone or nil,
     findItem = type(deps.findItem) == "function" and deps.findItem or nil,
     locate = type(deps.locate) == "function" and deps.locate or nil,
@@ -551,7 +552,9 @@ end
 
 function Core:quests(tab)
   local rows = shownRows(self, self.now())
-  return ns.Quests.tab(rows, questLogs(self, rows), { tab = tab, title = self.questTitle, done = self.questDone })
+  return ns.Quests.tab(rows, questLogs(self, rows), {
+    tab = tab, title = self.questTitle, tag = self.questTag, done = self.questDone,
+  })
 end
 
 function Core:professions(order, sortBy)

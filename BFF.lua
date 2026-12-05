@@ -225,6 +225,7 @@ local function start(isInitialLogin)
     itemLink = ns.Snapshot.itemLink,
     itemLook = ns.Skin.itemLook,
     questTitle = ns.Snapshot.questTitle,
+    questTag = ns.Snapshot.questTag,
     questDone = ns.Snapshot.questDone,
     findItem = ns.Bags.findItem,
     version = version,
