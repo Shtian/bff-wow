@@ -293,7 +293,7 @@ function Sim.start(core, crowd)
     clock = now, maxLevel = math.min(MAX_LEVEL, GetMaxLevelForPlayerExpansion()), finalBosses = SIM_FINALS,
   })
   local you = net:attach(core)
-  yourId = core.ledger:memberId()
+  yourId = core.session.ledger:memberId()
   yourCore = core
   local code = crew.code
   local function inSimCrew()
@@ -316,12 +316,12 @@ function Sim.start(core, crowd)
     playHistory(client, i, spec, yourLevel, now)
     fishHistory(client, i, now)
     client:join(crew.code)
-    local yours = core.ledger:own()
+    local yours = core.session.ledger:own()
     client:quests(questLog(i, yourLevel, yours and yours.quests))
     if i % 2 == 1 then client.core:setQuestTogether(client.questLog.quests[1].id, true) end
-    local saved = client.core.playTracker.saved
+    local saved = client.core.session.playTimes.saved
     for key, value in pairs(playTimesHistory(i, now)) do saved[key] = value end
-    client.core.playTimesDue = true
+    client.core.session.playTimesDue = true
     members[i] = client
     if spec.offline then
       C_Timer.After(LOGOUT_AFTER, function()
@@ -575,7 +575,7 @@ local AWAY = {
 
 function Sim.away(core)
   if not net then return nil, "notRunning" end
-  local feed = core.feedState
+  local feed = core.session.feed
   feed.settle:restart()
   if core.linkUp then feed:linkUp() end
   local current = members
@@ -583,7 +583,7 @@ function Sim.away(core)
     local wasOffline = not client.core
     if wasOffline then client:login() end
     if AWAY[i] then AWAY[i](client, i) end
-    reactToYou(client, core.ledger:memberId())
+    reactToYou(client, core.session.ledger:memberId())
     if wasOffline then
       C_Timer.After(AWAY_LOGOUT_AFTER, function()
         if members == current and client.core then client:logout() end
@@ -687,8 +687,8 @@ end
 function Sim.purge(core)
   if net then return nil, "running" end
   local count = 0
-  for id, record in core.ledger:records() do
-    if id ~= core.ledger:memberId() and not record.left and isSimulated(record) then
+  for id, record in core.session.ledger:records() do
+    if id ~= core.session.ledger:memberId() and not record.left and isSimulated(record) then
       local tombstone = {
         id = id, version = math.max(GetServerTime(), record.version + 1),
         displayName = record.displayName, left = true,
@@ -849,7 +849,7 @@ local function watch(core)
   local received, up, down, gone = core.received, core.up, core.down, core.gone
   function core.received(self, message, sender)
     local text, from = describe(message)
-    if from ~= self.ledger:memberId() then
+    if from ~= self.session.ledger:memberId() then
       log(color(RECEIVED, "<- " .. (from and nameOf(from) or "?") .. "  ") .. text)
     end
     return received(self, message, sender)
@@ -1305,7 +1305,7 @@ SlashCmdList.BFFDEV = function(input)
   if command == "unveil" then
     local days = tonumber(count) or 7
     ns.Panel.hide()
-    ns.core.db.goals.seen = GetServerTime() - days * 24 * 60 * 60
+    ns.core.session.slot.goals.seen = GetServerTime() - days * 24 * 60 * 60
     ns.Panel.show("trophies")
     print(("BFF dev: Trophies tab opened as if last looked at %d days ago."):format(days))
     return
