@@ -22,12 +22,7 @@ function Pocket.new(deps)
     listener = deps.listener,
     isOn = deps.on,
     setting = deps.setting,
-    season = deps.season,
-    phase = deps.phase,
     spot = deps.spot,
-    saved = deps.saved,
-    walkIn = deps.walkIn,
-    stray = deps.stray,
     trophiesSince = deps.feed:isSettled() and deps.now() or nil,
     fishing = {},
     working = {},
@@ -138,24 +133,20 @@ local function doingOf(self, rows, now)
   return doing
 end
 
-local function pocketView(self)
+local function pocketView(self, scene)
   local now = self.now()
   local rows = self.rows(now)
+  ns.Camp.seatStray(rows, scene)
   local doing = doingOf(self, rows, now)
   local bedrolls = {}
   for id, since in pairs(self.bedrolls) do
     if now - since < BEDROLL_FOR then bedrolls[id] = since end
   end
-  local saved = self.saved()
-  local stray = self.stray.rows(rows)
-  local shown = { alts = self.setting("pocketCampAlts"), season = self.season(), phase = self.phase(),
-    lanternCount = saved and LANTERNS }
+  local shown = ns.Camp.shown(scene, LANTERNS)
+  shown.alts = self.setting("pocketCampAlts")
   local view = ns.Camp.pocket(rows, self.feed:since(now - ns.Camp.RECENT), now, doing, bedrolls,
     self.setting("pocketCampColumns"), ns.Camp.grouped(rows, self.party), shown)
-  view.saved = view.lanternSeats and saved or nil
-  view.walkIn = self.walkIn(view, rows)
-  self.stray.mark(view, stray)
-  return view
+  return ns.Camp.dress(view, scene)
 end
 
 local function expire(self)
@@ -198,22 +189,22 @@ function Pocket:tick()
   notePoses(self)
 end
 
-function Pocket:animateMember(kind, memberId)
+function Pocket:animateMember(kind, memberId, scene)
   if not self:on() then return end
-  for _, actor in ipairs(pocketView(self).actors) do
+  for _, actor in ipairs(pocketView(self, scene).actors) do
     if actor.memberId == memberId and actor.pose ~= "asleep" then
       self.listener("pocketCampAnimation", { kind = kind, memberId = memberId })
     end
   end
 end
 
-function Pocket:animate(entries)
+function Pocket:animate(entries, scene)
   if not self:on() then return end
   for _, entry in ipairs(entries) do
     if entry.kind == "goal" then
       self.listener("pocketCampAnimation", { kind = "goal" })
     elseif ANIMATED[entry.kind] then
-      self:animateMember(entry.kind, entry.memberId)
+      self:animateMember(entry.kind, entry.memberId, scene)
     end
   end
 end
@@ -264,10 +255,10 @@ local function petWatching(view)
   end
 end
 
-function Pocket:view()
+function Pocket:view(scene)
   if not self:on() then return nil end
   local setting = self.setting
-  local view = pocketView(self)
+  local view = pocketView(self, scene)
   view.opacity = setting("pocketCampOpacity") / 100
   view.locked = setting("pocketCampLocked")
   view.inCombat = setting("pocketCampCombat")

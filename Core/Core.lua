@@ -160,12 +160,6 @@ local function ownRowOf(rows)
   return {}
 end
 
-local function walkInOf(self, view, rows, arrangeAlone)
-  local id = self.db.crew and self.db.crew.walkIn
-  if not id then return nil end
-  return ns.Camp.walkIn(view, id, arrangeAlone and arrangeAlone(ownRowOf(rows)))
-end
-
 local function aloneByTheFire(self)
   local crew = self.db.crew
   return crew ~= nil and not crew.leaving and not self.ledger:knowsOthers() and self:setting("camp")
@@ -188,24 +182,17 @@ local function shownRows(self, now, order)
   return rows
 end
 
-local function strayRows(self, rows)
+local function sceneOf(self)
+  local saved = savedSeats(self)
   local visit = strayWanted(self) and self.stray:visiting()
-  if not visit then return nil end
-  for _, row in ipairs(rows) do
-    if row.own then row.pet = visit.key end
-  end
-  return visit
-end
-
-local function markStray(view, visit)
-  if not visit then return end
-  local found
-  for _, seat in ipairs(view.lanternSeats or {}) do
-    if seat.pet == visit.key then found = seat end
-  end
-  if not found then return end
-  found.stray = true
-  view.stray = ns.Stray.describe(visit)
+  return {
+    season = self:season(),
+    phase = self:phase(),
+    saved = saved,
+    mourn = mourning(self),
+    walkIn = self.db.crew and self.db.crew.walkIn or nil,
+    stray = visit and ns.Stray.describe(visit) or nil,
+  }
 end
 
 local function noteWalkIn(self, records)
@@ -255,15 +242,7 @@ local function bindSlot(self, slot, initialLogin)
     listener = self.listener,
     on = function() return self.db.crew ~= nil and self:setting("camp") and self:setting("pocketCamp") end,
     setting = function(key) return self:setting(key) end,
-    season = function() return self:season() end,
-    phase = function() return self:phase() end,
     spot = function(row) return shownSpot(self, row) end,
-    saved = function() return savedSeats(self) end,
-    walkIn = function(view, rows) return walkInOf(self, view, rows) end,
-    stray = {
-      rows = function(rows) return strayRows(self, rows) end,
-      mark = markStray,
-    },
   })
   self.stray = ns.Stray.new(slot, self.now, self.random)
   self.gossip = self.Gossip.new(self.ledger, self.now, self.random, function(message, to, progress, kind)
@@ -388,7 +367,7 @@ end
 
 local function announce(self, entries, reactions, notices)
   if not self.feedState:isSettled() then return end
-  self.pocket:animate(entries)
+  self.pocket:animate(entries, sceneOf(self))
   local to = outlets(self)
   if not (to.chat or to.toast) then return end
   for _, entry in ipairs(entries) do
@@ -498,7 +477,7 @@ local function runOwnChange(self, kind, urgency, change)
   change = change or {}
   local entries = self.db.crew and rules.entries and rules.entries(self, change) or {}
   if rules.pocket then rules.pocket(self, change) end
-  self.pocket:animate(entries)
+  self.pocket:animate(entries, sceneOf(self))
   petNews(self, entries, rules.petCue)
   self.gossip:ownChanged(#entries > 0 and "now" or urgency)
   if rules.movesGoals then checkGoals(self, rules.quietGoals and rules.quietGoals(self, change)) end
@@ -602,7 +581,7 @@ end
 function Core:questHandedIn()
   if not self.db.crew then return end
   self.doings:questHandedIn()
-  self.pocket:animateMember("quest", self.ledger:memberId())
+  self.pocket:animateMember("quest", self.ledger:memberId(), sceneOf(self))
 end
 
 function Core:caught(loot)
@@ -820,18 +799,14 @@ end
 function Core:camp(columns)
   if not self:setting("camp") then return nil end
   local now = self.now()
-  local saved = savedSeats(self)
-  local function arrange(rows, entries, lanternCount)
-    return ns.Camp.view(rows, entries, now, columns, { season = self:season(), phase = self:phase(),
-      lanternCount = lanternCount, mourn = lanternCount and mourning(self) })
-  end
+  local scene = sceneOf(self)
   local rows = shownRows(self, now)
-  local stray = strayRows(self, rows)
-  local view = arrange(rows, self.feedState:since(now - ns.Camp.RECENT), saved and LANTERNS)
-  view.saved = view.lanternSeats and saved or nil
-  view.walkIn = walkInOf(self, view, rows, function(own) return arrange(own, {}, LANTERNS) end)
-  markStray(view, stray)
-  return view
+  ns.Camp.seatStray(rows, scene)
+  local view = ns.Camp.view(rows, self.feedState:since(now - ns.Camp.RECENT), now, columns,
+    ns.Camp.shown(scene, LANTERNS))
+  return ns.Camp.dress(view, scene, function()
+    return ns.Camp.view(ownRowOf(rows), {}, now, columns, ns.Camp.lanterned(scene, LANTERNS))
+  end)
 end
 
 function Core:keepStray()
@@ -854,7 +829,7 @@ function Core:walkedIn()
 end
 
 function Core:pocketCamp()
-  return self.pocket:view()
+  return self.pocket:view(sceneOf(self))
 end
 
 function Core:rosterCounts()
@@ -891,7 +866,8 @@ local function onlineChanged(self)
   self.online = online
   self.known = knownMembers(self.ledger)
   if self.feedState:isSettled() and hearsEveryone(self, now) then
-    for _, id in ipairs(arrived) do self.pocket:animateMember("arrive", id) end
+    local scene = arrived[1] and sceneOf(self)
+    for _, id in ipairs(arrived) do self.pocket:animateMember("arrive", id, scene) end
   end
   return differs
 end
@@ -914,11 +890,8 @@ end
 local function sendAway(self, summary)
   if self:setting("camp") then
     local now = self.now()
-    local saved = savedSeats(self) ~= nil
     summary.camp, summary.intro = ns.Camp.away(shownRows(self, now),
-      self.feedState:since(now - ns.Camp.RECENT), now, summary,
-      { season = self:season(), phase = self:phase(), lanternCount = saved and LANTERNS or nil,
-        mourn = saved and mourning(self) })
+      self.feedState:since(now - ns.Camp.RECENT), now, summary, ns.Camp.shown(sceneOf(self), LANTERNS))
   end
   self.listener("awaySummary", summary)
   self.listener("changed")
@@ -2431,7 +2404,7 @@ function Core:received(message, from)
     end
     if kept and self.pocket:on() then
       changed = true
-      if quest and self.feedState:isSettled() then self.pocket:animateMember("quest", decoded.from) end
+      if quest and self.feedState:isSettled() then self.pocket:animateMember("quest", decoded.from, sceneOf(self)) end
     end
   elseif decoded.type == "DIGEST" and type(decoded.versions) == "table" then
     confirmRuleset(self)
