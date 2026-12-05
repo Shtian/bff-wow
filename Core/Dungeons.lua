@@ -179,11 +179,12 @@ local function describeCharacter(character, yourLevel)
   }
 end
 
-local function buildGroups(members, yourLevel, measure, filters, chosen)
+local function buildGroups(context)
+  local chosen, measure = context.chosen, context.measure
   local byLevel, levels = {}, {}
-  for _, member in ipairs(members) do
+  for _, member in ipairs(context.members) do
     for _, character in ipairs(member.characters) do
-      if visible(character, filters) then
+      if visible(character, context.filters) then
         local level = character.level
         if not byLevel[level] then
           byLevel[level] = {}
@@ -216,7 +217,7 @@ local function buildGroups(members, yourLevel, measure, filters, chosen)
     }
     local seen = {}
     for i, character in ipairs(pins) do
-      group.characters[i] = describeCharacter(character, yourLevel)
+      group.characters[i] = describeCharacter(character, context.yourLevel)
       if character.played then group.online = true end
       local member = character.member
       if not member.own and not seen[member.id] then
@@ -306,10 +307,11 @@ local function questsTooltip(quests)
   return { title = ("%s for it in the Crew"):format(questCount(quests)), list = quests }
 end
 
-local function describeDungeon(dungeon, others, yourLevel)
+local function describeDungeon(dungeon, context)
+  local yourLevel = context.yourLevel
   local fitters = {}
   local almost = {}
-  for _, member in ipairs(others) do
+  for _, member in ipairs(context.others) do
     local character = closest(member, yourLevel, function(c) return fits(c.level, dungeon) end)
     if character then
       fitters[#fitters + 1] = character
@@ -401,7 +403,8 @@ local function shownDungeons(filters, yourLevel)
   return near
 end
 
-local function sharedBy(dungeon, yourLevel, chosen)
+local function sharedBy(dungeon, context)
+  local yourLevel, chosen = context.yourLevel, context.chosen
   if #chosen == 0 or not fits(yourLevel, dungeon) then return false end
   for _, member in ipairs(chosen) do
     if not closest(member, yourLevel, function(c) return fits(c.level, dungeon) end) then return false end
@@ -409,11 +412,12 @@ local function sharedBy(dungeon, yourLevel, chosen)
   return true
 end
 
-local function buildBars(dungeons, others, yourLevel, measure, chosen, questsByHeader)
+local function buildBars(dungeons, context)
+  local measure, yourLevel = context.measure, context.yourLevel
   local bars = {}
   for _, dungeon in ipairs(dungeons) do
-    local fitters, tooltip = describeDungeon(dungeon, others, yourLevel)
-    local quests = questsFor(dungeon, questsByHeader)
+    local fitters, tooltip = describeDungeon(dungeon, context)
+    local quests = questsFor(dungeon, context.questsByHeader)
     tooltip.quests = questsTooltip(quests)
     local questsText = #quests > 0 and questCount(quests) or nil
     local dots = {}
@@ -426,7 +430,7 @@ local function buildBars(dungeons, others, yourLevel, measure, chosen, questsByH
       + (moreDots > 0 and measure("+" .. moreDots, "tiny") + 4 or 0)
       + (raids and 12 or 0)
       + (questsText and measure(questsText, "tiny") + 6 or 0)
-    local shared = sharedBy(dungeon, yourLevel, chosen)
+    local shared = sharedBy(dungeon, context)
     local span = (dungeon.to - dungeon.from + 1) * LAYOUT.level
     bars[#bars + 1] = {
       name = dungeon.name,
@@ -446,7 +450,7 @@ local function buildBars(dungeons, others, yourLevel, measure, chosen, questsByH
       range = raids and math.max(span, content) or span,
       tooltip = tooltip,
       shared = shared,
-      faded = #chosen > 0 and not shared,
+      faded = context.chosen.any and not shared,
     }
   end
 
@@ -632,12 +636,20 @@ function Dungeons.view(rows, measure, options)
   end
   chosen.any = #chosen > 0
 
-  local groups = buildGroups(members, yourLevel, measure, filters, chosen)
+  local context = {
+    members = members,
+    others = others,
+    yourLevel = yourLevel,
+    measure = measure,
+    filters = filters,
+    chosen = chosen,
+    questsByHeader = options.questsByHeader or {},
+  }
+  local groups = buildGroups(context)
   placeLabels(groups, yourLevel)
   local rowsUsed = 1
   for _, group in ipairs(groups) do rowsUsed = math.max(rowsUsed, group.row or 0) end
-  local bars, lanes = buildBars(shownDungeons(filters, yourLevel), others, yourLevel, measure, chosen,
-    options.questsByHeader or {})
+  local bars, lanes = buildBars(shownDungeons(filters, yourLevel), context)
 
   link(groups, bars)
 
