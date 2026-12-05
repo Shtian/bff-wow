@@ -559,8 +559,10 @@ function Core:professions(order, sortBy)
 end
 
 function Core:dungeons(measure, selected)
-  return ns.Dungeons.view(shownRows(self, self.now()), measure, {
+  local rows = shownRows(self, self.now())
+  return ns.Dungeons.view(rows, measure, {
     selected = selected,
+    questsByHeader = ns.Quests.byHeader(rows, questLogs(self, rows), self.questTitle),
     filters = {
       offline = self:setting("dungeonsOffline"),
       alts = self:setting("dungeonsAlts"),

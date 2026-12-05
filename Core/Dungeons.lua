@@ -14,13 +14,13 @@ local DUNGEONS = {
   { name = "Blackfathom Deeps", from = 24, to = 32, where = "Ashenvale", finals = { 2910, 2891, 2767 } },
   { name = "The Stockade", from = 24, to = 32, where = "Stormwind City", finals = { 2760 } },
   { name = "Excavation Site", from = 24, to = 29, where = "Wetlands", forever = true, finals = { 3482 } },
-  { name = "SM Graveyard", from = 28, to = 38, where = "Scarlet Monastery, Tirisfal Glades", finals = { 2779 } },
+  { name = "SM Graveyard", questHeader = "Scarlet Monastery", from = 28, to = 38, where = "Scarlet Monastery, Tirisfal Glades", finals = { 2779 } },
   { name = "City of Dalaran", from = 28, to = 33, where = "Alterac Mountains (needs an attunement)", forever = true, finals = { 3303 } },
   { name = "Gnomeregan", from = 29, to = 38, where = "Dun Morogh", finals = { 2772, 2940 } },
-  { name = "SM Library", from = 29, to = 39, where = "Scarlet Monastery, Tirisfal Glades", finals = { 447 } },
+  { name = "SM Library", questHeader = "Scarlet Monastery", from = 29, to = 39, where = "Scarlet Monastery, Tirisfal Glades", finals = { 447 } },
   { name = "Razorfen Kraul", from = 30, to = 40, where = "The Barrens", finals = { 2778 } },
-  { name = "SM Armory", from = 32, to = 42, where = "Scarlet Monastery, Tirisfal Glades", finals = { 448 } },
-  { name = "SM Cathedral", from = 35, to = 45, where = "Scarlet Monastery, Tirisfal Glades", finals = { 450 } },
+  { name = "SM Armory", questHeader = "Scarlet Monastery", from = 32, to = 42, where = "Scarlet Monastery, Tirisfal Glades", finals = { 448 } },
+  { name = "SM Cathedral", questHeader = "Scarlet Monastery", from = 35, to = 45, where = "Scarlet Monastery, Tirisfal Glades", finals = { 450 } },
   { name = "The Drowned City", from = 35, to = 40, where = "off Stranglethorn", forever = true, finals = { 3479 } },
   { name = "Razorfen Downs", from = 40, to = 50, where = "The Barrens", finals = { 2785 } },
   { name = "Krol'dok Stronghold", from = 40, to = 45, where = "Riverglades", forever = true, finals = { 3451 } },
@@ -30,13 +30,13 @@ local DUNGEONS = {
   { name = "Alcaz Prison", from = 48, to = 53, where = "Dustwallow Marsh", forever = true, finals = { 3409 } },
   { name = "Sunken Temple", from = 50, to = 60, where = "Swamp of Sorrows", finals = { 3584, 2959, 493 } },
   { name = "Blackrock Depths", from = 52, to = 60, where = "Blackrock Mountain", finals = { 2790 } },
-  { name = "Lower Blackrock Spire", from = 55, to = 60, where = "Blackrock Mountain", finals = { 275 } },
+  { name = "Lower Blackrock Spire", questHeader = "Blackrock Spire", from = 55, to = 60, where = "Blackrock Mountain", finals = { 275 } },
   { name = "Blackmaw Hold", from = 55, to = 60, where = "Azshara", forever = true, finals = { 3336, 3323 } },
   { name = "Onyxia attunement", from = 55, to = 60, where = "a quest chain for Onyxia's Lair", kind = "attunement" },
   { name = "Dire Maul", from = 56, to = 60, where = "Feralas", finals = { 346, 361, 368 } },
   { name = "Scholomance", from = 58, to = 60, where = "Western Plaguelands", finals = { 2801 } },
   { name = "Stratholme", from = 58, to = 60, where = "Eastern Plaguelands", finals = { 478, 484 } },
-  { name = "Upper Blackrock Spire", from = 58, to = 60, where = "Blackrock Mountain", finals = { 3069 } },
+  { name = "Upper Blackrock Spire", questHeader = "Blackrock Spire", from = 58, to = 60, where = "Blackrock Mountain", finals = { 3069 } },
   { name = "Shaper's Terrace", from = 58, to = 60, where = "Un'Goro Crater", forever = true, finals = { 3502 } },
   { name = "Molten Core", from = 60, to = 60, where = "Blackrock Mountain", kind = "raid", size = 40, finals = { 672 } },
   { name = "Onyxia's Lair", from = 60, to = 60, where = "Dustwallow Marsh", kind = "raid", size = 40, finals = { 1084 } },
@@ -273,6 +273,39 @@ end
 
 local KINDS = { dungeon = "Dungeon", attunement = "Attunement", raid = "Raid" }
 
+local function headersOf(dungeon)
+  if not dungeon.raids then return { dungeon.questHeader or dungeon.name } end
+  local headers = {}
+  for i, raid in ipairs(dungeon.raids) do headers[i] = raid.questHeader or raid.name end
+  return headers
+end
+
+local function questsFor(dungeon, byHeader)
+  local list, seen = {}, {}
+  for _, header in ipairs(headersOf(dungeon)) do
+    for _, quest in ipairs(byHeader[header] or {}) do
+      if not seen[quest.id] then
+        seen[quest.id] = true
+        list[#list + 1] = quest
+      end
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.level ~= b.level then return a.level < b.level end
+    return a.id < b.id
+  end)
+  return list
+end
+
+local function questCount(quests)
+  return ("%d %s"):format(#quests, plural(#quests, "quest", "quests"))
+end
+
+local function questsTooltip(quests)
+  if #quests == 0 then return nil end
+  return { title = ("%s for it in the Crew"):format(questCount(quests)), list = quests }
+end
+
 local function describeDungeon(dungeon, others, yourLevel)
   local fitters = {}
   local almost = {}
@@ -376,10 +409,13 @@ local function sharedBy(dungeon, yourLevel, chosen)
   return true
 end
 
-local function buildBars(dungeons, others, yourLevel, measure, chosen)
+local function buildBars(dungeons, others, yourLevel, measure, chosen, questsByHeader)
   local bars = {}
   for _, dungeon in ipairs(dungeons) do
     local fitters, tooltip = describeDungeon(dungeon, others, yourLevel)
+    local quests = questsFor(dungeon, questsByHeader)
+    tooltip.quests = questsTooltip(quests)
+    local questsText = #quests > 0 and questCount(quests) or nil
     local dots = {}
     for i = 1, math.min(#fitters, LAYOUT.dots) do dots[i] = fitters[i].classFilename end
     local moreDots = math.max(#fitters - LAYOUT.dots, 0)
@@ -389,6 +425,7 @@ local function buildBars(dungeons, others, yourLevel, measure, chosen)
       + (#dots > 0 and #dots * LAYOUT.dot + 6 or 0)
       + (moreDots > 0 and measure("+" .. moreDots, "tiny") + 4 or 0)
       + (raids and 12 or 0)
+      + (questsText and measure(questsText, "tiny") + 6 or 0)
     local shared = sharedBy(dungeon, yourLevel, chosen)
     local span = (dungeon.to - dungeon.from + 1) * LAYOUT.level
     bars[#bars + 1] = {
@@ -400,6 +437,7 @@ local function buildBars(dungeons, others, yourLevel, measure, chosen)
       index = dungeon.index,
       fits = tooltip.fits,
       count = #fitters,
+      questsText = questsText,
       dots = dots,
       moreDots = moreDots,
       past = yourLevel > dungeon.to,
@@ -598,7 +636,8 @@ function Dungeons.view(rows, measure, options)
   placeLabels(groups, yourLevel)
   local rowsUsed = 1
   for _, group in ipairs(groups) do rowsUsed = math.max(rowsUsed, group.row or 0) end
-  local bars, lanes = buildBars(shownDungeons(filters, yourLevel), others, yourLevel, measure, chosen)
+  local bars, lanes = buildBars(shownDungeons(filters, yourLevel), others, yourLevel, measure, chosen,
+    options.questsByHeader or {})
 
   link(groups, bars)
 

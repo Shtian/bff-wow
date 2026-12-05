@@ -52,9 +52,13 @@ Each Member's client shares the quest log of the Character they played last in t
 
 `/bff sim` gives each simulated Member a log of 20 to 35 quests: some of your own, and the rest from a shared pool around your level, so friends share some with each other, with a Together mark on every other Member's first quest. `/bff sim crowd` adds 8 more, 12 simulated Members in all.
 
+## On the Dungeons tab
+
+`Quests.byHeader(rows, logs, title)` groups every shared log's quests by their quest-log header, each with its title and who has it, for the Dungeons tab's count of quests per dungeon (`docs/design/dungeons.md`, Quests for it).
+
 ## Not in this
 
-Objective progress (a follow-up), the Dungeons-tab badge, prerequisites and the minimum level to accept (the game doesn't expose them away from the quest giver), logs on every Character, finished quests, marks for particular friends, marking from the game's quest window, a setting to stop sharing, and Feed, While-you-were-away, toast or Pocket Camp entries.
+Objective progress (a follow-up), prerequisites and the minimum level to accept (the game doesn't expose them away from the quest giver), logs on every Character, finished quests, marks for particular friends, marking from the game's quest window, a setting to stop sharing, and Feed, While-you-were-away, toast or Pocket Camp entries.
 
 ## Still to check in game
 

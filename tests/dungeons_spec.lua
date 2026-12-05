@@ -615,4 +615,105 @@ describe("Dungeons", function()
       end
     end)
   end)
+
+  describe("Crew quests", function()
+    local DEFIAS, CAPTAIN, SIGN, SCARLET, MOLTEN = 155, 214, 721, 1050, 7848
+    local TITLES = {
+      [DEFIAS] = "The Defias Brotherhood",
+      [CAPTAIN] = "Red Silk Bandanas",
+      [SIGN] = "A Sign of Hope",
+      [SCARLET] = "Mythology of the Titans",
+      [MOLTEN] = "Attunement to the Core",
+    }
+
+    local function questCrew(members)
+      local ns = load()
+      local net = ns.FakeNet.new({ questTitles = TITLES })
+      local clients = {}
+      for i, member in ipairs(members) do
+        clients[i] = net:add(member[1], { character = character(member[1], member[2]) }):login()
+      end
+      local code = clients[1]:join()
+      for i = 2, #clients do clients[i]:join(code) end
+      net:run(20)
+      return net, clients
+    end
+
+    local function log(...)
+      local headers, quests, headerOf = {}, {}, {}
+      for i = 1, select("#", ...) do
+        local quest = select(i, ...)
+        if not headerOf[quest[3]] then
+          headers[#headers + 1] = quest[3]
+          headerOf[quest[3]] = #headers
+        end
+        quests[#quests + 1] = { id = quest[1], level = quest[2], header = headerOf[quest[3]] }
+      end
+      return { headers = headers, quests = quests }
+    end
+
+    local function holders(quest)
+      local names = {}
+      for i, holder in ipairs(quest.holders) do names[i] = holder.name end
+      return table.concat(names, ", ")
+    end
+
+    it("counts the quests in Crew logs filed under the dungeon, and names them and who has them", function()
+      local net, c = questCrew({ { "Ann", 20 }, { "Bob", 21 }, { "Cat", 22 } })
+      c[1]:quests(log({ CAPTAIN, 24, "The Deadmines" }, { DEFIAS, 18, "Westfall" }))
+      c[2]:quests(log({ CAPTAIN, 24, "The Deadmines" }, { DEFIAS, 22, "The Deadmines" }))
+      c[3]:quests(log({ SIGN, 42, "Uldaman" }))
+      net:run(70)
+
+      local view = c[1].core:dungeons()
+      local deadmines = barFor(view, "The Deadmines")
+      assert.equal("2 quests", deadmines.questsText)
+      local tip = deadmines.tooltip.quests
+      assert.equal("2 quests for it in the Crew", tip.title)
+      assert.equal(2, #tip.list)
+      assert.equal("The Defias Brotherhood", tip.list[1].title)
+      assert.equal("Bob", holders(tip.list[1]))
+      assert.equal("Red Silk Bandanas", tip.list[2].title)
+      assert.equal("You, Bob", holders(tip.list[2]))
+      assert.is_true(tip.list[2].holders[1].you)
+      assert.equal("WARRIOR", tip.list[2].holders[2].classFilename)
+
+      assert.equal("1 quest", barFor(view, "Uldaman").questsText)
+      assert.equal("1 quest for it in the Crew", barFor(view, "Uldaman").tooltip.quests.title)
+      assert.is_nil(barFor(view, "Wailing Caverns").questsText)
+      assert.is_nil(barFor(view, "Wailing Caverns").tooltip.quests)
+    end)
+
+    it("shows a Scarlet Monastery quest on every wing", function()
+      local net, c = questCrew({ { "Ann", 30 }, { "Bob", 31 } })
+      c[2]:quests(log({ SCARLET, 38, "Scarlet Monastery" }))
+      net:run(70)
+      local view = c[1].core:dungeons()
+      for _, wing in ipairs({ "SM Graveyard", "SM Library", "SM Armory", "SM Cathedral" }) do
+        assert.equal("1 quest", barFor(view, wing).questsText, wing)
+      end
+    end)
+
+    it("shows a Blackrock Spire quest on both Lower and Upper", function()
+      local net, c = questCrew({ { "Ann", 56 }, { "Bob", 57 } })
+      c[2]:quests(log({ SIGN, 57, "Blackrock Spire" }))
+      net:run(70)
+      local view = c[1].core:dungeons()
+      assert.equal("1 quest", barFor(view, "Lower Blackrock Spire").questsText)
+      assert.equal("1 quest", barFor(view, "Upper Blackrock Spire").questsText)
+    end)
+
+    it("collects raid quests on the Raids bar", function()
+      local net, c = questCrew({ { "Ann", 60 }, { "Bob", 60 } })
+      c[2]:quests(log({ MOLTEN, 60, "Molten Core" }))
+      net:run(70)
+      c[1].core:setSetting("dungeonsRaids", true)
+      local raids
+      for _, bar in ipairs(c[1].core:dungeons().bars) do
+        if bar.kind == "raids" then raids = bar end
+      end
+      assert.equal("1 quest", raids.questsText)
+      assert.equal("Attunement to the Core", raids.tooltip.quests.list[1].title)
+    end)
+  end)
 end)
