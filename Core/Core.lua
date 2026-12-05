@@ -49,7 +49,7 @@ local function repairText(repaired)
 end
 
 local function traceRuleset(self, what)
-  if self.trace then self.trace(("ruleset %s %s"):format(self.rulesetKey, what)) end
+  if self.trace then self.trace(("ruleset %s %s"):format(self.slots.key, what)) end
 end
 
 local function traceOpening(self)
@@ -243,7 +243,7 @@ local function crewHost(self)
 end
 
 local function openSession(self, id, initialLogin)
-  self.session = ns.CrewSession.new(self.host, id, self.account.crews[id], initialLogin)
+  self.session = ns.CrewSession.new(self.host, id, self.slots:slot(id), initialLogin)
   if self.party then self.session.pocket:group(self.party) end
   refreshMembers(self)
 end
@@ -287,16 +287,16 @@ function Core.new(deps)
   self.sessionStart = deps.now()
   self.where = ns.Where.new(deps.now, self.locate)
   self.facts = ns.Slots.facts(deps.ruleset)
-  local opened = ns.Slots.open(deps.db, self.facts, deps.random, deps.now())
-  self.rulesetKey, self.rulesetEntry, self.rulesetRepair = opened.key, opened.entry, repairText(opened.repaired)
+  self.slots = ns.Slots.open(deps.db, self.facts, deps.random, deps.now)
+  self.rulesetRepair = repairText(self.slots.repaired)
   self.openingLines = {}
   if self.rulesetRepair then self.openingLines[1] = "ruleset " .. self.rulesetRepair end
-  if opened.placed then
+  if self.slots.placed then
     self.openingLines[#self.openingLines + 1] = ("ruleset %s placed the Crew saved before Rulesets here%s"):format(
-      opened.key, opened.slot.provisional and " (provisional)" or "")
+      self.slots.key, self.slots:slot(self.slots.openedId).provisional and " (provisional)" or "")
   end
   self.host = crewHost(self)
-  openSession(self, opened.id, self.initialLogin)
+  openSession(self, self.slots.openedId, self.initialLogin)
   self.whatsNewState = ns.WhatsNew.new(self.account, deps.version, deps.changelog, fresh)
   self:raiseGeneration(true)
   self.bffVersionOf = function(id)
@@ -366,19 +366,9 @@ function announce(self, entries, reactions, notices)
   end
 end
 
-local function leaveOtherSlots(self, guid)
-  if self.leftOtherSlotsAs == guid then return end
-  self.leftOtherSlotsAs = guid
-  for _, slot in ipairs(ns.Slots.outside(self.account, self.rulesetKey)) do
-    if type(slot.memberId) == "string" then
-      ns.Ledger.new(slot, self.now, self.random):keepCharacters(function(other) return other ~= guid end)
-    end
-  end
-end
-
 function Core:updateOwn(character)
   self.character = character
-  if type(character) == "table" then leaveOtherSlots(self, character.guid) end
+  if type(character) == "table" then self.slots:leaveOtherSlots(character.guid) end
   local versionChanged = self.whatsNewState.version ~= nil and self.session.ledger:writeOwn({ bff = self.whatsNewState.version })
   local changed, before = self.session.ledger:updateOwn(character)
   local timesChanged = self.session:writePlayTimes()
@@ -1503,18 +1493,18 @@ function Core:minimapIcon()
 end
 
 function Core:ruleset()
-  local entry = self.rulesetEntry
+  local entry = self.slots.entry
   local serverIds = {}
   for i, id in ipairs(entry.serverIds) do serverIds[i] = id end
   return {
-    key = self.rulesetKey,
+    key = self.slots.key,
     realmName = self.facts.realmName,
     recordId = entry.recordId,
     faction = entry.faction,
     serverId = self.facts.serverId,
     serverIds = serverIds,
     name = entry.name,
-    unplacedCrew = ns.Slots.waiting(self.account),
+    unplacedCrew = self.slots:waiting(),
     provisional = self.session.slot.provisional == true,
     repair = self.rulesetRepair,
   }
@@ -1544,7 +1534,7 @@ local function hintFor(crews, world)
 end
 
 function Core:elsewhere()
-  local found = ns.Slots.elsewhere(self.account, self.rulesetKey, self.now())
+  local found = self.slots:elsewhere()
   local world = worldWord(self)
   return {
     hint = hintFor(found.crews, world),
@@ -1562,9 +1552,7 @@ end
 
 function Core:rulesetNamed(name)
   name = ns.Slots.facts({ name = name }).name
-  local entry = self.rulesetEntry
-  if not name or entry.name == name then return end
-  entry.name = name
+  if not self.slots:rename(name) then return end
   traceRuleset(self, "named " .. name)
   self.listener("changed")
 end
@@ -1642,9 +1630,9 @@ end
 local function nameInEarlierCrew(self, code)
   code = code and ns.CrewCode.normalise(code)
   if not code then return nil end
-  local id, wasLeft = ns.Slots.withCode(self.account, self.rulesetKey, code)
-  if not wasLeft then id = ns.Slots.waitingWithCode(self.account, code) end
-  return id and validName(ns.Slots.ownDisplayName(self.account.crews[id])) or nil
+  local id, wasLeft = self.slots:withCode(code)
+  if not wasLeft then id = self.slots:waitingWithCode(code) end
+  return id and validName(self.slots:ledger(id):displayName()) or nil
 end
 
 function Core:displayName(code)
@@ -1673,14 +1661,14 @@ local function guidOf(self)
 end
 
 local function enter(self, code, displayName, joining)
-  local id, wasLeft = ns.Slots.withCode(self.account, self.rulesetKey, code)
-  local left = wasLeft and self.account.crews[id].crew or nil
+  local id, wasLeft = self.slots:withCode(code)
+  local left = wasLeft and self.slots:slot(id).crew or nil
   if left then
     switchSlot(self, id)
-    ns.Slots.rejoin(self.account, self.rulesetKey, id, guidOf(self))
+    self.slots:rejoin(id, guidOf(self))
   else
     local adopted, playing = self.session.id, self.session.ledger:playing()
-    ns.Slots.adopt(self.account, self.rulesetKey, adopted, guidOf(self))
+    self.slots:adopt(adopted, guidOf(self))
     openSession(self, adopted, self.session.initialLogin)
     self.session.ledger:keepPlaying(playing)
     self.session.goals:clear()
@@ -1716,21 +1704,21 @@ end
 
 function Core:placeCrewHere()
   return cardAnswer(self, function()
-    local slot, id = ns.Slots.placeHere(self.account, self.rulesetKey, self.now(), guidOf(self))
+    local slot, id = self.slots:placeHere(guidOf(self))
     return slot and takeSlot(self, id, "placed the Crew saved before Rulesets here (asked)")
   end)
 end
 
 function Core:bringCrewHere()
   return cardAnswer(self, function()
-    local slot, id = ns.Slots.bringHere(self.account, self.rulesetKey, guidOf(self))
+    local slot, id = self.slots:bringHere(guidOf(self))
     return slot and takeSlot(self, id, "brought the Crew over from the other faction")
   end)
 end
 
 function Core:startFresh()
   return cardAnswer(self, function()
-    if not ns.Slots.decline(self.account, self.rulesetKey, self.now()) then return false end
+    if not self.slots:decline() then return false end
     traceRuleset(self, "started fresh, leaving the Crew saved before Rulesets")
     self.listener("crewChanged")
     return true
@@ -1742,7 +1730,7 @@ local stepOut, switchBlocked
 local function joinWaiting(self, id, name)
   local blocked = self.session.slot.crew and switchBlocked(self)
   if blocked then return nil, blocked end
-  local _, replaced = ns.Slots.placeWaiting(self.account, self.rulesetKey, id, guidOf(self))
+  local _, replaced = self.slots:placeWaiting(id, guidOf(self))
   local how = "placed the Crew saved before Rulesets here (joined its code%s)"
   return takeSlot(self, id, how:format(replaced and ", replacing the Crew joined under a new Member id" or ""), name)
 end
@@ -1761,10 +1749,10 @@ function Core:joinCrew(code, displayName)
   local current = self.session.slot.crew
   local name = nameOrCurrent(self, displayName)
   if not name then return nil, "invalidName" end
-  local waiting = ns.Slots.waitingWithCode(self.account, code)
+  local waiting = self.slots:waitingWithCode(code)
   if waiting then return joinWaiting(self, waiting, name) end
   if not current or current.code ~= code then
-    local id, wasLeft = ns.Slots.withCode(self.account, self.rulesetKey, code)
+    local id, wasLeft = self.slots:withCode(code)
     if id and not wasLeft then return self:switchCrew(id) end
     local ok, blocked = stepOut(self)
     if not ok then return nil, blocked end
@@ -1792,8 +1780,8 @@ local function shortened(label)
   return table.concat(chars, "", 1, SHORT_LABEL - 1) .. "…"
 end
 
-local function defaultLabel(slot)
-  local names = ns.Slots.otherNames(slot)
+local function defaultLabel(slot, ledger)
+  local names = ledger:otherNames()
   if #names == 0 then
     local crew = type(slot.crew) == "table" and slot.crew
     return crew and ("Crew " .. crew.code) or "A Crew"
@@ -1803,8 +1791,8 @@ local function defaultLabel(slot)
   return shown
 end
 
-local function labelOf(slot)
-  return type(slot.label) == "string" and slot.label or defaultLabel(slot)
+local function labelOf(slot, ledger)
+  return type(slot.label) == "string" and slot.label or defaultLabel(slot, ledger)
 end
 
 local function sinceText(self, time, prefix, never)
@@ -1817,10 +1805,11 @@ local function withDetail(label, detail)
 end
 
 local function crewRow(self, id, locked)
-  local slot = self.account.crews[id]
-  local label = labelOf(slot)
+  local slot, ledger = self.slots:slot(id), self.slots:ledger(id)
+  local label = labelOf(slot, ledger)
   local current = id == self.session.id
-  local lastPlayed = sinceText(self, ns.Slots.lastPlayed(slot), "last played ", nil)
+  local latest = ledger:latestCharacter()
+  local lastPlayed = sinceText(self, latest and latest.lastPlayed, "last played ", nil)
   return {
     id = id,
     label = label,
@@ -1854,7 +1843,7 @@ function switchBlocked(self)
 end
 
 function Core:crews()
-  local ids, leftIds = ns.Slots.ids(self.account, self.rulesetKey)
+  local ids, leftIds = self.slots:ids()
   local _, lockedText = switchBlocked(self)
   local locked = lockedText ~= nil
   local inCrew = self.session.slot.crew ~= nil
@@ -1862,7 +1851,7 @@ function Core:crews()
   for _, id in ipairs(ids) do list[#list + 1] = crewRow(self, id, locked) end
   for _, id in ipairs(leftIds) do
     local row = crewRow(self, id, locked and inCrew)
-    row.leftText = sinceText(self, self.account.crews[id].leftAt, "left ", nil)
+    row.leftText = sinceText(self, self.slots:slot(id).leftAt, "left ", nil)
     row.leftLine = withDetail(row.label, row.leftText)
     left[#left + 1] = row
   end
@@ -1889,7 +1878,7 @@ end
 
 function Core:switchCrew(id)
   if id == self.session.id and self.session.slot.crew then return self:crew() end
-  if not listed((ns.Slots.ids(self.account, self.rulesetKey)), id) then return nil, "unknownCrew" end
+  if not listed((self.slots:ids()), id) then return nil, "unknownCrew" end
   local blocked = switchBlocked(self)
   if blocked then return nil, blocked end
   return bindCrew(self, id)
@@ -1897,7 +1886,7 @@ end
 
 function bindCrew(self, id)
   switchSlot(self, id)
-  ns.Slots.use(self.account, self.rulesetKey, id, guidOf(self))
+  self.slots:use(id, guidOf(self))
   self:raiseGeneration(true)
   traceRuleset(self, "switched Crew")
   self.listener("crewChanged")
@@ -1909,7 +1898,7 @@ function stepOut(self)
   local blocked = switchBlocked(self)
   if blocked then return nil, blocked end
   local name = self.session.ledger:displayName()
-  switchSlot(self, (ns.Slots.blank(self.account, self.rulesetKey, self.random)))
+  switchSlot(self, (self.slots:blank()))
   if name then self.session.ledger:writeOwn({ displayName = name }) end
   traceRuleset(self, "stepped out to start or join another Crew")
   return true
@@ -1934,17 +1923,17 @@ function Core:renameCrew(label)
 end
 
 function Core:rejoinCrew(id)
-  local _, leftIds = ns.Slots.ids(self.account, self.rulesetKey)
+  local _, leftIds = self.slots:ids()
   if not listed(leftIds, id) then return nil, "unknownCrew" end
   local blocked = self.session.slot.crew and switchBlocked(self)
   if blocked then return nil, blocked end
-  local slot = self.account.crews[id]
-  local name = validName(ns.Slots.ownDisplayName(slot)) or nameOrCurrent(self, nil)
+  local slot = self.slots:slot(id)
+  local name = validName(self.slots:ledger(id):displayName()) or nameOrCurrent(self, nil)
   return enter(self, slot.crew.code, name, true)
 end
 
 function Core:deleteLeftCrew(id)
-  if not ns.Slots.delete(self.account, self.rulesetKey, id) then return nil, "unknownCrew" end
+  if not self.slots:delete(id) then return nil, "unknownCrew" end
   self.listener("changed")
   return true
 end
@@ -2030,11 +2019,11 @@ local function finishLeaving(self)
   local crew = self.session.slot.crew
   if self.linkUp then self.session:sendTombstone() end
   self.session.spares:clear()
-  local label = labelOf(self.session.slot)
+  local label = labelOf(self.session.slot, self.session.ledger)
   crew.leaving, crew.left = nil, true
   self.session.slot.leftAt = self.now()
   local joinFailure = self.session.slot.joinFailure
-  switchSlot(self, ns.Slots.leave(self.account, self.rulesetKey, self.session.id, self.random), self.session.ledger)
+  switchSlot(self, self.slots:leave(self.session.id), self.session.ledger)
   self.session.slot.joinFailure = joinFailure
   self.doings:clear()
   self.listener("crewChanged")
