@@ -573,6 +573,34 @@ local function yoursTab(view, context)
     or nil
 end
 
+local function holderOf(member, log)
+  return {
+    name = member.own and "You" or member.displayName or member.name,
+    classFilename = log.character.classFilename,
+    you = member.own or nil,
+  }
+end
+
+function Quests.byHeader(rows, logs, lookUp)
+  local byHeader, byId = {}, {}
+  for _, member in ipairs(rows) do
+    local log = logOf(member, logs[member.memberId])
+    for _, quest in ipairs(log and log.list or {}) do
+      local key = quest.zone .. "\0" .. quest.id
+      local entry = byId[key]
+      if not entry then
+        local name, loading = title(quest.id, lookUp)
+        entry = { id = quest.id, level = quest.level, title = name, loading = loading or nil, holders = {} }
+        byId[key] = entry
+        byHeader[quest.zone] = byHeader[quest.zone] or {}
+        table.insert(byHeader[quest.zone], entry)
+      end
+      entry.holders[#entry.holders + 1] = holderOf(member, log)
+    end
+  end
+  return byHeader
+end
+
 function Quests.tab(rows, logs, options)
   local own = rows[1]
   if not own or not own.own then return nil end

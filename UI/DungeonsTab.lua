@@ -165,6 +165,24 @@ local function groupTooltip(owner)
   end
 end
 
+local function holderNames(holders)
+  local names = {}
+  for i, holder in ipairs(holders) do
+    names[i] = holder.you and colored(holder.name, TEXT) or classHex(holder.classFilename) .. holder.name .. "|r"
+  end
+  return table.concat(names, ", ")
+end
+
+local function questsTooltip(quests)
+  GameTooltip:AddLine(" ")
+  line(quests.title, GOLD)
+  for _, quest in ipairs(quests.list) do
+    local name = colored(quest.title, quest.loading and MUTED or TEXT)
+    if quest.level > 0 then name = name .. " " .. colored(tostring(quest.level), MUTED) end
+    GameTooltip:AddDoubleLine(name, holderNames(quest.holders), 1, 1, 1, 1, 1, 1)
+  end
+end
+
 local function dungeonTooltip(owner)
   local tooltip = owner.bar.tooltip
   GameTooltip:AddLine(tooltip.title, 1, 1, 1)
@@ -183,6 +201,7 @@ local function dungeonTooltip(owner)
   end
   if tooltip.none then line(tooltip.none, DIM) end
   if tooltip.almost then line(tooltip.almost, DIM) end
+  if tooltip.quests then questsTooltip(tooltip.quests) end
 end
 
 local function redraw()
@@ -927,6 +946,7 @@ local function createBarFrame()
   frame.forever = Skin.foreverMark(frame.inner)
   frame.dots = {}
   frame.more = Skin.label(frame.inner, TINY, MUTED)
+  frame.quests = Skin.label(frame.inner, TINY, GOLD)
   return frame
 end
 
@@ -1011,6 +1031,14 @@ local function drawBar(frame, bar)
     frame.more:SetPoint("LEFT", anchor, "RIGHT", 3, 0)
     frame.more:SetText("+" .. bar.moreDots)
     width = width + 3 + frame.more:GetStringWidth()
+    anchor = frame.more
+  end
+  frame.quests:SetShown(bar.questsText ~= nil)
+  if bar.questsText then
+    frame.quests:ClearAllPoints()
+    frame.quests:SetPoint("LEFT", anchor, "RIGHT", 6, 0)
+    frame.quests:SetText(bar.questsText)
+    width = width + 6 + frame.quests:GetStringWidth()
   end
   frame.innerWidth = math.ceil(width)
   frame.inner:SetWidth(frame.innerWidth)
