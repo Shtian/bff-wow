@@ -67,6 +67,18 @@
 
 
 
+
+## 2.30.0
+<sub>2026-12-06</sub>
+
+- *(minor)*
+  Friends in a dungeon now gather in a cave mouth, torches lit. Each dungeon has its own pair of props at the cave's foot, from a skull with candles to a treasure chest that is sometimes a mimic, and raids get horns, a skull and a red glow.
+- *(patch)*
+  The Pocket Camp makes more room around a cave, so it widens sooner for friends in a dungeon, and fits up to five to a cave.
+- *(patch)*
+  Internal: a dev-only `/bffdev mem` profiler that reports which functions allocate the most memory, in a window you can copy from. It starts each sample with a full collection, notices when the GC runs anyway, and leaves out calls a GC step landed in. The bug report window is now built by a shared `Skin.copyWindow`, which the profiler uses too. Nothing players see changes.
+- *(patch)* BFF now creates about 80% less temporary data while you play.
+
 ## 2.29.0
 <sub>2026-12-06</sub>
 
