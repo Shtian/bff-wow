@@ -104,7 +104,7 @@ local function draw(frame, pin)
   frame:SetAlpha(pin.online and 1 or OFFLINE_ALPHA)
 end
 
-function MapPins.refresh()
+local function placeAll()
   if not core then return end
   HBDPins:RemoveAllWorldMapIcons(MapPins)
   local pins = core:mapPins()
@@ -120,8 +120,8 @@ function MapPins.refresh()
   end
 end
 
-function MapPins.moved()
-  if WorldMapFrame and WorldMapFrame:IsShown() then MapPins.refresh() end
+function MapPins.refresh()
+  if WorldMapFrame and WorldMapFrame:IsShown() then placeAll() end
 end
 
 function MapPins.settingChanged(key)
@@ -130,6 +130,6 @@ end
 
 function MapPins.start(c)
   core = c
-  if WorldMapFrame then WorldMapFrame:HookScript("OnShow", MapPins.refresh) end
+  if WorldMapFrame then WorldMapFrame:HookScript("OnShow", placeAll) end
   MapPins.refresh()
 end
