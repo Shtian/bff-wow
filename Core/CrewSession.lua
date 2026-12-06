@@ -33,6 +33,7 @@ function CrewSession.new(host, id, slot, initialLogin)
   self.pocket = ns.Pocket.new({
     now = host.now,
     rows = host.rows,
+    ledger = self.ledger,
     feed = self.feed,
     goals = self.goals,
     spares = self.spares,

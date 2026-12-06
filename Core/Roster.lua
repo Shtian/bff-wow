@@ -102,19 +102,47 @@ local function rowFor(record, characters, presence, yourLevel, now)
   return row
 end
 
+local function presence(ledger, id, record, now)
+  local heard = ledger:lastHeard(id)
+  if not heard or record.left then return nil end
+  if now - heard < ONLINE_FOR then return "heard" end
+  if ledger:inChannel(id) then return "quiet" end
+  return nil
+end
+
 function Roster.online(ledger, now)
   local online = {}
+  for id, record in ledger:records() do online[id] = presence(ledger, id, record, now) end
+  return online
+end
+
+function Roster.changeWatch()
+  return { version = {}, presence = {}, count = 0 }
+end
+
+local function forgetGone(ledger, watch)
+  for id in pairs(watch.version) do
+    if not ledger:record(id) then watch.version[id], watch.presence[id] = nil, nil end
+  end
+  watch.count = 0
+  for _ in pairs(watch.version) do watch.count = watch.count + 1 end
+end
+
+function Roster.changed(ledger, now, watch)
+  local changed, count = false, 0
   for id, record in ledger:records() do
-    local heard = ledger:lastHeard(id)
-    if heard and not record.left then
-      if now - heard < ONLINE_FOR then
-        online[id] = "heard"
-      elseif ledger:inChannel(id) then
-        online[id] = "quiet"
-      end
+    count = count + 1
+    local online = presence(ledger, id, record, now)
+    if watch.version[id] ~= record.version or watch.presence[id] ~= online then
+      watch.version[id], watch.presence[id] = record.version, online
+      changed = true
     end
   end
-  return online
+  if changed or count ~= watch.count then
+    forgetGone(ledger, watch)
+    changed = true
+  end
+  return changed
 end
 
 local function lower(text)
@@ -228,13 +256,13 @@ local function foldedRecord(memberRecords)
 end
 
 local function presenceOf(memberRecords, online)
-  local presence
+  local found
   for _, record in ipairs(memberRecords) do
     local heard = online[record.id]
     if heard == "heard" then return heard end
-    presence = presence or heard
+    found = found or heard
   end
-  return presence
+  return found
 end
 
 local function shownRecords(ledger, own)

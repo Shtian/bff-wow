@@ -15,6 +15,7 @@ function Pocket.new(deps)
   return setmetatable({
     now = deps.now,
     rows = deps.rows,
+    ledger = deps.ledger,
     feed = deps.feed,
     goals = deps.goals,
     spares = deps.spares,
@@ -24,10 +25,12 @@ function Pocket.new(deps)
     setting = deps.setting,
     spot = deps.spot,
     trophiesSince = deps.feed:isSettled() and deps.now() or nil,
+    spellsChanged = false,
     fishing = {},
     working = {},
     bedrolls = {},
     poseSince = {},
+    poseInputs = nil,
     party = {},
     partyKey = nil,
   }, Pocket)
@@ -43,11 +46,15 @@ end
 
 function Pocket:caught(id)
   self.fishing[id] = self.now() + SPELL_FOR
+  self.spellsChanged = true
 end
 
 function Pocket:practised(id, before, after)
   local kind = ns.Professions.practised(before, after)
-  if kind then self.working[id] = { kind = kind, ends = self.now() + SPELL_FOR } end
+  if kind then
+    self.working[id] = { kind = kind, ends = self.now() + SPELL_FOR }
+    self.spellsChanged = true
+  end
 end
 
 function Pocket:merged(before, record)
@@ -70,12 +77,14 @@ function Pocket:forget(id)
   self.fishing[id] = nil
   self.working[id] = nil
   self.bedrolls[id] = nil
+  self.spellsChanged = true
 end
 
 function Pocket:clear()
   self.fishing = {}
   self.working = {}
   self.bedrolls = {}
+  self.spellsChanged = true
 end
 
 local function text(value)
@@ -101,15 +110,16 @@ function Pocket:group(party)
   if self:on() then self.listener("changed") end
 end
 
+local function saidAndForm(doings, id, own)
+  if own then return doings:state(), doings:form() end
+  return doings:of(id), doings:formOf(id)
+end
+
 local function doingOf(self, rows, now)
   local doing = { said = {}, form = {}, fishing = {}, working = {} }
   for _, row in ipairs(rows) do
     local id = row.memberId
-    if row.own then
-      doing.said[id], doing.form[id] = self.doings:state(), self.doings:form()
-    else
-      doing.said[id], doing.form[id] = self.doings:of(id), self.doings:formOf(id)
-    end
+    doing.said[id], doing.form[id] = saidAndForm(self.doings, id, row.own)
   end
   for id, ends in pairs(self.fishing) do
     if ends > now then doing.fishing[id] = true end
@@ -172,13 +182,41 @@ local function expire(self)
   return ended
 end
 
-local function notePoses(self)
+local function newPoseInputs()
+  return { roster = ns.Roster.changeWatch(), said = {}, form = {} }
+end
+
+local function doingsChanged(doings, inputs, ownId)
+  local changed = false
+  for id in pairs(inputs.roster.version) do
+    local said, shape = saidAndForm(doings, id, id == ownId)
+    if inputs.said[id] ~= said or inputs.form[id] ~= shape then
+      inputs.said[id], inputs.form[id], changed = said, shape, true
+    end
+  end
+  return changed
+end
+
+local function posesDue(self, now, ended)
+  local inputs = self.poseInputs
+  if not inputs then
+    inputs = newPoseInputs()
+    self.poseInputs = inputs
+    ended = true
+  end
+  local rosterChanged = ns.Roster.changed(self.ledger, now, inputs.roster)
+  local doingChanged = doingsChanged(self.doings, inputs, self.ledger:memberId())
+  return ended or rosterChanged or doingChanged
+end
+
+local function notePoses(self, ended)
   if not self:on() then
     self.poseSince = {}
+    self.poseInputs = nil
     return
   end
   local now = self.now()
-  doingOf(self, self.rows(now), now)
+  if posesDue(self, now, ended) then doingOf(self, self.rows(now), now) end
 end
 
 function Pocket:tick()
@@ -186,7 +224,8 @@ function Pocket:tick()
   ended = self.doings:expire() or ended
   ended = self.doings:noteState() or ended
   if ended and self:on() then self.listener("changed") end
-  notePoses(self)
+  notePoses(self, ended or self.spellsChanged)
+  self.spellsChanged = false
 end
 
 function Pocket:animateMember(kind, memberId, scene)

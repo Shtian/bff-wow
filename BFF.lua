@@ -137,7 +137,7 @@ local function onCoreEvent(event, arg, more)
   elseif event == "crewChatNews" then
     say(arg)
   elseif event == "moved" then
-    ns.MapPins.moved()
+    ns.MapPins.refresh()
   elseif event == "crewChanged" then
     ns.ChannelLink.setCrew(ns.core:channel())
     aimCrewChat()
