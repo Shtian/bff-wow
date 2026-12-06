@@ -5,7 +5,6 @@ ns.Report = Report
 
 local WIDTH = 560
 local HEIGHT = 420
-local INSET = 14
 local INTRO = "To report a bug: press Ctrl+C to copy all of this, then paste it into your GitHub issue "
   .. "or CurseForge comment (or wherever you were asked), and say what you did and what went wrong. "
   .. "It includes your Crew's Character names."
@@ -99,29 +98,7 @@ end
 
 local frame
 
-local function create()
-  local Skin = ns.Skin
-  frame = Skin.window("BFFReport", WIDTH, "BFF report")
-  frame:SetHeight(HEIGHT)
-  frame:SetPoint("CENTER")
-
-  local intro = Skin.label(frame, "small", Skin.MUTED)
-  intro:SetPoint("TOPLEFT", INSET, -Skin.HEADER_HEIGHT - 10)
-  intro:SetPoint("RIGHT", -INSET, 0)
-  intro:SetJustifyH("LEFT")
-  intro:SetText(INTRO)
-
-  local close = Skin.button(frame, CLOSE, function() frame:Hide() end, true)
-  close:SetPoint("BOTTOMRIGHT", -INSET, INSET)
-
-  frame.plate = Skin.copyBox(frame)
-  frame.plate:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
-  frame.plate:SetPoint("RIGHT", -INSET, 0)
-  frame.plate:SetPoint("BOTTOM", close, "TOP", 0, 10)
-end
-
 function Report.show()
-  if not frame then create() end
-  frame:Show()
-  frame.plate:ShowText(Report.text())
+  frame = frame or ns.Skin.copyWindow("BFFReport", WIDTH, HEIGHT, "BFF report", INTRO)
+  frame:ShowText(Report.text())
 end

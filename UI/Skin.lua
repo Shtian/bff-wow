@@ -677,8 +677,25 @@ function Skin.editBox(parent, width)
   return box
 end
 
-function Skin.copyBox(window)
+function Skin.copyWindow(name, width, height, titleText, introText)
+  local inset = 14
+  local window = Skin.window(name, width, titleText)
+  window:SetHeight(height)
+  window:SetPoint("CENTER")
+
+  local intro = Skin.label(window, "small", Skin.MUTED)
+  intro:SetPoint("TOPLEFT", inset, -Skin.HEADER_HEIGHT - 10)
+  intro:SetPoint("RIGHT", -inset, 0)
+  intro:SetJustifyH("LEFT")
+  intro:SetText(introText)
+
+  local close = Skin.button(window, CLOSE, function() window:Hide() end, true)
+  close:SetPoint("BOTTOMRIGHT", -inset, inset)
+
   local plate = CreateFrame("Frame", nil, window)
+  plate:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
+  plate:SetPoint("RIGHT", -inset, 0)
+  plate:SetPoint("BOTTOM", close, "TOP", 0, 10)
   Skin.fill(plate, { 0, 0, 0, 0.35 })
   Skin.border(plate, Skin.BORDER)
 
@@ -696,37 +713,38 @@ function Skin.copyBox(window)
   box:SetMaxLetters(0)
   box:SetAutoFocus(false)
   box:SetFontObject(Skin.fonts.small)
-  box:SetWidth(window:GetWidth())
+  box:SetWidth(width - 2 * inset - 16)
   scroller:SetScrollChild(box)
-  scroller:SetScript("OnSizeChanged", function(_, width) box:SetWidth(width) end)
-  box:SetScript("OnCursorChanged", function(_, _, y, _, height)
+  scroller:SetScript("OnSizeChanged", function(_, scrollWidth) box:SetWidth(scrollWidth) end)
+  box:SetScript("OnCursorChanged", function(_, _, y, _, lineHeight)
     local top = -y
     local offset = scroller:GetVerticalScroll()
     local visible = scroller:GetHeight()
     if top < offset then
       scroller:SetVerticalScroll(top)
-    elseif top + height > offset + visible then
-      scroller:SetVerticalScroll(top + height - visible)
+    elseif top + lineHeight > offset + visible then
+      scroller:SetVerticalScroll(top + lineHeight - visible)
     end
   end)
   box:SetScript("OnTextChanged", function(self, userInput)
     if userInput then
-      self:SetText(plate.text)
+      self:SetText(window.text)
       self:HighlightText()
     end
   end)
   box:SetScript("OnEscapePressed", function() window:Hide() end)
-  window:HookScript("OnHide", function() box:ClearFocus() end)
+  window:SetScript("OnHide", function() box:ClearFocus() end)
 
-  function plate.ShowText(_, text)
-    plate.text = text
+  function window.ShowText(_, text)
+    window.text = text
+    window:Show()
     box:SetText(text)
     box:SetCursorPosition(0)
     scroller:SetVerticalScroll(0)
     box:SetFocus()
     box:HighlightText()
   end
-  return plate
+  return window
 end
 
 function Skin.closeButton(parent, target)

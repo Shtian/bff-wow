@@ -10,19 +10,21 @@ MemProbe.ROWS = 120
 MemProbe.SKIPPED = { MemProbe = true, Sim = true, FakeNet = true, Console = true }
 MemProbe.LIBRARIES = {
   "LibDeflate", "LibSerialize", "AceComm-3.0", "CallbackHandler-1.0", "HereBeDragons-2.0", "HereBeDragons-Pins-2.0",
-  "LibDBIcon-1.0", "LibDataBroker-1.1",
+  "LibDBIcon-1.0", "LibDataBroker-1.1", "ChatThrottleLib",
 }
+MemProbe.SHORTEST = 1
+MemProbe.SMALLEST = 0.05
 
 local WIDTH = 760
 local HEIGHT = 520
-local INSET = 14
 local INTRO = "Press Ctrl+C to copy the whole report, then paste it to whoever asked for it."
 
 local Sampler = {}
 Sampler.__index = Sampler
 
 function MemProbe.sampler(count)
-  return setmetatable({ count = count, wrapped = {}, stats = {}, childAt = {}, depth = 0, seen = {} }, Sampler)
+  return setmetatable({ count = count, wrapped = {}, stats = {}, childAt = {}, frames = {}, depth = 0, seen = {} },
+    Sampler)
 end
 
 local function statFor(sampler, label)
@@ -34,14 +36,20 @@ local function statFor(sampler, label)
   return stat
 end
 
+local function outermost(sampler, stat, d)
+  local frames = sampler.frames
+  for i = 1, d - 1 do
+    if frames[i] == stat then return false end
+  end
+  return true
+end
+
 local function finish(sampler, stat, start, d, ...)
   local total = sampler.count() - start
   stat.own = stat.own + total - sampler.childAt[d]
   stat.calls = stat.calls + 1
-  if stat.outer == d then
-    stat.total = stat.total + total
-    stat.outer = nil
-  end
+  if outermost(sampler, stat, d) then stat.total = stat.total + total end
+  sampler.frames[d] = nil
   sampler.depth = d - 1
   if d > 1 then sampler.childAt[d - 1] = sampler.childAt[d - 1] + total end
   return ...
@@ -55,7 +63,7 @@ local function wrap(sampler, holder, key, label)
     local d = sampler.depth + 1
     sampler.depth = d
     sampler.childAt[d] = 0
-    if not stat.outer or stat.outer >= d then stat.outer = d end
+    sampler.frames[d] = stat
     return finish(sampler, stat, sampler.count(), d, original(...))
   end
 end
@@ -85,6 +93,11 @@ function Sampler:wrapModules(modules)
   for _, name in ipairs(names) do self:wrapTable(modules[name], name, 2) end
 end
 
+function Sampler:resync()
+  for i = self.depth, 1, -1 do self.frames[i] = nil end
+  self.depth = 0
+end
+
 function Sampler:unwrap()
   for i = #self.wrapped, 1, -1 do
     local entry = self.wrapped[i]
@@ -93,15 +106,17 @@ function Sampler:unwrap()
   self.wrapped = {}
 end
 
+local function mostFirst(a, b)
+  if a.own ~= b.own then return a.own > b.own end
+  return a.label < b.label
+end
+
 function Sampler:rows()
   local rows = {}
   for _, stat in pairs(self.stats) do
     if stat.calls > 0 then rows[#rows + 1] = stat end
   end
-  table.sort(rows, function(a, b)
-    if a.own ~= b.own then return a.own > b.own end
-    return a.label < b.label
-  end)
+  table.sort(rows, mostFirst)
   return rows
 end
 
@@ -115,26 +130,19 @@ local function byModule(rows)
     local name = moduleOf(row.label)
     local entry = modules[name]
     if not entry then
-      entry = { name = name, own = 0, calls = 0 }
+      entry = { label = name, own = 0, calls = 0 }
       modules[name] = entry
       list[#list + 1] = entry
     end
     entry.own = entry.own + row.own
     entry.calls = entry.calls + row.calls
   end
-  table.sort(list, function(a, b)
-    if a.own ~= b.own then return a.own > b.own end
-    return a.name < b.name
-  end)
+  table.sort(list, mostFirst)
   return list
 end
 
-local function perSecond(value, seconds)
-  return value / seconds
-end
-
 local function rate(value, seconds)
-  return ("%.1f"):format(perSecond(value, seconds))
+  return ("%.1f"):format(value / math.max(seconds, MemProbe.SHORTEST))
 end
 
 local function setupLine(setup)
@@ -144,12 +152,12 @@ local function setupLine(setup)
 end
 
 local function setupChanges(before, after)
+  local later = {}
+  for _, field in ipairs(after) do later[field[1]] = tostring(field[2]) end
   local changes = {}
-  for i, field in ipairs(before) do
-    local later = after[i]
-    if later and tostring(later[2]) ~= tostring(field[2]) then
-      changes[#changes + 1] = ("%s %s -> %s"):format(field[1], tostring(field[2]), tostring(later[2]))
-    end
+  for _, field in ipairs(before) do
+    local was, now = tostring(field[2]), later[field[1]]
+    if now and now ~= was then changes[#changes + 1] = ("%s %s -> %s"):format(field[1], was, now) end
   end
   return changes
 end
@@ -167,6 +175,12 @@ function MemProbe.format(result)
   }
   local changes = setupChanges(result.before, result.after or result.before)
   if #changes > 0 then lines[#lines + 1] = "Changed during the sample: " .. table.concat(changes, " · ") end
+  if result.simRunning then
+    lines[#lines + 1] = "Warning: the sim was running. Its simulated Members run the same functions, so every number includes them."
+  end
+  if result.gcStopped then
+    lines[#lines + 1] = "The GC was stopped for every addon during the sample, so all Lua is exact too."
+  end
   lines[#lines + 1] = ""
   lines[#lines + 1] = "Allocated, KB/s:"
   lines[#lines + 1] = ("  all Lua            %8s"):format(rate(result.allLua, seconds))
@@ -182,11 +196,15 @@ function MemProbe.format(result)
   lines[#lines + 1] = ""
   lines[#lines + 1] = "By module, self KB/s · calls/s:"
   for _, entry in ipairs(byModule(rows)) do
-    lines[#lines + 1] = ("  %8s %9s  %s"):format(rate(entry.own, seconds), rate(entry.calls, seconds), entry.name)
+    lines[#lines + 1] = ("  %8s %9s  %s"):format(rate(entry.own, seconds), rate(entry.calls, seconds), entry.label)
   end
   lines[#lines + 1] = ""
   lines[#lines + 1] = "By function, self KB/s · incl KB/s · calls/s · self B/call:"
-  local shown = math.min(#rows, result.maxRows or MemProbe.ROWS)
+  local shown = 0
+  local most = math.min(#rows, result.maxRows or MemProbe.ROWS)
+  while shown < most and rows[shown + 1].own / math.max(seconds, MemProbe.SHORTEST) >= MemProbe.SMALLEST do
+    shown = shown + 1
+  end
   for i = 1, shown do
     local row = rows[i]
     lines[#lines + 1] = ("  %8s %8s %9s %8d  %s"):format(rate(row.own, seconds), rate(row.total, seconds),
@@ -195,11 +213,13 @@ function MemProbe.format(result)
   if #rows > shown then
     local rest = 0
     for i = shown + 1, #rows do rest = rest + rows[i].own end
-    lines[#lines + 1] = ("  %8s  in %d more functions"):format(rate(rest, seconds), #rows - shown)
+    lines[#lines + 1] = ("  %8s  in %d more functions, each under %.2f KB/s or past the first %d"):format(
+      rate(rest, seconds), #rows - shown, MemProbe.SMALLEST, most)
   end
   lines[#lines + 1] = ""
   lines[#lines + 1] = "self: allocated in the function's own body, including local helpers and game API calls it makes."
   lines[#lines + 1] = "incl: self plus the wrapped functions it calls. lib: rows count calls from every addon using that library copy."
+  lines[#lines + 1] = "Not seen: functions saved in locals or as callbacks before the sample (they run unwrapped), and frame scripts."
   return table.concat(lines, "\n")
 end
 
@@ -212,6 +232,10 @@ local function yesNo(value)
   return value and "yes" or "no"
 end
 
+local function simRunning()
+  return ns.Sim ~= nil and ns.Sim.isRunning()
+end
+
 local function setup()
   local core = ns.core
   local crew = core:crew()
@@ -221,7 +245,7 @@ local function setup()
     { "Crew", yesNo(crew) },
     { "Members", counts and counts.members or 0 },
     { "online", counts and counts.online or 0 },
-    { "sim", ns.Sim and ns.Sim.isRunning() and ("running, %d members"):format(#ns.Sim.members()) or "off" },
+    { "sim", simRunning() and ("running, %d members"):format(#ns.Sim.members()) or "off" },
     { "Pocket Camp", core:pocketCamp() and "shown" or "hidden" },
     { "panel", shown("BFFPanel") and "shown" or "hidden" },
     { "dev console", shown("BFFDevConsole") and "shown" or "hidden" },
@@ -247,38 +271,17 @@ local window
 local last
 local running
 
-local function createWindow()
-  local Skin = ns.Skin
-  window = Skin.window("BFFMemProbe", WIDTH, "BFF memory profile")
-  window:SetHeight(HEIGHT)
-  window:SetPoint("CENTER")
-
-  local intro = Skin.label(window, "small", Skin.MUTED)
-  intro:SetPoint("TOPLEFT", INSET, -Skin.HEADER_HEIGHT - 10)
-  intro:SetPoint("RIGHT", -INSET, 0)
-  intro:SetJustifyH("LEFT")
-  intro:SetText(INTRO)
-
-  local close = Skin.button(window, CLOSE, function() window:Hide() end, true)
-  close:SetPoint("BOTTOMRIGHT", -INSET, INSET)
-
-  window.plate = Skin.copyBox(window)
-  window.plate:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
-  window.plate:SetPoint("RIGHT", -INSET, 0)
-  window.plate:SetPoint("BOTTOM", close, "TOP", 0, 10)
-end
-
 local function show()
   if not last then return print("BFF mem: no report yet. /bffdev mem [seconds] takes one.") end
-  if not window then createWindow() end
-  window:Show()
-  window.plate:ShowText(last)
+  window = window or ns.Skin.copyWindow("BFFMemProbe", WIDTH, HEIGHT, "BFF memory profile", INTRO)
+  window:ShowText(last)
 end
 
 local function finishRun()
   local run = running
   running = nil
   run.timer:Cancel()
+  run.driver:SetScript("OnUpdate", nil)
   local addonAfter, allAfter = addonMemory(), collectgarbage("count")
   local seconds = GetTime() - run.started
   run.sampler:unwrap()
@@ -288,6 +291,7 @@ local function finishRun()
     build = buildLine(),
     seconds = seconds,
     gcStopped = run.gcStopped,
+    simRunning = run.simRunning or simRunning(),
     before = run.before,
     after = setup(),
     allLua = allAfter - run.allBefore,
@@ -298,29 +302,44 @@ local function finishRun()
   show()
 end
 
+local function wrapAll(sampler)
+  sampler:wrapModules(ns)
+  for _, name in ipairs(MemProbe.LIBRARIES) do
+    local library = LibStub(name, true) or _G[name]
+    if type(library) == "table" then sampler:wrapTable(library, "lib:" .. name, 1) end
+  end
+end
+
+local function begin(seconds, run)
+  wrapAll(run.sampler)
+  run.gcStopped = pcall(collectgarbage, "stop")
+  run.started = GetTime()
+  run.addonBefore = addonMemory()
+  run.allBefore = collectgarbage("count")
+  run.driver = run.driver or CreateFrame("Frame")
+  run.driver:SetScript("OnUpdate", function() run.sampler:resync() end)
+  run.timer = C_Timer.NewTimer(seconds, finishRun)
+end
+
 local function start(seconds)
   if running then return print("BFF mem: already sampling. /bffdev mem stop ends it now.") end
   seconds = math.max(MemProbe.MIN_SECONDS, math.min(MemProbe.MAX_SECONDS, seconds or MemProbe.SECONDS))
-  local before = setup()
-  local sampler = MemProbe.sampler(function() return collectgarbage("count") end)
-  sampler:wrapModules(ns)
-  for _, name in ipairs(MemProbe.LIBRARIES) do
-    local library = LibStub(name, true)
-    if library then sampler:wrapTable(library, "lib:" .. name, 1) end
-  end
-  if ChatThrottleLib then sampler:wrapTable(ChatThrottleLib, "lib:ChatThrottleLib", 1) end
-  local gcStopped = pcall(collectgarbage, "stop")
-  running = {
-    sampler = sampler,
+  local run = {
+    sampler = MemProbe.sampler(function() return collectgarbage("count") end),
     when = date("%Y-%m-%d %H:%M:%S"),
-    before = before,
-    gcStopped = gcStopped,
-    started = GetTime(),
-    addonBefore = addonMemory(),
-    allBefore = collectgarbage("count"),
+    before = setup(),
+    simRunning = simRunning(),
   }
-  running.timer = C_Timer.NewTimer(seconds, finishRun)
-  print(("BFF mem: sampling for %d s. Play as usual; /bffdev mem stop ends it early."):format(seconds))
+  local ok, problem = pcall(begin, seconds, run)
+  if not ok then
+    run.sampler:unwrap()
+    collectgarbage("restart")
+    if run.driver then run.driver:SetScript("OnUpdate", nil) end
+    return print("BFF mem: couldn't start: " .. tostring(problem))
+  end
+  running = run
+  print(("BFF mem: sampling for %d s with the GC stopped for every addon. Play as usual; /bffdev mem stop ends it early.")
+    :format(seconds))
 end
 
 function MemProbe.command(input)

@@ -95,6 +95,26 @@ describe("MemProbe sampler", function()
     assert.same({ 10, 12, 1 }, { roster.own, roster.total, roster.calls })
   end)
 
+  it("keeps counting a function's inclusive allocation after it threw to the top", function()
+    local Flaky = { broken = true }
+    function Flaky.run()
+      memory.allocate(1)
+      modules.Professions.describe()
+      if Flaky.broken then error("broken on purpose") end
+    end
+    local sampler = MemProbe.sampler(memory.count)
+    sampler:wrapModules({ Flaky = Flaky, Professions = modules.Professions })
+
+    assert.is_false(pcall(Flaky.run))
+    sampler:resync()
+    Flaky.broken = false
+    Flaky.run()
+
+    local run = rowNamed(sampler:rows(), "Flaky.run")
+    assert.same({ 1, 3, 1 }, { run.own, run.total, run.calls })
+    assert.equal(2, rowNamed(sampler:rows(), "Professions.describe").calls)
+  end)
+
   it("leaves out instances, the dev tools and functions nobody called", function()
     local sampler = MemProbe.sampler(memory.count)
     local core = { tick = function() end }
@@ -185,6 +205,37 @@ describe("MemProbe report", function()
 
     assert.matches("Roster.rows", text, 1, true)
     assert.matches("    15.0  in 2 more functions", text, 1, true)
+  end)
+
+  it("folds functions that barely allocate into the tail", function()
+    local rows = result().rows
+    rows[#rows + 1] = { label = "Text.ago", own = 0.1, total = 0.1, calls = 450 }
+    local text = MemProbe.format(result({ rows = rows }))
+
+    assert.is_nil(text:find("Text.ago", 1, true))
+    assert.matches("     0.0  in 1 more functions", text, 1, true)
+  end)
+
+  it("matches setup fields by name, not by position", function()
+    local text = MemProbe.format(result({
+      before = { { "Crew", "yes" }, { "sim", "off" }, { "online", 4 } },
+      after = { { "Crew", "yes" }, { "online", 4 } },
+    }))
+
+    assert.is_nil(text:find("Changed during the sample", 1, true))
+  end)
+
+  it("warns that the sim's Members are in the numbers", function()
+    local text = MemProbe.format(result({ simRunning = true }))
+
+    assert.matches("Warning: the sim was running", text, 1, true)
+  end)
+
+  it("gives finite rates for a sample stopped at once", function()
+    local text = MemProbe.format(result({ seconds = 0 }))
+
+    assert.is_nil(text:find("inf", 1, true))
+    assert.is_nil(text:find("nan", 1, true))
   end)
 
   it("warns when the GC kept running", function()
