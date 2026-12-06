@@ -370,7 +370,8 @@ local function drawQuest(quest, y)
   end
   line.flag.edge:SetShown(not quest.together)
   local level = quest.levelText ~= "" and ("%s[%s]|r "):format(Skin.hex(levelColor(quest.level)), quest.levelText) or ""
-  line.title:SetText(level .. quest.title)
+  local tag = quest.tag and (" %s(%s)|r"):format(Skin.hex(DIM), quest.tag) or ""
+  line.title:SetText(level .. quest.title .. tag)
   Skin.color(line.title, quest.loading and MUTED or TEXT)
   line.who:SetText(segmentsText(quest.who))
   capWidth(line.who)

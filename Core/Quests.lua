@@ -278,6 +278,12 @@ local function title(id, lookUp)
   return LOADING, true
 end
 
+local function tag(id, lookUp)
+  local name = lookUp and lookUp(id)
+  if type(name) == "string" and name ~= "" then return name end
+  return nil
+end
+
 local function without(list, left)
   local rest = {}
   for _, member in ipairs(list) do
@@ -309,6 +315,7 @@ local function row(id, quest, context)
     levelText = quest.level > 0 and tostring(quest.level) or "",
     title = name,
     loading = loading or nil,
+    tag = not loading and tag(id, context.tag) or nil,
     zone = quest.zone,
     inLog = context.yours[id] or nil,
     position = quest.position,
@@ -620,6 +627,7 @@ function Quests.tab(rows, logs, options)
     yourLevel = yourLevel,
     here = own.zone,
     title = options.title,
+    tag = options.tag,
     done = options.done,
   }
   local flagged = flaggedRows(context)

@@ -21,7 +21,7 @@ end
 
 local function crew(members, options)
   local ns = load()
-  local net = ns.FakeNet.new({ questTitles = (options or {}).titles or TITLES })
+  local net = ns.FakeNet.new({ questTitles = (options or {}).titles or TITLES, questTags = (options or {}).tags })
   local clients = {}
   for i, member in ipairs(members) do
     clients[i] = net:add(member[1], { character = character(member[1], member[2], member[3]),
@@ -466,6 +466,37 @@ describe("Quests", function()
       local quest = questIn(c[1].core:quests("yours"), DEFIAS)
       assert.equal("Quest " .. DEFIAS, quest.title)
       assert.is_nil(quest.loading)
+    end)
+
+    it("tags a dungeon or raid quest with the game's own word, on every tab", function()
+      local net, c = crew({ { "Ann", 22 }, { "Bob", 23 } }, { tags = { [BANDANAS] = "Dungeon", [BLACKROCK] = "Raid" } })
+      c[1]:quests(log({ DEFIAS, 22, "Westfall" }, { BANDANAS, 24, "The Deadmines" }))
+      c[2]:quests(log({ BANDANAS, 24, "The Deadmines" }, { BLACKROCK, 58, "Blackrock Spire" }))
+      net:run(70)
+      c[2].core:setQuestTogether(BANDANAS, true)
+      net:run(5)
+      local yours = c[1].core:quests("yours")
+      assert.equal("Dungeon", questIn(yours, BANDANAS).tag)
+      assert.equal("Red Silk Bandanas", questIn(yours, BANDANAS).title)
+      assert.is_nil(questIn(yours, DEFIAS).tag)
+      assert.equal("Dungeon", questIn(c[1].core:quests("flagged"), BANDANAS).tag)
+      local friend = friendView(c[1], c[2])
+      assert.equal("Dungeon", questIn(friend, BANDANAS).tag)
+      assert.equal("Raid", questIn(friend, BLACKROCK).tag)
+    end)
+
+    it("leaves out a blank tag, and the tag of a quest still loading", function()
+      local net, c = crew({ { "Ann", 22 }, { "Bob", 23 } },
+        { titles = { [BANDANAS] = "Red Silk Bandanas" }, tags = { [BANDANAS] = "", [DEFIAS] = "Dungeon" } })
+      c[1]:quests(log({ BANDANAS, 24, "The Deadmines" }, { DEFIAS, 22, "Westfall" }))
+      c[2]:quests(log())
+      net:run(70)
+      local view = c[1].core:quests("yours")
+      assert.is_nil(questIn(view, BANDANAS).tag)
+      assert.is_true(questIn(view, DEFIAS).loading)
+      assert.is_nil(questIn(view, DEFIAS).tag)
+      net.questTitles[DEFIAS] = "The Defias Brotherhood"
+      assert.equal("Dungeon", questIn(c[1].core:quests("yours"), DEFIAS).tag)
     end)
 
     it("ignores a malformed log from another client and keeps the rest of the record", function()
