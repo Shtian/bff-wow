@@ -159,7 +159,7 @@ files["Link/"] = { std = "lua51" }
 files["BFF.lua"] = { std = "lua51+wow" }
 files["Game/"] = { std = "lua51+wow+libstub" }
 files["UI/"] = { std = "lua51+wow+libstub" }
-files["Dev/"] = { std = "lua51+wow" }
+files["Dev/"] = { std = "lua51+wow+libstub", read_globals = { "UpdateAddOnMemoryUsage", "GetAddOnMemoryUsage", "GetFramerate" } }
 files["tests/"] = { std = "lua51+busted" }
 files["docs/gallery/pocket/"] = { std = "lua51", globals = { "CreateFrame", "GetTime", "RAID_CLASS_COLORS" } }
 files["docs/gallery/panel/"] = { std = "lua51", read_globals = { "LibStub", "SlashCmdList", "UIParent" } }

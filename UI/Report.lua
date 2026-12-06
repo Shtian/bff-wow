@@ -5,7 +5,6 @@ ns.Report = Report
 
 local WIDTH = 560
 local HEIGHT = 420
-local INSET = 14
 local INTRO = "To report a bug: press Ctrl+C to copy all of this, then paste it into your GitHub issue "
   .. "or CurseForge comment (or wherever you were asked), and say what you did and what went wrong. "
   .. "It includes your Crew's Character names."
@@ -99,74 +98,7 @@ end
 
 local frame
 
-local function create()
-  local Skin = ns.Skin
-  frame = Skin.window("BFFReport", WIDTH, "BFF report")
-  frame:SetHeight(HEIGHT)
-  frame:SetPoint("CENTER")
-
-  local intro = Skin.label(frame, "small", Skin.MUTED)
-  intro:SetPoint("TOPLEFT", INSET, -Skin.HEADER_HEIGHT - 10)
-  intro:SetPoint("RIGHT", -INSET, 0)
-  intro:SetJustifyH("LEFT")
-  intro:SetText(INTRO)
-
-  local close = Skin.button(frame, CLOSE, function() frame:Hide() end, true)
-  close:SetPoint("BOTTOMRIGHT", -INSET, INSET)
-
-  local plate = CreateFrame("Frame", nil, frame)
-  plate:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
-  plate:SetPoint("RIGHT", -INSET, 0)
-  plate:SetPoint("BOTTOM", close, "TOP", 0, 10)
-  Skin.fill(plate, { 0, 0, 0, 0.35 })
-  Skin.border(plate, Skin.BORDER)
-
-  local scroller = CreateFrame("ScrollFrame", nil, plate)
-  scroller:SetPoint("TOPLEFT", 8, -6)
-  scroller:SetPoint("BOTTOMRIGHT", -8, 6)
-  scroller:EnableMouseWheel(true)
-  scroller:SetScript("OnMouseWheel", function(self, delta)
-    local scroll = self:GetVerticalScroll() - delta * 40
-    self:SetVerticalScroll(math.max(0, math.min(self:GetVerticalScrollRange(), scroll)))
-  end)
-
-  local box = CreateFrame("EditBox", nil, scroller)
-  box:SetMultiLine(true)
-  box:SetMaxLetters(0)
-  box:SetAutoFocus(false)
-  box:SetFontObject(Skin.fonts.small)
-  box:SetWidth(WIDTH - 2 * INSET - 16)
-  scroller:SetScrollChild(box)
-  scroller:SetScript("OnSizeChanged", function(_, width) box:SetWidth(width) end)
-  box:SetScript("OnCursorChanged", function(_, _, y, _, height)
-    local top = -y
-    local offset = scroller:GetVerticalScroll()
-    local visible = scroller:GetHeight()
-    if top < offset then
-      scroller:SetVerticalScroll(top)
-    elseif top + height > offset + visible then
-      scroller:SetVerticalScroll(top + height - visible)
-    end
-  end)
-  box:SetScript("OnTextChanged", function(self, userInput)
-    if userInput then
-      self:SetText(frame.text)
-      self:HighlightText()
-    end
-  end)
-  box:SetScript("OnEscapePressed", function() frame:Hide() end)
-  frame:SetScript("OnHide", function() box:ClearFocus() end)
-  frame.box = box
-  frame.scroller = scroller
-end
-
 function Report.show()
-  if not frame then create() end
-  frame.text = Report.text()
-  frame:Show()
-  frame.box:SetText(frame.text)
-  frame.box:SetCursorPosition(0)
-  frame.scroller:SetVerticalScroll(0)
-  frame.box:SetFocus()
-  frame.box:HighlightText()
+  frame = frame or ns.Skin.copyWindow("BFFReport", WIDTH, HEIGHT, "BFF report", INTRO)
+  frame:ShowText(Report.text())
 end
