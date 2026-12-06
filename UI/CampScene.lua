@@ -6,6 +6,7 @@ ns.CampScene = CampScene
 local Skin = ns.Skin
 local Sheet = ns.CampSheet
 local LAYOUT = ns.Core.CAMP_LAYOUT
+local NONE = {}
 
 CampScene.BAND_TARGET = 3
 CampScene.FIGURE_TARGET = 2
@@ -57,13 +58,18 @@ local SKY = { column = 7, row = 30, rows = 9, sunEvery = 12, stars = 4, moonClea
     { 0.82, 38 } },
   twinkle = { shortest = 30, spread = 19, step = 11, seed = 3, dimBelow = 0.35, midBelow = 0.72 } }
 
+local DAY_ART = {}
+
 local function seasonArt(view)
   local art = SEASON_ART[view.season]
-  if not art or view.phase ~= "day" then return art or {} end
-  local byDay = {}
+  if not art or view.phase ~= "day" then return art or NONE end
+  local byDay = DAY_ART[art]
+  if byDay then return byDay end
+  byDay = {}
   for key, value in pairs(art) do
     if not NIGHT_ONLY[key] then byDay[key] = value end
   end
+  DAY_ART[art] = byDay
   return byDay
 end
 local PET_IDLE = { every = 24, spread = 25, ticks = 3, seed = 7 }
@@ -233,7 +239,7 @@ local function hatPlace(name, row)
   if not hat then return nil end
   local s = Sheet.sprites[hat.sprite]
   local top = row + Sheet.sprites.seated[4] - FOREHEAD_ROW + hat.brow + BROW_TO_FOREHEAD
-  return { sprite = hat.sprite, x = math.floor((LAYOUT.seated - s[3]) / 2), bottom = top - s[4], top = top }
+  return hat.sprite, math.floor((LAYOUT.seated - s[3]) / 2), top - s[4], top
 end
 
 local function raceArt(race)
@@ -252,8 +258,7 @@ local function headPlace(race, sex, body, row, mirrored)
   if not head then return nil end
   local s = Sheet.sprites[head.sprite]
   local bottom = row + head.bottom
-  return { sprite = head.sprite, x = mirrored and LAYOUT.seated - head.x - s[3] or head.x, bottom = bottom,
-    top = bottom + s[4] }
+  return head.sprite, mirrored and LAYOUT.seated - head.x - s[3] or head.x, bottom, bottom + s[4]
 end
 
 function CampScene.figure(parent)
@@ -270,26 +275,26 @@ function CampScene.figure(parent)
     local unit = CampScene.artUnit(self, self.target)
     local s = Sheet.sprites.seated
     local figure = self.figure or {}
-    local hat = hatPlace(figure.hat, 0)
-    local head = headPlace(figure.race, figure.sex, "seated", 0)
+    local hat, hatX, hatBottom, hatTop = hatPlace(figure.hat, 0)
+    local head, headX, headBottom, headTop = headPlace(figure.race, figure.sex, "seated", 0)
     local pet = figure.pet and Sheet.pets[figure.pet]
     local left = pet and LAYOUT.pet + LAYOUT.petGap or 0
-    self:SetSize((left + s[3]) * unit, math.max(s[4], hat and hat.top or 0, head and head.top or 0) * unit)
+    self:SetSize((left + s[3]) * unit, math.max(s[4], hatTop or 0, headTop or 0) * unit)
     setSprite(self.cloth, "seatedCloth", unit)
     setSprite(self.skin, skinOf("seated", figure.race), unit)
     self.cloth:SetPoint("BOTTOMLEFT", left * unit, 0)
     self.skin:SetPoint("BOTTOMLEFT", left * unit, 0)
     if head then
-      setSprite(self.head, head.sprite, unit)
+      setSprite(self.head, head, unit)
       self.head:ClearAllPoints()
-      self.head:SetPoint("BOTTOMLEFT", (left + head.x) * unit, head.bottom * unit)
+      self.head:SetPoint("BOTTOMLEFT", (left + headX) * unit, headBottom * unit)
     else
       self.head:Hide()
     end
     if hat then
-      setSprite(self.hat, hat.sprite, unit)
+      setSprite(self.hat, hat, unit)
       self.hat:ClearAllPoints()
-      self.hat:SetPoint("BOTTOMLEFT", (left + hat.x) * unit, hat.bottom * unit)
+      self.hat:SetPoint("BOTTOMLEFT", (left + hatX) * unit, hatBottom * unit)
     else
       self.hat:Hide()
     end
@@ -475,6 +480,10 @@ local function sizeNameFont(scene, label)
   end
 end
 
+local function snapDown(v, onePixel)
+  return math.floor(v / onePixel) * onePixel
+end
+
 local function placeName(scene, label, column, row, columns)
   local unit, grid = scene.unit, Skin.CAMP_NAME_GRID
   local x, y = (scene.fire + column) * unit, row * unit
@@ -488,9 +497,8 @@ local function placeName(scene, label, column, row, columns)
     return
   end
   local pixel, onePixel = fontPixel(scene)
-  local function snapDown(v) return math.floor(v / onePixel) * onePixel end
-  local dx = math.max(0, snapDown((width - label:GetUnboundedStringWidth()) / 2))
-  local dy = snapDown((height - grid.cap * pixel) / 2) - grid.descent * pixel
+  local dx = math.max(0, snapDown((width - label:GetUnboundedStringWidth()) / 2, onePixel))
+  local dy = snapDown((height - grid.cap * pixel) / 2, onePixel) - grid.descent * pixel
   label:SetJustifyH("LEFT")
   label:SetJustifyV("BOTTOM")
   label:SetPoint("BOTTOMLEFT", scene.art, "BOTTOMLEFT", x + dx, y + dy)
@@ -636,13 +644,19 @@ local function drawFishing(scene, parts, actor, f, row)
     parts.leap:Hide()
   end
   local from, to = pondCore(actor)
-  scene.ponds[#scene.ponds + 1] = { parts = parts, mirrored = mirrored, from = from, to = to }
+  local pond = take(scene.pondParts)
+  pond.parts, pond.mirrored, pond.from, pond.to = parts, mirrored, from, to
+  scene.ponds[#scene.ponds + 1] = pond
+end
+
+local function westFirst(a, b)
+  return a.from < b.from
 end
 
 local function drawPonds(scene, f)
   local reach, unit = Sheet.fishing.reach, scene.unit
   local frame = "pond" .. (math.floor(f / FISHING.pondTicks) % Sheet.fishing.ponds + 1)
-  table.sort(scene.ponds, function(a, b) return a.from < b.from end)
+  table.sort(scene.ponds, westFirst)
   for i, pond in ipairs(scene.ponds) do
     local before, after = scene.ponds[i - 1], scene.ponds[i + 1]
     local joinsBefore = before ~= nil and before.to + 2 * reach >= pond.from
@@ -671,7 +685,7 @@ end
 
 local function poseOf(actor)
   if actor.fight and Sheet.fighting[actor.fight] then return FIGHT.pose end
-  return POSE[actor.pose] or {}
+  return POSE[actor.pose] or NONE
 end
 
 local function staggeredFrame(frames, actor, f)
@@ -771,26 +785,26 @@ local function hideExtras(parts)
 end
 
 local function drawHat(scene, parts, actor, x, row, mirrored)
-  local hat = hatPlace(actor.hat, row)
+  local hat, hatX, hatBottom, hatTop = hatPlace(actor.hat, row)
   if not hat then
     parts.hat:Hide()
     return nil
   end
-  setSprite(parts.hat, hat.sprite, scene.unit, mirrored)
-  put(scene, parts.hat, x + hat.x, hat.bottom)
-  return hat.top
+  setSprite(parts.hat, hat, scene.unit, mirrored)
+  put(scene, parts.hat, x + hatX, hatBottom)
+  return hatTop
 end
 
 local function drawHeadAndHat(scene, parts, actor, x, row, body, mirrored)
-  local head = headPlace(actor.race, actor.sex, body, row, mirrored)
+  local head, headX, headBottom, headTop = headPlace(actor.race, actor.sex, body, row, mirrored)
   if head then
-    setSprite(parts.head, head.sprite, scene.unit, mirrored)
-    put(scene, parts.head, x + head.x, head.bottom)
+    setSprite(parts.head, head, scene.unit, mirrored)
+    put(scene, parts.head, x + headX, headBottom)
   else
     parts.head:Hide()
   end
   local hatTop = drawHat(scene, parts, actor, x, row, mirrored)
-  local raised = head and head.top > row + Sheet.sprites.seated[4] and head.top
+  local raised = head and headTop > row + Sheet.sprites.seated[4] and headTop
   if not raised then return hatTop end
   return math.max(hatTop or raised, raised)
 end
@@ -802,7 +816,7 @@ end
 
 local function drawArrival(scene, parts, actor, f, played)
   local unit, x = scene.unit, actor.x
-  local pose = POSE[actor.pose] or {}
+  local pose = POSE[actor.pose] or NONE
   if pose.standing or pose.lift or actor.pose == "asleep" then
     parts.seat:Hide()
   else
@@ -985,9 +999,9 @@ local function restingTop(actor)
   local pose = poseOf(actor)
   local row = (pose.standing and ROW.standing or ROW.seated) + (pose.lift or 0)
   local body = restingBody(actor)
-  local hat = hatPlace(actor.hat, headRow(row, body))
-  local head = headPlace(actor.race, actor.sex, body, headRow(row, body))
-  return math.max(row + Sheet.sprites[body][4], hat and hat.top or 0, head and head.top or 0)
+  local _, _, _, hatTop = hatPlace(actor.hat, headRow(row, body))
+  local _, _, _, headTop = headPlace(actor.race, actor.sex, body, headRow(row, body))
+  return math.max(row + Sheet.sprites[body][4], hatTop or 0, headTop or 0)
 end
 
 local function drawActor(scene, parts, actor, f)
@@ -1020,7 +1034,7 @@ local function drawActor(scene, parts, actor, f)
     end
     parts.skin:SetAlpha(alpha)
   elseif actor.pose ~= "asleep" then
-    local pose = not dead and poseOf(actor) or {}
+    local pose = not dead and poseOf(actor) or NONE
     local mount = scene.horde and pose.horde or pose
     local standing = pose.standing == true
     local hop = not dead and celebrating(scene, actor, f)
@@ -1121,8 +1135,10 @@ local function drawActor(scene, parts, actor, f)
   local labelRow = nameRow(scene, drawnTop)
   local columns = drawName(scene, parts, actor, centre, labelRow)
   local halfName = (columns or actor.width) / 2
-  scene.clearOf[#scene.clearOf + 1] = { left = math.min(x - 1, centre - halfName), right = math.max(x + actor.width, centre + halfName),
-    top = labelRow + NAME_ROWS }
+  local span = take(scene.nameSpans)
+  span.left = math.min(x - 1, centre - halfName)
+  span.right = math.max(x + actor.width, centre + halfName)
+  span.top = labelRow + NAME_ROWS
   if columns then
     local settledTop = actor.form and drawnTop or restingTop(actor)
     scene.namesReach = math.max(scene.namesReach, nameRow(scene, settledTop) + NAME_ROWS)
@@ -1236,7 +1252,9 @@ local function drawSeatPet(scene, parts, seat, f)
   put(scene, parts.pet, x, row + lift)
   local top = row + lift + Sheet.sprites[name][4]
   if kind == "hop" then
-    drawCheer(scene, parts, { x = x }, top, played)
+    local spot = scene.cheerSpot
+    spot.x = x
+    drawCheer(scene, parts, spot, top, played)
   elseif kind then
     drawPetMark(scene, parts, kind, x, top, f)
   end
@@ -1265,7 +1283,7 @@ end
 local function straySpot(scene)
   local view = scene.view
   if not (view and view.stray) or strayWalk(scene) then return nil end
-  for _, seat in ipairs(view.lanternSeats or {}) do
+  for _, seat in ipairs(view.lanternSeats or NONE) do
     if seat.stray then
       local x, row = seatPetSpot(seat)
       return x, row
@@ -1333,7 +1351,7 @@ end
 
 local function drawLanternSeats(scene, f)
   scene.lanternSeatParts.used = 0
-  for _, seat in ipairs(scene.view.lanternSeats or {}) do
+  for _, seat in ipairs(scene.view.lanternSeats or NONE) do
     local parts = take(scene.lanternSeatParts)
     parts.puff:Hide()
     drawLanternSeat(scene, parts, seat, 1)
@@ -1352,7 +1370,12 @@ local function drawLanternSeats(scene, f)
       local parts = take(scene.lanternSeatParts)
       if parts.hit then parts.hit:Hide() end
       local rising = played >= 0 and played / SMOKE_FOR
-      drawLanternSeat(scene, parts, rising and { x = smoke.x } or smoke, rising and 1 - rising or 1)
+      local spot = smoke
+      if rising then
+        spot = scene.smokeSpot
+        spot.x = smoke.x
+      end
+      drawLanternSeat(scene, parts, spot, rising and 1 - rising or 1)
       if rising then
         setSprite(parts.puff, rising < 0.5 and "smoke1" or "smoke2", scene.unit)
         put(scene, parts.puff, lanternLog(smoke.x) + SMOKE_SEAT.puff,
@@ -1424,7 +1447,7 @@ local function drawTentSeason(scene, f, art)
   else
     scene.tentSnow:Hide()
   end
-  local lights = tent and art.lights and art.lights.tentLights or {}
+  local lights = tent and art.lights and art.lights.tentLights or NONE
   local flashing = #lights > 0 and TWINKLE.order[math.floor(f / TWINKLE.every) % #lights + 1]
   for i, light in ipairs(scene.tentLights) do
     local at = lights[i]
@@ -1525,14 +1548,22 @@ local function spread(list, from, to, count)
   for i = 1, count do list[#list + 1] = math.floor(from + (i - 0.5) * step + 0.5) end
 end
 
-local function lanternColumns(scene)
-  local columns = scene.view.columns
+local function stringLayout(scene)
+  local layout = scene.stringLayout
+  local columns, rows = scene.view.columns, rowsOf(scene)
+  if layout and layout.columns == columns and layout.rows == rows and layout.fire == scene.fire then return layout end
   local count = math.max(LANTERNS.fewest, math.min(LANTERNS.most, math.floor(columns / LANTERNS.perColumns + 0.5)))
   local list = {}
   local left = math.ceil(count / 2)
   spread(list, LANTERNS.edge, scene.fire - LANTERNS.fireClear, left)
   spread(list, scene.fire + LANTERNS.fireClear, columns - LANTERNS.edge, count - left)
-  return list
+  layout = { columns = columns, rows = rows, fire = scene.fire, lanterns = list }
+  scene.stringLayout = layout
+  return layout
+end
+
+local function lanternColumns(scene)
+  return stringLayout(scene).lanterns
 end
 
 local function drawLanterns(scene, f, hung)
@@ -1564,7 +1595,9 @@ local function drawLanterns(scene, f, hung)
 end
 
 local function clearOfNames(scene, x, row)
-  for _, span in ipairs(scene.clearOf) do
+  local spans = scene.nameSpans
+  for i = 1, spans.used do
+    local span = spans[i]
     if x >= span.left and x <= span.right and row <= span.top then return false end
   end
   return true
@@ -1590,11 +1623,17 @@ local function drawFireflies(scene, f, glowing)
   end
 end
 
+local SKY_BOXES = {}
+
 local function skyBox(name)
+  local box = SKY_BOXES[name]
+  if box then return box end
   local s = Sheet.sprites[name]
   local left = SKY.column - math.floor(s[3] / 2)
   local bottom = SKY.row + math.floor((SKY.rows - s[4]) / 2)
-  return { left = left, right = left + s[3] - 1, bottom = bottom, top = bottom + s[4] - 1 }
+  box = { left = left, right = left + s[3] - 1, bottom = bottom, top = bottom + s[4] - 1 }
+  SKY_BOXES[name] = box
+  return box
 end
 
 local function inBox(box, column, row)
@@ -1602,14 +1641,17 @@ local function inBox(box, column, row)
 end
 
 local function lanternBoxes(scene)
+  if not (seasonArt(scene.view).lanterns and lanternsFit(scene)) then return NONE end
+  local layout = stringLayout(scene)
+  if layout.boxes then return layout.boxes end
   local boxes = {}
-  if not (seasonArt(scene.view).lanterns and lanternsFit(scene)) then return boxes end
   local reach = Sheet.sprites.lanternRed[3] - 1
-  for _, column in ipairs(lanternColumns(scene)) do
+  for _, column in ipairs(layout.lanterns) do
     local row = stringRow(scene, column)
     boxes[#boxes + 1] = { left = column - reach, right = column + reach, bottom = row - Sheet.sprites.lanternRed[4],
       top = row }
   end
+  layout.boxes = boxes
   return boxes
 end
 
@@ -1630,8 +1672,9 @@ end
 local function drawStars(scene, f, moon)
   local columns, rows = scene.view.columns, rowsOf(scene)
   local clear = SKY.moonClear
-  local near = { left = moon.left - clear[1], right = moon.right + clear[1], bottom = moon.bottom - clear[2],
-    top = moon.top + clear[2] }
+  local near = scene.nearMoon
+  near.left, near.right = moon.left - clear[1], moon.right + clear[1]
+  near.bottom, near.top = moon.bottom - clear[2], moon.top + clear[2]
   local lanterns = lanternBoxes(scene)
   local drawn = 0
   for i, spot in ipairs(SKY.spots) do
@@ -1678,7 +1721,7 @@ local function drawSeason(scene, f)
   drawFireflies(scene, f, art.fireflies)
   drawSky(scene, f)
   scene.decorParts.used = 0
-  for _, piece in ipairs(scene.view.decor or {}) do
+  for _, piece in ipairs(scene.view.decor or NONE) do
     local decor = DECOR[piece.key]
     local name = decor.sprites[f % #decor.sprites + 1]
     local t = take(scene.decorParts)
@@ -1726,21 +1769,23 @@ local function drawFrame(scene, f)
 
   scene.doorParts.used = 0
   scene.caveCanvas.top = rowsOf(scene)
-  for _, doorway in ipairs(view.doorways or {}) do ns.CampCave.draw(scene.caveCanvas, take(scene.doorParts), doorway, f) end
+  for _, doorway in ipairs(view.doorways or NONE) do ns.CampCave.draw(scene.caveCanvas, take(scene.doorParts), doorway, f) end
   hideRest(scene.doorParts)
 
   drawLanternSeats(scene, f)
 
   scene.actorParts.used = 0
-  scene.clearOf = {}
-  scene.ponds = {}
+  scene.nameSpans.used = 0
+  scene.pondParts.used = 0
+  local ponds = scene.ponds
+  for i = #ponds, 1, -1 do ponds[i] = nil end
   scene.namesReach = 0
   for _, actor in ipairs(view.actors) do drawActor(scene, take(scene.actorParts), actor, f) end
   drawPonds(scene, f)
   hideRest(scene.actorParts)
 
   scene.graveParts.used = 0
-  for _, grave in ipairs(view.graves or {}) do
+  for _, grave in ipairs(view.graves or NONE) do
     local parts = take(scene.graveParts)
     setSprite(parts.grave, "grave", unit)
     put(scene, parts.grave, grave.x, ROW.grave)
@@ -1897,7 +1942,12 @@ function CampScene.new(parent, options)
       }
     end),
     smokes = {},
-    clearOf = {},
+    cheerSpot = {},
+    smokeSpot = {},
+    nearMoon = {},
+    nameSpans = pool(function() return {} end),
+    pondParts = pool(function() return {} end),
+    ponds = {},
     namesReach = 0,
     nextAt = {},
     graveParts = pool(function()
@@ -2058,7 +2108,7 @@ function CampScene.new(parent, options)
   function band:LanternAt(x)
     if not scene.view or not scene.unit then return nil end
     local at = x / scene.unit - scene.fire
-    for _, seat in ipairs(scene.view.lanternSeats or {}) do
+    for _, seat in ipairs(scene.view.lanternSeats or NONE) do
       if at >= seat.x and at < seat.x + LAYOUT.lantern then return seat end
     end
     return nil
