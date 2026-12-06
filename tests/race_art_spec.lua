@@ -6,7 +6,7 @@ end
 
 local LOOKS = { "human", "dwarf", "gnome", "nightelf", "skyborne", "troll", "orc", "undead", "tauren" }
 local SEXED = { human = true, dwarf = true, gnome = true }
-local BODIES = { "seated", "hop", "asleep", "asleep2", "walk1", "walk2", "wave1", "wave2" }
+local BODIES = { "seated", "hop", "hold", "asleep", "asleep2", "walk1", "walk2", "wave1", "wave2" }
 
 local function bodiesWorn(Sheet)
   local bodies = {}
@@ -43,14 +43,14 @@ describe("The Camp's race art", function()
     end
   end)
 
-  it("has a seated and a hop head for each look, and for each sex where the look has both", function()
+  it("has a seated, a hop and a held-torch head for each look, and for each sex where the look has both", function()
     local Sheet = sheet()
     for _, look in ipairs(LOOKS) do
       local art = Sheet.races[look]
       local sets = SEXED[look] and { art.m, art.f } or { art }
       assert.equal(SEXED[look] ~= nil, art.m ~= nil, look)
       for _, heads in ipairs(sets) do
-        for _, pose in ipairs({ "seated", "hop" }) do
+        for _, pose in ipairs({ "seated", "hop", "hold" }) do
           assert.is_truthy(Sheet.sprites[heads[pose].sprite], look .. " " .. pose)
         end
       end

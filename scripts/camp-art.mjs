@@ -345,10 +345,9 @@ for (const [key, pet] of Object.entries(PETS)) {
 }
 
 // What a Member is doing, for the Pocket Camp (docs/design/pocket-camp.md).
-// Held in a standing figure's raised hand: a blade (fighting), a torch (in
-// a dungeon or raid) and a hammer (crafting).
+// Held in a standing figure's raised hand: a blade (fighting) and a hammer
+// (crafting). A torch (in a dungeon or raid) is the held pose further on.
 const BLADE = outlined(["..W..", ".WZt.", ".WZt.", ".WZt.", ".WZt.", ".WZt.", ".WZt.", "GGGGG", "..B..", "..G.."]);
-const TORCH = outlined(["..R..", ".RO..", ".ROR.", "ROYOR", "ROYOR", ".OGO.", ".aAa.", "..A..", "..A..", "..a.."]);
 const HAMMER = outlined(["ZZZZZt", "ZNZZZt", "ZZZZZt", "..Aa..", "..Aa..", "..Aa..", "..Aa..", "..Aa.."]);
 // Gathering (set B of prototypes/camp-gathering.html, on the
 // t3/prototype-animated-gathering-sprites branch), one looping animation
@@ -547,6 +546,22 @@ const STAND = [...SIT.slice(0, 10), ...HOP.slice(10)];
 const STAND_RAISED = [STAND[0], STAND[1], "..K111223KK.", "..K2hHhh3KSK", "..KSKSSKsK3K", "..KpSSSspK3K", "...K2332K3K.", "..K12GG233K.", ".K1124423K..", ".KSBBGBBBK..", ...STAND.slice(10)];
 const STAND_STRIKE = [...STAND.slice(0, 5), "..KpSSSspKK.", "...K233233SK", "..K12GG23KK.", ".K1124423K..", ".KSBBGBBBK..", ...STAND.slice(10)];
 const STAND_JUMP = [...STAND, "............"];
+// The held torch (#416): one arm hangs and one is raised, the left half of
+// the standing figure and the right half of the hop, the fist over a light
+// wooden handle with the torch's cup on top. The live flame is TORCH_FLAMES
+// in turn, unoutlined like the fire, with embers and a wisp of smoke over it.
+const HOLD = STAND.map((row, y) => row.slice(0, FIGURE_COLUMNS / 2) + HOP[y].slice(FIGURE_COLUMNS / 2));
+const TORCH_HANDLE = ["hHh", ".A.", ".a.", ".A.", ".a."];
+const TORCH_FLAMES = [
+  ["..R..", "..O..", ".OGO.", ".GYG.", ".GWG.", "RGWGR"],
+  ["...R.", "..OO.", ".OGO.", ".GYG.", ".GWG.", "RGWGR"],
+  ["..R..", ".OGO.", ".GYG.", ".GWG.", "RGWGR"],
+  [".R...", ".OO..", ".OGO.", ".GYG.", ".GWG.", "RGWGR"],
+  ["...R.", ".OGO.", ".GYG.", ".GWG.", "RGWGR"],
+  [".ORO.", ".GYG.", ".GWG.", "RGWGR"],
+];
+const WISP = { near: "#4a4656", far: "#35323f" };
+
 const CLOUD = [
   [[0, 0], [1, 0]],
   [[0, 0], [1, 0], [0, 1], [1, 1]],
@@ -1235,17 +1250,6 @@ const FIGHT = frameTables(FIGHTS, FIGHT_SLOTS, FIGHT_PAL, (cls, slot, l) => {
 
 // An anvil at a crafter's feet.
 const ANVIL = outlined(["ZZZZZZZZZ", "TZZZZZZZt", ".TTTTTtt.", "...TTt...", "..TTTTt..", ".TTTTTTt."]);
-// A doorway of stone behind a figure in a dungeon, and a raid's with a
-// skull for a keystone.
-const ARCH = [
-  ".....TTTTTT.....", "...TTTTTTTTTt...", "..TTTttttttTTt..", ".TTTtKKKKKKtTTt.", ".TTtKKKKKKKKtTt.", "TTTtKKKKKKKKtTTt",
-  "TTtKKKKKKKKKKtTt", "TttKKKKKKKKKKtTt", "TTtKKKKKKKKKKttt", "TTtKKKKKKKKKKtTt", "TTtKKKKKKKKKKtTt", "tttKKKKKKKKKKtTt",
-  "TTtKKKKKKKKKKtTt", "TTtKKKKKKKKKKttt", "TttKKKKKKKKKKtTt", "TTtKKKKKKKKKKtTt", "TTtKKKKKKKKKKtTt",
-];
-const ARCH_RAID = [
-  ".....NNNNNN.....", "....NNNNNNNN....", "...TNRRNNRRNT...", "..TTNNNKKNNNTT..", ".TTTtNKNNKNtTTt.",
-  ...ARCH.slice(4).map((row) => row.replaceAll("K", "r")),
-];
 // At a seated figure's feet: a vendor's coin bag and the auction house's
 // stacked gold.
 const BAG = outlined(["..A.A..", "...a...", "..AAA..", ".AAAAA.", "AAAGAAa", "AAGGGAa", "AAAGAAa", ".AAAAa."]);
@@ -1752,7 +1756,7 @@ const RACE_SEXES = { m: "M", f: "F" };
 // hop's own, and the sleeper's, whose face takes the race's skin.
 const RACE_BODIES = {
   seated: SIT, hop: HOP, asleep: BED[0], asleep2: BED[1], crouch: CROUCH, stand: STAND, raise: STAND_RAISED,
-  strike: STAND_STRIKE, jump: STAND_JUMP, walk1: WALK[0], walk2: WALK[1], wave1: WAVE[0], wave2: WAVE[1],
+  strike: STAND_STRIKE, jump: STAND_JUMP, hold: HOLD, walk1: WALK[0], walk2: WALK[1], wave1: WAVE[0], wave2: WAVE[1],
 };
 const raceSkin = (rows, look) => paint(rows, { ...PAL, S: look.pal.S, s: look.pal.s, p: look.pal.p });
 // The head over a body's top rows. Where the body moved an arm next to
@@ -1794,14 +1798,14 @@ function raceHead(body, look, head) {
   for (const [x, y, color] of changed) grid[y - top][x - left] = color;
   return { grid, x: left, bottom: body.length - top - grid.length };
 }
-const RACE_HEAD_BODIES = { seated: SIT, hop: HOP };
+const RACE_HEAD_BODIES = { seated: SIT, hop: HOP, hold: HOLD };
 const RACES = Object.entries(RACE_LOOKS).map(([key, look]) => {
   const sexes = look.m ? Object.keys(RACE_SEXES) : [null];
   const heads = sexes.map((sex) => {
     const head = sex ? look[sex] : look;
     const placed = Object.entries(RACE_HEAD_BODIES).map(([body, rows]) => {
       const art = raceHead(rows, look, head);
-      return { body, sprite: `race${look.name}${sex ? RACE_SEXES[sex] : ""}${body === "seated" ? "" : "Hop"}`, ...art };
+      return { body, sprite: `race${look.name}${sex ? RACE_SEXES[sex] : ""}${body === "seated" ? "" : body[0].toUpperCase() + body.slice(1)}`, ...art };
     });
     return { sex, placed };
   });
@@ -1809,6 +1813,321 @@ const RACES = Object.entries(RACE_LOOKS).map(([key, look]) => {
   return { key, look, heads, skins };
 });
 const raceHeadLua = (head) => head.placed.map((p) => `${p.body} = { sprite = "${p.sprite}", x = ${p.x}, bottom = ${p.bottom} }`).join(", ");
+
+// The cave mouth Members in an instance stand in (#416, chosen in
+// prototypes/pocket-camp-instances.html on the prototype/pocket-camp-cave
+// branch): a boulder hill with moss along its ragged top, one sprite per
+// group size, drawn CAVE.reach columns past the figures each side. Its
+// mouth is a squarish ellipse (CAVE.squareness), the same either side and
+// tall enough for the held torch over the last figure; the hill rises
+// steeply over CAVE.shoulder columns so the mouth never breaks its top.
+// The mouth's floor row is the figures' (ROW.standing in
+// UI/CampScene.lua); the rows under
+// it are the hill's stone. Core's doorway (LAYOUT.doorway, 8) reaches a
+// column past the hill, for the props at its foot. Water drips from the
+// roof, eyes blink in the dark and a bat flaps out; a raid lays bone horns
+// and a skull on the same hill and pulses a red glow deep inside.
+// CampSheet.caves carries where those go, in the sprite's columns and rows.
+const CAVE_PAL = {
+  K: "#0b0a12", inner: "#211e2b", sd: "#3d3a48", sm: "#5d5966", sl: "#8c8796", sh: "#b3aebb",
+  moss: "#3f5a35", mossL: "#6f8f4a", floor: "#1d1a2a", blood: "#7a1a1c", redD: "#5a1620",
+};
+const CAVE = {
+  members: 5, gap: 3, reach: 7, mouthReach: 2, floor: 3, mouth: 24, squareness: [4, 5, 6, 7, 8], height: 28, shoulder: 10,
+  top: POCKET_H - 2,
+  eyesRow: 20, glowRows: 5, glowReach: 0.75, glowPulses: [0.6, 0.8, 1],
+};
+const CAVE_BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+const caveBayer = (x, y) => (CAVE_BAYER[y & 3][x & 3] + 0.5) / 16;
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const HORN = ["..b", ".bb", "bb.", "bd.", "bd."];
+const CAVE_SKULL = [".bbb.", "bKbKb", "bbbbb", ".b.b."];
+const BONE_PAL = { b: "#ece8d8", d: "#b9b2a0", K: CAVE_PAL.K };
+const CAVE_EYES = { normal: ["e.e"], raid: ["e.e", "d.d"] };
+const CAVE_BAT = [["K.K.K", ".KbK."], [".KbK.", "KKKKK"]];
+const DRIP = "#a9b8cc";
+
+function caveShape(n) {
+  const figures = n * FIGURE_COLUMNS + (n - 1) * CAVE.gap;
+  const width = figures + 2 * CAVE.reach;
+  const cx = width / 2, half = width / 2, mouthHalf = figures / 2 + CAVE.mouthReach;
+  const r = seeded(n * 7919 + 17);
+  const bumps = [];
+  for (let i = 0; i < 4; i++) bumps.push({ u: (i < 2 ? -1 : 1) * (0.45 + 0.4 * r()), h: 1 + r() * 2.5, w: 0.12 + r() * 0.1 });
+  const noise = [];
+  for (let i = 0; i <= width; i++) noise.push(r() * 2 - 1);
+  const sites = [];
+  for (let x = 0; x < width; x += 5 + Math.floor(r() * 3))
+    for (let row = 1; row < CAVE.height + 2; row += 4 + Math.floor(r() * 2)) sites.push({ x: x + r() * 4, row: row + r() * 3 });
+  const p = CAVE.squareness[n - 1];
+  const open = (x, row) => {
+    const u = Math.abs(x + 0.5 - cx) / mouthHalf;
+    if (u >= 1) return false;
+    return row >= CAVE.floor && row < CAVE.floor + Math.round(CAVE.mouth * Math.pow(1 - Math.pow(u, p), 1 / p));
+  };
+  const topOf = (x) => {
+    if (x < 0 || x >= width) return -1;
+    const u = (x + 0.5 - cx) / half;
+    const shoulder = Math.min(1, Math.min(x + 0.5, width - x - 0.5) / CAVE.shoulder);
+    let h = 1 + CAVE.height * (1 - (1 - shoulder) * (1 - shoulder));
+    for (const b of bumps) h += b.h * Math.max(0, 1 - Math.abs(u - b.u) / b.w);
+    const n0 = noise[x] * 0.7 + noise[x + 1] * 0.5;
+    return Math.min(CAVE.top, Math.round(h + n0 * (Math.abs(u) > 0.12 ? 1 : 0.3)));
+  };
+  const roofOf = (x) => {
+    let row = CAVE.floor;
+    while (open(x, row)) row++;
+    return row;
+  };
+  return { n, width, cx, half, mouthHalf, open, topOf, roofOf, sites };
+}
+
+function caveGrid(width, height) {
+  return Array.from({ length: height }, () => Array(width).fill(null));
+}
+
+function caveHill(s) {
+  const height = CAVE.top + 2;
+  const grid = caveGrid(s.width, height);
+  const put = (x, row, color) => { if (x >= 0 && x < s.width && row >= 0 && row < height) grid[height - 1 - row][x] = color; };
+  const rock = (x, row) => row >= 0 && row <= s.topOf(x) && !s.open(x, row);
+  for (let x = 0; x < s.width; x++) {
+    const top = s.topOf(x);
+    for (let row = 0; row <= top; row++) {
+      if (s.open(x, row)) {
+        const u = Math.abs(x + 0.5 - s.cx) / s.mouthHalf;
+        const k = (1 - u / CAVE.glowReach) * (1 - (row - CAVE.floor) / CAVE.glowRows);
+        put(x, row, u < CAVE.glowReach && k > caveBayer(x, row) * 1.4 ? CAVE_PAL.floor : CAVE_PAL.K);
+        continue;
+      }
+      let near = Infinity, second = Infinity, site = null;
+      for (const st of s.sites) {
+        const d = Math.hypot(x - st.x, (row - st.row) * 1.3);
+        if (d < near) { second = near; near = d; site = st; } else if (d < second) second = d;
+      }
+      let c = CAVE_PAL.sm;
+      if (second - near < 0.9) c = CAVE_PAL.sd;
+      else if (x - site.x < -0.5 && row - site.row > 0.5) c = CAVE_PAL.sl;
+      else if (x - site.x > 1.5 && row - site.row < -0.5) c = CAVE_PAL.sd;
+      const byMouth = s.open(x - 1, row) || s.open(x + 1, row) || s.open(x, row - 1);
+      const nearMouth = s.open(x - 2, row) || s.open(x + 2, row) || s.open(x, row - 2);
+      if (byMouth) c = CAVE_PAL.inner; else if (nearMouth && c === CAVE_PAL.sl) c = CAVE_PAL.sm;
+      const edge = !rock(x - 1, row) && !s.open(x - 1, row) || !rock(x + 1, row) && !s.open(x + 1, row);
+      if (row === top && x < s.cx) c = CAVE_PAL.sh;
+      if (edge && row !== top) c = CAVE_PAL.K;
+      put(x, row, c);
+    }
+    put(x, top + 1, CAVE_PAL.K);
+  }
+  const r = seeded(s.n * 7919 + 3);
+  for (let x = 2; x < s.width - 2; x++) {
+    const top = s.topOf(x), u = (x + 0.5 - s.cx) / s.half;
+    if (Math.abs(u) < 0.85 && r() < 0.55) {
+      put(x, top, r() < 0.5 ? CAVE_PAL.moss : CAVE_PAL.mossL);
+      if (r() < 0.35) put(x, top + 1, CAVE_PAL.mossL);
+      if (r() < 0.3) put(x, top - 1, CAVE_PAL.moss);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const vx = Math.round(s.cx + side * s.mouthHalf * (0.35 + 0.15 * r()) - 0.5);
+    const roof = s.roofOf(vx), long = 2 + Math.floor(r() * 3);
+    for (let i = 1; i <= long; i++) put(vx + (i % 3 === 0 ? side : 0), roof - i, i === long ? CAVE_PAL.mossL : CAVE_PAL.moss);
+  }
+  const st = seeded(s.n * 7919 + 11);
+  for (let x = Math.ceil(s.cx - s.mouthHalf + 2); x < s.cx + s.mouthHalf - 2; x++) {
+    if (st() < 0.22) {
+      const roof = s.roofOf(x), long = 1 + Math.floor(st() * 2);
+      for (let i = 1; i <= long; i++) put(x, roof - i, i === long ? CAVE_PAL.sd : CAVE_PAL.inner);
+    }
+  }
+  return grid;
+}
+
+function caveGlows(s) {
+  const from = Math.ceil(s.cx - s.mouthHalf * CAVE.glowReach), to = Math.floor(s.cx + s.mouthHalf * CAVE.glowReach);
+  const frames = CAVE.glowPulses.map((pulse) => {
+    const grid = caveGrid(to - from + 1, CAVE.glowRows);
+    for (let x = from; x <= to; x++) for (let row = CAVE.floor; row < CAVE.floor + CAVE.glowRows; row++) {
+      const u = Math.abs(x + 0.5 - s.cx) / s.mouthHalf;
+      if (!s.open(x, row) || u >= CAVE.glowReach) continue;
+      const k = (1 - u / CAVE.glowReach) * (1 - (row - CAVE.floor) / CAVE.glowRows) * pulse;
+      grid[CAVE.floor + CAVE.glowRows - 1 - row][x - from] = k > caveBayer(x, row) * 0.9 ? (k > 0.55 ? CAVE_PAL.blood : CAVE_PAL.redD) : CAVE_PAL.K;
+    }
+    return grid;
+  });
+  return { frames, x: from, row: CAVE.floor };
+}
+
+function cavePlaces(s) {
+  const r = seeded(s.n * 7919 + 5);
+  const drips = [];
+  while (drips.length < 2 + Math.floor(s.n / 2)) {
+    const x = Math.round(s.cx + (r() * 2 - 1) * (s.mouthHalf - 4) - 0.5);
+    if (!drips.some(([taken]) => Math.abs(taken - x) < 2)) drips.push([x, s.roofOf(x) - 1]);
+  }
+  const horns = [-1, 1].map((side) => {
+    const x = Math.round(s.cx + side * s.half * 0.45 - 0.5);
+    return [x - 1, Math.min(s.topOf(x) + 1, POCKET_H - HORN.length)];
+  });
+  const middle = Math.floor(s.cx);
+  return {
+    drips, horns,
+    skull: [Math.round(s.cx - CAVE_SKULL[0].length / 2), s.roofOf(middle) + 1],
+    eyes: [CAVE.reach + (s.n > 1 ? FIGURE_COLUMNS + CAVE.gap : 1), CAVE.floor + CAVE.eyesRow],
+    bat: [Math.round(s.cx - CAVE_BAT[0][0].length / 2), CAVE.floor + 12],
+  };
+}
+
+const CAVES = Array.from({ length: CAVE.members }, (_, i) => {
+  const s = caveShape(i + 1);
+  return { n: i + 1, hill: caveHill(s), glow: caveGlows(s), ...cavePlaces(s) };
+});
+const caveSprite = (n) => `cave${n}`;
+const caveGlowSprite = (n, k) => `caveGlow${n}${"abc"[k]}`;
+
+// A prop either side of the cave's mouth (#416), picked by Core from the
+// instance's name. Each is drawn for the left side, its outer edge at
+// column 0, and mirrored on the right; at most PROP_WIDTH wide, so it fits
+// the doorway's reach past the figures and sticks out a column past the
+// hill. A raid's version swaps its palette or adds a piece. CampScene
+// animates them with the 1-pixel parts below.
+const PROP_WIDTH = 10;
+const SKULL_ROWS = [".KbbbK.", "KbbbbbK", "KkkbkkK", "KbbKbbK", ".KtttK."];
+const SKULL_TOP = { normal: ["..KKK.."], raid: [".K...K.", "KNK.KNK", "KNKKKNK"] };
+function skullAndCandles(raid) {
+  const skull = [...SKULL_TOP[raid ? "raid" : "normal"], ...SKULL_ROWS];
+  const tall = ["K", "c", "c", "C", "c", "C"], short = ["K", "c", "c", "C"];
+  return skull.map((row, i) => {
+    const fromBottom = skull.length - 1 - i;
+    const left = tall[tall.length - 1 - fromBottom] || ".";
+    const right = short[short.length - 1 - fromBottom] || ".";
+    return left + row + right;
+  });
+}
+const SKULL_PAL = { normal: { b: "#ece8d8", t: "#b9b2a0", k: "#1a1622", c: "#ece0c0", C: "#bba98a", N: "#ece8d8" },
+  raid: { b: "#ece8d8", t: "#b9b2a0", k: "#1a1622", c: "#c9481c", C: "#7a1a1c", N: "#ece8d8" } };
+const CHEST_PAL = { w: "#86562f", v: "#5e3b22", g: "#ffd14a", o: "#f0a21c", k: "#4a2e1a", t: "#ece8d8", e: "#ffe9a0",
+  s: "#b3aebb", m: "#5d5966", r: "#2a1a10" };
+const CHEST_BODY = ["KwgwwwgwK", "KvgvovgvK", "KvgvvvgvK", "KKKKKKKKK"];
+const CHEST_OPEN = ["KKKKKKKKK", "KgwwwwwgK", "KwkkkkkwK", "KwkkkkkwK", "KwgkGkgwK", "KgGoGgogK", ...CHEST_BODY];
+const CHEST_LID = [".KKKKKKK.", "KwwgwgwwK", "KvvgvgvvK"];
+const CHEST_SHUT = [...CHEST_LID, "KtetttetK", ...CHEST_BODY];
+const CHEST_BLINK = [...CHEST_LID, "KtKtttKtK", ...CHEST_BODY];
+const CHEST_CHAINED = [...CHEST_LID, "KKKKKKKKK", "KwgwmwgwK", "KvgvKvgvK", "KvgvvvgvK", "KKKKKKKKK"];
+function chained(rows) {
+  const out = rows.map((row) => [...row]);
+  const h = out.length, w = out[0].length;
+  for (let i = 0; i < w; i++) {
+    const y = h - 2 - Math.round((i * (h - 3)) / (w - 1));
+    for (const x of [i, w - 1 - i]) if (out[y][x] !== "K" || y === h - 2) out[y][x] = (x + y) % 2 ? "s" : "m";
+  }
+  return out.map((row) => row.join(""));
+}
+const CHEST_LEAK = ["rrrrrrr"];
+const MARKER_PAL = { normal: { p: "#3d4a8a", q: "#5d6cc0", u: "#c9a23a", l: "#e0dce8", d: "#9d98a8", h: "#5e3b22",
+  s: "#5d5966", L: "#8c8796", m: "#3d3a48", b: "#ece8d8", B: "#3d4a8a", c: "#4f5fa8" },
+  raid: { p: "#7a1a1c", q: "#a5301c", u: "#c9a23a", l: "#e0dce8", d: "#9d98a8", h: "#5e3b22",
+    s: "#5d5966", L: "#8c8796", m: "#3d3a48", b: "#ece8d8", B: "#7a1a1c", c: "#a5301c" } };
+function marker(raid) {
+  const l = layer();
+  l.art(["KKKKKKK", "KqpppqK", "KqpupqK", "KquuuqK", "KqpuppK", ".KpppK.", "..KpK..", "...K..."], 3, 1);
+  l.art(["...KKKK..", ".KKsLsLK.", "KsLsmsLsK"], 0, 0);
+  for (let row = 3; row <= 7; row++) l.set(3, row, "K").set(4, row, "l").set(5, row, "d").set(6, row, "K");
+  l.art(["KuuuuuuK"], 1, 8);
+  l.art([".KhhK.", ".KhhK.", "..uu..", "..KK.."], 2, 9);
+  if (raid) l.art(["b.....b", "bKKKKKb", ".KsLsK.", ".KKKKK."], 1, 12);
+  return l;
+}
+const BANNER = [["ccB", "ccB", ".cB", "..B"], ["ccB", "ccB", "cBB", "c.B"], ["ccB", "cBB", "ccB", ".cB"]];
+const CRYSTAL_PAL = { normal: { l: "#c9b8ff", m: "#8f78e8", d: "#4a3a9a" }, raid: { l: "#ffd14a", m: "#e0602a", d: "#7a1a1c" } };
+const CAVE_SHARDS = [{ x: 4, rows: 10, lean: -1 }, { x: 2, rows: 5, lean: -1 }, { x: 6, rows: 6, lean: 0 }];
+function shard(l, x0, rows, lean, glints) {
+  const path = [];
+  for (let i = 0; i < rows; i++) {
+    const x = x0 + Math.round((i * lean) / (rows - 1));
+    if (i === rows - 1) { l.set(x + 1, i, "K"); continue; }
+    if (i === rows - 2) { l.set(x, i, "K").set(x + 1, i, "l").set(x + 2, i, "K"); path.push([x + 1, i]); continue; }
+    l.set(x - 1, i, "K").set(x + 3, i, "K").set(x, i, "l").set(x + 1, i, "m").set(x + 2, i, "d");
+    path.push([x, i]);
+  }
+  glints.push(path);
+}
+function crystals() {
+  const l = layer(), glints = [];
+  for (const s of [CAVE_SHARDS[1], CAVE_SHARDS[2], CAVE_SHARDS[0]]) shard(l, s.x, s.rows, s.lean, glints);
+  return { l, glints };
+}
+const SHROOM_PAL = { normal: { a: "#6650c0", c: "#8f78e8", h: "#b9a6ff", p: "#e5dcff", u: "#2b2266", s: "#d8d0c0" },
+  raid: { a: "#a5301c", c: "#e0602a", h: "#f0a21c", p: "#ffe9a0", u: "#5a1620", s: "#d8c8b0" } };
+const SHROOM_BIG = ["..KKK..", ".KhccK.", "KhcpccK", "KuuuuuK", ".KKsKK.", "..KsK..", "..KsK.."];
+const SHROOM_SMALL = [".KK.", "KhcK", ".KsK"];
+function shrooms(dim) {
+  const l = layer();
+  l.art(SHROOM_BIG, 3, 0, dim ? { c: "a" } : {});
+  l.art(SHROOM_SMALL, 0, 0, dim ? { c: "a" } : {});
+  return l;
+}
+const PROP_BITS = { rat: "#8c8796", nose: "#e98f80", wax: "#bba98a", waxRaid: "#7a1a1c", red: "#ff4a3a", spore: "#e5dcff",
+  sporeDim: "#b9a6ff", white: "#ffffff" };
+
+function layerGrid(l, pal) {
+  const cells = [...l.px].map(([k, ch]) => [...k.split(",").map(Number), ch]);
+  const w = Math.max(...cells.map(([u]) => u)) + 1, h = Math.max(...cells.map(([, r]) => r)) + 1;
+  const grid = caveGrid(w, h);
+  for (const [u, r, ch] of cells) if (u >= 0 && r >= 0) grid[h - 1 - r][u] = pal[ch] || PAL[ch] || null;
+  return grid;
+}
+const paintProp = (rows, pal) => paint(rows, { ...PAL, ...pal });
+const PROP_SPRITES = (() => {
+  const list = [];
+  for (const look of ["normal", "raid"]) {
+    const raid = look === "raid", tag = raid ? "Raid" : "";
+    list.push([`propSkull${tag}`, paintProp(skullAndCandles(raid), SKULL_PAL[look])]);
+    list.push([`propMarker${tag}`, layerGrid(marker(raid), MARKER_PAL[look])]);
+    BANNER.forEach((rows, i) => list.push([`propBanner${tag}${i + 1}`, paintProp(rows, MARKER_PAL[look])]));
+    list.push([`propCrystals${tag}`, layerGrid(crystals().l, CRYSTAL_PAL[look])]);
+    list.push([`propShrooms${tag}1`, layerGrid(shrooms(false), SHROOM_PAL[look])]);
+    list.push([`propShrooms${tag}2`, layerGrid(shrooms(true), SHROOM_PAL[look])]);
+  }
+  list.push(["propChest", paintProp(CHEST_OPEN, CHEST_PAL)], ["propChestShut", paintProp(CHEST_SHUT, CHEST_PAL)],
+    ["propChestBlink", paintProp(CHEST_BLINK, CHEST_PAL)], ["propChestChained", paintProp(chained(CHEST_CHAINED), CHEST_PAL)],
+    ["propChestLeak", paintProp(CHEST_LEAK, { r: "#a5301c" })], ["propChestLeakHot", paintProp(CHEST_LEAK, { r: "#e0602a" })]);
+  for (const [name, color] of Object.entries(PROP_BITS)) list.push([`bit${name[0].toUpperCase()}${name.slice(1)}`, paint(["x"], { x: color })]);
+  for (const [name, grid] of list) {
+    if (grid[0].length > PROP_WIDTH && name.startsWith("prop") && !name.startsWith("propBanner")) {
+      throw new Error(`${name} is ${grid[0].length} wide, past PROP_WIDTH`);
+    }
+  }
+  return list;
+})();
+const CRYSTAL_GLINTS = crystals().glints;
+
+const CAVE_SPRITES = [
+  ...CAVES.flatMap((cave) => [
+    [caveSprite(cave.n), cave.hill],
+    ...cave.glow.frames.map((grid, k) => [caveGlowSprite(cave.n, k), grid]),
+  ]),
+  ["caveHorn", paint(HORN, BONE_PAL)], ["caveSkull", paint(CAVE_SKULL, BONE_PAL)],
+  ["caveEyes", paint(CAVE_EYES.normal, { e: "#c9a23a" })], ["caveEyesRaid", paint(CAVE_EYES.raid, { e: "#ff4a3a", d: CAVE_PAL.redD })],
+  ["caveBat1", paint(CAVE_BAT[0], { K: "#1a1622", b: "#2a2436" })], ["caveBat2", paint(CAVE_BAT[1], { K: "#1a1622", b: "#2a2436" })],
+  ["caveDrip", paint(["d"], { d: DRIP })],
+  ["holdCloth", cloth(HOLD, CLOTH)], ["hold", skin(HOLD)], ["torchHandle", skin(TORCH_HANDLE)],
+  ...TORCH_FLAMES.map((rows, i) => [`torchFlame${i + 1}`, skin(rows)]),
+  ["wisp", paint(["w"], { w: WISP.near })], ["wispFar", paint(["w"], { w: WISP.far })],
+  ...PROP_SPRITES,
+];
+const luaPoint = ([x, row]) => `{ ${x}, ${row} }`;
+const caveLua = (cave) => `    { sprite = "${caveSprite(cave.n)}", glow = { ${cave.glow.frames.map((_, k) => `"${caveGlowSprite(cave.n, k)}"`).join(", ")} }, glowAt = ${luaPoint([cave.glow.x, cave.glow.row])},
+      drips = { ${cave.drips.map(luaPoint).join(", ")} }, eyes = ${luaPoint(cave.eyes)}, bat = ${luaPoint(cave.bat)},
+      horns = { ${cave.horns.map(luaPoint).join(", ")} }, skull = ${luaPoint(cave.skull)} },`;
 
 const SPRITES = [
   ["seatedCloth", cloth(SIT, CLOTH)], ["seated", skin(SIT)],
@@ -1839,8 +2158,7 @@ const SPRITES = [
   ["smoke1", skin(SMOKE[0])], ["smoke2", skin(SMOKE[1])], ["skeleton", skin(SKELETON)],
   ["flare1", paint(flare(FIRE[0]), FLARE_PAL)], ["flare2", paint(flare(FIRE[1]), FLARE_PAL)],
   ["flare3", paint(flare(FIRE[2]), FLARE_PAL)],
-  ["blade", skin(BLADE)], ["torch", skin(TORCH)], ["hammer", skin(HAMMER)], ["anvil", skin(ANVIL)],
-  ["arch", skin(ARCH)], ["archRaid", skin(ARCH_RAID)],
+  ["blade", skin(BLADE)], ["hammer", skin(HAMMER)], ["anvil", skin(ANVIL)],
   ["bag", skin(BAG)], ["coins", skin(COINS)], ["innSign", skin(INN_SIGN)], ["quest", skin(QUEST)], ["crate", skin(CRATE)], ["trophyCup", skin(TROPHY_CUP)], ["cupSparkle1", skin(CUP_SPARKLE[0])], ["cupSparkle2", skin(CUP_SPARKLE[1])],
   ["griffin", skin(GRIFFIN)], ["griffinWing", skin(GRIFFIN_WING)], ["griffinWingUp", skin(GRIFFIN_WING_UP)],
   ["windRider", paint(WIND_RIDER, WIND_RIDER_PAL)], ["windRiderWing", paint(WIND_RIDER_WING, WIND_RIDER_PAL)],
@@ -1885,6 +2203,7 @@ const SPRITES = [
   ["jumpCloth", cloth(STAND_JUMP, CLOTH)], ["jump", skin(STAND_JUMP)],
   ...WORK.sprites,
   ...FIGHT.sprites,
+  ...CAVE_SPRITES,
   ...RACES.flatMap((race) => [...race.heads.flatMap((head) => head.placed.map((p) => [p.sprite, p.grid])), ...race.skins]),
 ];
 
@@ -2523,6 +2842,10 @@ ${Object.keys(PETS).map((key) => `    ${key} = { awake = "${petSprite(key)}", id
     ripple = { x = ${FISH_LINE_X - (RIPPLES[0].length - 1) / 2}, row = 1 },
     ripples = ${RIPPLES.length},
   },
+  caves = {
+${CAVES.map(caveLua).join("\n")}
+  },
+  crystalGlints = { ${CRYSTAL_GLINTS.map((path) => `{ ${path.map(luaPoint).join(", ")} }`).join(", ")} },
   working = {
 ${luaFrames(WORK, WORK_SLOTS)}
   },

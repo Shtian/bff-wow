@@ -51,8 +51,9 @@ local LAYOUT = {
   formFore = 3,
   formAft = 3,
   formTrot = 4,
-  doorway = 2,
+  doorway = 8,
   doorwayGap = 3,
+  caveMembers = 5,
   pet = 13,
   petGap = 1,
   tree = 11,
@@ -277,31 +278,41 @@ local function arrange(rows, entries, now, columns, options, petted)
     if row.pet and not (options.noPet and options.noPet(row)) then return row.pet end
   end
   local placed = {}
+  local function placeRun(side, first, last, gap, joined)
+    local spots, held = {}, 0
+    for j = first, last do
+      local fore, aft = roomOf(list[j])
+      if joined and j > first then fore = nil end
+      side.used = side.used - held
+      local x, _, petX = placeOn(side, LAYOUT.seated, 0, fore, aft, petted[list[j].memberId], j > first and gap or nil)
+      if not x then
+        side.used = side.used + held
+        break
+      end
+      held = joined and aft or 0
+      spots[#spots + 1] = { x = x, petX = petX, side = side }
+    end
+    return spots
+  end
   local function placeTogether(first)
-    local key, gap = keyOf(list[first])
+    local key, gap, joined = keyOf(list[first])
     local last = first
     while key and list[last + 1] and keyOf(list[last + 1]) == key do last = last + 1 end
     if last == first then return end
     for _, tried in ipairs({ roomier(left, right) }) do
       local copy = { sign = tried.sign, used = tried.used, limit = tried.limit }
-      local spots = {}
-      for j = first, last do
-        local fore, aft = roomOf(list[j])
-        local x, _, petX = placeOn(copy, LAYOUT.seated, 0, fore, aft, petted[list[j].memberId], j > first and gap or nil)
-        spots[#spots + 1] = x and { x = x, petX = petX, side = tried } or nil
-      end
+      local spots = placeRun(copy, first, last, gap, joined)
       if #spots == last - first + 1 then
         tried.used = copy.used
-        for j = first, last do placed[list[j]] = spots[j - first + 1] end
+        for i, spot in ipairs(spots) do
+          spot.side = tried
+          placed[list[first + i - 1]] = spot
+        end
         return
       end
     end
-    local side = roomier(left, right)
-    for j = first, last do
-      local fore, aft = roomOf(list[j])
-      local x, _, petX = placeOn(side, LAYOUT.seated, 0, fore, aft, petted[list[j].memberId], j > first and gap or nil)
-      if not x then break end
-      placed[list[j]] = { x = x, petX = petX, side = side }
+    for i, spot in ipairs(placeRun(roomier(left, right), first, last, gap, joined)) do
+      placed[list[first + i - 1]] = spot
     end
     view.splits = view.splits or {}
     view.splits[key] = last - first + 1
@@ -531,6 +542,21 @@ local function seatingOrder(rows, group, doorwayOf)
   return ordered
 end
 
+Camp.CAVE_PROPS = { "skull", "chest", "marker", "crystals", "mushrooms" }
+
+local function seedOf(text)
+  local seed = 0
+  for i = 1, #text do seed = (seed * 31 + text:byte(i)) % 2147483647 end
+  return seed
+end
+
+local function caveProps(seed)
+  local count = #Camp.CAVE_PROPS
+  local left = seed % count
+  local right = (left + math.floor(seed / count) % (count - 1) + 1) % count
+  return { Camp.CAVE_PROPS[left + 1], Camp.CAVE_PROPS[right + 1] }
+end
+
 local function doorways(actors)
   local list = {}
   local sorted = {}
@@ -542,12 +568,14 @@ local function doorways(actors)
   for _, actor in ipairs(sorted) do
     local door = previous and list[previous.doorway]
     local apart = previous and actor.x - previous.x - previous.width
-    if door and door.instance == actor.instance and (apart == LAYOUT.doorwayGap or apart == LAYOUT.gap) then
+    if door and door.instance == actor.instance and apart == LAYOUT.doorwayGap and door.count < LAYOUT.caveMembers then
       door.width = actor.x + actor.width + LAYOUT.doorway - door.x
+      door.count = door.count + 1
     else
+      local seed = seedOf(actor.instance)
       list[#list + 1] = {
-        x = actor.x - LAYOUT.doorway, width = actor.width + 2 * LAYOUT.doorway,
-        instance = actor.instance, raid = actor.raid,
+        x = actor.x - LAYOUT.doorway, width = actor.width + 2 * LAYOUT.doorway, count = 1,
+        instance = actor.instance, raid = actor.raid, seed = seed, props = caveProps(seed),
       }
     end
     actor.doorway = #list
@@ -557,9 +585,28 @@ local function doorways(actors)
 end
 
 local function doorwaySeats(columns)
-  local room = math.floor(columns / 2) - LAYOUT.margin - LAYOUT.fire
+  local room = math.floor(columns / 2) - LAYOUT.margin - LAYOUT.fire - 2 * LAYOUT.doorway
   if room < LAYOUT.seated then return 0 end
   return 1 + math.floor((room - LAYOUT.seated) / (LAYOUT.seated + LAYOUT.doorwayGap))
+end
+
+local function caveRuns(rows, instanceOf)
+  local runs, run, stretch = {}, nil, nil
+  for _, row in ipairs(rows) do
+    local instance = (row.own or row.online) and instanceOf(row) or nil
+    if instance and run and run.instance == instance then
+      stretch.members = stretch.members + 1
+      if run.members == LAYOUT.caveMembers then run = { instance = instance, members = 0, stretch = stretch } end
+      run.members = run.members + 1
+    elseif instance then
+      stretch = { members = 1 }
+      run = { instance = instance, members = 1, stretch = stretch }
+    else
+      run = nil
+    end
+    runs[row.memberId] = run
+  end
+  return runs
 end
 
 function Camp.pocket(rows, entries, now, doing, bedrolls, maxColumns, group, shown)
@@ -581,11 +628,15 @@ function Camp.pocket(rows, entries, now, doing, bedrolls, maxColumns, group, sho
     if outside and (row.own or group[row.memberId]) then return GROUP end
   end
   rows = seatingOrder(rows, group, seatKey)
+  local caves = caveRuns(rows, function(row)
+    if poses[row.memberId] == "adventuring" then return row.instance end
+  end)
   local options = {
     tent = false, onlineOnly = true, moreText = "+%d", sleepers = bedrolls, season = shown.season, phase = shown.phase,
     lanternCount = shown.lanternCount,
     room = function(row)
       local pose = poses[row.memberId]
+      if pose == "adventuring" then return LAYOUT.doorway, LAYOUT.doorway end
       if pose == "flying" then return LAYOUT.mountFore, LAYOUT.mountAft end
       local working = LAYOUT.working[pose]
       if working then return working.fore, working.aft end
@@ -595,14 +646,17 @@ function Camp.pocket(rows, entries, now, doing, bedrolls, maxColumns, group, sho
       if fight then return fight.fore, fight.aft end
     end,
     together = function(row)
-      local key = seatKey(row)
-      return key, key ~= GROUP and LAYOUT.doorwayGap or nil
+      local cave = caves[row.memberId]
+      if cave then return cave, LAYOUT.doorwayGap, true end
+      if seatKey(row) == GROUP then return GROUP end
     end,
     noPet = function(row) return poses[row.memberId] == "adventuring" end,
   }
   local function wanted(view, columns)
     for key, count in pairs(view.splits or {}) do
-      if key ~= GROUP and count <= doorwaySeats(LAYOUT.pocketMaxColumns) then return true end
+      if key ~= GROUP and key.stretch.members <= LAYOUT.caveMembers and count <= doorwaySeats(LAYOUT.pocketMaxColumns) then
+        return true
+      end
     end
     return view.more and columns + LAYOUT.pocketStep <= (maxColumns or LAYOUT.pocketColumns)
   end

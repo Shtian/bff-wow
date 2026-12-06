@@ -86,7 +86,7 @@ local function wingbeat(prefix, dx, row, lowRow)
   return beat
 end
 local POSE = {
-  adventuring = { standing = true, tool = { "torch", 6, 11 } },
+  adventuring = { standing = true, body = "hold", back = { "torchHandle", 8, 11 }, torch = true },
   fighting = { standing = true, tool = { "blade", 6, 12 } },
   crafting = { standing = true, tool = { "hammer", 5, 11 }, front = { "anvil", 5, -1, true } },
   fishing = { tool = { "rod", 7, 0, true }, pond = true },
@@ -118,7 +118,10 @@ for _, frames in pairs(Sheet.fighting) do
   HELD_TOP[frames] = topOf(frames, "held")
   CROWN_TOP[frames] = topOf(frames, "crown")
 end
-local DOORWAY = { rim = 4 }
+local TORCH = { x = 7, row = 16, column = 9, frames = { 1, 2, 1, 3, 4, 1, 5, 2, 6, 1, 4, 3 }, stagger = 3,
+  embers = { { every = 8, rises = 5 }, { every = 11, rises = 4 } }, emberTones = { "ember", "emberWarm", "emberCool" },
+  wisp = { every = 13, rises = 7, above = 2 },
+  glow = { reach = 9, alpha = 0.3, flicker = { 0.9, 1, 0.84, 0.97, 0.88, 1, 0.86, 0.95 } } }
 local STAR = { x = 3, rise = 3 }
 local QUEST = { x = 3 }
 local HI = { x = 1, row = 1 }
@@ -208,6 +211,15 @@ local function setSlice(t, name, unit, from, count, width, mirrored)
   t:SetShown(width > 0)
 end
 
+local function lightTexture(parent, layer, sublevel, flipped)
+  local t = parent:CreateTexture(nil, layer, nil, sublevel)
+  t:SetTexture(Sheet.light.file, "CLAMP", "CLAMP")
+  t:SetBlendMode("ADD")
+  if flipped then t:SetTexCoord(0, 1, 1, 0) end
+  t:Hide()
+  return t
+end
+
 local function tint(t, classFilename)
   t:SetVertexColor(Skin.classColor(classFilename))
 end
@@ -236,7 +248,7 @@ end
 local function headPlace(race, sex, body, row, mirrored)
   local art = raceArt(race)
   local heads = art and (art[sex] or art.m or art)
-  local head = heads and heads[body == "hop" and "hop" or "seated"]
+  local head = heads and (heads[body] or heads.seated)
   if not head then return nil end
   local s = Sheet.sprites[head.sprite]
   local bottom = row + head.bottom
@@ -414,6 +426,18 @@ end
 local function put(scene, t, x, row)
   t:ClearAllPoints()
   t:SetPoint("BOTTOMLEFT", scene.art, "BOTTOMLEFT", (scene.fire + x) * scene.unit, row * scene.unit)
+end
+
+local function placeGlow(scene, low, high, centre, row, reach, alpha)
+  local left = (scene.fire + centre - reach) * scene.unit
+  for _, half in ipairs({ low, high }) do
+    half:SetSize(2 * reach * scene.unit, reach * scene.unit)
+    half:SetAlpha(alpha)
+    half:ClearAllPoints()
+    half:Show()
+  end
+  low:SetPoint("TOPLEFT", scene.art, "BOTTOMLEFT", left, row * scene.unit)
+  high:SetPoint("BOTTOMLEFT", scene.art, "BOTTOMLEFT", left, row * scene.unit)
 end
 
 local function fillRect(scene, t, x, row, columns, rows)
@@ -672,9 +696,49 @@ local function drawWork(scene, parts, actor, frame, hop, crownLift)
   parts.fill:SetAlpha(FIGHT.fillAlpha)
 end
 
-local function bodyFor(work, hop, standing)
+local function bodyFor(work, hop, standing, held)
   if work and not hop then return work.body end
-  return (hop or standing) and "hop" or "seated"
+  if hop then return "hop" end
+  return standing and (held or "hop") or "seated"
+end
+
+local function hideTorch(parts)
+  parts.flame:Hide()
+  parts.wisp:Hide()
+  parts.torchGlowLow:Hide()
+  parts.torchGlowHigh:Hide()
+  for _, ember in ipairs(parts.torchEmbers) do ember:Hide() end
+end
+
+local function drawTorch(scene, parts, actor, f, row)
+  local seat = math.floor(math.abs(actor.x) / TORCH.stagger)
+  local name = "torchFlame" .. TORCH.frames[(f + seat) % #TORCH.frames + 1]
+  placeBeside(scene, parts.flame, actor, name, TORCH.x, row + TORCH.row, false)
+  local top = row + TORCH.row + Sheet.sprites[name][4]
+  for i, ember in ipairs(parts.torchEmbers) do
+    local rising = TORCH.embers[i]
+    local phase = (f + seat * 3 + i * 5) % rising.every
+    if phase < rising.rises then
+      local sway = math.floor(math.sin(phase * 1.1 + i * 2 + seat) * 1.5 + 0.5)
+      setSprite(ember, TORCH.emberTones[math.floor(phase * #TORCH.emberTones / rising.rises) + 1], scene.unit)
+      put(scene, ember, actor.x + TORCH.column + sway, top + phase)
+    else
+      ember:Hide()
+    end
+  end
+  local wisp = TORCH.wisp
+  local phase = (f + seat * 2) % wisp.every
+  if phase < wisp.rises then
+    setSprite(parts.wisp, phase < wisp.rises / 2 and "wisp" or "wispFar", scene.unit)
+    put(scene, parts.wisp, actor.x + TORCH.column + math.floor(math.sin((f + seat) * 0.4) * 1.5 + 0.5),
+      top + wisp.above + phase)
+  else
+    parts.wisp:Hide()
+  end
+  local glow = TORCH.glow
+  placeGlow(scene, parts.torchGlowLow, parts.torchGlowHigh, actor.x + TORCH.column + 0.5, row + TORCH.row, glow.reach,
+    glow.alpha * glow.flicker[(f + seat) % #glow.flicker + 1])
+  return top
 end
 
 local function restingBody(actor)
@@ -688,6 +752,7 @@ end
 
 local function hideExtras(parts)
   parts.tool:Hide()
+  hideTorch(parts)
   hideWork(parts)
   hideFishing(parts)
   parts.back:Hide()
@@ -973,7 +1038,7 @@ local function drawActor(scene, parts, actor, f)
       put(scene, parts.seat, x + OFFSET.seat, ROW.seat)
     end
     parts.back:SetAlpha(1)
-    local body = bodyFor(work, hop, standing)
+    local body = bodyFor(work, hop, standing, pose.body)
     if dead then
       body = "skeleton"
       parts.cloth:Hide()
@@ -990,6 +1055,8 @@ local function drawActor(scene, parts, actor, f)
     top = row + Sheet.sprites[body][4]
     local markTop = top + (headTop and HAT_MARK_LIFT or 0)
     if pose.tool then posePart(scene, parts.tool, actor, pose.tool, row) else parts.tool:Hide() end
+    local torchTop = 0
+    if pose.torch then torchTop = drawTorch(scene, parts, actor, f, row) else hideTorch(parts) end
     if pose.pond then drawFishing(scene, parts, actor, f, row) else hideFishing(parts) end
     if mount.back then
       posePart(scene, parts.back, actor, mount.back, row)
@@ -1008,6 +1075,7 @@ local function drawActor(scene, parts, actor, f)
     local marked = drawAnimations(scene, parts, actor, f, row, markTop, pose.away)
     if actor.onAlt and not dead and not marked then
       drawAlt(scene, parts, actor, math.max(markTop, partTop(pose.tool, row) - ALT.row, partTop(mount.back, row) - ALT.row,
+        torchTop - ALT.row,
         (work and HELD_TOP[frames] or 0) - ALT.row, (work and CROWN_TOP[frames] or 0) + crownLift - ALT.row))
     else
       parts.alt:Hide()
@@ -1082,17 +1150,8 @@ local function drawGlow(scene, parts, x, mirrored, lit)
     return
   end
   local glow = LANTERN_SEAT.glow
-  local centre = x + (mirrored and glow.mirroredColumn or glow.column) + 0.5
-  local width, height = 2 * glow.reach * scene.unit, glow.reach * scene.unit
-  for _, half in ipairs({ parts.glowLow, parts.glowHigh }) do
-    half:SetSize(width, height)
-    half:SetAlpha(glow.alpha)
-    half:ClearAllPoints()
-    half:Show()
-  end
-  local left = (scene.fire + centre - glow.reach) * scene.unit
-  parts.glowLow:SetPoint("TOPLEFT", scene.art, "BOTTOMLEFT", left, glow.row * scene.unit)
-  parts.glowHigh:SetPoint("BOTTOMLEFT", scene.art, "BOTTOMLEFT", left, glow.row * scene.unit)
+  placeGlow(scene, parts.glowLow, parts.glowHigh, x + (mirrored and glow.mirroredColumn or glow.column) + 0.5, glow.row,
+    glow.reach, glow.alpha)
 end
 
 local function hidePetMarks(parts)
@@ -1304,26 +1363,6 @@ local function drawLanternSeats(scene, f)
     end
   end
   hideRest(scene.lanternSeatParts)
-end
-
-local function drawDoorway(scene, parts, doorway)
-  local name = doorway.raid and "archRaid" or "arch"
-  local unit, rim = scene.unit, DOORWAY.rim
-  local full = Sheet.sprites[name][3]
-  local middle = full - 2 * rim
-  local fill = doorway.width - full
-  local left = math.floor(fill / 2)
-  local x = doorway.x
-  setSlice(parts.left, name, unit, 0, rim, rim)
-  put(scene, parts.left, x, ROW.standing)
-  setSlice(parts.fillLeft, name, unit, rim, 1, left)
-  put(scene, parts.fillLeft, x + rim, ROW.standing)
-  setSlice(parts.middle, name, unit, rim, middle, middle)
-  put(scene, parts.middle, x + rim + left, ROW.standing)
-  setSlice(parts.fillRight, name, unit, full - rim - 1, 1, fill - left)
-  put(scene, parts.fillRight, x + rim + left + middle, ROW.standing)
-  setSlice(parts.right, name, unit, full - rim, rim, rim)
-  put(scene, parts.right, x + doorway.width - rim, ROW.standing)
 end
 
 local function drawBloom(scene, parts, grave, played)
@@ -1686,7 +1725,8 @@ local function drawFrame(scene, f)
   end
 
   scene.doorParts.used = 0
-  for _, doorway in ipairs(view.doorways or {}) do drawDoorway(scene, take(scene.doorParts), doorway) end
+  scene.caveCanvas.top = rowsOf(scene)
+  for _, doorway in ipairs(view.doorways or {}) do ns.CampCave.draw(scene.caveCanvas, take(scene.doorParts), doorway, f) end
   hideRest(scene.doorParts)
 
   drawLanternSeats(scene, f)
@@ -1808,6 +1848,11 @@ function CampScene.new(parent, options)
           texture(band.art, "ARTWORK", 2),
         },
         tool = texture(band.art, "ARTWORK", 4),
+        flame = texture(band.art, "ARTWORK", 5),
+        wisp = texture(band.art, "ARTWORK", 5),
+        torchEmbers = { texture(band.art, "ARTWORK", 5), texture(band.art, "ARTWORK", 5) },
+        torchGlowLow = lightTexture(band.art, "BORDER", 6),
+        torchGlowHigh = lightTexture(band.art, "BORDER", 6, true),
         front = texture(band.art, "ARTWORK", 5),
         node = texture(band.art, "ARTWORK", 4),
         held = texture(band.art, "ARTWORK", 5),
@@ -1829,15 +1874,7 @@ function CampScene.new(parent, options)
         tag = nameTag(band.art),
       }
     end),
-    doorParts = pool(function()
-      return {
-        left = texture(band.art, "BORDER", 1),
-        fillLeft = texture(band.art, "BORDER", 1),
-        middle = texture(band.art, "BORDER", 1),
-        fillRight = texture(band.art, "BORDER", 1),
-        right = texture(band.art, "BORDER", 1),
-      }
-    end),
+    doorParts = pool(function() return ns.CampCave.parts(function(layer, sublevel) return texture(band.art, layer, sublevel) end) end),
     decorParts = pool(function()
       return { art = texture(band.art, "BORDER", 0) }
     end),
@@ -1848,18 +1885,9 @@ function CampScene.new(parent, options)
       return { art = texture(band.art, "BORDER", 3) }
     end),
     lanternSeatParts = pool(function()
-      local function glow()
-        local t = band.art:CreateTexture(nil, "BORDER", nil, 2)
-        t:SetTexture(Sheet.light.file, "CLAMP", "CLAMP")
-        t:SetBlendMode("ADD")
-        t:Hide()
-        return t
-      end
-      local high = glow()
-      high:SetTexCoord(0, 1, 1, 0)
       return {
-        glowLow = glow(),
-        glowHigh = high,
+        glowLow = lightTexture(band.art, "BORDER", 2),
+        glowHigh = lightTexture(band.art, "BORDER", 2, true),
         post = texture(band.art, "ARTWORK", -1),
         seat = texture(band.art, "ARTWORK", 0),
         pet = texture(band.art, "ARTWORK", 1),
@@ -1885,6 +1913,13 @@ function CampScene.new(parent, options)
     end),
   }
   band.scene = scene
+  scene.caveCanvas = {
+    floor = ROW.standing,
+    paint = function(t, name, x, row, mirrored)
+      setSprite(t, name, scene.unit, mirrored)
+      put(scene, t, x, row)
+    end,
+  }
   local sky = band:CreateTexture(nil, "BACKGROUND", nil, 0)
   sky:SetAllPoints()
   sky:SetShown(scene.skyLights)
