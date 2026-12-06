@@ -222,6 +222,19 @@ describe("Several Crews on one Ruleset and faction", function()
     it("names your other Crews, and when they last synced", function()
       net:run(7200)
       assert.equal("Also in: Bob · last synced 2h ago", ann.core:crews().alsoIn)
+      assert.equal("Also in: Bob · last synced 2h ago", ann.core:crewFooter())
+    end)
+
+    it("works out the other Crews only for the footer, not for every look at the Crew", function()
+      local built, crews = 0, ann.core.crews
+      ann.core.crews = function(...)
+        built = built + 1
+        return crews(...)
+      end
+      ann.core:crew()
+      ann.core:channel()
+      ann.core.crews = nil
+      assert.equal(0, built)
     end)
 
     it("joins a Crew you're already in by switching to it", function()

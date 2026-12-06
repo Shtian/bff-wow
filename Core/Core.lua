@@ -1575,10 +1575,6 @@ function Core:channel()
   return nil
 end
 
-local function footerOf(status, alsoIn)
-  if status and alsoIn then return status .. "\n" .. alsoIn end
-  return status or alsoIn
-end
 
 function Core:crew()
   local saved = self.session.slot.crew
@@ -1605,7 +1601,6 @@ function Core:crew()
     joined = saved.joined == true,
     status = status,
     waiting = waiting,
-    footer = footerOf(not waiting and status or nil, self:crews().alsoIn),
     capped = self.session.channelCapped == true,
     generation = generation,
     generationFrom = self.session.generationFrom,
@@ -1846,6 +1841,15 @@ function switchBlocked(self)
   if self.session:leaving() then return "leaving", STILL_LEAVING end
   if self.lockdown() then return "lockdown", LOCKED end
   return nil
+end
+
+function Core:crewFooter()
+  local crew = self:crew()
+  if not crew then return nil end
+  local status = not crew.waiting and crew.status or nil
+  local alsoIn = self:crews().alsoIn
+  if status and alsoIn then return status .. "\n" .. alsoIn end
+  return status or alsoIn
 end
 
 function Core:crews()
