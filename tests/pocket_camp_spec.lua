@@ -792,6 +792,32 @@ describe("Arrivals and bedrolls", function()
     assert.equal(8 - #view.actors, view.more)
   end)
 
+  it("doesn't rebuild the roster every second while nothing changes", function()
+    local net, clients, ns = crew({ "Ann", "Bob", "Cat" })
+    local b = clients[2]
+    b.core:doing({ resting = true })
+    net:run(30)
+    local built, rows = 0, ns.Roster.rows
+    ns.Roster.rows = function(...)
+      built = built + 1
+      return rows(...)
+    end
+    net:run(60)
+    ns.Roster.rows = rows
+    assert.is_true(built <= 3, ("built the roster %d times in a quiet minute"):format(built))
+  end)
+
+  it("keeps counting while nobody reads the Pocket Camp, and starts over when the doing changes", function()
+    local net, clients = crew({ "Ann", "Bob" })
+    local a, b = clients[1], clients[2]
+    b.core:doing({ resting = true })
+    net:run(3 * 60 + 10)
+    assert.equal("resting · 3m", actorFor(a.core:pocketCamp(), b).status)
+    b.core:doing({ afk = true })
+    net:run(70)
+    assert.equal("away · 1m", actorFor(a.core:pocketCamp(), b).status)
+  end)
+
   it("sends nothing it wouldn't send without the Pocket Camp", function()
     local function sentBy(on)
       local net, clients = settledCrew({ "Ann", "Bob" })
