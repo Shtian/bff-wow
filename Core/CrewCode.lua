@@ -74,7 +74,20 @@ function CrewCode.looksLikeChannel(name)
   return name:upper():find(CHANNEL_SHAPE) ~= nil
 end
 
+local channels = {}
+
 function CrewCode.channel(code, generation)
-  local named = (generation or 0) > 0 and code .. "#" .. generation or code
-  return "BFF" .. base32(fnv1a("name:" .. named)), base32(fnv1a("pass:" .. code))
+  generation = generation or 0
+  local byGeneration = channels[code]
+  if not byGeneration then
+    byGeneration = {}
+    channels[code] = byGeneration
+  end
+  local channel = byGeneration[generation]
+  if not channel then
+    local named = generation > 0 and code .. "#" .. generation or code
+    channel = { "BFF" .. base32(fnv1a("name:" .. named)), base32(fnv1a("pass:" .. code)) }
+    byGeneration[generation] = channel
+  end
+  return channel[1], channel[2]
 end
