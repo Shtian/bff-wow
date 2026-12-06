@@ -114,59 +114,14 @@ local function create()
   local close = Skin.button(frame, CLOSE, function() frame:Hide() end, true)
   close:SetPoint("BOTTOMRIGHT", -INSET, INSET)
 
-  local plate = CreateFrame("Frame", nil, frame)
-  plate:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
-  plate:SetPoint("RIGHT", -INSET, 0)
-  plate:SetPoint("BOTTOM", close, "TOP", 0, 10)
-  Skin.fill(plate, { 0, 0, 0, 0.35 })
-  Skin.border(plate, Skin.BORDER)
-
-  local scroller = CreateFrame("ScrollFrame", nil, plate)
-  scroller:SetPoint("TOPLEFT", 8, -6)
-  scroller:SetPoint("BOTTOMRIGHT", -8, 6)
-  scroller:EnableMouseWheel(true)
-  scroller:SetScript("OnMouseWheel", function(self, delta)
-    local scroll = self:GetVerticalScroll() - delta * 40
-    self:SetVerticalScroll(math.max(0, math.min(self:GetVerticalScrollRange(), scroll)))
-  end)
-
-  local box = CreateFrame("EditBox", nil, scroller)
-  box:SetMultiLine(true)
-  box:SetMaxLetters(0)
-  box:SetAutoFocus(false)
-  box:SetFontObject(Skin.fonts.small)
-  box:SetWidth(WIDTH - 2 * INSET - 16)
-  scroller:SetScrollChild(box)
-  scroller:SetScript("OnSizeChanged", function(_, width) box:SetWidth(width) end)
-  box:SetScript("OnCursorChanged", function(_, _, y, _, height)
-    local top = -y
-    local offset = scroller:GetVerticalScroll()
-    local visible = scroller:GetHeight()
-    if top < offset then
-      scroller:SetVerticalScroll(top)
-    elseif top + height > offset + visible then
-      scroller:SetVerticalScroll(top + height - visible)
-    end
-  end)
-  box:SetScript("OnTextChanged", function(self, userInput)
-    if userInput then
-      self:SetText(frame.text)
-      self:HighlightText()
-    end
-  end)
-  box:SetScript("OnEscapePressed", function() frame:Hide() end)
-  frame:SetScript("OnHide", function() box:ClearFocus() end)
-  frame.box = box
-  frame.scroller = scroller
+  frame.plate = Skin.copyBox(frame)
+  frame.plate:SetPoint("TOPLEFT", intro, "BOTTOMLEFT", 0, -10)
+  frame.plate:SetPoint("RIGHT", -INSET, 0)
+  frame.plate:SetPoint("BOTTOM", close, "TOP", 0, 10)
 end
 
 function Report.show()
   if not frame then create() end
-  frame.text = Report.text()
   frame:Show()
-  frame.box:SetText(frame.text)
-  frame.box:SetCursorPosition(0)
-  frame.scroller:SetVerticalScroll(0)
-  frame.box:SetFocus()
-  frame.box:HighlightText()
+  frame.plate:ShowText(Report.text())
 end

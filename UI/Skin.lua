@@ -677,6 +677,58 @@ function Skin.editBox(parent, width)
   return box
 end
 
+function Skin.copyBox(window)
+  local plate = CreateFrame("Frame", nil, window)
+  Skin.fill(plate, { 0, 0, 0, 0.35 })
+  Skin.border(plate, Skin.BORDER)
+
+  local scroller = CreateFrame("ScrollFrame", nil, plate)
+  scroller:SetPoint("TOPLEFT", 8, -6)
+  scroller:SetPoint("BOTTOMRIGHT", -8, 6)
+  scroller:EnableMouseWheel(true)
+  scroller:SetScript("OnMouseWheel", function(self, delta)
+    local scroll = self:GetVerticalScroll() - delta * 40
+    self:SetVerticalScroll(math.max(0, math.min(self:GetVerticalScrollRange(), scroll)))
+  end)
+
+  local box = CreateFrame("EditBox", nil, scroller)
+  box:SetMultiLine(true)
+  box:SetMaxLetters(0)
+  box:SetAutoFocus(false)
+  box:SetFontObject(Skin.fonts.small)
+  box:SetWidth(window:GetWidth())
+  scroller:SetScrollChild(box)
+  scroller:SetScript("OnSizeChanged", function(_, width) box:SetWidth(width) end)
+  box:SetScript("OnCursorChanged", function(_, _, y, _, height)
+    local top = -y
+    local offset = scroller:GetVerticalScroll()
+    local visible = scroller:GetHeight()
+    if top < offset then
+      scroller:SetVerticalScroll(top)
+    elseif top + height > offset + visible then
+      scroller:SetVerticalScroll(top + height - visible)
+    end
+  end)
+  box:SetScript("OnTextChanged", function(self, userInput)
+    if userInput then
+      self:SetText(plate.text)
+      self:HighlightText()
+    end
+  end)
+  box:SetScript("OnEscapePressed", function() window:Hide() end)
+  window:HookScript("OnHide", function() box:ClearFocus() end)
+
+  function plate.ShowText(_, text)
+    plate.text = text
+    box:SetText(text)
+    box:SetCursorPosition(0)
+    scroller:SetVerticalScroll(0)
+    box:SetFocus()
+    box:HighlightText()
+  end
+  return plate
+end
+
 function Skin.closeButton(parent, target)
   local button = CreateFrame("Button", nil, parent)
   button:SetSize(22, 22)
