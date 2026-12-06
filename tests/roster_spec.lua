@@ -627,3 +627,36 @@ describe("Roster", function()
     end)
   end)
 end)
+
+describe("Roster change watch", function()
+  local function ledger(records)
+    return {
+      records = function() return pairs(records) end,
+      record = function(_, id) return records[id] end,
+      lastHeard = function() return nil end,
+      inChannel = function() return false end,
+    }
+  end
+
+  local function ids(watch)
+    local list = {}
+    for id in pairs(watch.version) do list[#list + 1] = id end
+    table.sort(list)
+    return list
+  end
+
+  it("notices a record swapped for another in the same tick, and forgets the gone one", function()
+    local ns = load()
+    local records = { a = { id = "a", version = 1 }, b = { id = "b", version = 1 } }
+    local watch = ns.Roster.changeWatch()
+    assert.is_true(ns.Roster.changed(ledger(records), 100, watch))
+    assert.is_false(ns.Roster.changed(ledger(records), 101, watch))
+
+    records.b = nil
+    records.c = { id = "c", version = 1 }
+
+    assert.is_true(ns.Roster.changed(ledger(records), 102, watch))
+    assert.same({ "a", "c" }, ids(watch))
+    assert.is_false(ns.Roster.changed(ledger(records), 103, watch))
+  end)
+end)

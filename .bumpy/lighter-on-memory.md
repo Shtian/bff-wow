@@ -2,4 +2,4 @@
 "bff": patch
 ---
 
-BFF now does about 80% less background work while you play, so it's lighter on your game, especially with the Pocket Camp shown.
+BFF now creates about 80% less temporary data while you play.

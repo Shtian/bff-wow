@@ -116,7 +116,7 @@ function Roster.online(ledger, now)
   return online
 end
 
-function Roster.watch()
+function Roster.changeWatch()
   return { version = {}, presence = {}, count = 0 }
 end
 
@@ -124,6 +124,8 @@ local function forgetGone(ledger, watch)
   for id in pairs(watch.version) do
     if not ledger:record(id) then watch.version[id], watch.presence[id] = nil, nil end
   end
+  watch.count = 0
+  for _ in pairs(watch.version) do watch.count = watch.count + 1 end
 end
 
 function Roster.changed(ledger, now, watch)
@@ -136,8 +138,7 @@ function Roster.changed(ledger, now, watch)
       changed = true
     end
   end
-  if count ~= watch.count then
-    watch.count = count
+  if changed or count ~= watch.count then
     forgetGone(ledger, watch)
     changed = true
   end

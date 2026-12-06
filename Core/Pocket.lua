@@ -110,15 +110,16 @@ function Pocket:group(party)
   if self:on() then self.listener("changed") end
 end
 
+local function saidAndForm(doings, id, own)
+  if own then return doings:state(), doings:form() end
+  return doings:of(id), doings:formOf(id)
+end
+
 local function doingOf(self, rows, now)
   local doing = { said = {}, form = {}, fishing = {}, working = {} }
   for _, row in ipairs(rows) do
     local id = row.memberId
-    if row.own then
-      doing.said[id], doing.form[id] = self.doings:state(), self.doings:form()
-    else
-      doing.said[id], doing.form[id] = self.doings:of(id), self.doings:formOf(id)
-    end
+    doing.said[id], doing.form[id] = saidAndForm(self.doings, id, row.own)
   end
   for id, ends in pairs(self.fishing) do
     if ends > now then doing.fishing[id] = true end
@@ -181,18 +182,14 @@ local function expire(self)
   return ended
 end
 
-local function poseInputs()
-  return { roster = ns.Roster.watch(), said = {}, form = {} }
+local function newPoseInputs()
+  return { roster = ns.Roster.changeWatch(), said = {}, form = {} }
 end
 
-local function doingsChanged(doings, inputs)
+local function doingsChanged(doings, inputs, ownId)
   local changed = false
-  local state, form = doings:state(), doings:form()
-  if inputs.state ~= state or inputs.ownForm ~= form then
-    inputs.state, inputs.ownForm, changed = state, form, true
-  end
   for id in pairs(inputs.roster.version) do
-    local said, shape = doings:of(id), doings:formOf(id)
+    local said, shape = saidAndForm(doings, id, id == ownId)
     if inputs.said[id] ~= said or inputs.form[id] ~= shape then
       inputs.said[id], inputs.form[id], changed = said, shape, true
     end
@@ -203,12 +200,12 @@ end
 local function posesDue(self, now, ended)
   local inputs = self.poseInputs
   if not inputs then
-    inputs = poseInputs()
+    inputs = newPoseInputs()
     self.poseInputs = inputs
     ended = true
   end
   local rosterChanged = ns.Roster.changed(self.ledger, now, inputs.roster)
-  local doingChanged = doingsChanged(self.doings, inputs)
+  local doingChanged = doingsChanged(self.doings, inputs, self.ledger:memberId())
   return ended or rosterChanged or doingChanged
 end
 
