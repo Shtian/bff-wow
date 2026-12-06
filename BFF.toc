@@ -66,6 +66,7 @@ Game/CrewChatChannel.lua
 
 UI/Skin.lua
 UI/CampSheet.lua
+UI/CampCave.lua
 UI/CampScene.lua
 UI/LanternSeats.lua
 UI/StrayPet.lua

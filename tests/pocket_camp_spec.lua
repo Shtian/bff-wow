@@ -903,6 +903,7 @@ describe("Playing together", function()
   it("puts Members in the same instance in one shared doorway, and others in one each", function()
     local net, clients, ns = crew({ "Ann", "Bob", "Cid", "Dee", "Eve" })
     local a, b, c, d, e = clients[1], clients[2], clients[3], clients[4], clients[5]
+    a.core:setSetting("pocketCampColumns", ns.Core.CAMP_LAYOUT.pocketColumns + ns.Core.CAMP_LAYOUT.pocketStep)
     inside(net, { b, e }, "The Deadmines")
     inside(net, { d }, "Ragefire Chasm")
     local view = a.core:pocketCamp()
@@ -958,7 +959,7 @@ describe("Playing together", function()
     inside(net, clients, "The Deadmines")
     local view = a.core:pocketCamp()
     assert.equal(layout.pocketColumns, view.maxColumns)
-    assert.equal(layout.pocketColumns + 2 * layout.pocketStep, view.columns)
+    assert.equal(layout.pocketColumns + 3 * layout.pocketStep, view.columns)
     assert.is_nil(view.more)
     assert.equal(1, #view.doorways)
     assert.same({ "Bob", "Cid", "Dee", "Eve", "You" }, under(view, 1))
@@ -968,33 +969,119 @@ describe("Playing together", function()
     for i = 2, #xs do assert.equal(layout.seated + layout.doorwayGap, xs[i] - xs[i - 1]) end
   end)
 
-  it("doesn't grow past its max width for a raid too big for one side of the widest", function()
+  it("doesn't grow past its max width for a set too big for one cave", function()
     local names = {}
-    for i = 1, 12 do names[i] = "M" .. string.char(96 + i) end
+    for i = 1, 7 do names[i] = "M" .. string.char(96 + i) end
     local net, clients, ns = crew(names)
     local a = clients[1]
     local layout = ns.Core.CAMP_LAYOUT
     local raid = {}
-    for i = 2, 12 do raid[#raid + 1] = clients[i] end
+    for i = 2, 7 do raid[#raid + 1] = clients[i] end
     inside(net, raid, "Molten Core")
     assert.equal(layout.pocketColumns, a.core:pocketCamp().columns)
-    for i = 11, 12 do
-      clients[i]:move({ mapId = 1429, x = 0.5, y = 0.5 })
-      clients[i]:play({ zone = "Elwynn Forest" })
-    end
+    clients[7]:move({ mapId = 1429, x = 0.5, y = 0.5 })
+    clients[7]:play({ zone = "Elwynn Forest" })
     net:run(15)
-    assert.equal(layout.pocketMaxColumns, a.core:pocketCamp().columns)
+    assert.equal(layout.pocketColumns + 3 * layout.pocketStep, a.core:pocketCamp().columns)
   end)
 
-  it("seats your group outside your instance round the fire, not across from you together", function()
+  it("starts another cave after five Members in the same instance", function()
+    local names = {}
+    for i = 1, 8 do names[i] = "M" .. string.char(96 + i) end
+    local net, clients, ns = crew(names)
+    local a = clients[1]
+    a.core:setSetting("pocketCampColumns", ns.Core.CAMP_LAYOUT.pocketMaxColumns)
+    local raid = {}
+    for i = 2, 8 do raid[#raid + 1] = clients[i] end
+    inside(net, raid, "Molten Core")
+    local view = a.core:pocketCamp()
+    local counts = {}
+    for i, door in ipairs(view.doorways) do
+      counts[i] = door.count
+      assert.equal(#under(view, i), door.count)
+    end
+    table.sort(counts)
+    assert.same({ 2, 5 }, counts)
+  end)
+
+  it("gives each cave a different prop on each side, picked by the instance name", function()
+    local net, clients, ns = crew({ "Ann", "Bob", "Cid" })
+    local a, b, c = clients[1], clients[2], clients[3]
+    inside(net, { b, c }, "The Deadmines")
+    local mine = a.core:pocketCamp().doorways[1].props
+    local theirs = b.core:pocketCamp().doorways[1].props
+    assert.same(mine, theirs)
+    assert.are_not.equal(mine[1], mine[2])
+    local known, seen = {}, { {}, {} }
+    for _, prop in ipairs(ns.Core.DOORWAY_PROPS) do known[prop] = true end
+    for _, dungeon in ipairs(ns.Core.DUNGEONS) do
+      inside(net, { b }, dungeon.name)
+      local view = a.core:pocketCamp()
+      local props = view.doorways[actorFor(view, b).doorway].props
+      assert.is_true(known[props[1]] and known[props[2]] and props[1] ~= props[2], dungeon.name)
+      seen[1][props[1]], seen[2][props[2]] = true, true
+    end
+    for _, prop in ipairs(ns.Core.DOORWAY_PROPS) do
+      assert.is_true(seen[1][prop] and seen[2][prop], prop)
+    end
+  end)
+
+  it("keeps every cave clear of the fire, the figures beside it, other caves and the band's edges", function()
+    local names = {}
+    for i = 1, 10 do names[i] = "M" .. string.char(96 + i) end
+    local net, clients, ns = crew(names)
+    local a = clients[1]
+    local layout = ns.Core.CAMP_LAYOUT
+    local sets = {
+      { { 2 }, { 3 } }, { { 2, 3 } }, { { 1, 2, 3 }, { 4, 5 } }, { { 2, 3, 4, 5 }, { 6 } },
+      { { 2, 3, 4, 5, 6 } }, { { 1, 2, 3, 4, 5 }, { 6, 7 }, { 8 } }, { { 2, 3, 4, 5, 6, 7, 8 } },
+    }
+    local instances = { "The Deadmines", "Ragefire Chasm", "Molten Core" }
+    local caves = 0
+    for _, set in ipairs(sets) do
+      for _, client in ipairs(clients) do
+        client:move({ mapId = 1429, x = 0.5, y = 0.5 })
+        client:play({ zone = "Elwynn Forest" })
+      end
+      net:run(15)
+      for i, members in ipairs(set) do
+        local inSet = {}
+        for j, index in ipairs(members) do inSet[j] = clients[index] end
+        inside(net, inSet, instances[i])
+      end
+      for columns = layout.pocketColumns, layout.pocketMaxColumns, layout.pocketStep do
+        a.core:setSetting("pocketCampColumns", columns)
+        local view = a.core:pocketCamp()
+        local at = ("%d columns, %d sets"):format(view.columns, #set)
+        local half = math.floor(view.columns / 2)
+        local spans = { { -layout.fire, layout.fire } }
+        for _, actor in ipairs(view.actors) do
+          if not actor.doorway then spans[#spans + 1] = { actor.x, actor.x + actor.width } end
+        end
+        for _, door in ipairs(view.doorways) do
+          caves = caves + 1
+          local span = { door.x, door.x + door.width }
+          assert.is_true(span[1] >= -half and span[2] <= view.columns - half, "outside the band at " .. at)
+          for _, other in ipairs(spans) do
+            assert.is_true(span[2] <= other[1] or other[2] <= span[1], "overlap at " .. at)
+          end
+          spans[#spans + 1] = span
+        end
+      end
+    end
+    assert.is_true(caves > 0)
+  end)
+
+  it("seats your group outside your instance round the fire, as if they weren't in it", function()
     local net, clients = crew({ "Ann", "Bob", "Cid", "Dee" })
     local a, b, c = clients[1], clients[2], clients[3]
     inside(net, { a }, "The Deadmines")
+    local apart = {}
+    for _, actor in ipairs(a.core:pocketCamp().actors) do apart[actor.memberId] = actor.x end
     a.core:group({ unit(a), unit(b), unit(c) })
     local view = a.core:pocketCamp()
     assert.same({ "You", "Bob", "Cid", "Dee" }, order(view))
-    assert.are_not.equal(view.actors[1].x < 0, actorFor(view, b).x < 0)
-    assert.equal(view.actors[1].x < 0, actorFor(view, c).x < 0)
+    for _, actor in ipairs(view.actors) do assert.equal(apart[actor.memberId], actor.x) end
   end)
 
   it("seats your group on your side of the fire outside an instance, filling it first", function()
