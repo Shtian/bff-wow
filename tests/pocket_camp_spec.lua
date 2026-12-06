@@ -1013,15 +1013,15 @@ describe("Playing together", function()
     assert.same(mine, theirs)
     assert.are_not.equal(mine[1], mine[2])
     local known, seen = {}, { {}, {} }
-    for _, prop in ipairs(ns.Camp.CAVE_PROPS) do known[prop] = true end
-    for _, dungeon in ipairs(ns.Dungeons.DUNGEONS) do
+    for _, prop in ipairs(ns.Core.DOORWAY_PROPS) do known[prop] = true end
+    for _, dungeon in ipairs(ns.Core.DUNGEONS) do
       inside(net, { b }, dungeon.name)
       local view = a.core:pocketCamp()
       local props = view.doorways[actorFor(view, b).doorway].props
       assert.is_true(known[props[1]] and known[props[2]] and props[1] ~= props[2], dungeon.name)
       seen[1][props[1]], seen[2][props[2]] = true, true
     end
-    for _, prop in ipairs(ns.Camp.CAVE_PROPS) do
+    for _, prop in ipairs(ns.Core.DOORWAY_PROPS) do
       assert.is_true(seen[1][prop] and seen[2][prop], prop)
     end
   end)
