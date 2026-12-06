@@ -66,6 +66,18 @@
 
 
 
+
+## 2.29.0
+<sub>2026-12-06</sub>
+
+- *(minor)*
+  The Dungeons tab now shows how many quests in the Crew's quest logs are for each dungeon, such as "2 quests" on The Deadmines. Hover the dungeon to see which quests they are and who has each one. Scarlet Monastery quests show on all four wings, Blackrock Spire quests on Lower and Upper, and raid quests on the Raids bar. For now only quests from friends playing the game in English are counted.
+- *(minor)*
+  Dungeon and raid quests are labelled on the Quests tab.
+
+  The Quests tab puts a dim "(Dungeon)" or "(Raid)" after the title of a dungeon or raid quest, the way the game's quest log does, so you can see at a glance which quests need a group.
+- *(patch)* Internal: the Dungeons tab's helpers take one context table instead of separate arguments.
+
 ## 2.28.2
 <sub>2026-12-05</sub>
 
