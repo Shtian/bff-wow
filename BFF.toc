@@ -98,6 +98,7 @@ UI/Contact.lua
 #@do-not-package@
 Dev/FakeNet.lua
 Dev/Sim.lua
+Dev/MemProbe.lua
 #@end-do-not-package@
 
 ChangelogText.lua
