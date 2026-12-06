@@ -8,6 +8,7 @@ local function heap()
   local state = { kb = 0 }
   function state.count() return state.kb end
   function state.allocate(kb) state.kb = state.kb + kb end
+  function state.collect(kb) state.kb = state.kb - kb end
   return state
 end
 
@@ -130,6 +131,39 @@ describe("MemProbe sampler", function()
     sampler:unwrap()
   end)
 
+  it("leaves out a call a GC step landed in, and the calls around it", function()
+    function modules.Professions.describe()
+      memory.allocate(2)
+      memory.collect(5)
+    end
+    local sampler = MemProbe.sampler(memory.count)
+    sampler:wrapModules(modules)
+
+    modules.Roster.rows(1)
+
+    local rows = sampler:rows()
+    local roster, describe = rowNamed(rows, "Roster.rows"), rowNamed(rows, "Professions.describe")
+    assert.same({ 0, 0, 1 }, { roster.own, roster.calls, roster.dropped })
+    assert.same({ 0, 0, 1 }, { describe.own, describe.calls, describe.dropped })
+  end)
+
+  it("counts calls after a dropped one again", function()
+    local collecting = true
+    function modules.Professions.describe()
+      memory.allocate(2)
+      if collecting then memory.collect(5) end
+    end
+    local sampler = MemProbe.sampler(memory.count)
+    sampler:wrapModules(modules)
+
+    modules.Roster.rows(1)
+    collecting = false
+    modules.Roster.rows(1)
+
+    local roster = rowNamed(sampler:rows(), "Roster.rows")
+    assert.same({ 10, 12, 1, 1 }, { roster.own, roster.total, roster.calls, roster.dropped })
+  end)
+
   it("wraps functions one table down, for rule tables", function()
     local Rules = { spare = { check = function() memory.allocate(1) end } }
     local sampler = MemProbe.sampler(memory.count)
@@ -138,6 +172,23 @@ describe("MemProbe sampler", function()
     Rules.spare.check()
 
     assert.equal(1, rowNamed(sampler:rows(), "Rules.spare.check").own)
+  end)
+end)
+
+describe("MemProbe heap watch", function()
+  it("adds up growth and collections frame by frame", function()
+    local MemProbe = loadProbe()
+    local memory = heap()
+    local watch = MemProbe.heapWatch(memory.count)
+
+    memory.allocate(30)
+    watch:frame()
+    memory.collect(20)
+    watch:frame()
+    memory.allocate(5)
+    watch:frame()
+
+    assert.same({ 35, 20, 1 }, { watch.grown, watch.freed, watch.collections })
   end)
 end)
 
@@ -154,14 +205,17 @@ describe("MemProbe report", function()
       build = "BFF dev · game 1.0 (build 1) · interface 16001",
       seconds = 10,
       gcStopped = true,
+      collections = 0,
+      grown = 600,
+      freed = 0,
       before = { { "Crew", "yes" }, { "online", 4 } },
       after = { { "Crew", "yes" }, { "online", 4 } },
       allLua = 600,
       addon = 500,
       rows = {
-        { label = "Roster.rows", own = 300, total = 400, calls = 20 },
-        { label = "Roster.online", own = 50, total = 50, calls = 100 },
-        { label = "lib:LibDeflate.CompressDeflate", own = 100, total = 100, calls = 2 },
+        { label = "Roster.rows", own = 300, total = 400, calls = 20, dropped = 0 },
+        { label = "Roster.online", own = 50, total = 50, calls = 100, dropped = 0 },
+        { label = "lib:LibDeflate.CompressDeflate", own = 100, total = 100, calls = 2, dropped = 0 },
       },
     }
     for key, value in pairs(overrides or {}) do base[key] = value end
@@ -190,8 +244,8 @@ describe("MemProbe report", function()
   it("lists each function with its rates and bytes per call", function()
     local text = MemProbe.format(result())
 
-    assert.matches("    30.0     40.0       2.0    15360  Roster.rows", text, 1, true)
-    assert.matches("     5.0      5.0      10.0      512  Roster.online", text, 1, true)
+    assert.matches("    30.0     40.0       2.0    15360      0  Roster.rows", text, 1, true)
+    assert.matches("     5.0      5.0      10.0      512      0  Roster.online", text, 1, true)
   end)
 
   it("says what changed during the sample", function()
@@ -209,7 +263,7 @@ describe("MemProbe report", function()
 
   it("folds functions that barely allocate into the tail", function()
     local rows = result().rows
-    rows[#rows + 1] = { label = "Text.ago", own = 0.1, total = 0.1, calls = 450 }
+    rows[#rows + 1] = { label = "Text.ago", own = 0.1, total = 0.1, calls = 450, dropped = 0 }
     local text = MemProbe.format(result({ rows = rows }))
 
     assert.is_nil(text:find("Text.ago", 1, true))
@@ -238,10 +292,24 @@ describe("MemProbe report", function()
     assert.is_nil(text:find("nan", 1, true))
   end)
 
-  it("warns when the GC kept running", function()
+  it("warns when the GC couldn't be stopped", function()
     local text = MemProbe.format(result({ gcStopped = false, addon = false }))
 
-    assert.matches("GC running (rough", text, 1, true)
+    assert.matches("GC running", text, 1, true)
     assert.is_nil(text:find("BFF not wrapped", 1, true))
+  end)
+
+  it("doesn't call a sample exact when the GC ran anyway", function()
+    local rows = result().rows
+    rows[1].dropped = 5
+    local text = MemProbe.format(result({ collections = 3, freed = 900, grown = 1200, allLua = -300, rows = rows }))
+
+    assert.matches("GC stopped, but it still ran: the heap shrank in 3 frames, 900 KB freed", text, 1, true)
+    assert.matches("Rough: 5 calls (3.9%) had a GC step inside them", text, 1, true)
+    assert.matches("all Lua, at least     120.0", text, 1, true)
+    assert.is_nil(text:find("(exact)", 1, true))
+    assert.is_nil(text:find("BFF   ", 1, true))
+    assert.is_nil(text:find("BFF not wrapped", 1, true))
+    assert.matches("     5  Roster.rows", text, 1, true)
   end)
 end)

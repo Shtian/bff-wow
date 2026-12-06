@@ -23,14 +23,15 @@ local Sampler = {}
 Sampler.__index = Sampler
 
 function MemProbe.sampler(count)
-  return setmetatable({ count = count, wrapped = {}, stats = {}, childAt = {}, frames = {}, depth = 0, seen = {} },
-    Sampler)
+  return setmetatable({
+    count = count, wrapped = {}, stats = {}, childAt = {}, collectedAt = {}, frames = {}, depth = 0, seen = {},
+  }, Sampler)
 end
 
 local function statFor(sampler, label)
   local stat = sampler.stats[label]
   if not stat then
-    stat = { label = label, own = 0, total = 0, calls = 0 }
+    stat = { label = label, own = 0, total = 0, calls = 0, dropped = 0 }
     sampler.stats[label] = stat
   end
   return stat
@@ -44,14 +45,27 @@ local function outermost(sampler, stat, d)
   return true
 end
 
-local function finish(sampler, stat, start, d, ...)
-  local total = sampler.count() - start
+local function tally(sampler, stat, total, d)
   stat.own = stat.own + total - sampler.childAt[d]
   stat.calls = stat.calls + 1
   if outermost(sampler, stat, d) then stat.total = stat.total + total end
+  if d > 1 then sampler.childAt[d - 1] = sampler.childAt[d - 1] + total end
+end
+
+local function drop(sampler, stat, d)
+  stat.dropped = stat.dropped + 1
+  if d > 1 then sampler.collectedAt[d - 1] = true end
+end
+
+local function finish(sampler, stat, start, d, ...)
+  local total = sampler.count() - start
+  if total < 0 or sampler.collectedAt[d] then
+    drop(sampler, stat, d)
+  else
+    tally(sampler, stat, total, d)
+  end
   sampler.frames[d] = nil
   sampler.depth = d - 1
-  if d > 1 then sampler.childAt[d - 1] = sampler.childAt[d - 1] + total end
   return ...
 end
 
@@ -63,6 +77,7 @@ local function wrap(sampler, holder, key, label)
     local d = sampler.depth + 1
     sampler.depth = d
     sampler.childAt[d] = 0
+    sampler.collectedAt[d] = false
     sampler.frames[d] = stat
     return finish(sampler, stat, sampler.count(), d, original(...))
   end
@@ -114,10 +129,28 @@ end
 function Sampler:rows()
   local rows = {}
   for _, stat in pairs(self.stats) do
-    if stat.calls > 0 then rows[#rows + 1] = stat end
+    if stat.calls + stat.dropped > 0 then rows[#rows + 1] = stat end
   end
   table.sort(rows, mostFirst)
   return rows
+end
+
+local HeapWatch = {}
+HeapWatch.__index = HeapWatch
+
+function MemProbe.heapWatch(count)
+  return setmetatable({ count = count, last = count(), grown = 0, freed = 0, collections = 0 }, HeapWatch)
+end
+
+function HeapWatch:frame()
+  local now = self.count()
+  if now < self.last then
+    self.freed = self.freed + self.last - now
+    self.collections = self.collections + 1
+  else
+    self.grown = self.grown + now - self.last
+  end
+  self.last = now
 end
 
 local function moduleOf(label)
@@ -162,15 +195,35 @@ local function setupChanges(before, after)
   return changes
 end
 
+local function dropShare(rows)
+  local calls, dropped = 0, 0
+  for _, row in ipairs(rows) do
+    calls = calls + row.calls
+    dropped = dropped + row.dropped
+  end
+  return dropped, dropped * 100 / math.max(calls + dropped, 1)
+end
+
+local function gcLine(result, exact)
+  if exact then return "GC stopped (exact)" end
+  if result.gcStopped then
+    return ("GC stopped, but it still ran: the heap shrank in %d frames, %.0f KB freed"):format(
+      result.collections, result.freed)
+  end
+  return "GC running"
+end
+
 function MemProbe.format(result)
   local seconds = result.seconds
   local rows = result.rows
+  local exact = result.gcStopped and result.collections == 0
   local wrapped = 0
   for _, row in ipairs(rows) do wrapped = wrapped + row.own end
+  local dropped, droppedShare = dropShare(rows)
   local lines = {
     "BFF memory profile · " .. result.when,
     result.build,
-    ("Sampled %.1f s · GC %s"):format(seconds, result.gcStopped and "stopped (exact)" or "running (rough: GC steps make deltas noisy)"),
+    ("Sampled %.1f s · %s"):format(seconds, gcLine(result, exact)),
     "Setup: " .. setupLine(result.before),
   }
   local changes = setupChanges(result.before, result.after or result.before)
@@ -178,18 +231,26 @@ function MemProbe.format(result)
   if result.simRunning then
     lines[#lines + 1] = "Warning: the sim was running. Its simulated Members run the same functions, so every number includes them."
   end
-  if result.gcStopped then
+  if exact then
     lines[#lines + 1] = "The GC was stopped for every addon during the sample, so all Lua is exact too."
+  else
+    lines[#lines + 1] = ("Rough: %d calls (%.1f%%) had a GC step inside them and are left out. Other rows are lower bounds."):format(
+      dropped, droppedShare)
   end
   lines[#lines + 1] = ""
   lines[#lines + 1] = "Allocated, KB/s:"
-  lines[#lines + 1] = ("  all Lua            %8s"):format(rate(result.allLua, seconds))
-  if result.addon then
+  if exact then
+    lines[#lines + 1] = ("  all Lua            %8s"):format(rate(result.allLua, seconds))
+  else
+    lines[#lines + 1] = ("  all Lua, at least  %8s   growth between frames; frames the GC shrank count as 0"):format(
+      rate(result.grown, seconds))
+  end
+  if exact and result.addon then
     lines[#lines + 1] = ("  BFF                %8s   charged to BFF's files, its bundled libraries too"):format(
       rate(result.addon, seconds))
   end
   lines[#lines + 1] = ("  wrapped functions  %8s"):format(rate(wrapped, seconds))
-  if result.addon then
+  if exact and result.addon then
     lines[#lines + 1] = ("  BFF not wrapped    %8s   frame scripts (OnUpdate, OnEvent), timers and local functions called from them"):format(
       rate(result.addon - wrapped, seconds))
   end
@@ -199,7 +260,7 @@ function MemProbe.format(result)
     lines[#lines + 1] = ("  %8s %9s  %s"):format(rate(entry.own, seconds), rate(entry.calls, seconds), entry.label)
   end
   lines[#lines + 1] = ""
-  lines[#lines + 1] = "By function, self KB/s · incl KB/s · calls/s · self B/call:"
+  lines[#lines + 1] = "By function, self KB/s · incl KB/s · calls/s · self B/call · calls left out:"
   local shown = 0
   local most = math.min(#rows, result.maxRows or MemProbe.ROWS)
   while shown < most and rows[shown + 1].own / math.max(seconds, MemProbe.SHORTEST) >= MemProbe.SMALLEST do
@@ -207,8 +268,8 @@ function MemProbe.format(result)
   end
   for i = 1, shown do
     local row = rows[i]
-    lines[#lines + 1] = ("  %8s %8s %9s %8d  %s"):format(rate(row.own, seconds), rate(row.total, seconds),
-      rate(row.calls, seconds), math.floor(row.own * 1024 / row.calls + 0.5), row.label)
+    lines[#lines + 1] = ("  %8s %8s %9s %8d %6d  %s"):format(rate(row.own, seconds), rate(row.total, seconds),
+      rate(row.calls, seconds), math.floor(row.own * 1024 / math.max(row.calls, 1) + 0.5), row.dropped, row.label)
   end
   if #rows > shown then
     local rest = 0
@@ -282,6 +343,7 @@ local function finishRun()
   running = nil
   run.timer:Cancel()
   run.driver:SetScript("OnUpdate", nil)
+  run.heap:frame()
   local addonAfter, allAfter = addonMemory(), collectgarbage("count")
   local seconds = GetTime() - run.started
   run.sampler:unwrap()
@@ -291,6 +353,9 @@ local function finishRun()
     build = buildLine(),
     seconds = seconds,
     gcStopped = run.gcStopped,
+    collections = run.heap.collections,
+    grown = run.heap.grown,
+    freed = run.heap.freed,
     simRunning = run.simRunning or simRunning(),
     before = run.before,
     after = setup(),
@@ -300,6 +365,10 @@ local function finishRun()
   })
   print("BFF mem: done. Copy the report from the window; /bffdev mem show opens it again.")
   show()
+end
+
+local function heapCount()
+  return collectgarbage("count")
 end
 
 local function wrapAll(sampler)
@@ -312,12 +381,18 @@ end
 
 local function begin(seconds, run)
   wrapAll(run.sampler)
+  pcall(collectgarbage, "collect")
   run.gcStopped = pcall(collectgarbage, "stop")
   run.started = GetTime()
   run.addonBefore = addonMemory()
   run.allBefore = collectgarbage("count")
+  run.heap = MemProbe.heapWatch(heapCount)
   run.driver = run.driver or CreateFrame("Frame")
-  run.driver:SetScript("OnUpdate", function() run.sampler:resync() end)
+  run.driver:SetScript("OnUpdate", function()
+    run.sampler:resync()
+    if run.gcStopped then collectgarbage("stop") end
+    run.heap:frame()
+  end)
   run.timer = C_Timer.NewTimer(seconds, finishRun)
 end
 
@@ -325,7 +400,7 @@ local function start(seconds)
   if running then return print("BFF mem: already sampling. /bffdev mem stop ends it now.") end
   seconds = math.max(MemProbe.MIN_SECONDS, math.min(MemProbe.MAX_SECONDS, seconds or MemProbe.SECONDS))
   local run = {
-    sampler = MemProbe.sampler(function() return collectgarbage("count") end),
+    sampler = MemProbe.sampler(heapCount),
     when = date("%Y-%m-%d %H:%M:%S"),
     before = setup(),
     simRunning = simRunning(),
@@ -338,7 +413,7 @@ local function start(seconds)
     return print("BFF mem: couldn't start: " .. tostring(problem))
   end
   running = run
-  print(("BFF mem: sampling for %d s with the GC stopped for every addon. Play as usual; /bffdev mem stop ends it early.")
+  print(("BFF mem: sampling for %d s after a full collection, with the GC stopped for every addon. Play as usual; /bffdev mem stop ends it early.")
     :format(seconds))
 end
 
