@@ -27,6 +27,7 @@ Core.DUNGEONS = ns.Dungeons.DUNGEONS
 Core.DUNGEONS_LAYOUT = ns.Dungeons.LAYOUT
 Core.CAMP_LAYOUT = ns.Camp.LAYOUT
 Core.SEASONS = ns.Camp.SEASONS
+Core.DOORWAY_PROPS = ns.Camp.DOORWAY_PROPS
 Core.HATS = ns.Look.HATS
 Core.PETS = ns.Look.PETS
 Core.FINAL_BOSSES = ns.Clears.FINAL_BOSSES

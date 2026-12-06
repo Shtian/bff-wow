@@ -12,6 +12,13 @@ local CAVE = {
   bat = { every = 90, ticks = 13, reach = 40, rise = 18, wobble = 1.5, waves = 18 },
 }
 local PROP = { row = 1, bits = 8, sideApart = 37 }
+local LOOKS = {
+  normal = { skull = "propSkull", wick = "glint", flame = "emberWarm", wax = "bitWax", marker = "propMarker",
+    banner = "propBanner", crystals = "propCrystals", mushrooms = "propShrooms", spores = { "bitSpore", "bitSporeDim" } },
+  raid = { skull = "propSkullRaid", wick = "glintPale", flame = "emberWarm", wax = "bitWaxRaid", marker = "propMarkerRaid",
+    banner = "propBannerRaid", crystals = "propCrystalsRaid", mushrooms = "propShroomsRaid",
+    spores = { "glintPale", "emberWarm" } },
+}
 local CANDLES = { { column = 0, wick = 5 }, { column = 8, wick = 3 } }
 local SKULL = { flicker = 4, drip = { every = 30, shown = 15, step = 3 },
   rat = { every = 66, shown = 11, peek = { 2, 8 }, socket = { 2, 2 }, out = { 1, 2 }, nose = { 0, 2 } } }
@@ -20,124 +27,116 @@ local CHEST = { every = 84, shut = { 70, 81 }, blink = 75, glintEvery = 4, glint
   raid = { every = 36, rattle = 3, leak = { x = 1, row = 4, every = 2 }, eye = { 4, 3 }, eyeFrom = 26, eyeTo = 33 } }
 local MARKER = { glint = { every = 9, column = 4, from = 7 }, banner = { row = 4, every = 2, frames = 3 } }
 local CRYSTALS = { every = 17, apart = 5 }
-local SHROOMS = { pulse = 10, spores = 3,
-  spore = { column = 6, row = 7, every = 21, apart = 4, lasts = 15, rise = 0.7, sway = 2 },
-  tones = { normal = { "bitSpore", "bitSporeDim" }, raid = { "glintPale", "emberWarm" } } }
+local MUSHROOMS = { pulse = 10, spores = 3,
+  spore = { column = 6, row = 7, every = 21, apart = 4, lasts = 15, rise = 0.7, sway = 2 } }
 
 local function round(value)
   return math.floor(value + 0.5)
 end
 
-local function propPut(canvas, t, name, doorway, side, column, row)
+local function propPut(prop, texture, name, column, row)
+  local doorway = prop.doorway
   local width = Sheet.sprites[name][3]
-  local x = side == 2 and doorway.x + doorway.width - column - width or doorway.x + column
-  canvas.paint(t, name, x, PROP.row + row, side == 2)
+  local mirrored = prop.side == 2
+  local x = mirrored and doorway.x + doorway.width - column - width or doorway.x + column
+  prop.canvas.paint(texture, name, x, PROP.row + row, mirrored)
 end
 
-local function propBit(canvas, prop, name, doorway, side, column, row)
+local function propBit(prop, name, column, row)
   prop.used = prop.used + 1
-  propPut(canvas, prop.bits[prop.used], name, doorway, side, column, row)
+  propPut(prop, prop.bits[prop.used], name, column, row)
 end
 
-local function drawSkull(canvas, prop, doorway, side, t, raid)
-  propPut(canvas, prop.art, raid and "propSkullRaid" or "propSkull", doorway, side, 0, 0)
+local function drawSkull(prop, tick, look)
+  propPut(prop, prop.art, look.skull, 0, 0)
   for i, candle in ipairs(CANDLES) do
-    local flicker = (t + i * 3 + candle.column) % SKULL.flicker
-    propBit(canvas, prop, raid and "glintPale" or "glint", doorway, side, candle.column, candle.wick + 1)
+    local flicker = (tick + i * 3 + candle.column) % SKULL.flicker
+    propBit(prop, look.wick, candle.column, candle.wick + 1)
     if flicker ~= 2 then
       local lean = flicker == 1 and -1 or flicker == 3 and 1 or 0
-      propBit(canvas, prop, raid and "emberCool" or "emberWarm", doorway, side, candle.column + lean, candle.wick + 2)
+      propBit(prop, look.flame, candle.column + lean, candle.wick + 2)
     end
   end
   local drip = SKULL.drip
-  local dripping = t % drip.every
-  local candle = CANDLES[math.floor(t / drip.every) % #CANDLES + 1]
+  local dripping = tick % drip.every
+  local candle = CANDLES[math.floor(tick / drip.every) % #CANDLES + 1]
   local row = candle.wick - 1 - math.floor(dripping / drip.step)
-  if dripping < drip.shown and row >= 0 then
-    propBit(canvas, prop, raid and "bitWaxRaid" or "bitWax", doorway, side, candle.column, row)
-  end
+  if dripping < drip.shown and row >= 0 then propBit(prop, look.wax, candle.column, row) end
   local rat = SKULL.rat
-  local peeking = t % rat.every
+  local peeking = tick % rat.every
   if peeking < rat.shown then
-    propBit(canvas, prop, "bitRat", doorway, side, rat.socket[1], rat.socket[2])
+    propBit(prop, "bitRat", rat.socket[1], rat.socket[2])
     if peeking >= rat.peek[1] and peeking <= rat.peek[2] then
-      propBit(canvas, prop, "bitRat", doorway, side, rat.out[1], rat.out[2])
-      propBit(canvas, prop, "bitNose", doorway, side, rat.nose[1], rat.nose[2])
+      propBit(prop, "bitRat", rat.out[1], rat.out[2])
+      propBit(prop, "bitNose", rat.nose[1], rat.nose[2])
     end
   end
 end
 
-local function drawChainedChest(canvas, prop, doorway, side, t, f)
+local function drawChainedChest(prop, tick, f)
   local chest = CHEST.raid
-  local phase = t % chest.every
+  local phase = tick % chest.every
   local rattle = phase < chest.rattle and f % 2 or 0
-  propPut(canvas, prop.art, "propChestChained", doorway, side, rattle, 0)
-  local leak = math.floor(t / chest.leak.every) % 3
+  propPut(prop, prop.art, "propChestChained", rattle, 0)
+  local leak = math.floor(tick / chest.leak.every) % 3
   if leak > 0 then
-    propPut(canvas, prop.extra, leak == 1 and "propChestLeak" or "propChestLeakHot", doorway, side,
-      chest.leak.x + rattle, chest.leak.row)
+    propPut(prop, prop.extra, leak == 1 and "propChestLeak" or "propChestLeakHot", chest.leak.x + rattle, chest.leak.row)
   end
-  if phase >= chest.eyeFrom and phase <= chest.eyeTo then
-    propBit(canvas, prop, "bitRed", doorway, side, chest.eye[1] + rattle, chest.eye[2])
-  end
+  if phase >= chest.eyeFrom and phase <= chest.eyeTo then propBit(prop, "bitRed", chest.eye[1] + rattle, chest.eye[2]) end
 end
 
-local function drawChest(canvas, prop, doorway, side, t, raid, f)
-  if raid then return drawChainedChest(canvas, prop, doorway, side, t, f) end
-  local phase = t % CHEST.every
+local function drawChest(prop, tick, look, f)
+  if look == LOOKS.raid then return drawChainedChest(prop, tick, f) end
+  local phase = tick % CHEST.every
   if phase >= CHEST.shut[1] and phase < CHEST.shut[2] then
-    propPut(canvas, prop.art, phase == CHEST.blink and "propChestBlink" or "propChestShut", doorway, side, 0, 0)
+    propPut(prop, prop.art, phase == CHEST.blink and "propChestBlink" or "propChestShut", 0, 0)
     return
   end
-  propPut(canvas, prop.art, "propChest", doorway, side, 0, 0)
-  if t % CHEST.glintEvery < CHEST.glintFor then
-    local spot = CHEST.glints[math.floor(t / CHEST.glintEvery) % #CHEST.glints + 1]
-    propBit(canvas, prop, "glint", doorway, side, spot[1], spot[2])
+  propPut(prop, prop.art, "propChest", 0, 0)
+  if tick % CHEST.glintEvery < CHEST.glintFor then
+    local spot = CHEST.glints[math.floor(tick / CHEST.glintEvery) % #CHEST.glints + 1]
+    propBit(prop, "glint", spot[1], spot[2])
   end
 end
 
-local function drawMarker(canvas, prop, doorway, side, t, raid)
-  propPut(canvas, prop.art, raid and "propMarkerRaid" or "propMarker", doorway, side, 0, 0)
+local function drawMarker(prop, tick, look)
+  propPut(prop, prop.art, look.marker, 0, 0)
   local banner = MARKER.banner
-  local frame = math.floor(t / banner.every) % banner.frames + 1
-  propPut(canvas, prop.extra, (raid and "propBannerRaid" or "propBanner") .. frame, doorway, side, 0, banner.row)
+  propPut(prop, prop.extra, look.banner .. (math.floor(tick / banner.every) % banner.frames + 1), 0, banner.row)
   local glint = MARKER.glint
-  local sliding = t % glint.every
-  if sliding <= glint.from - glint.column + 1 then
-    propBit(canvas, prop, "glint", doorway, side, glint.column, glint.from - sliding)
-  end
+  local sliding = tick % glint.every
+  if sliding <= glint.from - glint.column + 1 then propBit(prop, "glint", glint.column, glint.from - sliding) end
 end
 
-local function drawCrystals(canvas, prop, doorway, side, t, raid)
-  propPut(canvas, prop.art, raid and "propCrystalsRaid" or "propCrystals", doorway, side, 0, 0)
+local function drawCrystals(prop, tick, look)
+  propPut(prop, prop.art, look.crystals, 0, 0)
   for i, path in ipairs(Sheet.crystalGlints) do
-    local spot = path[(t + i * CRYSTALS.apart) % (CRYSTALS.every + i * CRYSTALS.apart) + 1]
-    if spot then propBit(canvas, prop, "glint", doorway, side, spot[1], spot[2]) end
+    local spot = path[(tick + i * CRYSTALS.apart) % (CRYSTALS.every + i * CRYSTALS.apart) + 1]
+    if spot then propBit(prop, "glint", spot[1], spot[2]) end
   end
 end
 
-local function drawShrooms(canvas, prop, doorway, side, t, raid)
-  local pulse = math.floor(t / SHROOMS.pulse) % 2 + 1
-  propPut(canvas, prop.art, (raid and "propShroomsRaid" or "propShrooms") .. pulse, doorway, side, 0, 0)
-  local spore, tones = SHROOMS.spore, SHROOMS.tones[raid and "raid" or "normal"]
-  for k = 1, SHROOMS.spores do
-    local drift = (t + k * 7) % (spore.every + k * spore.apart)
+local function drawMushrooms(prop, tick, look)
+  propPut(prop, prop.art, look.mushrooms .. (math.floor(tick / MUSHROOMS.pulse) % 2 + 1), 0, 0)
+  local spore = MUSHROOMS.spore
+  for k = 1, MUSHROOMS.spores do
+    local drift = (tick + k * 7) % (spore.every + k * spore.apart)
     if drift < spore.lasts and (drift + k) % 4 ~= 0 then
-      propBit(canvas, prop, tones[drift < spore.lasts / 2 and 1 or 2], doorway, side,
+      propBit(prop, look.spores[drift < spore.lasts / 2 and 1 or 2],
         spore.column + round(math.sin(drift * 0.5 + k) * spore.sway), spore.row + math.floor(drift * spore.rise))
     end
   end
 end
 
 local PROP_DRAW = { skull = drawSkull, chest = drawChest, marker = drawMarker, crystals = drawCrystals,
-  mushrooms = drawShrooms }
+  mushrooms = drawMushrooms }
 
 local function drawProp(canvas, prop, doorway, side, f)
-  prop.used = 0
+  prop.canvas, prop.doorway, prop.side, prop.used = canvas, doorway, side, 0
   prop.extra:Hide()
   local draw = PROP_DRAW[doorway.props and doorway.props[side]]
   if draw then
-    draw(canvas, prop, doorway, side, f + doorway.seed + side * PROP.sideApart, doorway.raid, f)
+    draw(prop, f + doorway.seed + side * PROP.sideApart, LOOKS[doorway.raid and "raid" or "normal"], f)
   else
     prop.art:Hide()
   end
@@ -148,7 +147,7 @@ local function drawDrips(canvas, parts, art, x, f, seed)
   local drip = CAVE.drip
   for i, drop in ipairs(parts.drips) do
     local spot = art.drips[i]
-    for _, t in ipairs(drop) do t:Hide() end
+    for _, texture in ipairs(drop) do texture:Hide() end
     if spot then
       local every = drip.every + (seed + i * 7) % drip.spread
       local phase = (f + seed + i * 5) % every
