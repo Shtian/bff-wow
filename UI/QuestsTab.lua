@@ -192,8 +192,8 @@ local function stepPiece(color)
     color[1] * 255, color[2] * 255, color[3] * 255)
 end
 
-local function stepBar(step)
-  local filled = step == STEPS and GOLD or TEXT
+local function stepBar(step, ready)
+  local filled = ready and GOLD or TEXT
   local pieces = {}
   for i = 1, STEPS do pieces[i] = stepPiece(i <= step and filled or DIM) end
   return " " .. table.concat(pieces, " ")
@@ -213,7 +213,7 @@ local function segmentsText(segments)
     else
       color = Skin.hex(MUTED)
     end
-    parts[#parts + 1] = segment.step and stepBar(segment.step) or color .. segment.text .. "|r"
+    parts[#parts + 1] = segment.step and stepBar(segment.step, segment.ready) or color .. segment.text .. "|r"
   end
   return table.concat(parts)
 end

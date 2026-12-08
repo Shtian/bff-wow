@@ -164,12 +164,12 @@ describe("Quests", function()
       return entry
     end
 
-    local function steps(objectives, complete, secret)
+    local function steps(objectives, complete, secret, last)
       local entries, questIds = { header("Westfall") }, {}
       for id in pairs(objectives) do questIds[#questIds + 1] = id end
       table.sort(questIds)
       for _, id in ipairs(questIds) do entries[#entries + 1] = quest(id, 20) end
-      local read = Quests.read(game(entries, { objectives = objectives, complete = complete, secret = secret }))
+      local read = Quests.read(game(entries, { objectives = objectives, complete = complete, secret = secret }), last)
       local byId = {}
       for _, entry in ipairs(read.quests) do byId[entry.id] = entry.step or "unset" end
       return byId
@@ -188,28 +188,35 @@ describe("Quests", function()
     end)
 
     it("shows a quest as ready only when the game says it can be turned in", function()
-      assert.same({ [1] = 3, [2] = 4, [3] = 0, [4] = 4, [5] = 4, [6] = "unset" }, steps({
+      assert.same({ [1] = 3, [2] = 4, [3] = 0, [4] = 4, [5] = 4, [6] = "unset", [7] = 4 }, steps({
         [1] = { objective(10, 10), objective(5, 5) },
         [2] = { objective(10, 10), objective(5, 5) },
         [3] = { objective(0, 1) },
         [4] = { objective(1, 1) },
         [5] = {},
         [6] = {},
-      }, { [2] = true, [4] = true, [5] = true }))
+        [7] = "junk",
+      }, { [2] = true, [4] = true, [5] = true, [7] = true }))
     end)
 
-    it("leaves the step unset when objective data is missing or secret, and keeps the quest", function()
-      local hidden = { done = 7 }
-      local secret = function(value) return value == hidden or value == 7 end
-      assert.same({ [1] = "unset", [2] = "unset", [3] = "unset", [4] = "unset", [5] = 2 }, steps({
+    it("leaves the step unset when objective data is missing, and keeps the quest", function()
+      assert.same({ [1] = "unset", [2] = "unset", [3] = 2 }, steps({
         [1] = "junk",
         [2] = { objective(1, 4), "junk" },
-        [3] = hidden,
-        [4] = { objective(7, 10) },
-        [5] = { objective(5, 10) },
-      }, {}, secret))
+        [3] = { objective(5, 10) },
+      }))
       local read = Quests.read(game({ header("Westfall"), quest(DEFIAS, 22) }))
       assert.is_nil(read.quests[1].step)
+    end)
+
+    it("keeps a quest's last step when its objective data reads secret, and leaves it unset before one", function()
+      local hidden = { done = 7 }
+      local secret = function(value) return value == hidden or value == 7 end
+      local objectives = { [1] = hidden, [2] = { objective(7, 10) }, [3] = { objective(5, 10) } }
+      assert.same({ [1] = "unset", [2] = "unset", [3] = 2 }, steps(objectives, {}, secret))
+      local last = Quests.read(game({ header("Westfall"), quest(1, 20), quest(2, 20) },
+        { objectives = { [1] = { objective(1, 4) }, [2] = { objective(6, 10) } }, complete = {} }))
+      assert.same({ [1] = 1, [2] = 2, [3] = 2 }, steps(objectives, {}, secret, last))
     end)
 
     it("reads nothing before its first good read", function()
@@ -533,7 +540,7 @@ describe("Quests", function()
       assert.equal("Ann wants to do it together · Ann [3/4] · you 0/10",
         whoText((questIn(friendView(c[2], c[1]), DEFIAS))))
       local flagged = questIn(c[2].core:quests("flagged"), DEFIAS)
-      assert.equal("Ann wants to do it together · in your log", whoText(flagged))
+      assert.equal("Ann wants to do it together · Ann [3/4] · you 0/10", whoText(flagged))
       assert.equal("Ann: Ann · level 22 · three quarters done", flagged.tip[#flagged.tip - 1])
       assert.equal("You: 0/10", flagged.tip[#flagged.tip])
     end)
@@ -552,33 +559,28 @@ describe("Quests", function()
       assert.equal("Ann [2/4]", whoText((questIn(c[2].core:quests("yours"), DEFIAS))))
     end)
 
-    it("reads a log with or without steps, and refuses a step outside 0 to 4", function()
-      local Quests = load().Quests
-      local function stored(...)
-        return { c = "Player-0-Ann", h = { "Westfall" }, q = { ... } }
-      end
-      assert.is_true(Quests.valid(stored({ DEFIAS, 22, 1, false, false })))
-      assert.is_true(Quests.valid(stored({ DEFIAS, 22, 1, false, false, 0 }, { BANDANAS, 24, 1, true, true, 4 })))
-      for _, step in ipairs({ 5, -1, 1.5, "2", true }) do
-        assert.is_false(Quests.valid(stored({ DEFIAS, 22, 1, false, false, step })), tostring(step))
-      end
-    end)
-
-    it("shows no bar for a friend on an older BFF, whose log has no steps", function()
+    it("shows no bar for a friend on an older BFF, and can't read a log with a step outside 0 to 4", function()
       local net, c, ns = crew({ { "Ann", 22 }, { "Bob", 23 } })
       c[1]:quests(log({ DEFIAS, 22, "Westfall", objectives = counts(6, 10), step = 2 }))
       c[2]:quests(log())
       net:run(70)
-      local guid = "Player-0-old"
-      c[1].core:received(ns.Codec.encode({
-        type = "DATA", from = "old",
-        records = { { id = "old", version = net:now(), displayName = "old", characters = {
-          [guid] = { guid = guid, name = "old", level = 22, lastPlayed = net:now() },
-        }, quests = { c = guid, h = { "Westfall" }, q = { { DEFIAS, 22, 1, false, false } } } } },
-      }))
-      local yours = c[1].core:quests("yours")
-      assert.equal("old", whoText((questIn(yours, DEFIAS))))
+      local function send(id, quest)
+        local guid = "Player-0-" .. id
+        c[1].core:received(ns.Codec.encode({
+          type = "DATA", from = id,
+          records = { { id = id, version = net:now(), displayName = id, characters = {
+            [guid] = { guid = guid, name = id, level = 22, lastPlayed = net:now() },
+          }, quests = { c = guid, h = { "Westfall" }, q = { quest } } } },
+        }))
+      end
+      send("old", { DEFIAS, 22, 1, false, false })
+      send("new", { DEFIAS, 22, 1, false, false, 4 })
+      for i, step in ipairs({ 5, -1, 1.5, "2", true }) do send("bad" .. i, { DEFIAS, 22, 1, false, false, step }) end
+      assert.equal("new [4/4], old · you 6/10", whoText((questIn(c[1].core:quests("yours"), DEFIAS))))
       assert.equal("in your log", whoText((questIn(c[1].core:quests("old"), DEFIAS))))
+      for i = 1, 5 do
+        assert.equal(("Couldn't read bad%d's quest log."):format(i), c[1].core:quests("bad" .. i).note)
+      end
     end)
 
     it("heads a friend's tab with their Character and where they are, with Whisper and Invite", function()
