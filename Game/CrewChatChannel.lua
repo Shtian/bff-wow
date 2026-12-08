@@ -143,6 +143,11 @@ function events.CHAT_MSG_CHANNEL_NOTICE(kind, _, _, arg4, _, _, _, _, arg9)
   end
 end
 
+-- WoW: Forever can send INVALID_NAME for a join as a user notice.
+function events.CHAT_MSG_CHANNEL_NOTICE_USER(kind, ...)
+  if readable(kind) and kind == "INVALID_NAME" then events.CHAT_MSG_CHANNEL_NOTICE(kind, ...) end
+end
+
 -- WoW: "You can only be in %d channels at a time."
 local function isTooMany(text)
   local prefix = ERR_TOO_MANY_CHAT_CHANNELS and ERR_TOO_MANY_CHAT_CHANNELS:match("^(.-)%%d")

@@ -148,6 +148,15 @@ describe("The Crew chat channel", function()
     end
   end)
 
+  it("tells Core when the game won't let you in with a user notice", function()
+    local game, channel, core = started()
+    game.joinAnswer = function() return "none" end
+    channel.setTarget({ name = "Campfire" })
+    game.advance(11)
+    game.fire("CHAT_MSG_CHANNEL_NOTICE_USER", "INVALID_NAME", "", "", "6. Campfire", "", "", 0, 6, "Campfire")
+    assert.same({ "Campfire" }, core.refused)
+  end)
+
   it("tries a refused name again when its password changes", function()
     local game, channel, core = started()
     game.joinAnswer = function() return "WRONG_PASSWORD" end
