@@ -215,7 +215,8 @@ local function questLog(i, yourLevel, own)
       headers[#headers + 1] = zone
       headerOf[zone] = #headers
     end
-    quests[#quests + 1] = { id = id, level = level, header = headerOf[zone], shareable = shareable == true }
+    quests[#quests + 1] = { id = id, level = level, header = headerOf[zone], shareable = shareable == true,
+      step = id % (ns.Quests.READY + 1) }
   end
   if ns.Quests.valid(own) then
     for n, quest in ipairs(own.q) do

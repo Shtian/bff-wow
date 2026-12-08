@@ -522,6 +522,7 @@ local function writeQuests(self, stored)
 end
 
 function Core:questLog(log)
+  self.questProgress = ns.Quests.progress(log)
   local guid = self.session.ledger:playing()
   if not guid or not self.session.ledger:own() then return false end
   local marks = self.session:questMarks(guid)
@@ -554,7 +555,7 @@ end
 function Core:quests(tab)
   local rows = shownRows(self, self.now())
   return ns.Quests.tab(rows, questLogs(self, rows), {
-    tab = tab, title = self.questTitle, tag = self.questTag, done = self.questDone,
+    tab = tab, title = self.questTitle, tag = self.questTag, done = self.questDone, progress = self.questProgress,
   })
 end
 

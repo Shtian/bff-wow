@@ -30,6 +30,10 @@ local NOTE = 24
 local FLAG = 10
 local WHO_SHARE = 0.58
 local FADED = 0.6
+local STEPS = 4
+local STEP_WIDTH = 7
+local STEP_HEIGHT = 4
+local STEP_TEXTURE = "Interface\\Buttons\\WHITE8X8"
 
 local core
 local page
@@ -183,6 +187,18 @@ local function drawHead(data, top)
   return height
 end
 
+local function stepPiece(color)
+  return ("|T%s:%d:%d:0:0:8:8:0:8:0:8:%d:%d:%d|t"):format(STEP_TEXTURE, STEP_HEIGHT, STEP_WIDTH,
+    color[1] * 255, color[2] * 255, color[3] * 255)
+end
+
+local function stepBar(step)
+  local filled = step == STEPS and GOLD or TEXT
+  local pieces = {}
+  for i = 1, STEPS do pieces[i] = stepPiece(i <= step and filled or DIM) end
+  return " " .. table.concat(pieces, " ")
+end
+
 local function segmentsText(segments)
   local parts = {}
   for _, segment in ipairs(segments) do
@@ -197,7 +213,7 @@ local function segmentsText(segments)
     else
       color = Skin.hex(MUTED)
     end
-    parts[#parts + 1] = color .. segment.text .. "|r"
+    parts[#parts + 1] = segment.step and stepBar(segment.step) or color .. segment.text .. "|r"
   end
   return table.concat(parts)
 end
