@@ -1257,6 +1257,13 @@ describe("The channel link", function()
       assert.is_nil(game.channels[CHANNEL])
     end)
 
+    it("tells Core when the join gets INVALID_NAME as a user notice", function()
+      local game, link, core = joining(function() return "none" end)
+      game.fire("CHAT_MSG_CHANNEL_NOTICE_USER", crewNotice("INVALID_NAME", CHANNEL))
+      assert.equal(1, core.count("channelBroken"))
+      assert.equal("the game broke the channel", link.state().reason)
+    end)
+
     it("takes the link down and tells Core on INVALID_NAME after it was up", function()
       local game, link, core = linked()
       game.fire("CHAT_MSG_CHANNEL_NOTICE", crewNotice("INVALID_NAME", CHANNEL))

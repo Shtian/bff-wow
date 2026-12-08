@@ -426,7 +426,11 @@ function events.CHAT_MSG_CHANNEL_NOTICE(kind, arg2, _, arg4, arg5, _, _, arg8, a
   end
 end
 
-function events.CHAT_MSG_CHANNEL_NOTICE_USER(kind, arg2, _, arg4, arg5, _, _, arg8, arg9)
+-- WoW: Forever can send INVALID_NAME for a join as a user notice.
+function events.CHAT_MSG_CHANNEL_NOTICE_USER(kind, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9)
+  if readable(kind) and kind == "INVALID_NAME" then
+    return events.CHAT_MSG_CHANNEL_NOTICE(kind, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9)
+  end
   if isTarget(arg9) then traceChannelNotice(kind, arg2, arg4, arg5, arg8, arg9) end
 end
 
