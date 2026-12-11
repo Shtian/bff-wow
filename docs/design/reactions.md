@@ -83,7 +83,7 @@ Unseen Reactions to you can bring up the popup by themselves. They show in a sec
 
 ### Live
 
-After settling, a new Reaction to you goes through the same settings as entries: a chat line ("BFF: Bob cheered your ding to 30.") if chat lines are on, a Toast if toasts are on, and it's marked seen as it fires. With both off it stays unseen. Chat lines are never merged. A Reaction for an entry whose Reaction toast is still on screen merges into it ("Bob and Cleo cheered your ding to 30") and gives it its full time again. Reaction toasts use the kind's Reaction icon and play the toast sound like any other toast.
+After settling, a new Reaction to you goes through the same settings as entries: a chat line ("BFF: Bob cheered your ding to 30.") if chat lines are on, a Toast if toasts are on, and it's marked seen as it fires. With both off it stays unseen. Chat lines are never merged. A Reaction for an entry whose Reaction toast is still on screen merges into it ("Bob and Cleo cheered your ding to 30") and gives it its full time again. Reaction toasts use the kind's Reaction glyph and play the toast sound like any other toast.
 
 ### In the Camp
 
@@ -99,7 +99,7 @@ Your own Reaction goes into your record right away, and is attached to the entry
 
 ### Feed tab
 
-An entry you can react to shows its Reaction icon and who reacted ("🎉 Bob, Cleo"). Click it to react. Your own shows as "You" and is highlighted. Entries with no Reactions show the icon faint, always visible, like on a toast. Entries of yours show who reacted, with no button.
+An entry you can react to shows its Reaction glyph and who reacted ("🎉 Bob, Cleo"). Click it to react. Your own shows as "You" and is highlighted. Entries with no Reactions show the glyph faint, always visible, like on a toast. Entries of yours show who reacted, with no button.
 
 ### While you were away
 
