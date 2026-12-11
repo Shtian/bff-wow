@@ -331,7 +331,7 @@ local function stepHeld(member, id)
   return quest and quest.step
 end
 
-local function joinSegments(list, id)
+local function joinSegments(list)
   local segments = {}
   for i, member in ipairs(list) do
     if i > NAMES_SHOWN then
@@ -340,23 +340,28 @@ local function joinSegments(list, id)
     end
     if i > 1 then segments[#segments + 1] = { text = ", " } end
     segments[#segments + 1] = nameSegment(member)
-    local step = id and stepHeld(member, id)
-    if step then segments[#segments + 1] = { step = step, ready = step == Quests.READY or nil } end
   end
   return segments
+end
+
+local function furthestStep(list, id)
+  local furthest
+  for _, member in ipairs(list) do
+    local step = stepHeld(member, id)
+    if step and (not furthest or step > furthest) then furthest = step end
+  end
+  return furthest
 end
 
 local function anyStep(list, id)
-  for _, member in ipairs(list) do
-    if stepHeld(member, id) then return true end
-  end
-  return false
+  return furthestStep(list, id) ~= nil
 end
 
-local function append(segments, more)
-  if #segments > 0 and #more > 0 then segments[#segments + 1] = { text = " · " } end
-  for _, segment in ipairs(more) do segments[#segments + 1] = segment end
-  return segments
+local function progressOf(holders, id, context)
+  local step = furthestStep(holders, id)
+  if not step then return nil end
+  local own = context.yours[id] and context.ownLog.byId[id]
+  return { step = step, you = own and own.step or nil }
 end
 
 local function countText(own)
@@ -378,14 +383,6 @@ end
 
 local function countLine(count)
   return ("You: %s"):format(count)
-end
-
-local function stepSegments(holders, id, context)
-  if not anyStep(holders, id) then return {} end
-  local segments = joinSegments(holders, id)
-  local count = yourCount(id, context)
-  if count then append(segments, { { text = ("you %s"):format(count) } }) end
-  return segments
 end
 
 local function holderLines(holders, id, context)
@@ -456,13 +453,13 @@ local function yourRow(quest, context)
   local markers = markersOf(quest.id, holders)
   local line = row(quest.id, quest, context)
   if #markers > 0 then
-    line.who = append({ { text = wantText(markers, "it"), gold = true } }, stepSegments(holders, quest.id, context))
+    line.who = { { text = wantText(markers, "it"), gold = true } }
   elseif #holders == 0 then
     line.who = { { text = "only you", dim = true } }
   else
-    local stepped = stepSegments(holders, quest.id, context)
-    line.who = #stepped > 0 and stepped or joinSegments(holders)
+    line.who = joinSegments(holders)
   end
+  line.progress = progressOf(holders, quest.id, context)
   line.tip = {}
   if #markers > 0 then line.tip[#line.tip + 1] = wantText(markers, "this") end
   for _, text in ipairs(holderLines(holders, quest.id, context)) do line.tip[#line.tip + 1] = text end
@@ -486,7 +483,11 @@ local function sideSegments(side, sharer)
 end
 
 local function appendSide(who, side, sharer)
-  return append(who, sideSegments(side, sharer))
+  for i, segment in ipairs(sideSegments(side, sharer)) do
+    if i == 1 and #who > 0 then segment = { text = " · " .. segment.text, dim = segment.dim } end
+    who[#who + 1] = segment
+  end
+  return who
 end
 
 local function sideTips(tip, side, sharer)
@@ -502,10 +503,8 @@ local function friendRow(quest, member, context)
   local line = row(quest.id, quest, context)
   local who = {}
   if quest.together then who[1] = { text = ("%s wants to do it together"):format(member.name), gold = true } end
-  local stepped = stepSegments({ member }, quest.id, context)
-  append(who, stepped)
-  local counted = #stepped > 0 and yourCount(quest.id, context) ~= nil
-  line.who = appendSide(who, not counted and side or nil, sharer)
+  line.who = appendSide(who, side, sharer)
+  line.progress = progressOf({ member }, quest.id, context)
   line.tip = {}
   if quest.step then line.tip[#line.tip + 1] = stepLine(member.name, quest.step) end
   local count = quest.step and yourCount(quest.id, context)
@@ -551,10 +550,9 @@ local function flaggedRows(context)
     end
     local line = row(id, quest, context)
     local yoursToo = entry.markers[1] == context.you
-    local stepped = stepSegments(holders, id, context)
-    local who = append({ { text = wantText(entry.markers, "it"), gold = true } }, stepped)
-    local counted = #stepped > 0 and yourCount(id, context) ~= nil
-    line.who = appendSide(who, not yoursToo and not counted and side or nil, sharer)
+    line.who = appendSide({ { text = wantText(entry.markers, "it"), gold = true } }, not yoursToo and side or nil,
+      sharer)
+    line.progress = progressOf(holders, id, context)
     line.tip = { quest.zone }
     sideTips(line.tip, side, sharer)
     for _, text in ipairs(holderLines(holders, id, context)) do line.tip[#line.tip + 1] = text end

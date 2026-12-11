@@ -31,9 +31,11 @@ local FLAG = 10
 local WHO_SHARE = 0.58
 local FADED = 0.6
 local STEPS = 4
-local STEP_WIDTH = 7
-local STEP_HEIGHT = 4
-local STEP_TEXTURE = "Interface\\Buttons\\WHITE8X8"
+local BAR_WIDTH = 28
+local BAR_HEIGHT = 4
+local BAR_GAP = 8
+local YOU_WIDTH = 2
+local YOU_HEIGHT = 8
 
 local core
 local page
@@ -187,18 +189,6 @@ local function drawHead(data, top)
   return height
 end
 
-local function stepPiece(color)
-  return ("|T%s:%d:%d:0:0:8:8:0:8:0:8:%d:%d:%d|t"):format(STEP_TEXTURE, STEP_HEIGHT, STEP_WIDTH,
-    color[1] * 255, color[2] * 255, color[3] * 255)
-end
-
-local function stepBar(step, ready)
-  local filled = ready and GOLD or TEXT
-  local pieces = {}
-  for i = 1, STEPS do pieces[i] = stepPiece(i <= step and filled or DIM) end
-  return " " .. table.concat(pieces, " ")
-end
-
 local function segmentsText(segments)
   local parts = {}
   for _, segment in ipairs(segments) do
@@ -213,7 +203,7 @@ local function segmentsText(segments)
     else
       color = Skin.hex(MUTED)
     end
-    parts[#parts + 1] = segment.step and stepBar(segment.step, segment.ready) or color .. segment.text .. "|r"
+    parts[#parts + 1] = color .. segment.text .. "|r"
   end
   return table.concat(parts)
 end
@@ -326,10 +316,24 @@ local function questLine()
     line.hover:Hide()
     hideTooltip()
   end)
+  line.bar = CreateFrame("Frame", nil, line)
+  line.bar:SetSize(BAR_WIDTH, YOU_HEIGHT)
+  line.bar:SetPoint("RIGHT", -INSET, 0)
+  line.bar.track = line.bar:CreateTexture(nil, "ARTWORK")
+  line.bar.track:SetColorTexture(Skin.TRACK[1], Skin.TRACK[2], Skin.TRACK[3], Skin.TRACK[4])
+  line.bar.track:SetSize(BAR_WIDTH, BAR_HEIGHT)
+  line.bar.track:SetPoint("LEFT")
+  line.bar.fill = line.bar:CreateTexture(nil, "ARTWORK", nil, 1)
+  line.bar.fill:SetColorTexture(Skin.BAR[1], Skin.BAR[2], Skin.BAR[3], Skin.BAR[4])
+  line.bar.fill:SetHeight(BAR_HEIGHT)
+  line.bar.fill:SetPoint("LEFT")
+  line.bar.you = line.bar:CreateTexture(nil, "OVERLAY")
+  line.bar.you:SetColorTexture(TEXT[1], TEXT[2], TEXT[3], 1)
+  line.bar.you:SetSize(YOU_WIDTH, YOU_HEIGHT)
+  Skin.snapToPixels(line.bar)
   line.who = Skin.label(line, "small")
   line.who:SetJustifyH("RIGHT")
   line.who:SetWordWrap(false)
-  line.who:SetPoint("RIGHT", -INSET, 0)
   line.title = Skin.label(line, "text", TEXT)
   line.title:SetWordWrap(false)
   line.title:SetJustifyH("LEFT")
@@ -370,7 +374,19 @@ local function levelColor(level)
   return { color.r, color.g, color.b }
 end
 
-local function drawQuest(quest, y)
+local function drawBar(bar, progress)
+  bar:SetShown(progress ~= nil)
+  if not progress then return end
+  bar.fill:SetShown(progress.step > 0)
+  bar.fill:SetWidth(BAR_WIDTH * progress.step / STEPS)
+  bar.you:SetShown(progress.you ~= nil)
+  if not progress.you then return end
+  local x = math.min(BAR_WIDTH * progress.you / STEPS - YOU_WIDTH / 2, BAR_WIDTH - YOU_WIDTH)
+  bar.you:ClearAllPoints()
+  bar.you:SetPoint("LEFT", math.max(x, 0), 0)
+end
+
+local function drawQuest(quest, y, barSlot)
   local line = pooled("quest", questLine)
   line.quest = quest
   local flagged = quest.flaggable == true
@@ -389,6 +405,9 @@ local function drawQuest(quest, y)
   local tag = quest.tag and (" %s(%s)|r"):format(Skin.hex(DIM), quest.tag) or ""
   line.title:SetText(level .. quest.title .. tag)
   Skin.color(line.title, quest.loading and MUTED or TEXT)
+  drawBar(line.bar, quest.progress)
+  line.who:ClearAllPoints()
+  line.who:SetPoint("RIGHT", -(INSET + (barSlot and BAR_WIDTH + BAR_GAP or 0)), 0)
   line.who:SetText(segmentsText(quest.who))
   capWidth(line.who)
   line:SetAlpha(quest.faded and FADED or 1)
@@ -401,7 +420,7 @@ local function drawNote(text, y)
   return place(line, y)
 end
 
-local function drawZone(zone, y)
+local function drawZone(zone, y, barSlot)
   local heading = pooled("zone", zoneLine)
   local open = isOpen(zone)
   heading.zoneName = zone.name
@@ -420,7 +439,7 @@ local function drawZone(zone, y)
   end
   y = place(heading, y)
   if not open then return y end
-  for _, quest in ipairs(zone.quests) do y = drawQuest(quest, y) end
+  for _, quest in ipairs(zone.quests) do y = drawQuest(quest, y, barSlot) end
   return y
 end
 
@@ -459,6 +478,15 @@ local function createView()
   view.pools = { zone = { used = 0 }, quest = { used = 0 }, note = { used = 0 } }
 end
 
+local function anyProgress(zones)
+  for _, zone in ipairs(zones) do
+    for _, quest in ipairs(zone.quests) do
+      if quest.progress then return true end
+    end
+  end
+  return false
+end
+
 local function startPools()
   for _, pool in pairs(view.pools) do pool.used = 0 end
 end
@@ -485,7 +513,8 @@ function QuestsTab.draw(thePage)
   startPools()
   local y = 0
   if data.note then y = drawNote(data.note, y) end
-  for _, zone in ipairs(data.zones) do y = drawZone(zone, y) end
+  local barSlot = anyProgress(data.zones)
+  for _, zone in ipairs(data.zones) do y = drawZone(zone, y, barSlot) end
   endPools()
   view.list:Fit(y + 6)
   drawEmpty(data.empty, top)

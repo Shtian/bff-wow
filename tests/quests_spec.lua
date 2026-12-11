@@ -83,9 +83,15 @@ end
 local function whoText(entry)
   local parts = {}
   for i, segment in ipairs(entry.who or entry.summary) do
-    parts[i] = segment.step and (" [%d/4]"):format(segment.step) or segment.text
+    parts[i] = segment.text
   end
   return table.concat(parts)
+end
+
+local function bar(entry)
+  local progress = entry.progress
+  if not progress then return "none" end
+  return progress.you and ("%d/4, you %d/4"):format(progress.step, progress.you) or ("%d/4"):format(progress.step)
 end
 
 local function idOf(client, other)
@@ -502,7 +508,7 @@ describe("Quests", function()
       assert.truthy(questIn(friendView(c[2], c[1]), DEFIAS))
     end)
 
-    it("shows each friend's step next to your exact count, on Yours and their tab", function()
+    it("gives a row the furthest friend's step and yours, on Yours and their tab", function()
       local net, c = crew({ { "Ann", 22 }, { "Bob", 23 }, { "Cat", 23 } })
       c[1]:quests(log({ DEFIAS, 22, "Westfall", step = 1 }, { BANDANAS, 24, "Westfall", step = 4 },
         { WORGEN, 24, "Duskwood", step = 2 }))
@@ -513,34 +519,42 @@ describe("Quests", function()
       net:run(70)
 
       local yours = c[2].core:quests("yours")
-      assert.equal("Ann [1/4], Cat · you 6/10, 1/4", whoText((questIn(yours, DEFIAS))))
-      assert.equal("Ann [4/4] · you ready", whoText((questIn(yours, BANDANAS))))
+      assert.equal("Ann, Cat", whoText((questIn(yours, DEFIAS))))
+      assert.equal("1/4, you 2/4", bar((questIn(yours, DEFIAS))))
+      assert.equal("4/4, you 4/4", bar((questIn(yours, BANDANAS))))
       assert.equal("only you", whoText((questIn(yours, WATCH))))
+      assert.equal("none", bar((questIn(yours, WATCH))))
       local tip = questIn(yours, DEFIAS).tip
       assert.equal("Ann: Ann · level 22 · a quarter done", tip[1])
       assert.equal("Cat: Cat · level 23", tip[2])
       assert.equal("You: 6/10, 1/4", tip[3])
 
       local annTab = friendView(c[2], c[1])
-      assert.equal("Ann [1/4] · you 6/10, 1/4", whoText((questIn(annTab, DEFIAS))))
-      assert.equal("Ann [2/4]", whoText((questIn(annTab, WORGEN))))
+      assert.equal("in your log", whoText((questIn(annTab, DEFIAS))))
+      assert.equal("1/4, you 2/4", bar((questIn(annTab, DEFIAS))))
+      assert.equal("", whoText((questIn(annTab, WORGEN))))
+      assert.equal("2/4", bar((questIn(annTab, WORGEN))))
       assert.equal("Ann: halfway", questIn(annTab, WORGEN).tip[1])
       assert.equal("in your log", whoText((questIn(friendView(c[2], c[3]), DEFIAS))))
+      assert.equal("none", bar((questIn(friendView(c[2], c[3]), DEFIAS))))
     end)
 
-    it("words a Together mark before the friend's step", function()
+    it("keeps a Together mark's words and gives its row the friend's step", function()
       local net, c = crew({ { "Ann", 22 }, { "Bob", 23 } })
       c[1]:quests(log({ DEFIAS, 22, "Westfall", step = 3 }))
       c[2]:quests(log({ DEFIAS, 22, "Westfall", step = 0, objectives = counts(0, 10) }))
       net:run(70)
       c[1].core:setQuestTogether(DEFIAS, true)
       net:run(5)
-      assert.equal("Ann wants to do it together · Ann [3/4] · you 0/10",
-        whoText((questIn(c[2].core:quests("yours"), DEFIAS))))
-      assert.equal("Ann wants to do it together · Ann [3/4] · you 0/10",
-        whoText((questIn(friendView(c[2], c[1]), DEFIAS))))
+      local yours = questIn(c[2].core:quests("yours"), DEFIAS)
+      assert.equal("Ann wants to do it together", whoText(yours))
+      assert.equal("3/4, you 0/4", bar(yours))
+      local annTab = questIn(friendView(c[2], c[1]), DEFIAS)
+      assert.equal("Ann wants to do it together · in your log", whoText(annTab))
+      assert.equal("3/4, you 0/4", bar(annTab))
       local flagged = questIn(c[2].core:quests("flagged"), DEFIAS)
-      assert.equal("Ann wants to do it together · Ann [3/4] · you 0/10", whoText(flagged))
+      assert.equal("Ann wants to do it together · in your log", whoText(flagged))
+      assert.equal("3/4, you 0/4", bar(flagged))
       assert.equal("Ann: Ann · level 22 · three quarters done", flagged.tip[#flagged.tip - 1])
       assert.equal("You: 0/10", flagged.tip[#flagged.tip])
     end)
@@ -554,9 +568,9 @@ describe("Quests", function()
       c[1]:quests(log({ DEFIAS, 22, "Westfall", step = 2 }))
       net:run(5)
       assert.equal(0, #net:sent(mark, "Ann", "DATA"))
-      assert.equal("Ann [1/4]", whoText((questIn(c[2].core:quests("yours"), DEFIAS))))
+      assert.equal("1/4", bar((questIn(c[2].core:quests("yours"), DEFIAS))))
       net:run(60)
-      assert.equal("Ann [2/4]", whoText((questIn(c[2].core:quests("yours"), DEFIAS))))
+      assert.equal("2/4", bar((questIn(c[2].core:quests("yours"), DEFIAS))))
     end)
 
     it("shows no bar for a friend on an older BFF, and can't read a log with a step outside 0 to 4", function()
@@ -576,8 +590,11 @@ describe("Quests", function()
       send("old", { DEFIAS, 22, 1, false, false })
       send("new", { DEFIAS, 22, 1, false, false, 4 })
       for i, step in ipairs({ 5, -1, 1.5, "2", true }) do send("bad" .. i, { DEFIAS, 22, 1, false, false, step }) end
-      assert.equal("new [4/4], old · you 6/10", whoText((questIn(c[1].core:quests("yours"), DEFIAS))))
+      local yours = questIn(c[1].core:quests("yours"), DEFIAS)
+      assert.equal("new, old", whoText(yours))
+      assert.equal("4/4, you 2/4", bar(yours))
       assert.equal("in your log", whoText((questIn(c[1].core:quests("old"), DEFIAS))))
+      assert.equal("none", bar((questIn(c[1].core:quests("old"), DEFIAS))))
       for i = 1, 5 do
         assert.equal(("Couldn't read bad%d's quest log."):format(i), c[1].core:quests("bad" .. i).note)
       end
@@ -728,7 +745,7 @@ describe("Quests", function()
       assert.truthy(questIn(friendView(c[3], c[1]), BANDANAS))
       c[1]:quests(log({ DEFIAS, 22, "Westfall", step = 3 }, { BANDANAS, 24, "The Deadmines" }))
       net:run(200)
-      assert.equal("Ann [3/4]", whoText((questIn(friendView(c[3], c[1]), DEFIAS))))
+      assert.equal("3/4", bar((questIn(friendView(c[3], c[1]), DEFIAS))))
     end)
 
     it("adds under 300 bytes to a DATA for a full log, about 40 of them steps, and no new kind of message", function()
