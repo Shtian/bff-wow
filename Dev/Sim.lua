@@ -208,7 +208,18 @@ local QUEST_ZONES = {
 }
 local SHORTEST_LOG, LOG_SPREAD = 20, 16
 
-local function questLog(i, yourLevel, own)
+local function stepFor(id, i, counts)
+  local own = counts and counts[id]
+  if not own or #own.objectives == 0 then return id % (ns.Quests.READY + 1) end
+  local share = ((id + i) % (ns.Quests.READY + 1)) / ns.Quests.READY
+  local objectives = {}
+  for n, objective in ipairs(own.objectives) do
+    objectives[n] = { done = math.floor(objective.needed * share), needed = objective.needed }
+  end
+  return ns.Quests.stepOf(objectives, share == 1)
+end
+
+local function questLog(i, yourLevel, own, counts)
   local headers, quests, headerOf, seen = {}, {}, {}, {}
   local function add(id, zone, level, shareable)
     if not headerOf[zone] then
@@ -216,7 +227,7 @@ local function questLog(i, yourLevel, own)
       headerOf[zone] = #headers
     end
     quests[#quests + 1] = { id = id, level = level, header = headerOf[zone], shareable = shareable == true,
-      step = id % (ns.Quests.READY + 1) }
+      step = stepFor(id, i, counts) }
   end
   if ns.Quests.valid(own) then
     for n, quest in ipairs(own.q) do
@@ -318,7 +329,7 @@ function Sim.start(core, crowd)
     fishHistory(client, i, now)
     client:join(crew.code)
     local yours = core.session.ledger:own()
-    client:quests(questLog(i, yourLevel, yours and yours.quests))
+    client:quests(questLog(i, yourLevel, yours and yours.quests, core.questCounts))
     if i % 2 == 1 then client.core:setQuestTogether(client.questLog.quests[1].id, true) end
     local saved = client.core.session.playTimes.saved
     for key, value in pairs(playTimesHistory(i, now)) do saved[key] = value end

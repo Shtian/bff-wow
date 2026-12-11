@@ -52,7 +52,7 @@ Each Member's client shares the quest log of the Character they played last in t
 
 ## Dev
 
-`/bff sim` gives each simulated Member a log of 20 to 35 quests, each with a step, some of your own, and the rest from a shared pool around your level, so friends share some with each other, with a Together mark on every other Member's first quest. `/bff sim crowd` adds 8 more, 12 simulated Members in all.
+`/bff sim` gives each simulated Member a log of 20 to 35 quests, each with a step (on a quest from your log, worked out from your own objective counts, so a quest that needs one item shows 0 or 4), some of your own, and the rest from a shared pool around your level, so friends share some with each other, with a Together mark on every other Member's first quest. `/bff sim crowd` adds 8 more, 12 simulated Members in all.
 
 ## On the Dungeons tab
 

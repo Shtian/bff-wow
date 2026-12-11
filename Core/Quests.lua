@@ -58,7 +58,8 @@ local function objectivesOf(api, id, isSecret)
   return objectives
 end
 
-local function stepFrom(objectives)
+function Quests.stepOf(objectives, ready)
+  if ready then return Quests.READY end
   if #objectives == 0 then return nil end
   local sum = 0
   for _, objective in ipairs(objectives) do sum = sum + objective.done / objective.needed end
@@ -75,7 +76,7 @@ local function readStep(api, id, isSecret)
       ready = true }
   end
   if objectives == nil or objectives == SECRET then return objectives end
-  local step = stepFrom(objectives)
+  local step = Quests.stepOf(objectives, false)
   if not step then return nil end
   return { step = step, objectives = objectives, ready = false }
 end
