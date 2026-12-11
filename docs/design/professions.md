@@ -40,7 +40,7 @@ From [#99](https://github.com/Shtian/bff-wow/issues/99), following `docs/design/
 
 Alts are named the usual way ("Simone's Alt Simmy picked up Tailoring"). An unknown or malformed list on either side makes nothing, so the first share and a new Character are silent; so are drops and unlearning. Own entries are marked seen. Each takes a **Cheer**, keyed by owner, Character, kind, skill line and, for a milestone, the milestone reached (ADR 0002); a collapsed milestone entry matches every milestone in its range. The owner sees "Bob cheered your 225 Alchemy", "cheered you picking up Tailoring", "cheered you maxing Alchemy".
 
-Entries carry the profession's `icon` (file ID), which the Feed tab and toasts draw instead of the kind's picture, edged in amber (gold when maxed). While you were away lists them under **Professions**, a line each with the icon and a Cheer, rather than on the scoreboard.
+Entries carry the profession's `icon` (file ID). The Feed tab and toasts draw the Feed's open-book glyph for every profession instead (a spark over it once maxed), so profession news looks like the rest of the Feed. While you were away lists them under **Professions**, a line each with the profession's icon and a Cheer, rather than on the scoreboard.
 
 ## Crew goals
 
