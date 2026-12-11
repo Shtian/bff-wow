@@ -2754,7 +2754,7 @@ function vignetteSheet() {
 // Feed reads as part of the scene above it rather than a row of spell icons.
 // A kind's mark fills at most 9 x 9 (11 x 11 outlined), a Reaction's 7 x 7.
 // Rare finds keep the item's own icon. Packed into Media/FeedGlyphs.tga.
-const GLYPH_PAL = { ...PAL, l: "#3fa84a", n: "#b9b3a0", V: "#c799ff" };
+const GLYPH_PAL = { ...PAL, l: "#3fa84a", n: "#b9b3a0", V: "#c799ff", p: "#c97a9a" };
 const GLYPHS = {
   ding: ["....L....", "...LLl...", "..LLLLl..", ".LLLLLLl.", "LLLLLLLLl", "...LLl...", "...LLl...", "...LLl...", "...LLl..."],
   maxLevel: ["....W....", "....Y....", "...GYG...", "GGGYYYGGO", ".GYYYYYO.", "..GYYYO..", "..GYOYO..", ".GO...GO.", ".O.....O."],
@@ -2767,9 +2767,9 @@ const GLYPHS = {
   given: ["NNNNNNNNn", "NnNNNNNnn", "NNnNNNnNn", "NNNnVnNNn", "NNNNVNNNn", "nnnnnnnnn"],
   profession: [".NNN.NNN.", "NNnNBNnNN", "NNNNBNNNN", "NNnNBNnNN", "NNNNBNNNN", "BBBBBBBBB", "...BBB..."],
   professionMaxed: ["....W....", "...GYG...", "....G....", ".NNN.NNN.", "NNnNBNnNN", "NNNNBNNNN", "NNnNBNnNN", "BBBBBBBBB", "...BBB..."],
-  cheer: ["...W...", ".O.Y.O.", "..GYG..", "WYYWYYW", "..GYG..", ".O.Y.O.", "...W..."],
-  respects: ["..P.P..", ".PPPPP.", "PPPYPPP", ".PPPPP.", "..PLP..", "...L...", ".LLL..."],
-  welcome: [".S.S.S.", ".SsSsS.", ".SSSSSS", "SSSSSSs", ".SSSSSs", "..SSSs.", "..sss.."],
+  cheer: ["....W....", ".O..Y..O.", "..O.Y.O..", "...GYG...", "WYYYWYYYW", "...GYG...", "..O.Y.O..", ".O..Y..O.", "....W...."],
+  respects: ["..PP.PP..", ".PPPpPPP.", "..pPYPp..", ".PPPpPPP.", "..PP.PP..", "....L....", ".LL.L....", "..LLL....", "....L...."],
+  welcome: ["...S.S....", ".S.S.S.S..", ".S.S.S.S..", ".SsSsSsS..", ".SSSSSSS.S", ".SSSSSSSSs", ".SSSSSSSs.", "..SSSSSs..", "...SSSs..."],
 };
 const GLYPH_FILE_W = 64;
 function glyphSheet() {

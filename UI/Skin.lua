@@ -105,7 +105,6 @@ Skin.CHANGE_EDGES = {
   minor = Skin.ONLINE,
   patch = { 0.6, 0.6, 0.66 },
 }
-local GIVEN_EDGE = { 1, 1, 1, 0.3 }
 
 Skin.TROPHY_HUES = {
   crewLevels = Skin.ONLINE,
@@ -254,11 +253,7 @@ function Skin.reactionButton(parent, size, onClick)
   button:SetSize(size, size)
   button.glyph = Skin.glyph(button, GLYPH_UNIT)
   button.glyph:SetPoint("CENTER")
-  button.edges = {}
-  for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
-    button.edges[#button.edges + 1] = Skin.edge(button, side, GIVEN_EDGE, "OVERLAY")
-  end
-  button.restAlpha = 0.55
+  button.restAlpha = 0.85
   button:SetScript("OnClick", onClick)
   button:SetScript("OnEnter", function(self) reactionHover(self, true) end)
   button:SetScript("OnLeave", function(self) reactionHover(self, false) end)
@@ -267,7 +262,6 @@ function Skin.reactionButton(parent, size, onClick)
     self.glyph:SetGlyph(reaction)
     self.glyph:SetDesaturated(not self.done)
     self.glyph:SetAlpha(self.done and 1 or self.restAlpha)
-    for _, edge in ipairs(self.edges) do edge:SetShown(self.done) end
   end
   return button
 end
