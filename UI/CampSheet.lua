@@ -781,7 +781,7 @@ ns.CampSheet = {
       professionMaxed = { 27, 27, 11, 11 },
       cheer = { 40, 27, 13, 13 },
       respects = { 1, 42, 11, 11 },
-      welcome = { 14, 42, 14, 13 },
+      welcome = { 14, 42, 15, 13 },
     },
   },
   hats = {
