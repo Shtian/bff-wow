@@ -2767,9 +2767,9 @@ const GLYPHS = {
   given: ["NNNNNNNNn", "NnNNNNNnn", "NNnNNNnNn", "NNNnVnNNn", "NNNNVNNNn", "nnnnnnnnn"],
   profession: [".NNN.NNN.", "NNnNBNnNN", "NNNNBNNNN", "NNnNBNnNN", "NNNNBNNNN", "BBBBBBBBB", "...BBB..."],
   professionMaxed: ["....W....", "...GYG...", "....G....", ".NNN.NNN.", "NNnNBNnNN", "NNNNBNNNN", "NNnNBNnNN", "BBBBBBBBB", "...BBB..."],
-  cheer: ["....W....", ".O..Y..O.", "..O.Y.O..", "...GYG...", "WYYYWYYYW", "...GYG...", "..O.Y.O..", ".O..Y..O.", "....W...."],
+  cheer: ["......P....", "....Y....F.", "......O....", ".......L...", "...R......Y", "..GGR......", "..GGGR...P.", "..RGGGR....", ".RRRGGGR...", ".GRR.......", "G.........."],
   respects: ["..PP.PP..", ".PPPpPPP.", "..pPYPp..", ".PPPpPPP.", "..PP.PP..", "....L....", ".LL.L....", "..LLL....", "....L...."],
-  welcome: ["...S.S....", ".S.S.S.S..", ".S.S.S.S..", ".SsSsSsS..", ".SSSSSSS.S", ".SSSSSSSSs", ".SSSSSSSs.", "..SSSSSs..", "...SSSs..."],
+  welcome: [".Z....S.S.S..", "Z.....S.S.S.S", "Z..S..S.S.S.S", "..S..SsSsSsS.", "..SS.SSSSSSS.", "...SSSSSSSSs.", "...SSSSSSs...", "....SSSSs.Z..", ".....sss.Z..."],
 };
 const GLYPH_FILE_W = 64;
 function glyphSheet() {
