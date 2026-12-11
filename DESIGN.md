@@ -207,7 +207,7 @@ BFF has its own flat skin. It deliberately rejects Blizzard's parchment, stone f
 - Ember Gold is the only accent in the game, and it means news. The Trophies tab's trophy colours are the one deliberate exception (and Catches shows items in their quality colours), and even there gold is news. Gold and teal appear together only on brand surfaces and inside the icon.
 - Friz Quadrata names things (titles, headings, labels) and Arial Narrow carries everything else in the game. Cinzel and Archivo Narrow stand in for them on the web. The Camp's name tags are the one exception, in the pixel font Tiny5 (the Two Faces Rule).
 - Square corners in the game; rounding is faked with stepped pixels only where a chip needs it.
-- Full-colour game icons with a faded 1px edge in their kind's colour carry the meaning of each Feed entry.
+- Small pixel glyphs in the Camp's own art carry the meaning of each Feed entry and each Reaction, so the Feed reads as part of the scene above it. Game icons are kept for the game's own things: items, professions on their tab, trophies, dungeons.
 
 ## Colors
 
@@ -234,7 +234,7 @@ A night palette: one warm accent glowing against cool, slightly violet near-blac
 ### Semantic
 - **XP Purple** (xp-purple, `Skin.XP`): Roster XP only, on an 18% track of itself. It's the game's own XP bar colour, borrowed so the bar reads as XP at a glance, the way Catches borrow item quality colours. No other bar or UI accent is purple.
 - **Online Green** (online-green): online dots and map-pin rings, ding edges, levels gained (the bar's jump, "+N" and "new"). **Offline Grey** (offline-grey) for offline.
-- Feed kind edges: **feed-death** for deaths, **feed-crew** for new Characters and joining, **feed-spare** for Spares, **feed-left** for leaving.
+- Feed kind hues: **feed-death**, **feed-crew**, **feed-spare** and **feed-left** name kinds of news for the Trophy Colours Rule's track hues. The Feed's glyphs carry their own colours in their art.
 - Class colours come from the game (`RAID_CLASS_COLORS`) for Character names and map-pin dots. Don't redefine them.
 - Item quality, for trophy tiers (Trophy Colours Rule) and items in Catches and rare finds (Catch Colours Rule) only: **quality-poor** (Catches only), **quality-uncommon**, **quality-rare** (lifted from the game's #0070dd so it reads on Night Window), **quality-epic** and **quality-legendary**. Common items have no quality colour: no edge, and their name in Ash Text.
 
@@ -312,7 +312,7 @@ All of it is drawn on the panel's own layers, under every row, picture and line 
 
 ## Shapes
 
-Square in the game. Textures have no corner radius, so windows, buttons, inputs and pictures are hard-edged rectangles framed by 1px lines. A few places want softness: the selected-tab chip steps its corners in by 2px of single-pixel rows. Circles appear only through the game's portrait mask, for online dots and map pins (a class-coloured dot in a 3px ring, green while online, with a 1px Night Window keyline outside it so it reads on a bright map). Game icons are cropped inside their bevel (7–8% from each side) and given a faded 1px edge in their kind's colour.
+Square in the game. Textures have no corner radius, so windows, buttons, inputs and pictures are hard-edged rectangles framed by 1px lines. A few places want softness: the selected-tab chip steps its corners in by 2px of single-pixel rows. Circles appear only through the game's portrait mask, for online dots and map pins (a class-coloured dot in a 3px ring, green while online, with a 1px Night Window keyline outside it so it reads on a bright map). Game icons are cropped inside their bevel (7–8% from each side) and given a faded 1px edge in their kind's colour. Feed glyphs have no edge: their own 1px outline in the art's black is their frame.
 
 Brand surfaces soften slightly: screenshot frames have a 10px radius, and the icon a radius of about 22% of its size.
 
@@ -359,7 +359,7 @@ A trophy for a Crew goal rung reached, on the Trophies tab: the track's icon (a 
 - **Sidebar tabs:** 30px rows in a 124px sidebar at 30% warm near-black, shorter in a window too short for them all (the minimum size with the Camp's band), so Settings stays clear. Text labels only, Smoke Muted, or Ash Text on the selected tab's chip. The Feed and Spares tabs show a gold unseen-count badge at their right when another tab is open.
 
 ### Feed picture (signature)
-A square full-colour game icon on an opaque Night Window back, with a 1px edge in its kind's colour at 55% alpha: green for dings, gold for max level and goals, red for deaths, blue for Crew news, violet for Spares, grey for leaving. Used on the Feed's timeline, where the line runs through the pictures' centres (16% cream at the newest entry, fading to 3% at the oldest), and on toasts. What's new draws one at 18px per change for its kind: a battle shout on gold for a big change, a gift on green for a new feature, a wrench on grey for a small change or fix.
+A small pixel glyph in the Camp's art on an opaque Night Window back, one per kind of news (`Media/FeedGlyphs.tga`, `Skin.FEED_GLYPHS`): a green arrow for a ding, a gold star for max level, a gold cup for a goal or a clear, a bone skull for a death, a Camp figure's head and shoulders with a spark for a new Character, two Camp figures (blue and gold) for joining, a grey figure walking off with a pack for leaving, a tied sack for a Spare given or claimed, a sealed letter for one sent, an open book for profession news (a spark over it once maxed). A glyph is at most 11×11 art pixels outlined in the art's black, drawn at a whole number of screen pixels per art pixel (2 UI units, rounded down) with square texels, centred in the 26px square, with no edge. It replaced full-colour spell icons, which each brought their own palette and bevel and made the timeline busy. A rare find keeps its item's game icon, with the faded 1px edge in its quality colour (Catch Colours Rule), since the picture is the item. Used on the Feed's timeline, where the line runs through the pictures' centres (16% cream at the newest entry, fading to 3% at the oldest), and on toasts. What's new draws one at 18px per change for its kind: a battle shout on gold for a big change, a gift on green for a new feature, a wrench on grey for a small change or fix.
 
 ### Unread dot
 A 6px Ember Gold dot in the 12px margin left of a Feed picture, level with its centre, on each New entry. It's the only mark on the row: the count lives on the sidebar's badge, and a divider wouldn't work because a Reaction can make an older entry New.
@@ -370,7 +370,7 @@ What's new uses the same dot: in the margin left of the sidebar's version label 
 An 18×9 infinity (`Media/Forever.tga`, `Skin.foreverMark`), drawn after the emblem's ribbon: fat around the loops and pinched at the crossing. It marks dungeons and raids new in WoW: Forever on the Dungeons tab's bars, in tooltips and in the Show menu's key, in Ash Text on a bar you fit and Smoke Muted elsewhere. It's never gold, because a new dungeon isn't news.
 
 ### Reaction button
-A small square (18–20px) holding the Reaction's icon, desaturated at 55% alpha until clicked. Once given it's full colour with a faint 1px edge (30% white), and its tooltip says "You reacted". In a Feed entry's reactor list, "You" is Ash Text among Smoke Muted names.
+A small square (18–20px) holding the Reaction's glyph (a spark for Cheer, a flower for Respects, a raised hand for Welcome; 9×9 art pixels from the Feed glyph sheet), desaturated at 55% alpha until clicked. Once given it's full colour with a faint 1px edge (30% white), and its tooltip says "You reacted". In a Feed entry's reactor list the same glyph leads the names at one screen pixel per art pixel, and "You" is Ash Text among Smoke Muted names.
 
 ### Camp band
 Full panel width, under the header and above the sidebar and every tab: about 120px, or about 78px in a window under 460px high, rounded to whole art pixels and bottom-aligned so the short one crops the sky. Each name sits on a pixel name tag above its figure: a solid tag in the art's outline black with cut corners, a lighter lip along its top and a tail down to the head, drawn in art pixels like the sprites. The name is in Camp name type, class-coloured ("You" in its class colour too), and the tag fits the name, cut to the room Core gives it. In While you were away it's the popup's top (440 wide), with levels gained over heads in Online Green, gold for max level. Plays no sound, and stops animating while hidden.
@@ -416,7 +416,7 @@ A 2px line fading in from gold, meeting a teal line at a small white spark: the 
 - **Do** keep gold for news and the single primary action (The One Ember Rule).
 - **Do** make every bar Bar Fill on Bar Track unless its colour means something.
 - **Do** give every empty view the Empty state component: a Camp vignette, a Heading and one line, centred.
-- **Do** use the game's own icons, cropped and edged, for meaning. Class colours come from `RAID_CLASS_COLORS`.
+- **Do** use the Feed glyphs for kinds of news and Reactions, and the game's own icons, cropped and edged, for the game's own things (items, professions, trophies). Class colours come from `RAID_CLASS_COLORS`.
 - **Do** keep windows fixed in size across tabs, and scroll inside them.
 - **Do** render brand images from `docs/gallery/` so every image shares one template.
 

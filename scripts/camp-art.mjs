@@ -2749,6 +2749,51 @@ function vignetteSheet() {
   return { img, art };
 }
 
+// The Feed's glyphs (DESIGN.md, Feed picture): one small outlined pixel
+// mark per kind of news, and one per Reaction, in the Camp's palette, so the
+// Feed reads as part of the scene above it rather than a row of spell icons.
+// A kind's mark fills at most 9 x 9 (11 x 11 outlined), a Reaction's 7 x 7.
+// Rare finds keep the item's own icon. Packed into Media/FeedGlyphs.tga.
+const GLYPH_PAL = { ...PAL, l: "#3fa84a", n: "#b9b3a0", V: "#c799ff" };
+const GLYPHS = {
+  ding: ["....L....", "...LLl...", "..LLLLl..", ".LLLLLLl.", "LLLLLLLLl", "...LLl...", "...LLl...", "...LLl...", "...LLl..."],
+  maxLevel: ["....W....", "....Y....", "...GYG...", "GGGYYYGGO", ".GYYYYYO.", "..GYYYO..", "..GYOYO..", ".GO...GO.", ".O.....O."],
+  death: ["..NNNNN..", ".NNNNNNn.", "NNNNNNNNn", "NKKNNNKKn", "NKKNNNKKn", "NNNNKNNNn", ".nNNNNNn.", "..NnNnN..", "..n.n.n.."],
+  newCharacter: [".......G.", "..FFF.GYG", ".FFFFf.G.", ".FhHhf...", ".SKSKs...", ".fSSSf...", "..FGf....", ".FFGFf...", "FFFFFFf.."],
+  joined: [".FF...GG.", "FFFf.GGGO", "FhHf.GhHO", "FSSf.GSSO", ".fs...sO.", "FFFf.GGGO", "FFFFfGGGO", "FFFFfGGGO"],
+  left: ["...TTT...", "..TTTTT..", "..TTTSS..", "..TTSSs..", ".AaTTTT..", ".AATTTTT.", ".aATTTt..", "...T..T..", "..T....T."],
+  goal: ["GYYYYYYYO", "GYWYYYYYO", "OGYYYYYOO", ".GYYYYYO.", "..GYYYO..", "...GYO...", "....O....", "...GGO...", "..OOOOO.."],
+  spare: ["...a.a...", "....a....", "...AAA...", "..AAAAa..", ".AAAVAAa.", "AAAVVVAAa", "AAAAVAAAa", "AAAAAAAAa", ".aaaaaaa."],
+  given: ["NNNNNNNNn", "NnNNNNNnn", "NNnNNNnNn", "NNNnVnNNn", "NNNNVNNNn", "nnnnnnnnn"],
+  profession: [".NNN.NNN.", "NNnNBNnNN", "NNNNBNNNN", "NNnNBNnNN", "NNNNBNNNN", "BBBBBBBBB", "...BBB..."],
+  professionMaxed: ["....W....", "...GYG...", "....G....", ".NNN.NNN.", "NNnNBNnNN", "NNNNBNNNN", "NNnNBNnNN", "BBBBBBBBB", "...BBB..."],
+  cheer: ["...W...", ".O.Y.O.", "..GYG..", "WYYWYYW", "..GYG..", ".O.Y.O.", "...W..."],
+  respects: ["..P.P..", ".PPPPP.", "PPPYPPP", ".PPPPP.", "..PLP..", "...L...", ".LLL..."],
+  welcome: [".S.S.S.", ".SsSsS.", ".SSSSSS", "SSSSSSs", ".SSSSSs", "..SSSs.", "..sss.."],
+};
+const GLYPH_FILE_W = 64;
+function glyphSheet() {
+  const placed = [];
+  let x = 0, y = 0, rowHeight = 0;
+  for (const [name, fill] of Object.entries(GLYPHS)) {
+    const rows = outlined(fill);
+    const w = rows[0].length, h = rows.length;
+    if (x + w + 2 > GLYPH_FILE_W) {
+      x = 0;
+      y += rowHeight;
+      rowHeight = 0;
+    }
+    placed.push({ name, rows, x: x + 1, y: y + 1, w, h });
+    x += w + 2;
+    rowHeight = Math.max(rowHeight, h + 2);
+  }
+  let height = 1;
+  while (height < y + rowHeight) height *= 2;
+  const img = image(GLYPH_FILE_W, height);
+  for (const g of placed) g.rows.forEach((row, j) => [...row].forEach((ch, i) => set(img, g.x + i, g.y + j, GLYPH_PAL[ch])));
+  return { img, placed };
+}
+
 const { img, placed } = sheet();
 writeFileSync(join(root, "Media", "CampSprites.tga"), tga(img));
 for (const [name, look, winter] of [
@@ -2763,6 +2808,8 @@ writeFileSync(join(root, "Media", "Dither50.tga"), tga(dither((x, y) => (x + y) 
 writeFileSync(join(root, "Media", "Dither25.tga"), tga(dither((x, y) => x % 2 === 0 && y % 2 === 0)));
 const vignettes = vignetteSheet();
 writeFileSync(join(root, "Media", "EmptyStates.tga"), tga(vignettes.img));
+const glyphs = glyphSheet();
+writeFileSync(join(root, "Media", "FeedGlyphs.tga"), tga(glyphs.img));
 
 const luaColor = (color) => hex(color).map((v) => +(v / 255).toFixed(3)).join(", ");
 const skyColor = (look) => luaColor(look.sky[0]);
@@ -2825,6 +2872,14 @@ ${lines.join("\n")}
 ${vignetteLines.join("\n")}
     },
   },
+  glyphs = {
+    file = "Interface\\\\AddOns\\\\BFF\\\\Media\\\\FeedGlyphs",
+    width = ${glyphs.img.width},
+    height = ${glyphs.img.height},
+    art = {
+${glyphs.placed.map((g) => `      ${g.name} = { ${g.x}, ${g.y}, ${g.w}, ${g.h} },`).join("\n")}
+    },
+  },
   hats = {
 ${HATS.map((hat) => `    ${hat.key} = { sprite = "${hatSprite(hat.key)}", brow = ${hat.brow} },`).join("\n")}
   },
@@ -2861,4 +2916,4 @@ ${luaFrames(FIGHT, FIGHT_SLOTS)}
   nameTag = { fill = { ${luaColor(NAME_TAG.fill)} }, lip = { ${luaColor(NAME_TAG.lip)} } },
 }
 `);
-console.log(`CampSprites ${img.width}x${img.height}, ${placed.length} sprites; CampBackdrop ${FILE_W}x${FILE_H}; EmptyStates ${vignettes.img.width}x${vignettes.img.height}`);
+console.log(`CampSprites ${img.width}x${img.height}, ${placed.length} sprites; CampBackdrop ${FILE_W}x${FILE_H}; EmptyStates ${vignettes.img.width}x${vignettes.img.height}; FeedGlyphs ${glyphs.img.width}x${glyphs.img.height}`);

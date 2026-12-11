@@ -92,24 +92,8 @@ Skin.FEED_PICTURES = {
 }
 local SPARE = { 0.78, 0.6, 1 }
 local CREW = { 0.4, 0.75, 1 }
-local PROFESSION = { 0.9, 0.72, 0.42 }
 local DEATH = { 0.95, 0.4, 0.36 }
-Skin.FEED_EDGES = {
-  ding = Skin.ONLINE,
-  maxLevel = Skin.GOLD,
-  goal = Skin.GOLD,
-  death = DEATH,
-  newCharacter = CREW,
-  joined = CREW,
-  left = { 0.6, 0.6, 0.66 },
-  gave = SPARE,
-  claimed = SPARE,
-  given = SPARE,
-  newProfession = PROFESSION,
-  professionSkill = PROFESSION,
-  professionMaxed = Skin.GOLD,
-  rareFind = false,
-}
+Skin.FEED_EDGES = { rareFind = false }
 local EDGE_ALPHA = 0.55
 
 Skin.CHANGE_PICTURES = {
@@ -183,6 +167,23 @@ Skin.CLEAR_ICONS = {
 
 Skin.RARE_ICON = "Interface\\Icons\\INV_Misc_MonsterClaw_04"
 
+Skin.FEED_GLYPHS = {
+  ding = "ding",
+  maxLevel = "maxLevel",
+  death = "death",
+  newCharacter = "newCharacter",
+  joined = "joined",
+  left = "left",
+  goal = "goal",
+  gave = "spare",
+  claimed = "spare",
+  given = "given",
+  newProfession = "profession",
+  professionSkill = "profession",
+  professionMaxed = "professionMaxed",
+}
+local GLYPH_UNIT = 2
+
 function Skin.feedPicture(parent, size)
   local frame = CreateFrame("Frame", nil, parent)
   frame:SetSize(size, size)
@@ -200,9 +201,26 @@ function Skin.feedPicture(parent, size)
     self.edge:SetColorTexture(color[1], color[2], color[3], EDGE_ALPHA)
     self.edge:SetShown(edgeColor ~= false)
     self.picture:SetTexture(texture)
+    self.picture:Show()
+    if self.glyph then self.glyph:Hide() end
+  end
+  function frame:SetGlyph(name)
+    if not self.glyph then
+      self.glyph = Skin.glyph(self, GLYPH_UNIT)
+      self.glyph:SetPoint("CENTER")
+    end
+    self.glyph:SetGlyph(name)
+    self.glyph:Show()
+    self.edge:Hide()
+    self.picture:Hide()
   end
   function frame:SetKind(kind, icon, edge)
-    self:SetPicture(icon or Skin.FEED_PICTURES[kind] or Skin.FEED_PICTURES.ding, edge or Skin.FEED_EDGES[kind])
+    local glyph = Skin.FEED_GLYPHS[kind]
+    if glyph then
+      self:SetGlyph(glyph)
+    else
+      self:SetPicture(icon or Skin.FEED_PICTURES[kind] or Skin.FEED_PICTURES.ding, edge or Skin.FEED_EDGES[kind])
+    end
   end
   return frame
 end
@@ -234,9 +252,8 @@ end
 function Skin.reactionButton(parent, size, onClick)
   local button = CreateFrame("Button", nil, parent)
   button:SetSize(size, size)
-  button.icon = button:CreateTexture(nil, "ARTWORK")
-  button.icon:SetAllPoints()
-  button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  button.icon = Skin.glyph(button, GLYPH_UNIT)
+  button.icon:SetPoint("CENTER")
   button.edges = {}
   for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
     button.edges[#button.edges + 1] = Skin.edge(button, side, GIVEN_EDGE, "OVERLAY")
@@ -247,7 +264,7 @@ function Skin.reactionButton(parent, size, onClick)
   button:SetScript("OnLeave", function(self) reactionHover(self, false) end)
   function button:SetReaction(reaction, done)
     self.reaction, self.done = reaction, done == true
-    self.icon:SetTexture(Skin.REACTION_ICONS[reaction])
+    self.icon:SetGlyph(reaction)
     self.icon:SetDesaturated(not self.done)
     self.icon:SetAlpha(self.done and 1 or self.restAlpha)
     for _, edge in ipairs(self.edges) do edge:SetShown(self.done) end
@@ -496,6 +513,34 @@ function Skin.leadIcon(button, kind, color)
   icon:SetPoint("RIGHT", button.label, "LEFT", -4, 0)
   button.icon = icon
   return room
+end
+
+local function layOutGlyph(glyph)
+  local art = glyph.name and ns.CampSheet.glyphs.art[glyph.name]
+  if not art then return end
+  local pixel = screenPixel(glyph)
+  local unit = math.max(1, math.floor(glyph.unit / pixel)) * pixel
+  glyph:SetSize(art[3] * unit, art[4] * unit)
+end
+
+function Skin.glyph(parent, unit)
+  local glyph = CreateFrame("Frame", nil, parent)
+  glyph.unit = unit
+  glyph.art = glyph:CreateTexture(nil, "ARTWORK", nil, 4)
+  glyph.art:SetAllPoints()
+  local sheet = ns.CampSheet.glyphs
+  -- WoW: the "NEAREST" filter keeps texels square; the default one blurs them.
+  glyph.art:SetTexture(sheet.file, "CLAMP", "CLAMP", "NEAREST")
+  glyph:SetScript("OnShow", layOutGlyph)
+  function glyph:SetGlyph(name)
+    local art = sheet.art[name]
+    self.name = name
+    self.art:SetTexCoord(art[1] / sheet.width, (art[1] + art[3]) / sheet.width,
+      art[2] / sheet.height, (art[2] + art[4]) / sheet.height)
+    layOutGlyph(self)
+  end
+  function glyph:SetDesaturated(on) self.art:SetDesaturated(on) end
+  return glyph
 end
 
 function Skin.badge(parent, fontName, textColor, plateColor)

@@ -314,7 +314,7 @@ UI/    Skin.lua  CampSheet.lua  CampCave.lua  CampScene.lua  LanternSeats.lua  S
 Dev/   FakeNet.lua  Sim.lua  MemProbe.lua  -- left out of releases
 Libs/                                -- fetched, gitignored
 scripts/ fetch-libs.sh  package.sh  changelog-text.sh  pending-changelog.sh  camp-art.mjs   -- package.sh builds the release or beta zip (with changelog-text.sh's ChangelogText.lua; a beta's changelog from pending-changelog.sh); camp-art.mjs the Camp's TGA sheets
-Media/ BFF.tga  CampSprites.tga  CampBackdrop.tga
+Media/ BFF.tga  CampSprites.tga  CampBackdrop.tga  FeedGlyphs.tga
 tests/ load.lua  wow_stubs.lua  *_spec.lua
 .busted  .luacheckrc  .pkgmeta
 package.json  .bumpy/               -- release tooling (bumpy), left out of releases
