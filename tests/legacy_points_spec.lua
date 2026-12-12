@@ -64,14 +64,26 @@ local function crew(names)
 end
 
 describe("Legacy Points on the own record", function()
-  it("are carried on the own record, not on a Character", function()
+  it("show on your own row", function()
     local _, clients = crew({ "Ann" })
     local ann = clients[1]
     ann.core:legacyPoints(23)
-    local own = ann.core.session.ledger:own()
-    assert.equal(23, own.legacy)
-    for _, character in pairs(own.characters) do assert.is_nil(character.legacy) end
     assert.equal(23, ann.core:rows()[1].legacy)
+  end)
+
+  it("show on the Member's row whichever Character they play", function()
+    local net, clients = crew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    ann.core:legacyPoints(23)
+    ann.character = {
+      guid = "Player-0-Annalt", name = "Annalt", classFilename = "MAGE",
+      level = 5, xp = 0, maxXp = 1000, zone = "Elwynn Forest", deaths = 0,
+    }
+    ann:play()
+    net:run(5)
+    local row = bob:rowFor(ann)
+    assert.equal("Annalt", row.name)
+    assert.equal(23, row.legacy)
   end)
 
   it("send a change alone only with the next \"later\" send", function()
@@ -117,7 +129,7 @@ describe("Legacy Points on the own record", function()
     ann.core:legacyPoints(23)
     assert.is_true(ann.core:startAnother())
     net:run(5)
-    assert.equal(23, ann.core.session.ledger:own().legacy)
+    assert.equal(23, ann.core:rows()[1].legacy)
   end)
 end)
 
@@ -135,7 +147,10 @@ describe("A received record's Legacy Points", function()
       legacy = legacy,
     }
     core:received(ns.Codec.encode({ type = "DATA", from = "member01", records = { record } }))
-    return core.session.ledger:record("member01")
+    for _, row in ipairs(core:rows()) do
+      if row.memberId == "member01" then return row end
+    end
+    return nil
   end
 
   before_each(function()
@@ -149,9 +164,9 @@ describe("A received record's Legacy Points", function()
   end)
 
   it("may be missing, from an older BFF", function()
-    local record = receive(nil)
-    assert.is_not_nil(record)
-    assert.is_nil(record.legacy)
+    local row = receive(nil)
+    assert.is_not_nil(row)
+    assert.is_nil(row.legacy)
   end)
 
   it("reject the record when not a number", function()

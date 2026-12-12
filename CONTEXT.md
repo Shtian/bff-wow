@@ -119,6 +119,10 @@ _Avoid_: Dot, blip, marker
 The panel's view of what changed in BFF itself, release by release, opened from the version under the sidebar. Changes since the Member last looked are marked with the Unread dot, and While you were away says once that BFF updated.
 _Avoid_: Changelog (in the UI), release notes, patch notes
 
+**Legacy Points**:
+A Member's total of completed Legacy Challenges, one point each, as the game's Legacy window shows it. Account-wide, so it belongs to the Member, not a Character, and it only goes up.
+_Avoid_: Legacy (alone: it also means old saved-data layouts), renown
+
 **Play times**:
 The hours of the week a Member usually plays, from the last 4 weeks of their own client's counting, across all their Characters. A Member **usually plays** an hour they played at least 10 minutes in, in at least 2 of those weeks.
 _Avoid_: Schedule, availability, activity
