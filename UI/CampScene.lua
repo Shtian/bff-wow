@@ -73,6 +73,17 @@ local function seasonArt(view)
   return byDay
 end
 local PET_IDLE = { every = 24, spread = 25, ticks = 3, seed = 7 }
+local function idleBeat(cadence, place, f)
+  local seed = place * cadence.seed
+  return (f + seed) % (cadence.every + seed % cadence.spread) < cadence.ticks
+end
+local Fireside = {
+  blink = { every = 24, spread = 25, seed = 7, ticks = 1 },
+  bob = { every = 24, ticks = 2, stagger = 5, head = 6, torso = 6 },
+  rim = { alpha = 0.55, dayAlpha = 0.30, sprite = "emberWarm" },
+  eyes = { 4, 7 },
+  eyeRow = 4,
+}
 local PET_HOP_LATE = 1
 local CRATE_X = -1
 local CUP_X = -6
@@ -199,6 +210,19 @@ local function setSprite(t, name, unit, mirrored)
     t.sprite = key
   end
   t:SetSize(s[3] * unit, s[4] * unit)
+  t:Show()
+end
+
+function Fireside.rows(t, name, unit, from, count, mirrored)
+  local s = Sheet.sprites[name]
+  local key = ("%s rows %d %d%s"):format(name, from, count, mirrored and " mirrored" or "")
+  if t.sprite ~= key then
+    local left, right = s[1] / Sheet.width, (s[1] + s[3]) / Sheet.width
+    if mirrored then left, right = right, left end
+    t:SetTexCoord(left, right, (s[2] + from) / Sheet.height, (s[2] + from + count) / Sheet.height)
+    t.sprite = key
+  end
+  t:SetSize(s[3] * unit, count * unit)
   t:Show()
 end
 
@@ -390,6 +414,12 @@ local function colorTexture(parent, sublevel, color)
   return t
 end
 
+function Fireside.solid(parent, sublevel)
+  local t = parent:CreateTexture(nil, "ARTWORK", nil, sublevel)
+  t:Hide()
+  return t
+end
+
 local function nameTag(parent)
   local tag = { lip = colorTexture(parent, -1, Sheet.nameTag.lip) }
   for _, part in ipairs({ "wide", "tall", "tailWide", "tailTip" }) do
@@ -568,7 +598,9 @@ local function drawAnimations(scene, parts, actor, f, row, top, away)
   local marked = (fish or ding or quest or smoke or away) and true or false
   local alpha = smoke and f % 2 == 0 and 0.3 or 1
   parts.cloth:SetAlpha(alpha)
+  parts.clothHead:SetAlpha(alpha)
   parts.skin:SetAlpha(alpha)
+  parts.skinHead:SetAlpha(alpha)
   parts.head:SetAlpha(alpha)
 
   local burst = playing(scene, "maxLevel", id)
@@ -779,7 +811,9 @@ local function hideExtras(parts)
   end
   for _, glint in ipairs(parts.cheer) do glint:Hide() end
   parts.cloth:SetAlpha(1)
+  parts.clothHead:SetAlpha(1)
   parts.skin:SetAlpha(1)
+  parts.skinHead:SetAlpha(1)
   parts.head:SetAlpha(1)
   parts.back:SetAlpha(1)
 end
@@ -790,9 +824,77 @@ local function drawHat(scene, parts, actor, x, row, mirrored)
     parts.hat:Hide()
     return nil
   end
+  if mirrored then hatX = LAYOUT.seated - hatX - Sheet.sprites[hat][3] end
   setSprite(parts.hat, hat, scene.unit, mirrored)
   put(scene, parts.hat, x + hatX, hatBottom)
   return hatTop
+end
+
+function Fireside.blinks(actor, f)
+  return idleBeat(Fireside.blink, actor.x, f)
+end
+
+function Fireside.bobs(actor, f)
+  return (f + actor.x * Fireside.bob.stagger) % Fireside.bob.every < Fireside.bob.ticks and 1 or 0
+end
+
+function Fireside.variant(actor)
+  local art = actor.race and Sheet.races[actor.race]
+  if not art then return "default" end
+  if art.m or art.f then return actor.race .. "_" .. (actor.sex == "f" and "f" or "m") end
+  return actor.race
+end
+
+function Fireside.lid(actor)
+  if not actor.race then return Sheet.lidDefault end
+  local art = Sheet.races[actor.race]
+  return art and art.lid
+end
+
+function Fireside.fromTop(row, body, y)
+  return row + Sheet.sprites[body][4] - 1 - y
+end
+
+function Fireside.hide(parts)
+  parts.clothHead:Hide()
+  parts.skinHead:Hide()
+  for _, lid in ipairs(parts.lids) do lid:Hide() end
+  for _, dot in ipairs(parts.rim) do dot:Hide() end
+end
+
+function Fireside.rimDraw(scene, parts, actor, x, row, body, bob, mirrored)
+  local tables = Sheet.rim[body]
+  local variant = tables and tables[Fireside.variant(actor)]
+  local pixels = variant and variant[bob == 1 and "bob" or "rest"]
+  if not pixels then return end
+  local alpha = scene.view.phase == "day" and Fireside.rim.dayAlpha or Fireside.rim.alpha
+  for i, pixel in ipairs(pixels) do
+    local dot = parts.rim[i]
+    if not dot then
+      dot = scene.texture("ARTWORK", 3)
+      parts.rim[i] = dot
+    end
+    setSprite(dot, Fireside.rim.sprite, scene.unit)
+    local col = pixel[1]
+    if mirrored then col = LAYOUT.seated - 1 - col end
+    put(scene, dot, x + col, Fireside.fromTop(row, body, pixel[2]))
+    dot:SetAlpha(alpha)
+  end
+end
+
+function Fireside.lids(scene, parts, actor, x, row, bob)
+  local lid = Fireside.lid(actor)
+  if not lid then return end
+  if parts.lidColor ~= lid then
+    for _, t in ipairs(parts.lids) do t:SetColorTexture(lid[1], lid[2], lid[3], 1) end
+    parts.lidColor = lid
+  end
+  local y = Fireside.fromTop(row, "seated", Fireside.eyeRow + bob)
+  for i, t in ipairs(parts.lids) do
+    t:SetSize(scene.unit, scene.unit)
+    put(scene, t, x + Fireside.eyes[i], y)
+    t:Show()
+  end
 end
 
 local function drawHeadAndHat(scene, parts, actor, x, row, body, mirrored)
@@ -950,9 +1052,7 @@ local function drawPet(scene, parts, actor, f, hidden)
     return
   end
   local asleep = actor.pose == "asleep"
-  local seed = actor.pet.x * PET_IDLE.seed
-  local every = PET_IDLE.every + seed % PET_IDLE.spread
-  local name = asleep and pet.asleep or (f + seed) % every < PET_IDLE.ticks and pet.idle or pet.awake
+  local name = asleep and pet.asleep or idleBeat(PET_IDLE, actor.pet.x, f) and pet.idle or pet.awake
   local mirrored = actor.pet.x > actor.x
   local width = Sheet.sprites[name][3]
   local x = mirrored and actor.pet.x or actor.pet.x + LAYOUT.pet - width
@@ -1013,6 +1113,7 @@ local function drawActor(scene, parts, actor, f)
   local welcomed = not walkedIn and actor.pose ~= "asleep" and playing(scene, "welcome", actor.memberId) ~= nil
   local dead = actor.pose ~= "asleep" and playing(scene, "death", actor.memberId) ~= nil
   parts.snow:Hide()
+  Fireside.hide(parts)
   parts.hat:SetAlpha(1)
   parts.head:SetAlpha(1)
   parts.pet:SetAlpha(1)
@@ -1053,18 +1154,40 @@ local function drawActor(scene, parts, actor, f)
     end
     parts.back:SetAlpha(1)
     local body = bodyFor(work, hop, standing, pose.body)
+    if dead then body = "skeleton" end
+    local mirrored = actor.x < 0 and not standing and not dead
+    local cheering = playing(scene, "ding", actor.memberId) or playing(scene, "maxLevel", actor.memberId)
+    local idle = not dead and not standing and not hop and not cheering and body == "seated"
+    local bob = idle and Fireside.bobs(actor, f) or 0
     if dead then
-      body = "skeleton"
       parts.cloth:Hide()
       setSprite(parts.skin, body, scene.unit)
+      put(scene, parts.skin, x, row)
+    elseif bob == 1 then
+      local clothName, skinName = body .. "Cloth", skinOf(body, actor.race)
+      Fireside.rows(parts.cloth, clothName, scene.unit, Fireside.bob.head + 1, Fireside.bob.torso, mirrored)
+      Fireside.rows(parts.skin, skinName, scene.unit, Fireside.bob.head + 1, Fireside.bob.torso, mirrored)
+      put(scene, parts.cloth, x, row)
+      put(scene, parts.skin, x, row)
+      Fireside.rows(parts.clothHead, clothName, scene.unit, 0, Fireside.bob.head, mirrored)
+      Fireside.rows(parts.skinHead, skinName, scene.unit, 0, Fireside.bob.head, mirrored)
+      put(scene, parts.clothHead, x, row + Fireside.bob.head)
+      put(scene, parts.skinHead, x, row + Fireside.bob.head)
     else
-      setSprite(parts.cloth, body .. "Cloth", scene.unit)
-      setSprite(parts.skin, skinOf(body, actor.race), scene.unit)
+      setSprite(parts.cloth, body .. "Cloth", scene.unit, mirrored)
+      setSprite(parts.skin, skinOf(body, actor.race), scene.unit, mirrored)
+      put(scene, parts.cloth, x, row)
+      put(scene, parts.skin, x, row)
     end
-    put(scene, parts.cloth, x, row)
-    put(scene, parts.skin, x, row)
     belowSeated = Sheet.sprites.seated[4] - Sheet.sprites[body][4]
-    if dead then hideHeadAndHat(parts) else headTop = drawHeadAndHat(scene, parts, actor, x, headRow(row, body), body) end
+    if dead then
+      hideHeadAndHat(parts)
+    else
+      headTop = drawHeadAndHat(scene, parts, actor, x, headRow(row, body) - bob, body, mirrored)
+      if headTop then headTop = headTop + bob end
+      if not standing and (body == "seated" or body == "hop") then Fireside.rimDraw(scene, parts, actor, x, row, body, bob, mirrored) end
+      if idle and Fireside.blinks(actor, f) then Fireside.lids(scene, parts, actor, x, row, bob) end
+    end
     for _, z in ipairs(parts.sleep) do z:Hide() end
     top = row + Sheet.sprites[body][4]
     local markTop = top + (headTop and HAT_MARK_LIFT or 0)
@@ -1096,7 +1219,7 @@ local function drawActor(scene, parts, actor, f)
     end
     local fade = work and not hop and work.alpha
     if fade then
-      for _, part in ipairs({ parts.cloth, parts.skin, parts.head, parts.hat, parts.pet, parts.alt }) do
+      for _, part in ipairs({ parts.cloth, parts.clothHead, parts.skin, parts.skinHead, parts.head, parts.hat, parts.pet, parts.alt }) do
         part:SetAlpha(part:GetAlpha() * fade)
       end
     end
@@ -1128,6 +1251,7 @@ local function drawActor(scene, parts, actor, f)
     if actor.onAlt then drawAlt(scene, parts, actor, top) end
   end
   tint(parts.cloth, actor.classFilename)
+  tint(parts.clothHead, actor.classFilename)
   drawPuff(scene, parts, actor)
 
   local centre = x + actor.width / 2
@@ -1239,9 +1363,7 @@ local function drawSeatPet(scene, parts, seat, f)
   if not (kind or seat.watching) then return end
   local x, row = seatPetSpot(seat)
   local faces = seat.faces or (seat.x > 0 and -1 or 1)
-  local seed = seat.x * PET_IDLE.seed
-  local every = PET_IDLE.every + seed % PET_IDLE.spread
-  local name = not seat.watching and (f + seed) % every < PET_IDLE.ticks and pet.idle or pet.awake
+  local name = not seat.watching and idleBeat(PET_IDLE, seat.x, f) and pet.idle or pet.awake
   local lift = 0
   if kind == "hop" then
     lift = ROW.hop - ROW.seated
@@ -1879,18 +2001,21 @@ function CampScene.new(parent, options)
     texture = function(layer, sublevel) return texture(band.art, layer, sublevel) end,
     actorParts = pool(function()
       return {
-        back = texture(band.art, "ARTWORK", -1),
-        pet = texture(band.art, "ARTWORK", 0),
-        seat = texture(band.art, "ARTWORK", 0),
-        cloth = texture(band.art, "ARTWORK", 1),
-        skin = texture(band.art, "ARTWORK", 2),
-        head = texture(band.art, "ARTWORK", 3),
+        back = texture(band.art, "ARTWORK", -2),
+        pet = texture(band.art, "ARTWORK", -1),
+        seat = texture(band.art, "ARTWORK", -1),
+        cloth = texture(band.art, "ARTWORK", 0),
+        clothHead = texture(band.art, "ARTWORK", 0),
+        skin = texture(band.art, "ARTWORK", 1),
+        skinHead = texture(band.art, "ARTWORK", 1),
+        head = texture(band.art, "ARTWORK", 2),
+        lids = { Fireside.solid(band.art, 3), Fireside.solid(band.art, 3) },
         hat = texture(band.art, "ARTWORK", 4),
         snow = texture(band.art, "ARTWORK", 4),
         sleep = {
-          texture(band.art, "ARTWORK", 2),
-          texture(band.art, "ARTWORK", 2),
-          texture(band.art, "ARTWORK", 2),
+          texture(band.art, "ARTWORK", 1),
+          texture(band.art, "ARTWORK", 1),
+          texture(band.art, "ARTWORK", 1),
         },
         tool = texture(band.art, "ARTWORK", 4),
         flame = texture(band.art, "ARTWORK", 5),
@@ -1905,9 +2030,9 @@ function CampScene.new(parent, options)
         find = texture(band.art, "ARTWORK", 7),
         fill = texture(band.art, "ARTWORK", 5),
         crown = texture(band.art, "ARTWORK", 6),
-        pond = texture(band.art, "ARTWORK", -2),
-        pondJoin = texture(band.art, "ARTWORK", -2),
-        ripple = texture(band.art, "ARTWORK", -1),
+        pond = texture(band.art, "ARTWORK", -3),
+        pondJoin = texture(band.art, "ARTWORK", -3),
+        ripple = texture(band.art, "ARTWORK", -2),
         line = texture(band.art, "ARTWORK", 5),
         leap = texture(band.art, "ARTWORK", 5),
         spark = texture(band.art, "OVERLAY", 0),
@@ -1915,6 +2040,7 @@ function CampScene.new(parent, options)
         alt = texture(band.art, "OVERLAY", 1),
         puff = texture(band.art, "OVERLAY", 2),
         cheer = {},
+        rim = {},
         label = nameLabel(band.art),
         tag = nameTag(band.art),
       }
@@ -1996,15 +2122,15 @@ function CampScene.new(parent, options)
   for i = 1, #BURST.ways do scene.fireworkSparks[i] = texture(scene.art, "BORDER", 3) end
   scene.fireflies = {}
   for i = 1, FIREFLIES.count do scene.fireflies[i] = texture(scene.art, "ARTWORK", 5) end
-  scene.logs = texture(scene.art, "ARTWORK", 0)
-  scene.mourner = texture(scene.art, "ARTWORK", 1)
-  scene.flame = texture(scene.art, "ARTWORK", 1)
-  scene.crate = texture(scene.art, "ARTWORK", 2)
+  scene.logs = texture(scene.art, "ARTWORK", -7)
+  scene.mourner = texture(scene.art, "ARTWORK", -1)
+  scene.flame = texture(scene.art, "ARTWORK", -6)
+  scene.crate = texture(scene.art, "ARTWORK", -5)
   scene.crate:Hide()
-  scene.embers = { texture(scene.art, "ARTWORK", 2), texture(scene.art, "ARTWORK", 2), texture(scene.art, "ARTWORK", 2) }
-  scene.cup = texture(scene.art, "ARTWORK", 3)
+  scene.embers = { texture(scene.art, "ARTWORK", -5), texture(scene.art, "ARTWORK", -5), texture(scene.art, "ARTWORK", -5) }
+  scene.cup = texture(scene.art, "ARTWORK", -4)
   scene.cup:Hide()
-  scene.cupSparkles = { texture(scene.art, "ARTWORK", 3), texture(scene.art, "ARTWORK", 3) }
+  scene.cupSparkles = { texture(scene.art, "ARTWORK", -4), texture(scene.art, "ARTWORK", -4) }
   for _, sparkle in ipairs(scene.cupSparkles) do sparkle:Hide() end
   scene.more = shadowed(Skin.label(band, "small", Skin.MUTED, "OVERLAY"))
   scene.more:SetPoint("BOTTOMRIGHT", -6, 4)

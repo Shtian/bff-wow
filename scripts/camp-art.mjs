@@ -6,7 +6,8 @@
 // soft-edged piece of it), the same two by day (…Day) and in winter
 // (…Winter, …DayWinter), Media/CampLight.tga (the fire's light on the
 // window under the band), Media/EmptyStates.tga (the empty states'
-// vignettes) and UI/CampSheet.lua (where each sprite sits). The
+// vignettes) and UI/CampSheet.lua (where each sprite sits, plus the
+// firelight rim and each look's blink colour). The
 // grids come from the prototype (prototype/ui-personality). Run it after
 // changing a grid: node scripts/camp-art.mjs. See docs/design/camp.md.
 //
@@ -1814,6 +1815,123 @@ const RACES = Object.entries(RACE_LOOKS).map(([key, look]) => {
 });
 const raceHeadLua = (head) => head.placed.map((p) => `${p.body} = { sprite = "${p.sprite}", x = ${p.x}, bottom = ${p.bottom} }`).join(", ");
 
+// Warm rim on the fire-facing edge of a seated or hopping figure: for each
+// row, the first pixel inward of the outline (PAL.K). A row whose outline
+// run ends in a gap is left out, so a hole in the silhouette stays dark.
+// The bob drops the head rows (0 to 5) and the race head by one and drops
+// the chin row (6); the torso from row 7 stays. CampScene mirrors a point
+// with (seated - 1 - col). Gnome has no lid: the goggles sit on the eyes.
+const RIM_HEAD_ROWS = 6;
+const RIM_TORSO_FROM = 7;
+const RIM_FACE = [5, 4];
+function rimPoints(px) {
+  return rimPointsToward(px, 1);
+}
+function headOverlay(body, look, head) {
+  const art = raceHead(body, look, head);
+  const top = body.length - art.bottom - art.grid.length;
+  const px = new Map();
+  art.grid.forEach((row, gy) => row.forEach((color, gx) => {
+    if (color) px.set(`${art.x + gx},${top + gy}`, color);
+  }));
+  return px;
+}
+function bobComposite(body, look, head) {
+  const out = new Map();
+  for (const [key, color] of raceFigure(body, look, null)) {
+    const [x, y] = key.split(",").map(Number);
+    if (y < RIM_HEAD_ROWS) out.set(`${x},${y + 1}`, color);
+    else if (y >= RIM_TORSO_FROM) out.set(key, color);
+  }
+  if (!head) return out;
+  for (const [key, color] of headOverlay(body, look, head)) {
+    const [x, y] = key.split(",").map(Number);
+    out.set(`${x},${y + 1}`, color);
+  }
+  return out;
+}
+function samePoints(a, b) {
+  return a.length === b.length && a.every((p, i) => p[0] === b[i][0] && p[1] === b[i][1]);
+}
+function rimPointsToward(px, inward) {
+  const byRow = new Map();
+  for (const [key, color] of px) {
+    const [x, y] = key.split(",").map(Number);
+    let cells = byRow.get(y);
+    if (!cells) {
+      cells = [];
+      byRow.set(y, cells);
+    }
+    cells.push({ x, color });
+  }
+  const points = [];
+  for (const [y, cells] of byRow) {
+    cells.sort((a, b) => inward * (a.x - b.x));
+    let i = 0;
+    while (i + 1 < cells.length && cells[i].color === PAL.K && cells[i + 1].x === cells[i].x + inward && cells[i + 1].color === PAL.K) i++;
+    if (cells[i].color !== PAL.K) points.push([cells[i].x, y]);
+    else if (i + 1 < cells.length && cells[i + 1].x === cells[i].x + inward) points.push([cells[i + 1].x, y]);
+  }
+  points.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  return points;
+}
+function assertRimMirrors(px, points, label) {
+  const flipped = points.map(([x, y]) => [FIGURE_COLUMNS - 1 - x, y]).sort((p, q) => p[1] - q[1] || p[0] - q[0]);
+  const fromRight = rimPointsToward(px, -1);
+  if (!samePoints(fromRight, flipped)) throw new Error(`rim does not mirror: ${label}`);
+}
+function lookHead(look, sex) {
+  return sex ? look[sex] : look;
+}
+function faceLid(px, label) {
+  const color = px.get(`${RIM_FACE[0]},${RIM_FACE[1]}`);
+  if (!color || String(color).startsWith("cloth")) throw new Error(`no face colour for ${label}`);
+  return color;
+}
+function buildFirelight() {
+  const rim = { seated: {}, hop: {} };
+  const lids = {};
+  const bodies = [["seated", SIT, true], ["hop", HOP, false]];
+  for (const [bodyName, rows, withBob] of bodies) {
+    const table = rim[bodyName];
+    const plain = raceFigure(rows, RACE_LOOKS.human, null);
+    table.default = { rest: rimPoints(plain) };
+    assertRimMirrors(plain, table.default.rest, `${bodyName} default rest`);
+    if (withBob) {
+      const bobbed = bobComposite(rows, RACE_LOOKS.human, null);
+      table.default.bob = rimPoints(bobbed);
+      assertRimMirrors(bobbed, table.default.bob, `${bodyName} default bob`);
+    }
+    for (const [key, look] of Object.entries(RACE_LOOKS)) {
+      const sexes = look.m ? ["m", "f"] : [null];
+      for (const sex of sexes) {
+        const head = lookHead(look, sex);
+        const name = sex ? `${key}_${sex}` : key;
+        const posed = raceFigure(rows, look, head);
+        table[name] = { rest: rimPoints(posed) };
+        assertRimMirrors(posed, table[name].rest, `${bodyName} ${name} rest`);
+        if (withBob) {
+          const bobbed = bobComposite(rows, look, head);
+          table[name].bob = rimPoints(bobbed);
+          assertRimMirrors(bobbed, table[name].bob, `${bodyName} ${name} bob`);
+        }
+        if (!table[name].rest.length) throw new Error(`empty rim: ${bodyName} ${name}`);
+      }
+      if (bodyName === "seated" && key !== "gnome") {
+        const primary = look.m ? "m" : null;
+        const color = faceLid(raceFigure(rows, look, lookHead(look, primary)), key);
+        if (look.f) {
+          const other = faceLid(raceFigure(rows, look, look.f), key + " f");
+          if (other !== color) throw new Error(`${key} face colours differ`);
+        }
+        lids[key] = color;
+      }
+    }
+  }
+  return { rim, lids, lidDefault: faceLid(raceFigure(SIT, RACE_LOOKS.human, null), "default") };
+}
+const FIRELIGHT = buildFirelight();
+
 // The cave mouth Members in an instance stand in (#416, chosen in
 // prototypes/pocket-camp-instances.html on the prototype/pocket-camp-cave
 // branch): a boulder hill with moss along its ragged top, one sprite per
@@ -2818,6 +2936,20 @@ const NAME_TAG = { fill: PAL.K, lip: "#1d1a26" };
 const lines = placed.map((s) => `    ${s.name} = { ${s.x}, ${s.y}, ${s.w}, ${s.h} },`);
 const vignetteLines = vignettes.art.map((v) =>
   `      ${v.name} = { hold = ${v.hold}, ${v.cells.map((c) => `{ ${c.x}, ${c.y} }`).join(", ")} },`);
+const luaPoints = (points) => points.map(([x, y]) => `{ ${x}, ${y} }`).join(", ");
+const rimLines = Object.entries(FIRELIGHT.rim).map(([body, variants]) => {
+  const rows = Object.entries(variants).map(([name, frames]) => {
+    const poses = [`rest = { ${luaPoints(frames.rest)} }`];
+    if (frames.bob) poses.push(`bob = { ${luaPoints(frames.bob)} }`);
+    return `      ${name} = { ${poses.join(", ")} },`;
+  });
+  return `    ${body} = {\n${rows.join("\n")}\n    },`;
+}).join("\n");
+const raceLines = RACES.map(({ key, look, heads }) => {
+  const lid = FIRELIGHT.lids[key] ? `lid = { ${luaColor(FIRELIGHT.lids[key])} }, ` : "";
+  const headsLua = heads.map((head) => head.sex ? `${head.sex} = { ${raceHeadLua(head)} }` : raceHeadLua(head)).join(", ");
+  return `    ${key} = { skin = "${look.skin}", ${lid}${headsLua} },`;
+});
 writeFileSync(join(root, "UI", "CampSheet.lua"), `local _, ns = ...
 
 ns.CampSheet = {
@@ -2884,7 +3016,10 @@ ${glyphs.placed.map((g) => `      ${g.name} = { ${g.x}, ${g.y}, ${g.w}, ${g.h} }
 ${HATS.map((hat) => `    ${hat.key} = { sprite = "${hatSprite(hat.key)}", brow = ${hat.brow} },`).join("\n")}
   },
   races = {
-${RACES.map(({ key, look, heads }) => `    ${key} = { skin = "${look.skin}", ${heads.map((head) => head.sex ? `${head.sex} = { ${raceHeadLua(head)} }` : raceHeadLua(head)).join(", ")} },`).join("\n")}
+${raceLines.join("\n")}
+  },
+  rim = {
+${rimLines}
   },
   pets = {
 ${Object.keys(PETS).map((key) => `    ${key} = { awake = "${petSprite(key)}", idle = "${petSprite(key, "Idle")}", asleep = "${petSprite(key, "Asleep")}" },`).join("\n")}
@@ -2914,6 +3049,7 @@ ${luaFrames(FIGHT, FIGHT_SLOTS)}
   },
   sky = { night = { ${skyColor(NIGHT)} }, day = { ${skyColor(DAY)} } },
   nameTag = { fill = { ${luaColor(NAME_TAG.fill)} }, lip = { ${luaColor(NAME_TAG.lip)} } },
+  lidDefault = { ${luaColor(FIRELIGHT.lidDefault)} },
 }
 `);
 console.log(`CampSprites ${img.width}x${img.height}, ${placed.length} sprites; CampBackdrop ${FILE_W}x${FILE_H}; EmptyStates ${vignettes.img.width}x${vignettes.img.height}; FeedGlyphs ${glyphs.img.width}x${glyphs.img.height}`);
