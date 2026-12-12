@@ -135,6 +135,7 @@ Some of BFF came from ideas players left in the comments here:
 - **TheDolmenDuke** wanted to see friends shopping, at the auction house, fighting and handing in quests, plus a dungeon icon of its own. So good! Now the Pocket Camp shows what each friend is doing right now.
 - **Moonghost** wanted to see friends in their shapeshift forms. Yes please! Bears, cats, travel, aquatic and moonkin forms and Ghost Wolf now hang out by the fire.
 - **sad_feynman94** wanted everyone at the Camp to look like their race. Great idea! Now your Dwarf looks like a Dwarf, by the fire and on the map.
+- **tottemms** wanted to see each friend's Legacy Points. Nice one! Hover a friend on the Roster or in the Pocket Camp to see their total.
 
 Have an idea? Leave a comment.
 
