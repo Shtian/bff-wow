@@ -224,6 +224,15 @@ local function rareEntries(self, had, record, own, list)
   end
 end
 
+local function legacyPointsEntries(self, from, record, own, list)
+  local to = record.legacyPoints
+  if not (from and to and to > from) then return end
+  local who = own and "You" or memberName(self, record)
+  local entry = newEntry("legacyPoints", record, own, ("%s reached %d Legacy Points"):format(who, to))
+  entry.from, entry.points = from, to
+  list[#list + 1] = entry
+end
+
 function Feed:recordChanged(before, after)
   local list = {}
   local joins = self.db.feedJoins
@@ -242,6 +251,7 @@ function Feed:recordChanged(before, after)
     for guid, character in pairs(after.characters) do
       characterEntries(self, after, before.characters[guid], character, false, list)
     end
+    legacyPointsEntries(self, before.legacyPoints, after, false, list)
     gaveEntries(self, before, after, list)
     rareEntries(self, ns.Catches.rareHeld(before), after, false, list)
   end
@@ -260,6 +270,12 @@ function Feed:ownChanged(was, guid)
   local own = self.ledger:own()
   local first = was == nil and next(own.characters, next(own.characters)) == nil
   if not first then characterEntries(self, own, was, own.characters[guid], true, list) end
+  return insert(self, list)
+end
+
+function Feed:ownLegacyPoints(was)
+  local list = {}
+  legacyPointsEntries(self, was, self.ledger:own(), true, list)
   return insert(self, list)
 end
 
@@ -528,7 +544,7 @@ local function memberBlock(self, id, entries)
     tags = {},
   }
 
-  local byCharacter, characters = {}, {}
+  local byCharacter, characters, points = {}, {}, nil
   for _, entry in ipairs(entries) do
     block.time = math.max(block.time, entry.time)
     if MEMBER_NEWS[entry.kind] then
@@ -537,6 +553,7 @@ local function memberBlock(self, id, entries)
     if TAGS[entry.kind] then
       block.tags[#block.tags + 1] = { text = entry.kind, highlight = HIGHLIGHTED[entry.kind] == true }
     end
+    if entry.kind == "legacyPoints" then points = math.max(points or 0, entry.points) end
     if entry.kind == "joined" then block.welcome = button(self, entry) or block.welcome end
     if entry.guid then
       local forCharacter = byCharacter[entry.guid]
@@ -549,6 +566,7 @@ local function memberBlock(self, id, entries)
       forCharacter.time = math.max(forCharacter.time, entry.time)
     end
   end
+  if points then block.tags[#block.tags + 1] = { text = ("%d Legacy Points"):format(points), highlight = false } end
 
   local mainGuid = main and main.guid
   table.sort(characters, function(a, b)
@@ -679,6 +697,7 @@ function Feed:describe(entry)
     skillLine = entry.skillLine,
     profession = entry.profession,
     milestone = entry.milestone,
+    points = entry.points,
     icon = look.icon or entry.icon,
     edge = look.edge,
     own = entry.own == true,

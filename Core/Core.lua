@@ -383,7 +383,12 @@ end
 
 function Core:legacyPoints(points)
   self.ownLegacyPoints = points
-  if self.session.ledger:writeOwn({ legacyPoints = points }) then self.session:ownChanged("legacyPoints", "later") end
+  local ledger = self.session.ledger
+  local own = ledger:own()
+  local before = own and own.legacyPoints
+  if ledger:writeOwn({ legacyPoints = points }) then
+    self.session:ownChanged("legacyPoints", "later", { before = before })
+  end
 end
 
 local function partyMembers(self, party)

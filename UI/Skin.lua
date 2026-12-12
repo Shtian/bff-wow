@@ -179,6 +179,7 @@ Skin.FEED_GLYPHS = {
   newProfession = "profession",
   professionSkill = "profession",
   professionMaxed = "professionMaxed",
+  legacyPoints = "goal",
 }
 local GLYPH_UNIT = 2
 
