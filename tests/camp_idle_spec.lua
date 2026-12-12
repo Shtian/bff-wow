@@ -90,48 +90,26 @@ describe("The Camp's firelight rim", function()
 end)
 
 local load = require("tests.load")
-
-local function noop() end
-local function zero() return 0 end
-
-local GETTERS = {
-  GetEffectiveScale = function() return 1 end,
-  GetWidth = function() return 300 end,
-  GetHeight = function() return 80 end,
-  GetUnboundedStringWidth = function() return 30 end,
-  GetStringWidth = function() return 30 end,
-  GetStringHeight = function() return 10 end,
-  GetFont = function() return "font", 10, "" end,
-  GetFrameLevel = function() return 1 end,
-  IsShown = function(self) return self.shown ~= false end,
-}
+local CampUi = require("tests.camp_ui")
 
 local function uiEnv(clock)
+  local textures = {}
   local methods = {}
-  local meta
+  local meta = CampUi.methods(methods)
   local function widget()
     local w = setmetatable({ shown = true, alpha = 1 }, meta)
     w.CreateTexture = function(_, _, layer, _, sublevel)
       local t = widget()
       t.layer = layer or "ARTWORK"
       t.sublevel = sublevel or 0
+      textures[#textures + 1] = t
       return t
     end
     w.CreateFontString = function() return widget() end
     w.SetScript = function(self, name, fn) self[name] = fn end
     return w
   end
-  meta = {
-    __call = function() return widget() end,
-    __index = function(_, key)
-      local method = methods[key]
-      if method == nil then
-        method = GETTERS[key] or ((key:match("^Get") or key:match("^Is")) and zero) or noop
-        methods[key] = method
-      end
-      return method
-    end,
-  }
+  meta.__call = function() return widget() end
   methods.SetTexCoord = function(self, left, right, top, bottom) self.tex = { left, right, top, bottom } end
   methods.SetSize = function(self, w, h) self.w, self.h = w, h end
   methods.SetWidth = function(self, w) self.w = w end
@@ -141,36 +119,10 @@ local function uiEnv(clock)
   methods.Hide = function(self) self.shown = false end
   methods.SetColorTexture = function(self, r, g, b, a) self.color = { r, g, b, a } end
   methods.SetText = function(self, text) self.text = text end
-  methods.ClearAllPoints = noop
-  local color = { r = 1, g = 1, b = 1, colorStr = "ffffffff", GetRGB = function() return 1, 1, 1 end }
-  local env = setmetatable({
-    CreateFrame = function() return widget() end,
-    GetTime = function() return clock.now end,
-    GetLocale = function() return "enUS" end,
-    UnitFactionGroup = function() return "Alliance" end,
-    RAID_CLASS_COLORS = setmetatable({}, { __index = function() return color end }),
-    PixelUtil = { GetPixelToUIUnitFactor = function() return 1 end },
-  }, {
-    __index = function(env, key)
-      local value = _G[key]
-      if value ~= nil then return value end
-      if not key:match("^%u") then return nil end
-      value = widget()
-      rawset(env, key, value)
-      return value
-    end,
-  })
-  env._G = env
-  return env, widget
+  return CampUi.env(clock, widget), widget, textures
 end
 
-local function loadScene(ns, env)
-  for _, path in ipairs({ "UI/Skin.lua", "UI/CampSheet.lua", "UI/CampCave.lua", "UI/CampScene.lua" }) do
-    local chunk = assert(loadfile(path))
-    setfenv(chunk, env)
-    chunk("BFF", ns)
-  end
-end
+local loadScene = CampUi.loadScene
 
 local function mod(a, b)
   return a - math.floor(a / b) * b
@@ -186,12 +138,13 @@ local function blinking(x, f)
 end
 
 describe("Seated figures around the fire", function()
-  local ns, clock, band, view
+  local ns, clock, band, view, textures
 
   setup(function()
     ns = load()
     clock = { now = 0 }
-    local env, widget = uiEnv(clock)
+    local env, widget
+    env, widget, textures = uiEnv(clock)
     loadScene(ns, env)
     local net = ns.FakeNet.new()
     local client = net:add("Ann", { character = { guid = "Player-0-Ann", name = "Ann",
@@ -352,5 +305,49 @@ describe("Seated figures around the fire", function()
       end
     end
     assert.is_true(day)
+  end)
+
+  it("keeps the head still and the eyes open between a ding's bounces", function()
+    view.phase = "night"
+    band:Draw(view)
+    step(200)
+    band:Animate("ding", "right")
+    local rightX = select(1, place(9, 0))
+    local idleFrames = 0
+    for f = 201, 255 do
+      step(f)
+      if bobbing(9, f) or blinking(9, f) then idleFrames = idleFrames + 1 end
+      local shot = snap()
+      local cloths = 0
+      for _, cloth in ipairs(shot.cloths) do
+        if cloth.x == rightX then cloths = cloths + 1 end
+      end
+      assert.equal(1, cloths, f)
+      assert.equal(0, near(shot.lids, 9, 2), f)
+    end
+    assert.is_true(idleFrames > 0)
+  end)
+
+  it("rims no one who stands", function()
+    view.actors[1].pose = "fighting"
+    band:Draw(view)
+    step(400)
+    assert.equal(0, near(snap().rims, 9, 2))
+    view.actors[1].pose = "seated"
+    band:Draw(view)
+    step(401)
+    assert.equal(11, near(snap().rims, 9, 2))
+  end)
+
+  it("draws the fire under every figure layer, so a lunge toward it stays in front", function()
+    local fire = {}
+    for _, t in ipairs(textures) do
+      local sprite = rawget(t, "sprite")
+      if t.shown and sprite and (sprite == "logs" or sprite:match("^fire%d")) then
+        fire[sprite:match("^%a+")] = true
+        assert.is_true(t.sublevel < -3, sprite)
+      end
+    end
+    assert.same({ logs = true, fire = true }, fire)
   end)
 end)
