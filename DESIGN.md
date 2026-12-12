@@ -229,7 +229,7 @@ A night palette: one warm accent glowing against cool, slightly violet near-blac
 - **Dusk Dim** (dusk-dim): tertiary text: section labels, deaths counts, tiny captions.
 - **Firelight Cream** (firelight-cream, `Skin.WARM`): every wash and hairline in the game, at low alpha, so the neutrals read as lit by the fire rather than by a white lamp. Bar Fill stays white.
 - **Hairline** (hairline) and **Border** (border): dividers and 1px frame edges. Firelight Cream at low alpha, so they work on any plate.
-- **Bar Fill** (bar-fill) on **Bar Track** (bar-track): every progress bar but Roster XP (While you were away levels, Crew goals, Professions). Neutral, so colour on a bar means something. Open Crew goals fill in their track's hue (Trophy Colours Rule).
+- **Bar Fill** (bar-fill) on **Bar Track** (bar-track): every progress bar but Roster XP (While you were away levels, Crew goals, Professions, quest steps). Neutral, so colour on a bar means something. Open Crew goals fill in their track's hue (Trophy Colours Rule).
 
 ### Semantic
 - **XP Purple** (xp-purple, `Skin.XP`): Roster XP only, on an 18% track of itself. It's the game's own XP bar colour, borrowed so the bar reads as XP at a glance, the way Catches borrow item quality colours. No other bar or UI accent is purple.
@@ -343,6 +343,7 @@ A Label in capitals at the left, opened by a 5px spark (an ember cross at 75%, g
 
 ### Progress bar
 Bar Fill on Bar Track, square. 4px on Crew goal tiles and in While you were away. Colour replaces the fill only when it means something: green for levels gained, a Crew goal's track hue (Trophy Colours Rule), Ember Gold for a completed goal.
+A quest step on the Quests tab is a 28×4 bar in a fixed slot at the row's right end, filled to the friend's quarter, and stays neutral when full: ready to turn in is a friend's progress, not news. It shows friends only; your own counts are in the tooltip.
 Roster XP is the exception: 3px of XP Purple, 180px long from the name's edge, 2px off the row's foot, with its percent in Tiny Dusk Dim 6px after it. It's short so it never reads as the row's divider, and hidden at max level (`Roster.xpPercent`).
 
 ### Medal

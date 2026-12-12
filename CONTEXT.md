@@ -151,6 +151,10 @@ _Avoid_: Common quest, quest in common (except in the tooltip's count)
 A quest in a friend's log that isn't in yours, that your Character hasn't finished, and whose level suits yours. A friend's tab says so only in the tooltip, and "Bob can share it" on the row when they can. A quest of yours a friend doesn't have is never worded as something they need, since their finished quests can't be known.
 _Avoid_: Needs, missing, available
 
+**Step**:
+How far a Member is with a quest, in quarters from 0 to 4, where 4 means ready to turn in. The Quests tab shows a friend's step as a small bar at the end of the row; your exact counts ("6/10") show only in the tooltip and are never shared.
+_Avoid_: Progress percentage
+
 **Together mark**:
 A Member's flag on a quest in their own log: they'd like company on it. Friends see "Bob wants to do it together". It ends by itself when the quest is handed in or abandoned. Set with Do this together.
 _Avoid_: Saved quest, Save it for us, reservation

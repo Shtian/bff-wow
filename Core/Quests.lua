@@ -13,6 +13,9 @@ local LOADING = "Loading…"
 local OPEN_ALL_UP_TO = 12
 local FLAGGED, SHARED, PICKUP, REST = 1, 2, 3, 4
 local FLAGGED_TAB, YOURS_TAB = "flagged", "yours"
+Quests.READY = 4
+local STEP_SLACK = 1e-9
+local STEP_WORDS = { [0] = "just started", "a quarter done", "halfway", "three quarters done", "ready to turn in" }
 
 local function isCount(value)
   return type(value) == "number" and value >= 0 and value == math.floor(value)
@@ -26,11 +29,70 @@ local function isFlag(value)
   return value == nil or type(value) == "boolean"
 end
 
-local function readAll(api)
+local function isStep(value)
+  return isCount(value) and value <= Quests.READY
+end
+
+local SECRET = {}
+
+local function objectiveOf(entry, isSecret)
+  if isSecret(entry) then return SECRET end
+  if type(entry) ~= "table" then return nil end
+  local done, needed, finished = entry.numFulfilled, entry.numRequired, entry.finished
+  if isSecret(done) or isSecret(needed) or isSecret(finished) then return SECRET end
+  if isId(needed) and isCount(done) then return { done = math.min(done, needed), needed = needed } end
+  if type(finished) == "boolean" then return { done = finished and 1 or 0, needed = 1 } end
+  return nil
+end
+
+local function objectivesOf(api, id, isSecret)
+  local list = api.getObjectives(id)
+  if isSecret(list) then return SECRET end
+  if type(list) ~= "table" then return nil end
+  local objectives = {}
+  for i, entry in ipairs(list) do
+    local objective = objectiveOf(entry, isSecret)
+    if objective == nil or objective == SECRET then return objective end
+    objectives[i] = objective
+  end
+  return objectives
+end
+
+function Quests.stepOf(objectives, ready)
+  if ready then return Quests.READY end
+  if #objectives == 0 then return nil end
+  local sum = 0
+  for _, objective in ipairs(objectives) do sum = sum + objective.done / objective.needed end
+  return math.min(math.floor(sum / #objectives * Quests.READY + STEP_SLACK), Quests.READY - 1)
+end
+
+local function readStep(api, id, isSecret)
+  if not (api.getObjectives and api.isComplete) then return nil end
+  local ready = api.isComplete(id)
+  if isSecret(ready) then return SECRET end
+  local objectives = objectivesOf(api, id, isSecret)
+  if ready == true then
+    return { step = Quests.READY, objectives = type(objectives) == "table" and objectives ~= SECRET and objectives or {},
+      ready = true }
+  end
+  if objectives == nil or objectives == SECRET then return objectives end
+  local step = Quests.stepOf(objectives, false)
+  if not step then return nil end
+  return { step = step, objectives = objectives, ready = false }
+end
+
+local function lastQuests(last)
+  local byId = {}
+  for _, quest in ipairs(type(last) == "table" and last.quests or {}) do byId[quest.id] = quest end
+  return byId
+end
+
+local function readAll(api, last)
   local isSecret = api.isSecret or function() return false end
   local count = api.getNumEntries()
   if isSecret(count) or not isCount(count) then return nil end
   local headers, quests, headerOf = {}, {}, {}
+  local before = lastQuests(last)
   local header
   for index = 1, count do
     local info = api.getInfo(index)
@@ -49,11 +111,16 @@ local function readAll(api)
           headers[#headers + 1] = header
           headerOf[header] = #headers
         end
+        local read = readStep(api, info.questID, isSecret)
+        if read == SECRET then read = before[info.questID] end
         quests[#quests + 1] = {
           id = info.questID,
           level = isCount(info.level) and info.level or 0,
           header = header and headerOf[header] or 0,
           shareable = shareable == true,
+          step = read and read.step,
+          objectives = read and read.objectives,
+          ready = read and read.ready,
         }
       end
     end
@@ -62,7 +129,7 @@ local function readAll(api)
 end
 
 function Quests.read(api, last)
-  local ok, log = pcall(readAll, api)
+  local ok, log = pcall(readAll, api, last)
   if ok and log then return log end
   return last
 end
@@ -70,6 +137,15 @@ end
 local function validQuest(quest, headers)
   return type(quest) == "table" and isId(quest[1]) and isCount(quest[2])
     and isCount(quest[3]) and quest[3] <= headers and isFlag(quest[4]) and isFlag(quest[5])
+    and (quest[6] == nil or isStep(quest[6]))
+end
+
+function Quests.objectiveCounts(log)
+  local byId = {}
+  for _, quest in ipairs(type(log) == "table" and type(log.quests) == "table" and log.quests or {}) do
+    if quest.step then byId[quest.id] = { objectives = quest.objectives or {}, ready = quest.ready == true } end
+  end
+  return byId
 end
 
 function Quests.valid(stored)
@@ -92,7 +168,7 @@ function Quests.store(log, guid, marks)
   for i, quest in ipairs(log.quests) do
     if i > Quests.MAX then break end
     stored.q[i] = { quest.id, quest.level, quest.header, quest.shareable == true,
-      (marks and marks[quest.id]) == true }
+      (marks and marks[quest.id]) == true, quest.step }
   end
   if not Quests.valid(stored) then return nil end
   return stored
@@ -106,7 +182,7 @@ function Quests.same(a, b)
   end
   for i, quest in ipairs(a.q) do
     local other = b.q[i]
-    for field = 1, 5 do
+    for field = 1, 6 do
       if quest[field] ~= other[field] then return false end
     end
   end
@@ -126,7 +202,7 @@ function Quests.marked(stored, questId, on)
   for i, quest in ipairs(stored.q) do
     local together = quest[5]
     if quest[1] == questId then together = on end
-    copy.q[i] = { quest[1], quest[2], quest[3], quest[4], together }
+    copy.q[i] = { quest[1], quest[2], quest[3], quest[4], together, quest[6] }
   end
   return copy
 end
@@ -140,6 +216,7 @@ local function entries(stored)
       zone = stored.h[quest[3]] or OTHER,
       shareable = quest[4] == true,
       together = quest[5] == true,
+      step = quest[6],
       position = i,
     }
     list[#list + 1] = entry
@@ -250,6 +327,11 @@ local function nameSegment(member)
   return { text = member.name, classFilename = member.classFilename }
 end
 
+local function stepHeld(member, id)
+  local quest = member.log and member.log.byId[id]
+  return quest and quest.step
+end
+
 local function joinSegments(list)
   local segments = {}
   for i, member in ipairs(list) do
@@ -263,11 +345,54 @@ local function joinSegments(list)
   return segments
 end
 
-local function holderLines(holders)
+local function furthestStep(list, id)
+  local furthest
+  for _, member in ipairs(list) do
+    local step = stepHeld(member, id)
+    if step and (not furthest or step > furthest) then furthest = step end
+  end
+  return furthest
+end
+
+local function anyStep(list, id)
+  return furthestStep(list, id) ~= nil
+end
+
+local function progressOf(holders, id)
+  local step = furthestStep(holders, id)
+  return step and { step = step } or nil
+end
+
+local function countText(own)
+  if not own then return nil end
+  if own.ready then return "ready" end
+  local counts = {}
+  for i, objective in ipairs(own.objectives) do counts[i] = ("%d/%d"):format(objective.done, objective.needed) end
+  if #counts == 0 then return nil end
+  return table.concat(counts, ", ")
+end
+
+local function yourCount(id, context)
+  return context.yours[id] and countText(context.counts[id]) or nil
+end
+
+local function stepLine(name, step)
+  return ("%s: %s"):format(name, STEP_WORDS[step])
+end
+
+local function countLine(count)
+  return ("You: %s"):format(count)
+end
+
+local function holderLines(holders, id, context)
   local lines = {}
   for _, member in ipairs(holders) do
-    lines[#lines + 1] = ("%s: %s"):format(member.name, characterText(member))
+    local step = stepHeld(member, id)
+    local line = ("%s: %s"):format(member.name, characterText(member))
+    lines[#lines + 1] = step and ("%s · %s"):format(line, STEP_WORDS[step]) or line
   end
+  local count = anyStep(holders, id) and yourCount(id, context)
+  if count then lines[#lines + 1] = countLine(count) end
   return lines
 end
 
@@ -333,9 +458,10 @@ local function yourRow(quest, context)
   else
     line.who = joinSegments(holders)
   end
+  line.progress = progressOf(holders, quest.id)
   line.tip = {}
   if #markers > 0 then line.tip[#line.tip + 1] = wantText(markers, "this") end
-  for _, text in ipairs(holderLines(holders)) do line.tip[#line.tip + 1] = text end
+  for _, text in ipairs(holderLines(holders, quest.id, context)) do line.tip[#line.tip + 1] = text end
   if #holders == 0 then line.tip[#line.tip + 1] = "Only in your log" end
   if quest.shareable then line.tip[#line.tip + 1] = "You can share this in a party" end
   line.together = quest.together
@@ -377,7 +503,11 @@ local function friendRow(quest, member, context)
   local who = {}
   if quest.together then who[1] = { text = ("%s wants to do it together"):format(member.name), gold = true } end
   line.who = appendSide(who, side, sharer)
+  line.progress = progressOf({ member }, quest.id)
   line.tip = {}
+  if quest.step then line.tip[#line.tip + 1] = stepLine(member.name, quest.step) end
+  local count = quest.step and yourCount(quest.id, context)
+  if count then line.tip[#line.tip + 1] = countLine(count) end
   sideTips(line.tip, side, sharer)
   local also = without(holdersOf(quest.id, context.others), member)
   if #also > 0 then line.tip[#line.tip + 1] = ("Also in %s's %s"):format(names(also), plural(#also, "log", "logs")) end
@@ -421,9 +551,10 @@ local function flaggedRows(context)
     local yoursToo = entry.markers[1] == context.you
     line.who = appendSide({ { text = wantText(entry.markers, "it"), gold = true } }, not yoursToo and side or nil,
       sharer)
+    line.progress = progressOf(holders, id)
     line.tip = { quest.zone }
     sideTips(line.tip, side, sharer)
-    for _, text in ipairs(holderLines(holders)) do line.tip[#line.tip + 1] = text end
+    for _, text in ipairs(holderLines(holders, id, context)) do line.tip[#line.tip + 1] = text end
     line.faded = side == "done" or nil
     line.rank = SIDE_RANK[side] or REST
     line.markers = #entry.markers
@@ -629,6 +760,7 @@ function Quests.tab(rows, logs, options)
     title = options.title,
     tag = options.tag,
     done = options.done,
+    counts = options.counts or {},
   }
   local flagged = flaggedRows(context)
   view.tabs = tabsOf(others, #flagged, ownLog)
