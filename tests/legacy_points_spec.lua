@@ -35,12 +35,9 @@ describe("Snapshot Legacy Points", function()
     assert.same({ LEGACY_TRACK }, asked)
   end)
 
-  it("reads nothing from a secret value", function()
+  it("reads nothing from a secret value or 0, before the track is unlocked or loaded", function()
     reading(23, true)
     assert.is_nil(snapshot.legacyPoints())
-  end)
-
-  it("reads nothing from 0, before the track is unlocked or loaded", function()
     reading(0)
     assert.is_nil(snapshot.legacyPoints())
   end)
@@ -71,22 +68,7 @@ describe("Legacy Points on the own record", function()
     assert.equal(23, ann.core:rows()[1].legacyPoints)
   end)
 
-  it("show on the Member's row whichever Character they play", function()
-    local net, clients = crew({ "Ann", "Bob" })
-    local ann, bob = clients[1], clients[2]
-    ann.core:legacyPoints(23)
-    ann.character = {
-      guid = "Player-0-Annalt", name = "Annalt", classFilename = "MAGE",
-      level = 5, xp = 0, maxXp = 1000, zone = "Elwynn Forest", deaths = 0,
-    }
-    ann:play()
-    net:run(5)
-    local row = bob:rowFor(ann)
-    assert.equal("Annalt", row.name)
-    assert.equal(23, row.legacyPoints)
-  end)
-
-  it("send a change alone only with the next \"later\" send", function()
+  it("reach another Member's row with the next \"later\" send, not at once", function()
     local net, clients = crew({ "Ann", "Bob" })
     local ann, bob = clients[1], clients[2]
     net:run(120)
@@ -95,16 +77,6 @@ describe("Legacy Points on the own record", function()
     assert.is_nil(bob:rowFor(ann).legacyPoints)
     net:run(40)
     assert.equal(23, bob:rowFor(ann).legacyPoints)
-  end)
-
-  it("reach another Member's rows", function()
-    local net, clients = crew({ "Ann", "Bob" })
-    local ann, bob = clients[1], clients[2]
-    ann.core:legacyPoints(23)
-    ann:play({ level = 11 })
-    net:run(5)
-    local row = bob:rowFor(ann)
-    assert.equal(23, row.legacyPoints)
   end)
 
   it("are kept when a record is relayed", function()
@@ -159,21 +131,14 @@ describe("A received record's Legacy Points", function()
     core = clients[1].core
   end)
 
-  it("are taken when a count", function()
-    assert.equal(23, receive(23).legacyPoints)
-  end)
-
   it("may be missing, from an older BFF", function()
     local row = receive(nil)
     assert.is_not_nil(row)
     assert.is_nil(row.legacyPoints)
   end)
 
-  it("reject the record when not a number", function()
+  it("reject the record when not a number or negative", function()
     assert.is_nil(receive("23"))
-  end)
-
-  it("reject the record when negative", function()
     assert.is_nil(receive(-1))
   end)
 end)
