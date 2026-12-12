@@ -10,7 +10,7 @@ local Spares = ns.Spares
 local DAY = 24 * 60 * 60
 local KEEP_FOR = 30 * DAY
 local KEEP_MAX = 200
-local LEGACY_REWARDS = { 15, 25, 40, 55 }
+local LEGACY_POINTS_REWARDS = { 15, 25, 40, 55 }
 
 local CLASS_NAMES = {
   DEATHKNIGHT = "Death Knight",
@@ -225,17 +225,17 @@ local function rareEntries(self, had, record, own, list)
   end
 end
 
-local function legacyEntries(self, from, record, own, list)
+local function legacyPointsEntries(self, from, record, own, list)
   local to = record.legacyPoints
   if not (from and to) then return end
   local reached
-  for _, reward in ipairs(LEGACY_REWARDS) do
+  for _, reward in ipairs(LEGACY_POINTS_REWARDS) do
     if from < reward and to >= reward then reached = reward end
   end
   if not reached then return end
   local who = own and "You" or memberName(self, record)
-  local entry = newEntry("legacy", record, own, ("%s reached %d Legacy Points"):format(who, reached))
-  entry.from, entry.milestone = from, reached
+  local entry = newEntry("legacyPoints", record, own, ("%s reached %d Legacy Points"):format(who, reached))
+  entry.from, entry.reward = from, reached
   list[#list + 1] = entry
 end
 
@@ -257,7 +257,7 @@ function Feed:recordChanged(before, after)
     for guid, character in pairs(after.characters) do
       characterEntries(self, after, before.characters[guid], character, false, list)
     end
-    legacyEntries(self, before.legacyPoints, after, false, list)
+    legacyPointsEntries(self, before.legacyPoints, after, false, list)
     gaveEntries(self, before, after, list)
     rareEntries(self, ns.Catches.rareHeld(before), after, false, list)
   end
@@ -279,9 +279,9 @@ function Feed:ownChanged(was, guid)
   return insert(self, list)
 end
 
-function Feed:ownLegacy(was)
+function Feed:ownLegacyPoints(was)
   local list = {}
-  legacyEntries(self, was, self.ledger:own(), true, list)
+  legacyPointsEntries(self, was, self.ledger:own(), true, list)
   return insert(self, list)
 end
 
@@ -484,7 +484,7 @@ end
 local HIGHLIGHTED = { maxLevel = true, joined = true, goal = true, professionMaxed = true }
 
 local MEMBER_NEWS = { maxLevel = true, joined = true, left = true, goal = true }
-local TAGS = { joined = true, left = true, legacy = true }
+local TAGS = { joined = true, left = true }
 
 local function button(self, entry)
   local key = entry and Reactions.keyOf(entry)
@@ -550,16 +550,16 @@ local function memberBlock(self, id, entries)
     tags = {},
   }
 
-  local byCharacter, characters = {}, {}
+  local byCharacter, characters, reward = {}, {}, nil
   for _, entry in ipairs(entries) do
     block.time = math.max(block.time, entry.time)
     if MEMBER_NEWS[entry.kind] then
       block.highlights[#block.highlights + 1] = { kind = entry.kind, text = entry.text }
     end
     if TAGS[entry.kind] then
-      local text = entry.kind == "legacy" and ("%d Legacy Points"):format(entry.milestone) or entry.kind
-      block.tags[#block.tags + 1] = { text = text, highlight = HIGHLIGHTED[entry.kind] == true }
+      block.tags[#block.tags + 1] = { text = entry.kind, highlight = HIGHLIGHTED[entry.kind] == true }
     end
+    if entry.kind == "legacyPoints" then reward = math.max(reward or 0, entry.reward) end
     if entry.kind == "joined" then block.welcome = button(self, entry) or block.welcome end
     if entry.guid then
       local forCharacter = byCharacter[entry.guid]
@@ -572,6 +572,7 @@ local function memberBlock(self, id, entries)
       forCharacter.time = math.max(forCharacter.time, entry.time)
     end
   end
+  if reward then block.tags[#block.tags + 1] = { text = ("%d Legacy Points"):format(reward), highlight = false } end
 
   local mainGuid = main and main.guid
   table.sort(characters, function(a, b)
@@ -702,6 +703,7 @@ function Feed:describe(entry)
     skillLine = entry.skillLine,
     profession = entry.profession,
     milestone = entry.milestone,
+    reward = entry.reward,
     icon = look.icon or entry.icon,
     edge = look.edge,
     own = entry.own == true,

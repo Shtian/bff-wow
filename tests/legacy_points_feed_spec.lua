@@ -11,11 +11,11 @@ local function crew(names)
   return net, clients, ns
 end
 
-local function legacyEntries(client)
+local function legacyPointsEntries(client)
   local list = {}
   for _, day in ipairs(client.core:feed().days) do
     for _, entry in ipairs(day.entries) do
-      if entry.kind == "legacy" then list[#list + 1] = entry end
+      if entry.kind == "legacyPoints" then list[#list + 1] = entry end
     end
   end
   return list
@@ -23,7 +23,7 @@ end
 
 local function texts(client)
   local list = {}
-  for i, entry in ipairs(legacyEntries(client)) do list[i] = entry.text end
+  for i, entry in ipairs(legacyPointsEntries(client)) do list[i] = entry.text end
   return list
 end
 
@@ -48,9 +48,9 @@ describe("Legacy Points Feed entries", function()
     for _, points in ipairs({ 15, 16, 24, 25, 39, 40, 54, 55, 56 }) do reach(net, ann, points) end
     assert.same({ "Ann reached 55 Legacy Points", "Ann reached 40 Legacy Points",
       "Ann reached 25 Legacy Points", "Ann reached 15 Legacy Points" }, texts(bob))
-    local entry = legacyEntries(bob)[1]
+    local entry = legacyPointsEntries(bob)[1]
     assert.is_nil(entry.guid)
-    assert.equal(55, entry.milestone)
+    assert.equal(55, entry.reward)
     assert.equal(54, entry.from)
   end)
 
@@ -60,7 +60,7 @@ describe("Legacy Points Feed entries", function()
     reach(net, ann, 10)
     reach(net, ann, 42)
     assert.same({ "Ann reached 40 Legacy Points" }, texts(bob))
-    assert.equal(10, legacyEntries(bob)[1].from)
+    assert.equal(10, legacyPointsEntries(bob)[1].from)
   end)
 
   it("treat the first Legacy Points seen for a Member as a silent baseline", function()
@@ -113,23 +113,25 @@ describe("Legacy Points Feed entries", function()
     ann.events = {}
     reach(net, ann, 25)
     assert.same({ "You reached 25 Legacy Points" }, texts(ann))
-    assert.is_true(legacyEntries(ann)[1].seen)
+    assert.is_true(legacyPointsEntries(ann)[1].seen)
     assert.same({}, events(ann, "feedEntry"))
   end)
 
-  it("tag the Member in While you were away", function()
+  it("tag the Member once, with the highest reward, in While you were away", function()
     local net, clients = crew({ "Ann", "Bob" })
     local ann, bob = clients[1], clients[2]
-    reach(net, ann, 20)
+    reach(net, ann, 10)
+    bob.core:setChatLines(false)
+    bob.core:setToasts(false)
+    reach(net, ann, 16)
+    reach(net, ann, 26)
     bob:logout()
     net:run(2)
-    ann.core:legacyPoints(26)
-    net:run(90)
     bob.events = {}
     bob:login()
     net:run(40)
     local summary = events(bob, "awaySummary")[1]
-    assert.equal(1, summary.count)
+    assert.equal(2, summary.count)
     assert.equal("Ann", summary.members[1].displayName)
     assert.same({ { text = "25 Legacy Points", highlight = false } }, summary.members[1].tags)
     assert.same({}, summary.members[1].characters)
