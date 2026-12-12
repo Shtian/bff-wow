@@ -31,6 +31,7 @@ stds.wow = {
     "C_EventUtils",
     "C_GameRules",
     "C_Item",
+    "C_MajorFactions",
     "C_Map",
     "C_PartyInfo",
     "C_QuestLog",
