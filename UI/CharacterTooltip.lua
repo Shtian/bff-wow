@@ -29,7 +29,7 @@ function CharacterTooltip.add(row, character)
   GameTooltip:AddLine(("Level %d %s %s"):format(character.level, className(character.classFilename),
     character.main and "(Main)" or "(Alt)"), 1, 1, 1)
   GameTooltip:AddLine(whose(row) .. " Character", 1, 1, 1)
-  if row.legacy then muted(("%s Legacy Points: %d"):format(whose(row), row.legacy)) end
+  if row.legacyPoints then muted(("%s Legacy Points: %d"):format(whose(row), row.legacyPoints)) end
   if character.zone then GameTooltip:AddLine(character.zone) end
   if character.xpPercent then muted(("XP %d%%"):format(character.xpPercent)) end
   muted(("Deaths: %d"):format(character.deaths or 0))

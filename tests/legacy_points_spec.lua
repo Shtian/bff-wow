@@ -68,7 +68,7 @@ describe("Legacy Points on the own record", function()
     local _, clients = crew({ "Ann" })
     local ann = clients[1]
     ann.core:legacyPoints(23)
-    assert.equal(23, ann.core:rows()[1].legacy)
+    assert.equal(23, ann.core:rows()[1].legacyPoints)
   end)
 
   it("show on the Member's row whichever Character they play", function()
@@ -83,7 +83,7 @@ describe("Legacy Points on the own record", function()
     net:run(5)
     local row = bob:rowFor(ann)
     assert.equal("Annalt", row.name)
-    assert.equal(23, row.legacy)
+    assert.equal(23, row.legacyPoints)
   end)
 
   it("send a change alone only with the next \"later\" send", function()
@@ -92,9 +92,9 @@ describe("Legacy Points on the own record", function()
     net:run(120)
     ann.core:legacyPoints(23)
     net:run(30)
-    assert.is_nil(bob:rowFor(ann).legacy)
+    assert.is_nil(bob:rowFor(ann).legacyPoints)
     net:run(40)
-    assert.equal(23, bob:rowFor(ann).legacy)
+    assert.equal(23, bob:rowFor(ann).legacyPoints)
   end)
 
   it("reach another Member's rows", function()
@@ -104,7 +104,7 @@ describe("Legacy Points on the own record", function()
     ann:play({ level = 11 })
     net:run(5)
     local row = bob:rowFor(ann)
-    assert.equal(23, row.legacy)
+    assert.equal(23, row.legacyPoints)
   end)
 
   it("are kept when a record is relayed", function()
@@ -120,7 +120,7 @@ describe("Legacy Points on the own record", function()
     net:run(20)
     local row = cid:rowFor(ann)
     assert.equal("Bob", row.via)
-    assert.equal(23, row.legacy)
+    assert.equal(23, row.legacyPoints)
   end)
 
   it("follow the own record into another Crew", function()
@@ -129,14 +129,14 @@ describe("Legacy Points on the own record", function()
     ann.core:legacyPoints(23)
     assert.is_true(ann.core:startAnother())
     net:run(5)
-    assert.equal(23, ann.core:rows()[1].legacy)
+    assert.equal(23, ann.core:rows()[1].legacyPoints)
   end)
 end)
 
 describe("A received record's Legacy Points", function()
   local ns, core, net
 
-  local function receive(legacy)
+  local function receive(points)
     local record = {
       id = "member01", version = net:now(), displayName = "Kari",
       characters = {
@@ -144,7 +144,7 @@ describe("A received record's Legacy Points", function()
           guid = "Player-0-Kari", name = "Kari", level = 10, lastPlayed = net:now(),
         },
       },
-      legacy = legacy,
+      legacyPoints = points,
     }
     core:received(ns.Codec.encode({ type = "DATA", from = "member01", records = { record } }))
     for _, row in ipairs(core:rows()) do
@@ -160,13 +160,13 @@ describe("A received record's Legacy Points", function()
   end)
 
   it("are taken when a count", function()
-    assert.equal(23, receive(23).legacy)
+    assert.equal(23, receive(23).legacyPoints)
   end)
 
   it("may be missing, from an older BFF", function()
     local row = receive(nil)
     assert.is_not_nil(row)
-    assert.is_nil(row.legacy)
+    assert.is_nil(row.legacyPoints)
   end)
 
   it("reject the record when not a number", function()
@@ -221,13 +221,13 @@ describe("Character tooltip Legacy Points", function()
   end
 
   it("names the Member's total", function()
-    local r = row({ legacy = 23 })
+    local r = row({ legacyPoints = 23 })
     tooltip.add(r, r)
     assert.is_true(has("Kari's Legacy Points: 23"))
   end)
 
   it("calls your own total yours", function()
-    local r = row({ legacy = 23, own = true })
+    local r = row({ legacyPoints = 23, own = true })
     tooltip.add(r, r)
     assert.is_true(has("Your Legacy Points: 23"))
   end)

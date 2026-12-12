@@ -82,7 +82,7 @@ local function rowFor(record, characters, presence, yourLevel, now)
   row.playing = online
   row.memberId = record.id
   row.displayName = record.displayName
-  row.legacy = record.legacy
+  row.legacyPoints = record.legacyPoints
   row.hat = ns.Look.hat(record.look)
   row.pet = ns.Look.pet(record.look)
   row.online = online
