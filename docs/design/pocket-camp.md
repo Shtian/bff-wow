@@ -189,7 +189,7 @@ All account-wide. With `camp` off the Pocket Camp never shows, whatever its own 
 
   A save from before the choice, Hide in combat on (`pocketCampCombatHide = true`), reads as Hide, and off as Stay, so nobody's choice changes. The Settings page shows Fade to only while Fade is picked: Core's `settings()` marks it `hidden` otherwise.
 - **Tooltip.** Over the crate, `sparesTooltip`. Over the cup, `trophiesTooltip`. Over a figure, its status as a line first when it has a time (`since` set: "fighting · 3m"), then that Member's tooltip exactly as the Roster shows it (`CharacterTooltip.add(actor.row, actor.row)`: the Character being shown, level, zone, professions and so on), then the hint. Over a bedroll, "Bob: asleep · 4m", then the hint. Anywhere else, Core's `tooltip`: the title, a line per figure, "+N" and the hint. `band:ActorAt(x)` says which figure the mouse is over (half the gap each side counts), and the tooltip follows the mouse from one to the next.
-- **Poses.** CampScene's `POSE` table says how each is drawn: whether the figure stands (the hop figure, no seat) or sits, a sprite in its raised hand, one behind it and one over it, or a profession's animation. Sprites that face the fire are mirrored on its right.
+- **Poses.** CampScene's `POSE` table says how each is drawn: whether the figure stands (the hop figure, no seat) or sits, a sprite in its raised hand, one behind it and one over it, or a profession's animation. Sprites that face the fire are mirrored on its right. Seated and hopping figures on the fire's left are mirrored too, the same as in the panel's Camp, so their lit edge faces the fire.
 
   | Pose | Figure | Sprites |
   |---|---|---|
