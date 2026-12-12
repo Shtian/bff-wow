@@ -152,7 +152,7 @@ A quest in a friend's log that isn't in yours, that your Character hasn't finish
 _Avoid_: Needs, missing, available
 
 **Step**:
-How far a Member is with a quest, in quarters from 0 to 4, where 4 means ready to turn in. The Quests tab shows a friend's step as a small bar at the end of the row, with a mark where your own step is; your exact counts ("6/10") show only in the tooltip and are never shared.
+How far a Member is with a quest, in quarters from 0 to 4, where 4 means ready to turn in. The Quests tab shows a friend's step as a small bar at the end of the row; your exact counts ("6/10") show only in the tooltip and are never shared.
 _Avoid_: Progress percentage
 
 **Together mark**:

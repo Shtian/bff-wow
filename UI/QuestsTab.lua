@@ -34,8 +34,6 @@ local STEPS = 4
 local BAR_WIDTH = 28
 local BAR_HEIGHT = 4
 local BAR_GAP = 8
-local YOU_WIDTH = 2
-local YOU_HEIGHT = 8
 
 local core
 local page
@@ -317,7 +315,7 @@ local function questLine()
     hideTooltip()
   end)
   line.bar = CreateFrame("Frame", nil, line)
-  line.bar:SetSize(BAR_WIDTH, YOU_HEIGHT)
+  line.bar:SetSize(BAR_WIDTH, BAR_HEIGHT)
   line.bar:SetPoint("RIGHT", -INSET, 0)
   line.bar.track = line.bar:CreateTexture(nil, "ARTWORK")
   line.bar.track:SetColorTexture(Skin.TRACK[1], Skin.TRACK[2], Skin.TRACK[3], Skin.TRACK[4])
@@ -327,9 +325,6 @@ local function questLine()
   line.bar.fill:SetColorTexture(Skin.BAR[1], Skin.BAR[2], Skin.BAR[3], Skin.BAR[4])
   line.bar.fill:SetHeight(BAR_HEIGHT)
   line.bar.fill:SetPoint("LEFT")
-  line.bar.you = line.bar:CreateTexture(nil, "OVERLAY")
-  line.bar.you:SetColorTexture(TEXT[1], TEXT[2], TEXT[3], 1)
-  line.bar.you:SetSize(YOU_WIDTH, YOU_HEIGHT)
   Skin.snapToPixels(line.bar)
   line.who = Skin.label(line, "small")
   line.who:SetJustifyH("RIGHT")
@@ -379,11 +374,6 @@ local function drawBar(bar, progress)
   if not progress then return end
   bar.fill:SetShown(progress.step > 0)
   bar.fill:SetWidth(BAR_WIDTH * progress.step / STEPS)
-  bar.you:SetShown(progress.you ~= nil)
-  if not progress.you then return end
-  local x = math.min(BAR_WIDTH * progress.you / STEPS - YOU_WIDTH / 2, BAR_WIDTH - YOU_WIDTH)
-  bar.you:ClearAllPoints()
-  bar.you:SetPoint("LEFT", math.max(x, 0), 0)
 end
 
 local function drawQuest(quest, y, barSlot)

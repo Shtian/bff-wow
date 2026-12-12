@@ -89,9 +89,7 @@ local function whoText(entry)
 end
 
 local function bar(entry)
-  local progress = entry.progress
-  if not progress then return "none" end
-  return progress.you and ("%d/4, you %d/4"):format(progress.step, progress.you) or ("%d/4"):format(progress.step)
+  return entry.progress and ("%d/4"):format(entry.progress.step) or "none"
 end
 
 local function idOf(client, other)
@@ -508,7 +506,7 @@ describe("Quests", function()
       assert.truthy(questIn(friendView(c[2], c[1]), DEFIAS))
     end)
 
-    it("gives a row the furthest friend's step and yours, on Yours and their tab", function()
+    it("gives a row the furthest friend's step, on Yours and their tab", function()
       local net, c = crew({ { "Ann", 22 }, { "Bob", 23 }, { "Cat", 23 } })
       c[1]:quests(log({ DEFIAS, 22, "Westfall", step = 1 }, { BANDANAS, 24, "Westfall", step = 4 },
         { WORGEN, 24, "Duskwood", step = 2 }))
@@ -520,8 +518,8 @@ describe("Quests", function()
 
       local yours = c[2].core:quests("yours")
       assert.equal("Ann, Cat", whoText((questIn(yours, DEFIAS))))
-      assert.equal("1/4, you 2/4", bar((questIn(yours, DEFIAS))))
-      assert.equal("4/4, you 4/4", bar((questIn(yours, BANDANAS))))
+      assert.equal("1/4", bar((questIn(yours, DEFIAS))))
+      assert.equal("4/4", bar((questIn(yours, BANDANAS))))
       assert.equal("only you", whoText((questIn(yours, WATCH))))
       assert.equal("none", bar((questIn(yours, WATCH))))
       local tip = questIn(yours, DEFIAS).tip
@@ -531,7 +529,7 @@ describe("Quests", function()
 
       local annTab = friendView(c[2], c[1])
       assert.equal("in your log", whoText((questIn(annTab, DEFIAS))))
-      assert.equal("1/4, you 2/4", bar((questIn(annTab, DEFIAS))))
+      assert.equal("1/4", bar((questIn(annTab, DEFIAS))))
       assert.equal("", whoText((questIn(annTab, WORGEN))))
       assert.equal("2/4", bar((questIn(annTab, WORGEN))))
       assert.equal("Ann: halfway", questIn(annTab, WORGEN).tip[1])
@@ -548,13 +546,13 @@ describe("Quests", function()
       net:run(5)
       local yours = questIn(c[2].core:quests("yours"), DEFIAS)
       assert.equal("Ann wants to do it together", whoText(yours))
-      assert.equal("3/4, you 0/4", bar(yours))
+      assert.equal("3/4", bar(yours))
       local annTab = questIn(friendView(c[2], c[1]), DEFIAS)
       assert.equal("Ann wants to do it together · in your log", whoText(annTab))
-      assert.equal("3/4, you 0/4", bar(annTab))
+      assert.equal("3/4", bar(annTab))
       local flagged = questIn(c[2].core:quests("flagged"), DEFIAS)
       assert.equal("Ann wants to do it together · in your log", whoText(flagged))
-      assert.equal("3/4, you 0/4", bar(flagged))
+      assert.equal("3/4", bar(flagged))
       assert.equal("Ann: Ann · level 22 · three quarters done", flagged.tip[#flagged.tip - 1])
       assert.equal("You: 0/10", flagged.tip[#flagged.tip])
     end)
@@ -592,7 +590,7 @@ describe("Quests", function()
       for i, step in ipairs({ 5, -1, 1.5, "2", true }) do send("bad" .. i, { DEFIAS, 22, 1, false, false, step }) end
       local yours = questIn(c[1].core:quests("yours"), DEFIAS)
       assert.equal("new, old", whoText(yours))
-      assert.equal("4/4, you 2/4", bar(yours))
+      assert.equal("4/4", bar(yours))
       assert.equal("in your log", whoText((questIn(c[1].core:quests("old"), DEFIAS))))
       assert.equal("none", bar((questIn(c[1].core:quests("old"), DEFIAS))))
       for i = 1, 5 do

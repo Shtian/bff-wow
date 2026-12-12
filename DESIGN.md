@@ -343,7 +343,7 @@ A Label in capitals at the left, opened by a 5px spark (an ember cross at 75%, g
 
 ### Progress bar
 Bar Fill on Bar Track, square. 4px on Crew goal tiles and in While you were away. Colour replaces the fill only when it means something: green for levels gained, a Crew goal's track hue (Trophy Colours Rule), Ember Gold for a completed goal.
-A quest step on the Quests tab is a 28×4 bar in a fixed slot at the row's right end, filled to the friend's quarter, and stays neutral when full: ready to turn in is a friend's progress, not news. A 2×8 Ash Text mark on it shows where you are.
+A quest step on the Quests tab is a 28×4 bar in a fixed slot at the row's right end, filled to the friend's quarter, and stays neutral when full: ready to turn in is a friend's progress, not news. It shows friends only; your own counts are in the tooltip.
 Roster XP is the exception: 3px of XP Purple, 180px long from the name's edge, 2px off the row's foot, with its percent in Tiny Dusk Dim 6px after it. It's short so it never reads as the row's divider, and hidden at max level (`Roster.xpPercent`).
 
 ### Medal

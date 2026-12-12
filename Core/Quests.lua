@@ -358,11 +358,9 @@ local function anyStep(list, id)
   return furthestStep(list, id) ~= nil
 end
 
-local function progressOf(holders, id, context)
+local function progressOf(holders, id)
   local step = furthestStep(holders, id)
-  if not step then return nil end
-  local own = context.yours[id] and context.ownLog.byId[id]
-  return { step = step, you = own and own.step or nil }
+  return step and { step = step } or nil
 end
 
 local function countText(own)
@@ -460,7 +458,7 @@ local function yourRow(quest, context)
   else
     line.who = joinSegments(holders)
   end
-  line.progress = progressOf(holders, quest.id, context)
+  line.progress = progressOf(holders, quest.id)
   line.tip = {}
   if #markers > 0 then line.tip[#line.tip + 1] = wantText(markers, "this") end
   for _, text in ipairs(holderLines(holders, quest.id, context)) do line.tip[#line.tip + 1] = text end
@@ -505,7 +503,7 @@ local function friendRow(quest, member, context)
   local who = {}
   if quest.together then who[1] = { text = ("%s wants to do it together"):format(member.name), gold = true } end
   line.who = appendSide(who, side, sharer)
-  line.progress = progressOf({ member }, quest.id, context)
+  line.progress = progressOf({ member }, quest.id)
   line.tip = {}
   if quest.step then line.tip[#line.tip + 1] = stepLine(member.name, quest.step) end
   local count = quest.step and yourCount(quest.id, context)
@@ -553,7 +551,7 @@ local function flaggedRows(context)
     local yoursToo = entry.markers[1] == context.you
     line.who = appendSide({ { text = wantText(entry.markers, "it"), gold = true } }, not yoursToo and side or nil,
       sharer)
-    line.progress = progressOf(holders, id, context)
+    line.progress = progressOf(holders, id)
     line.tip = { quest.zone }
     sideTips(line.tip, side, sharer)
     for _, text in ipairs(holderLines(holders, id, context)) do line.tip[#line.tip + 1] = text end
