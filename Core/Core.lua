@@ -381,6 +381,11 @@ function Core:updateOwn(character)
   end
 end
 
+function Core:legacyPoints(points)
+  self.legacy = points
+  if self.session.ledger:writeOwn({ legacy = points }) then self.session:ownChanged("legacy", "later") end
+end
+
 local function partyMembers(self, party)
   local you = self.session.ledger:memberId()
   local found = { [you] = true }
@@ -1650,6 +1655,7 @@ local function switchSlot(self, id, carryFrom)
   local ledger = self.session.ledger
   if carryFrom then ledger:carryOwn(carryFrom) end
   if self.whatsNewState.version then ledger:writeOwn({ bff = self.whatsNewState.version }) end
+  if self.legacy then ledger:writeOwn({ legacy = self.legacy }) end
   if self.character then ledger:updateOwn(self.character) end
   self.linkUp = false
   updateLink(self)

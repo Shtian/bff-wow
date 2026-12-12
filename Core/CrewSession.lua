@@ -164,6 +164,7 @@ local OWN_CHANGES = {
   reaction = {},
   playTimes = {},
   bffVersion = {},
+  legacy = {},
   quests = {},
   crewChat = { markSeen = CrewSession.noticeCrewChat },
 }

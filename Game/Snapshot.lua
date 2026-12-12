@@ -455,6 +455,33 @@ local function professionWindow(event)
   end
 end
 
+-- WoW: Legacy Points are the Legacy Track's renown level (major faction 2802), account-wide; 0 until unlocked or loaded.
+local LEGACY_TRACK = 2802
+
+function Snapshot.legacyPoints()
+  if not (C_MajorFactions and C_MajorFactions.GetCurrentRenownLevel) then return nil end
+  local points = askSafely(C_MajorFactions.GetCurrentRenownLevel, LEGACY_TRACK)
+  if type(points) ~= "number" or points <= 0 then return nil end
+  return points
+end
+
+local function readLegacy(core)
+  local points = Snapshot.legacyPoints()
+  if points then core:legacyPoints(points) end
+end
+
+-- WoW: MAJOR_FACTION_RENOWN_LEVEL_CHANGED passes (majorFactionID, newRenownLevel, oldRenownLevel).
+local function watchLegacy(core)
+  local event = "MAJOR_FACTION_RENOWN_LEVEL_CHANGED"
+  readLegacy(core)
+  if not knownEvent(event) then return end
+  local frame = CreateFrame("Frame")
+  frame:RegisterEvent(event)
+  frame:SetScript("OnEvent", function(_, _, factionId)
+    if readable(factionId) == LEGACY_TRACK then readLegacy(core) end
+  end)
+end
+
 local function watchGroup(core)
   local function tell()
     local ok, party = pcall(Snapshot.party)
@@ -513,6 +540,7 @@ function Snapshot.start(core)
       ns.Deaths.checkAlive(BFF_CharacterDB, UnitIsDeadOrGhost("player"))
     end
     if PROFESSION_EVENTS[event] then readProfessions() end
+    if event == "PLAYER_ENTERING_WORLD" then readLegacy(core) end
     update()
   end)
   update()
@@ -521,4 +549,5 @@ function Snapshot.start(core)
   watchRares(core)
   watchGroup(core)
   watchDaylight(core)
+  watchLegacy(core)
 end
