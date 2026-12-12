@@ -10,6 +10,7 @@ local Spares = ns.Spares
 local DAY = 24 * 60 * 60
 local KEEP_FOR = 30 * DAY
 local KEEP_MAX = 200
+local LEGACY_REWARDS = { 15, 25, 40, 55 }
 
 local CLASS_NAMES = {
   DEATHKNIGHT = "Death Knight",
@@ -224,6 +225,20 @@ local function rareEntries(self, had, record, own, list)
   end
 end
 
+local function legacyEntries(self, from, record, own, list)
+  local to = record.legacyPoints
+  if not (from and to) then return end
+  local reached
+  for _, reward in ipairs(LEGACY_REWARDS) do
+    if from < reward and to >= reward then reached = reward end
+  end
+  if not reached then return end
+  local who = own and "You" or memberName(self, record)
+  local entry = newEntry("legacy", record, own, ("%s reached %d Legacy Points"):format(who, reached))
+  entry.from, entry.milestone = from, reached
+  list[#list + 1] = entry
+end
+
 function Feed:recordChanged(before, after)
   local list = {}
   local joins = self.db.feedJoins
@@ -242,6 +257,7 @@ function Feed:recordChanged(before, after)
     for guid, character in pairs(after.characters) do
       characterEntries(self, after, before.characters[guid], character, false, list)
     end
+    legacyEntries(self, before.legacyPoints, after, false, list)
     gaveEntries(self, before, after, list)
     rareEntries(self, ns.Catches.rareHeld(before), after, false, list)
   end
@@ -260,6 +276,12 @@ function Feed:ownChanged(was, guid)
   local own = self.ledger:own()
   local first = was == nil and next(own.characters, next(own.characters)) == nil
   if not first then characterEntries(self, own, was, own.characters[guid], true, list) end
+  return insert(self, list)
+end
+
+function Feed:ownLegacy(was)
+  local list = {}
+  legacyEntries(self, was, self.ledger:own(), true, list)
   return insert(self, list)
 end
 
@@ -462,7 +484,7 @@ end
 local HIGHLIGHTED = { maxLevel = true, joined = true, goal = true, professionMaxed = true }
 
 local MEMBER_NEWS = { maxLevel = true, joined = true, left = true, goal = true }
-local TAGS = { joined = true, left = true }
+local TAGS = { joined = true, left = true, legacy = true }
 
 local function button(self, entry)
   local key = entry and Reactions.keyOf(entry)
@@ -535,7 +557,8 @@ local function memberBlock(self, id, entries)
       block.highlights[#block.highlights + 1] = { kind = entry.kind, text = entry.text }
     end
     if TAGS[entry.kind] then
-      block.tags[#block.tags + 1] = { text = entry.kind, highlight = HIGHLIGHTED[entry.kind] == true }
+      local text = entry.kind == "legacy" and ("%d Legacy Points"):format(entry.milestone) or entry.kind
+      block.tags[#block.tags + 1] = { text = text, highlight = HIGHLIGHTED[entry.kind] == true }
     end
     if entry.kind == "joined" then block.welcome = button(self, entry) or block.welcome end
     if entry.guid then

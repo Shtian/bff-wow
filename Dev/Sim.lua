@@ -1101,6 +1101,7 @@ local SAMPLE_TOASTS = {
   { kind = "newProfession", text = "Simone's Alt Simmy picked up Tailoring", icon = 136249 },
   { kind = "professionSkill", text = "Simbad reached 225 Blacksmithing", icon = 136241 },
   { kind = "professionMaxed", text = "Simone maxed Alchemy", icon = 136240, highlight = true },
+  { kind = "legacy", text = "Simbad reached 25 Legacy Points" },
 }
 
 local ENCOUNTER_LOG_MAX = 200
