@@ -10,7 +10,6 @@ local Spares = ns.Spares
 local DAY = 24 * 60 * 60
 local KEEP_FOR = 30 * DAY
 local KEEP_MAX = 200
-local LEGACY_POINTS_REWARDS = { 15, 25, 40, 55 }
 
 local CLASS_NAMES = {
   DEATHKNIGHT = "Death Knight",
@@ -227,15 +226,10 @@ end
 
 local function legacyPointsEntries(self, from, record, own, list)
   local to = record.legacyPoints
-  if not (from and to) then return end
-  local reached
-  for _, reward in ipairs(LEGACY_POINTS_REWARDS) do
-    if from < reward and to >= reward then reached = reward end
-  end
-  if not reached then return end
+  if not (from and to and to > from) then return end
   local who = own and "You" or memberName(self, record)
-  local entry = newEntry("legacyPoints", record, own, ("%s reached %d Legacy Points"):format(who, reached))
-  entry.from, entry.reward = from, reached
+  local entry = newEntry("legacyPoints", record, own, ("%s reached %d Legacy Points"):format(who, to))
+  entry.from, entry.points = from, to
   list[#list + 1] = entry
 end
 
@@ -550,7 +544,7 @@ local function memberBlock(self, id, entries)
     tags = {},
   }
 
-  local byCharacter, characters, reward = {}, {}, nil
+  local byCharacter, characters, points = {}, {}, nil
   for _, entry in ipairs(entries) do
     block.time = math.max(block.time, entry.time)
     if MEMBER_NEWS[entry.kind] then
@@ -559,7 +553,7 @@ local function memberBlock(self, id, entries)
     if TAGS[entry.kind] then
       block.tags[#block.tags + 1] = { text = entry.kind, highlight = HIGHLIGHTED[entry.kind] == true }
     end
-    if entry.kind == "legacyPoints" then reward = math.max(reward or 0, entry.reward) end
+    if entry.kind == "legacyPoints" then points = math.max(points or 0, entry.points) end
     if entry.kind == "joined" then block.welcome = button(self, entry) or block.welcome end
     if entry.guid then
       local forCharacter = byCharacter[entry.guid]
@@ -572,7 +566,7 @@ local function memberBlock(self, id, entries)
       forCharacter.time = math.max(forCharacter.time, entry.time)
     end
   end
-  if reward then block.tags[#block.tags + 1] = { text = ("%d Legacy Points"):format(reward), highlight = false } end
+  if points then block.tags[#block.tags + 1] = { text = ("%d Legacy Points"):format(points), highlight = false } end
 
   local mainGuid = main and main.guid
   table.sort(characters, function(a, b)
@@ -703,7 +697,7 @@ function Feed:describe(entry)
     skillLine = entry.skillLine,
     profession = entry.profession,
     milestone = entry.milestone,
-    reward = entry.reward,
+    points = entry.points,
     icon = look.icon or entry.icon,
     edge = look.edge,
     own = entry.own == true,

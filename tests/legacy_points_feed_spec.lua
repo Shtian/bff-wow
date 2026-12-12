@@ -41,26 +41,26 @@ local function reach(net, client, points)
 end
 
 describe("Legacy Points Feed entries", function()
-  it("are made at 15, 25, 40 and 55, once each, naming the Member", function()
+  it("are made for every point gained, naming the Member", function()
     local net, clients = crew({ "Ann", "Bob" })
     local ann, bob = clients[1], clients[2]
-    reach(net, ann, 14)
-    for _, points in ipairs({ 15, 16, 24, 25, 39, 40, 54, 55, 56 }) do reach(net, ann, points) end
-    assert.same({ "Ann reached 55 Legacy Points", "Ann reached 40 Legacy Points",
-      "Ann reached 25 Legacy Points", "Ann reached 15 Legacy Points" }, texts(bob))
+    reach(net, ann, 1)
+    reach(net, ann, 2)
+    reach(net, ann, 3)
+    assert.same({ "Ann reached 3 Legacy Points", "Ann reached 2 Legacy Points" }, texts(bob))
     local entry = legacyPointsEntries(bob)[1]
     assert.is_nil(entry.guid)
-    assert.equal(55, entry.reward)
-    assert.equal(54, entry.from)
+    assert.equal(3, entry.points)
+    assert.equal(2, entry.from)
   end)
 
-  it("collapse a jump to one entry for the highest threshold crossed", function()
+  it("collapse a jump to one entry for the new total", function()
     local net, clients = crew({ "Ann", "Bob" })
     local ann, bob = clients[1], clients[2]
-    reach(net, ann, 10)
-    reach(net, ann, 42)
-    assert.same({ "Ann reached 40 Legacy Points" }, texts(bob))
-    assert.equal(10, legacyPointsEntries(bob)[1].from)
+    reach(net, ann, 2)
+    reach(net, ann, 5)
+    assert.same({ "Ann reached 5 Legacy Points" }, texts(bob))
+    assert.equal(2, legacyPointsEntries(bob)[1].from)
   end)
 
   it("treat the first Legacy Points seen for a Member as a silent baseline", function()
@@ -85,46 +85,47 @@ describe("Legacy Points Feed entries", function()
       core:received(ns.Codec.encode({ type = "DATA", from = "member01", records = { record } }))
       net:run(1)
     end
-    receive(30)
-    receive(10)
+    receive(5)
+    receive(3)
+    receive(4)
     receive(nil)
-    receive(25)
-    assert.same({}, texts(clients[1]))
-    receive(41)
-    assert.same({ "Kari reached 40 Legacy Points" }, texts(clients[1]))
+    receive(6)
+    assert.same({ "Kari reached 4 Legacy Points" }, texts(clients[1]))
+    receive(7)
+    assert.same({ "Kari reached 7 Legacy Points", "Kari reached 4 Legacy Points" }, texts(clients[1]))
   end)
 
   it("go out right away, as a live chat line", function()
     local net, clients = crew({ "Ann", "Bob" })
     local ann, bob = clients[1], clients[2]
-    reach(net, ann, 24)
+    reach(net, ann, 2)
     bob.events = {}
-    ann.core:legacyPoints(25)
+    ann.core:legacyPoints(3)
     net:run(2)
     local lines = {}
     for _, entry in ipairs(events(bob, "feedEntry")) do lines[#lines + 1] = entry.text end
-    assert.same({ "Ann reached 25 Legacy Points" }, lines)
+    assert.same({ "Ann reached 3 Legacy Points" }, lines)
   end)
 
   it("log your own crossings as seen", function()
     local net, clients = crew({ "Ann", "Bob" })
     local ann = clients[1]
-    reach(net, ann, 24)
+    reach(net, ann, 2)
     ann.events = {}
-    reach(net, ann, 25)
-    assert.same({ "You reached 25 Legacy Points" }, texts(ann))
+    reach(net, ann, 3)
+    assert.same({ "You reached 3 Legacy Points" }, texts(ann))
     assert.is_true(legacyPointsEntries(ann)[1].seen)
     assert.same({}, events(ann, "feedEntry"))
   end)
 
-  it("tag the Member once, with the highest reward, in While you were away", function()
+  it("tag the Member once, with the newest total, in While you were away", function()
     local net, clients = crew({ "Ann", "Bob" })
     local ann, bob = clients[1], clients[2]
-    reach(net, ann, 10)
+    reach(net, ann, 1)
     bob.core:setChatLines(false)
     bob.core:setToasts(false)
-    reach(net, ann, 16)
-    reach(net, ann, 26)
+    reach(net, ann, 2)
+    reach(net, ann, 3)
     bob:logout()
     net:run(2)
     bob.events = {}
@@ -133,7 +134,7 @@ describe("Legacy Points Feed entries", function()
     local summary = events(bob, "awaySummary")[1]
     assert.equal(2, summary.count)
     assert.equal("Ann", summary.members[1].displayName)
-    assert.same({ { text = "25 Legacy Points", highlight = false } }, summary.members[1].tags)
+    assert.same({ { text = "3 Legacy Points", highlight = false } }, summary.members[1].tags)
     assert.same({}, summary.members[1].characters)
   end)
 end)
