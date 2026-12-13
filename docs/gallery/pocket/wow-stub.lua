@@ -81,9 +81,9 @@ end
 local LAYERS = { BACKGROUND = 0, BORDER = 1, ARTWORK = 2, OVERLAY = 3 }
 
 local function placed(t)
-  local p = t.point
+  local p = rawget(t, "point")
   if p.all then return nil, nil, nil, nil end
-  local x, y, w, h = p.x or 0, p.y or 0, t.w or 0, t.h or 0
+  local x, y, w, h = p.x or 0, p.y or 0, rawget(t, "w") or 0, rawget(t, "h") or 0
   if p.point:find("RIGHT") then x = x - w elseif not p.point:find("LEFT") then x = x - w / 2 end
   if p.point:find("TOP") then y = y - h elseif not p.point:find("BOTTOM") then y = y - h / 2 end
   return x, y, w, h
@@ -92,11 +92,12 @@ end
 function Stub.dump()
   local out = {}
   for _, t in ipairs(Stub.textures) do
-    if visible(t) and t.point and (t.file or t.color) and (t.alpha or 1) > 0 then
+    local file, color = rawget(t, "file"), rawget(t, "color")
+    if visible(t) and rawget(t, "point") and (file or color) and (rawget(t, "alpha") or 1) > 0 then
       local x, y, w, h = placed(t)
       out[#out + 1] = {
-        file = t.file and t.file:match("([^\\]+)$"), color = t.color, tc = t.tc,
-        x = x, y = y, w = w, h = h, a = t.alpha or 1, vc = t.vc, blend = t.blend,
+        file = file and file:match("([^\\]+)$"), color = color, tc = rawget(t, "tc"),
+        x = x, y = y, w = w, h = h, a = rawget(t, "alpha") or 1, vc = rawget(t, "vc"), blend = rawget(t, "blend"),
         z = LAYERS[t.layer] * 100 + (t.sublevel or 0) + 10, order = t.order,
       }
     end

@@ -135,6 +135,7 @@ local POINTS = {
   RIGHT = { 1, 0.5 }, BOTTOMLEFT = { 0, 0 }, BOTTOM = { 0.5, 0 }, BOTTOMRIGHT = { 1, 0 },
 }
 
+local pointsSet = 0
 function Region:SetPoint(point, a, b, c, d)
   point = point:upper()
   local rel, relPoint, x, y
@@ -148,7 +149,10 @@ function Region:SetPoint(point, a, b, c, d)
   if type(rel) == "string" then rel = _G[rel] end
   if rel == nil and a == nil and b == nil then rel = self.__parent end
   if rel == nil then rel = self.__parent end
-  self.__points[point] = { rel = rel, relPoint = (relPoint or point):upper(), x = x or 0, y = y or 0 }
+  local previous = self.__points[point]
+  pointsSet = pointsSet + 1
+  self.__points[point] = { rel = rel, relPoint = (relPoint or point):upper(), x = x or 0, y = y or 0,
+    order = previous and previous.order or pointsSet }
   changed()
 end
 function Region:ClearAllPoints() self.__points = {}; changed() end
@@ -194,15 +198,19 @@ local function rectOf(region)
   resolving[region] = true
   local scale = region:GetEffectiveScale()
   local l, r, cx, t, b, cy
-  for name, p in pairs(region.__points) do
+  local names = {}
+  for name in pairs(region.__points) do names[#names + 1] = name end
+  table.sort(names, function(x, y) return region.__points[x].order < region.__points[y].order end)
+  for _, name in ipairs(names) do
+    local p = region.__points[name]
     local relRect = rectOf(p.rel)
     if relRect then
       local rp = POINTS[p.relPoint] or POINTS.CENTER
       local px = relRect.l + (relRect.r - relRect.l) * rp[1] + p.x * scale
       local py = relRect.b + (relRect.t - relRect.b) * rp[2] + p.y * scale
       local own = POINTS[name]
-      if own[1] == 0 then l = px elseif own[1] == 1 then r = px else cx = px end
-      if own[2] == 0 then b = py elseif own[2] == 1 then t = py else cy = py end
+      if own[1] == 0 then l = l or px elseif own[1] == 1 then r = r or px else cx = cx or px end
+      if own[2] == 0 then b = b or py elseif own[2] == 1 then t = t or py else cy = cy or py end
     end
   end
   local result
@@ -273,7 +281,7 @@ for _, name in ipairs({ "SetClampedToScreen", "SetHitRectInsets", "RegisterForDr
   Region[name] = noop
 end
 
-local Texture = { __base = Region, __type = "Texture" }
+local Texture = { __base = Region, __type = "Texture", SetTextColor = false }
 
 function Texture:SetDrawLayer(layer, sublevel)
   self.__layer = layer or self.__layer
