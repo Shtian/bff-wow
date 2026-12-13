@@ -183,16 +183,15 @@ local function toastFrames()
   return list
 end
 
-local function giveFirst(summary, wanted)
+local function reactToFirst(summary, wanted)
   local seen = {}
   local function walk(node)
     if type(node) ~= "table" or seen[node] then return false end
     seen[node] = true
     local data = node[wanted]
     if type(data) == "table" and data.key and not data.reacted then
-      core:react(data.key)
-      data.reacted = true
-      return true
+      data.reacted = core:react(data.key) and true or false
+      return data.reacted
     end
     for _, child in pairs(node) do
       if walk(child) then return true end
@@ -205,8 +204,8 @@ end
 local awayScene = {
   id = "away", scenery = "away.jpg", cover = { 740, 228, 440, 384 },
   setup = function()
-    giveFirst(recorded.away, "cheer")
-    giveFirst(recorded.away, "respects")
+    reactToFirst(recorded.away, "cheer")
+    reactToFirst(recorded.away, "respects")
     ns.Away.show(recorded.away)
     at(_G.BFFAway, 960, 420)
   end,

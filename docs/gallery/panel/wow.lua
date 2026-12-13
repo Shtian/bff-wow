@@ -135,7 +135,7 @@ local POINTS = {
   RIGHT = { 1, 0.5 }, BOTTOMLEFT = { 0, 0 }, BOTTOM = { 0.5, 0 }, BOTTOMRIGHT = { 1, 0 },
 }
 
-local pointsSet = 0
+local setPointCalls = 0
 function Region:SetPoint(point, a, b, c, d)
   point = point:upper()
   local rel, relPoint, x, y
@@ -150,9 +150,9 @@ function Region:SetPoint(point, a, b, c, d)
   if rel == nil and a == nil and b == nil then rel = self.__parent end
   if rel == nil then rel = self.__parent end
   local previous = self.__points[point]
-  pointsSet = pointsSet + 1
+  setPointCalls = setPointCalls + 1
   self.__points[point] = { rel = rel, relPoint = (relPoint or point):upper(), x = x or 0, y = y or 0,
-    order = previous and previous.order or pointsSet }
+    order = previous and previous.order or setPointCalls }
   changed()
 end
 function Region:ClearAllPoints() self.__points = {}; changed() end
@@ -281,6 +281,7 @@ for _, name in ipairs({ "SetClampedToScreen", "SetHitRectInsets", "RegisterForDr
   Region[name] = noop
 end
 
+-- WoW: a Texture has no SetTextColor, so Skin.color falls back to SetVertexColor for it.
 local Texture = { __base = Region, __type = "Texture", SetTextColor = false }
 
 function Texture:SetDrawLayer(layer, sublevel)
