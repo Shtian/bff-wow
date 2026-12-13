@@ -742,6 +742,12 @@ local function drawWork(scene, parts, actor, frame, hop, crownLift)
   parts.fill:SetAlpha(FIGHT.fillAlpha)
 end
 
+local function turnedToFire(actor, holdingTool, seatedOrHopping, dead)
+  if dead then return false end
+  if holdingTool then return actor.x > 0 end
+  return seatedOrHopping and actor.x < 0
+end
+
 local function bodyFor(work, hop, standing, held)
   if work and not hop then return work.body end
   if hop then return "hop" end
@@ -1155,7 +1161,7 @@ local function drawActor(scene, parts, actor, f)
     parts.back:SetAlpha(1)
     local body = bodyFor(work, hop, standing, pose.body)
     if dead then body = "skeleton" end
-    local mirrored = actor.x < 0 and not standing and not dead
+    local mirrored = turnedToFire(actor, work and not hop, hop or not standing, dead)
     local cheering = playing(scene, "ding", actor.memberId) or playing(scene, "maxLevel", actor.memberId)
     local idle = not dead and not standing and not hop and not cheering and body == "seated"
     local bob = idle and Fireside.bobs(actor, f) or 0

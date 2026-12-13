@@ -339,6 +339,51 @@ describe("Seated figures around the fire", function()
     assert.equal(11, near(snap().rims, 9, 2))
   end)
 
+  local function facing(pattern)
+    local turned = {}
+    for _, t in ipairs(textures) do
+      local sprite = rawget(t, "sprite")
+      if t.shown and sprite and sprite:match(pattern) then
+        turned[#turned + 1] = sprite:match(" mirrored$") ~= nil
+      end
+    end
+    table.sort(turned, function(a, b) return not a and b end)
+    return turned
+  end
+
+  local function workingPair(pose, fight)
+    local seated = view.actors
+    finally(function()
+      view.actors = seated
+      band:Draw(view)
+    end)
+    view.actors = {
+      { x = 9, pose = pose, fight = fight, memberId = "right", classFilename = "WARRIOR", width = 12, label = "Right",
+        race = "human", sex = "m" },
+      { x = -21, pose = pose, fight = fight, memberId = "left", classFilename = "WARRIOR", width = 12, label = "Left",
+        race = "human", sex = "f" },
+    }
+    band:Draw(view)
+  end
+
+  it("turns a fighter's body with the blade in its hand, toward the fire on both sides", function()
+    workingPair("fighting", "WARRIOR")
+    for f = 500, 547 do
+      step(f)
+      assert.same({ false, true }, facing("^%a+Cloth"), f)
+      assert.same({ false, true }, facing("^fightWarriorHeld"), f)
+    end
+  end)
+
+  it("turns a miner's body with the pick in its hand, toward the fire on both sides", function()
+    workingPair("mining")
+    for f = 600, 647 do
+      step(f)
+      assert.same({ false, true }, facing("^%a+Cloth"), f)
+      assert.same({ false, true }, facing("^pick"), f)
+    end
+  end)
+
   it("draws the fire under every figure layer, so a lunge toward it stays in front", function()
     local fire = {}
     for _, t in ipairs(textures) do
