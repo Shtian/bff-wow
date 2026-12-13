@@ -1155,7 +1155,7 @@ local function drawActor(scene, parts, actor, f)
     parts.back:SetAlpha(1)
     local body = bodyFor(work, hop, standing, pose.body)
     if dead then body = "skeleton" end
-    local mirrored = actor.x < 0 and not standing and not dead
+    local mirrored = not dead and (work and not hop and actor.x > 0 or not work and not standing and actor.x < 0)
     local cheering = playing(scene, "ding", actor.memberId) or playing(scene, "maxLevel", actor.memberId)
     local idle = not dead and not standing and not hop and not cheering and body == "seated"
     local bob = idle and Fireside.bobs(actor, f) or 0
