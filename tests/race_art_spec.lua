@@ -56,4 +56,14 @@ describe("The Camp's race art", function()
       end
     end
   end)
+
+  it("keeps the troll's head within 14 columns, centred on the 12-column figure", function()
+    local Sheet = sheet()
+    for _, pose in ipairs({ "seated", "hop", "hold" }) do
+      local head = Sheet.races.troll[pose]
+      local width = Sheet.sprites[head.sprite][3]
+      assert.is_true(width <= 14, pose .. " is " .. width .. " wide")
+      assert.equal(12, 2 * head.x + width, pose)
+    end
+  end)
 end)

@@ -41,7 +41,7 @@ local LAYOUT = {
     WARRIOR = { fore = 9, aft = 2 },
     ROGUE = { fore = 11, aft = 2 },
     PALADIN = { fore = 10, aft = 3 },
-    HUNTER = { fore = 10, aft = 0 },
+    HUNTER = { fore = 10, aft = 1 },
     MAGE = { fore = 11, aft = 7 },
     WARLOCK = { fore = 11, aft = 0 },
     PRIEST = { fore = 11, aft = 2 },
