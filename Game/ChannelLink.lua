@@ -19,6 +19,7 @@ local LEAVE_DELAY = 3
 local LEAVE_MAX = 15
 local LIST_REFRESH = 60
 local LIST_HIDE = 5
+local SEARCH_LIST_WAIT = 5
 local SHORTEST_SHOWN_WAIT = 1
 -- WoW: ADDON_RESTRICTION_STATE_CHANGED fires as a restriction is activating,
 -- before it is active, and again once it is inactive.
@@ -58,6 +59,8 @@ local strangerFraming
 local outbox
 local instanceType
 local ours = {}
+local search
+local searchFound
 local slowestMessage = 0
 
 local function lockdown()
@@ -74,8 +77,12 @@ local function readable(text)
   return type(text) == "string" and not (issecretvalue and issecretvalue(text))
 end
 
+local function sameChannel(a, b)
+  return a:upper() == b:upper()
+end
+
 local function isTarget(name)
-  return target ~= nil and readable(name) and name:upper() == target.channel:upper()
+  return target ~= nil and readable(name) and sameChannel(name, target.channel)
 end
 
 -- WoW: a chat event's arg 9 can be empty; arg 4 is the numbered name ("6. BFF1Z30B0G").
@@ -281,6 +288,11 @@ end
 
 function tryJoin()
   if not target or joined or joining or rejoinPending or failure or lockdown() then return end
+  if searchFound and sameChannel(searchFound, target.channel) then
+    searchFound = nil
+    onJoined("joined the Crew channel (found by searching ahead)")
+    return
+  end
   if not target.asked and not afterLogin and channelIndex(target.channel) then
     -- WoW: channel membership survives a /reload. A channel number at login
     -- isn't proof the server let BFF back in.
@@ -321,7 +333,7 @@ local function leaveStale()
   for i = 2, #list, 3 do
     local name = list[i]
     if readable(name) and name:upper():find(CREW_CHANNEL)
-        and not (target and target.channel:upper() == name:upper()) then
+        and not (target and sameChannel(target.channel, name)) then
       ours[name:upper()] = true
       leave(name)
     end
@@ -337,6 +349,89 @@ end
 
 local function isOurs(name)
   return readable(name) and ours[name:upper()] == true
+end
+
+local function othersListed(text)
+  local names = {}
+  for entry in text:gmatch("[^,]+") do
+    local name = entry:gsub("^%s*[%*@%+]*", ""):gsub("%s+$", "")
+    if not isSelf(name) then names[#names + 1] = name end
+  end
+  return names
+end
+
+local function isSearched(name)
+  return search ~= nil and search.at ~= nil and readable(name) and sameChannel(name, search.at.channel)
+end
+
+local function endSearch(found, why, detail)
+  local at, done = search.at, search.done
+  search = nil
+  if trace then trace(("searching ahead: %s (%s)"):format(detail, why or "found")) end
+  searchFound = found and at.channel or nil
+  done(found, why)
+  if at and (not found or searchFound) then leave(at.channel) end
+  searchFound = nil
+end
+
+local function searchFailed(why, detail)
+  endSearch(nil, why, detail)
+end
+
+local function searchWait(seconds, why, detail)
+  local this = {}
+  search.attempt = this
+  C_Timer.After(seconds, function()
+    if not search or search.attempt ~= this then return end
+    if lockdown() then searchFailed("lockdown", detail) else searchFailed(why, detail) end
+  end)
+end
+
+local function searchNext()
+  search.index = search.index + 1
+  local at = search.channels[search.index]
+  if not at then
+    search.at = nil
+    searchFailed("broken", "the game broke every channel ahead")
+    return
+  end
+  if lockdown() then
+    searchFailed("lockdown", ("before generation %d"):format(at.generation))
+    return
+  end
+  search.at = at
+  ours[at.channel:upper()] = true
+  if trace then trace(("searching ahead: joining generation %d"):format(at.generation)) end
+  JoinTemporaryChannel(at.channel, at.password)
+  searchWait(JOIN_TIMEOUT, "noAnswer",
+    ("no answer for generation %d after %d s"):format(at.generation, JOIN_TIMEOUT))
+end
+
+local function searchNotice(kind)
+  local at = search.at
+  if kind == "INVALID_NAME" then
+    if trace then trace(("searching ahead: the game broke generation %d"):format(at.generation)) end
+    leave(at.channel)
+    searchNext()
+  elseif kind == "WRONG_PASSWORD" then
+    searchFailed("strangers", ("wrong password for generation %d"):format(at.generation))
+  elseif kind == "YOU_CHANGED" or kind == "YOU_JOINED" then
+    hide(at.channel)
+    askListOf(at.channel)
+    searchWait(SEARCH_LIST_WAIT, "empty",
+      ("no member list for generation %d after %d s"):format(at.generation, SEARCH_LIST_WAIT))
+  end
+end
+
+local function searchListed(text)
+  if not readable(text) then return end
+  local at, names = search.at, othersListed(text)
+  if #names == 0 then
+    searchFailed("empty", ("no one else in generation %d"):format(at.generation))
+    return
+  end
+  endSearch({ generation = at.generation, names = names }, nil,
+    ("%d in generation %d"):format(#names, at.generation))
 end
 
 local function filter(_, _, ...)
@@ -408,7 +503,13 @@ local function traceChannelNotice(kind, arg2, arg4, arg5, arg8, arg9)
 end
 
 function events.CHAT_MSG_CHANNEL_NOTICE(kind, arg2, _, arg4, arg5, _, _, arg8, arg9)
-  if not isTarget(baseName(arg4, arg9)) then return end
+  local name = baseName(arg4, arg9)
+  if isSearched(name) and not isTarget(name) then
+    traceChannelNotice(kind, arg2, arg4, arg5, arg8, arg9)
+    if readable(kind) then searchNotice(kind) end
+    return
+  end
+  if not isTarget(name) then return end
   traceChannelNotice(kind, arg2, arg4, arg5, arg8, arg9)
   if not readable(kind) then return end
   if joining then noticed = true end
@@ -474,6 +575,11 @@ end
 
 -- WoW: a member list reads "*Owner, @Moderator, First Last, Name-Realm".
 function events.CHAT_MSG_CHANNEL_LIST(text, _, _, arg4, _, _, _, arg8, arg9)
+  local listed = baseName(arg4, arg9)
+  if isSearched(listed) and not isTarget(listed) then
+    searchListed(text)
+    return
+  end
   local where = channelArgs(arg4, arg8, arg9)
   local isCrew = isTarget(baseName(arg4, arg9))
   if not joined and not (joining and isCrew) then
@@ -489,12 +595,7 @@ function events.CHAT_MSG_CHANNEL_LIST(text, _, _, arg4, _, _, _, arg8, arg9)
     return
   end
   traceList(text, where, "Crew channel")
-  local names = {}
-  for entry in text:gmatch("[^,]+") do
-    local name = entry:gsub("^%s*[%*@%+]*", ""):gsub("%s+$", "")
-    if not isSelf(name) then names[#names + 1] = name end
-  end
-  presence:listed(names)
+  presence:listed(othersListed(text))
 end
 
 function events.CHAT_MSG_CHANNEL_JOIN(_, sender, _, arg4, _, _, _, arg8, arg9)
@@ -713,6 +814,7 @@ function ChannelLink.setCrew(crew)
     leave(target.channel)
   end
   target = crew and { channel = crew.channel, password = crew.password }
+  if search then searchFailed("cancelled", "the Crew channel changed") end
   presence:stop()
   failure = nil
   tries = 0
@@ -721,6 +823,15 @@ function ChannelLink.setCrew(crew)
   if name then ours[name:upper()] = true end
   update()
   tryJoin()
+end
+
+function ChannelLink.search(channels, done)
+  if search then return false, "searching" end
+  if not settled then return false, "settling" end
+  if lockdown() then return false, "lockdown" end
+  search = { channels = channels, index = 0, done = done }
+  searchNext()
+  return true
 end
 
 function ChannelLink.inChannel(name)

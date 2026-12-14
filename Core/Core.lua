@@ -2076,6 +2076,46 @@ function Core:channelBroken()
   if self.session:channelBroken() == "leave" then finishLeaving(self) end
 end
 
+Core.SEARCH_AHEAD = 5
+
+local SEARCH_REFUSED = { searching = "alreadySearching", settling = "searchSettling", lockdown = "searchLockdown" }
+local SEARCH_FAILED = {
+  empty = "crewNotFound",
+  strangers = "searchStrangers",
+  broken = "searchBroken",
+  noAnswer = "searchNoAnswer",
+  lockdown = "searchLockdown",
+}
+
+function Core:searched(code, found, why)
+  local crew = self.session.slot.crew
+  if not crew or crew.code ~= code then return end
+  if found and not self.session.ledger:anyMemberNamed(found.names) then found, why = nil, "strangers" end
+  if not found then
+    if SEARCH_FAILED[why] then self.listener("notice", SEARCH_FAILED[why]) end
+    return
+  end
+  if not self.session:moveUpTo(found.generation, "found the Crew there") then return end
+  self.listener("crewChanged")
+  self.listener("notice", "crewFound")
+end
+
+function Core:searchAhead()
+  local crew = self:channel()
+  if not crew or crew.leaving then return false, "noCrew" end
+  if self.lockdown() then return false, "searchLockdown" end
+  local channels = {}
+  for i = 1, Core.SEARCH_AHEAD do
+    local generation = crew.generation + i
+    local channel, password = ns.CrewCode.channel(crew.code, generation)
+    channels[i] = { generation = generation, channel = channel, password = password }
+  end
+  local code = crew.code
+  local started, refused = self.link.search(channels, function(found, why) self:searched(code, found, why) end)
+  if not started then return false, SEARCH_REFUSED[refused] end
+  return true
+end
+
 local JOIN_FAILURES = { wrongPassword = true, tooManyChannels = true, stuckChannel = true }
 
 function Core:joinFailed(kind)

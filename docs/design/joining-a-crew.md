@@ -53,6 +53,8 @@ WoW: Forever can break a custom channel on the server: the join gets `INVALID_NA
 - **At most 5 steps per session**, counted again from the next login. At the cap the link stays down. The Roster shows "The game won't let BFF into any channel for your Crew. Try again later." in place of "Waiting for the Crew", with a **Report a bug** button that opens the Contact window. A chat line says it once per session.
 - **Moving is silent.** `/bff report` shows the generation, where it came from (saved, or a Member's record) and the steps this session. The sync log has each step and its reason.
 
+A Member who was offline while the rest moved comes back to the old generation, and no one there knows of the move. **Settings → "Find them"** (`core:searchAhead()`) asks the link to search the next 5 generations: it joins each in turn, walks past one the game breaks, and stops at the first that works. If its member list names a Character of a current Member, Core moves there ("found the Crew there") and says so. Otherwise the link leaves it and Core says why: no one there, only players outside the Crew, every channel broken, no answer, or lockdown. It's only ever done by hand (ADR 0008).
+
 A partial break, where some Members can use the channel and some can't, heals through vouching: a Member who can still see you whispers you, you vouch for them as a known Member, and your record with the higher generation reaches them. That's why leaving keeps the Crew's data (below).
 
 ## One Crew at a time

@@ -264,4 +264,155 @@ describe("Channel generations", function()
     assert.is_true(ann:rowFor(bob).online)
     assert.is_true(bob:rowFor(ann).online)
   end)
+
+  describe("searching ahead", function()
+    local function searchingCore(search)
+      local ns = load()
+      local deps = newDeps()
+      deps.link.search = search
+      local core = ns.Core.new(deps)
+      local code = core:startCrew("Stian").code
+      receive(ns, core, "ann", { record("ann", 2000, { characters = { g1 = { guid = "g1", name = "Ann", lastName = "Smith", level = 10, lastPlayed = 1000 } } }) })
+      return ns, core, deps, code
+    end
+
+    local function answering(found, why)
+      return function(_, done) done(found, why) return true end
+    end
+
+    it("ask the link about the next 5 generations, each with its channel and password", function()
+      local asked
+      local ns, core, _, code = searchingCore(function(channels) asked = channels return true end)
+      receive(ns, core, "bob", { record("bob", 2000, { generation = 2 }) })
+      assert.is_true(core:searchAhead())
+      assert.equal(5, #asked)
+      for i, at in ipairs(asked) do
+        local channel, password = ns.CrewCode.channel(code, 2 + i)
+        assert.same({ generation = 2 + i, channel = channel, password = password }, at)
+      end
+    end)
+
+    it("move to the generation where the link found a Member's Character, and say so", function()
+      local ns, core, deps, code = searchingCore(answering({ generation = 3, names = { "Ann Smith" } }))
+      core:up()
+      assert.is_true(core:searchAhead())
+      local crew = core:crew()
+      assert.equal(3, crew.generation)
+      assert.equal(ns.CrewCode.channel(code, 3), crew.channel)
+      assert.equal("found the Crew there", crew.generationFrom)
+      assert.equal(0, crew.moves)
+      core:tick()
+      assert.equal(3, sentOwn(ns, deps).generation)
+      assert.equal(1, countEvents(deps, "notice", "crewFound"))
+      assert.equal(2, countEvents(deps, "crewChanged"))
+    end)
+
+    it("stay put when only players outside the Crew are there", function()
+      local _, core, deps = searchingCore(answering({ generation = 1, names = { "Atm Moochine" } }))
+      assert.is_true(core:searchAhead())
+      assert.equal(0, core:crew().generation)
+      assert.equal(1, countEvents(deps, "notice", "searchStrangers"))
+      assert.equal(1, countEvents(deps, "crewChanged"))
+    end)
+
+    it("say what stopped the search, and nothing when the Crew changed under it", function()
+      for why, notice in pairs({
+        empty = "crewNotFound", strangers = "searchStrangers", broken = "searchBroken",
+        noAnswer = "searchNoAnswer", lockdown = "searchLockdown",
+      }) do
+        local _, core, deps = searchingCore(answering(nil, why))
+        assert.is_true(core:searchAhead())
+        assert.equal(0, core:crew().generation)
+        assert.equal(1, countEvents(deps, "notice", notice))
+      end
+      local _, core, deps = searchingCore(answering(nil, "cancelled"))
+      core:searchAhead()
+      assert.equal(0, countEvents(deps, "notice"))
+    end)
+
+    it("never go down to a generation found after the Crew moved past it", function()
+      local finish
+      local ns, core = searchingCore(function(_, done) finish = done return true end)
+      assert.is_true(core:searchAhead())
+      receive(ns, core, "bob", { record("bob", 2000, { generation = 4 }) })
+      finish({ generation = 2, names = { "Ann" } })
+      assert.equal(4, core:crew().generation)
+    end)
+
+    it("refuse in messaging lockdown, without a Crew, and when the link won't start", function()
+      local ns = load()
+      local deps = newDeps()
+      local refusal
+      deps.link.search = function() return refusal == nil, refusal end
+      local locked = false
+      deps.lockdown = function() return locked end
+      local core = ns.Core.new(deps)
+      assert.same({ false, "noCrew" }, { core:searchAhead() })
+      core:startCrew("Stian")
+      locked = true
+      assert.same({ false, "searchLockdown" }, { core:searchAhead() })
+      locked = false
+      assert.is_true(core:searchAhead())
+      for given, reason in pairs({ searching = "alreadySearching", settling = "searchSettling", lockdown = "searchLockdown" }) do
+        refusal = given
+        assert.same({ false, reason }, { core:searchAhead() })
+      end
+    end)
+
+    it("bring back a Member who was away while the rest of the Crew moved channel", function()
+      local ns = load()
+      local net = ns.FakeNet.new({ channels = true })
+      local ann = net:add("Ann"):login()
+      local bob = net:add("Bob"):login()
+      local cat = net:add("Cat"):login()
+      local code = ann:join()
+      bob:join(code)
+      cat:join(code)
+      net:run(30)
+      cat:logout()
+      net:run(30)
+      bob.core:channelBroken()
+      net.sees = function(from, to) return from == "Ann" and to == "Bob" end
+      net:run(180)
+      net.sees = nil
+      cat:login()
+      net:run(300)
+      assert.equal(0, cat.core:crew().generation)
+      assert.is_false(cat:rowFor(ann).online)
+      assert.is_false(ann:rowFor(cat).online)
+
+      assert.is_true(cat.core:searchAhead())
+      net:run(60)
+      assert.equal(1, cat.core:crew().generation)
+      assert.is_true(cat:rowFor(ann).online)
+      assert.is_true(ann:rowFor(cat).online)
+    end)
+
+    it("find no one when the first channel that works is empty, even if the Crew is further on", function()
+      local ns = load()
+      local net = ns.FakeNet.new({ channels = true })
+      local ann = net:add("Ann"):login()
+      local cat = net:add("Cat"):login()
+      local code = ann:join()
+      cat:join(code)
+      net:run(30)
+      cat:logout()
+      ann.core:channelBroken()
+      net:run(5)
+      ann.core:channelBroken()
+      net:run(5)
+      cat:login()
+      net:run(30)
+      assert.is_true(cat.core:searchAhead())
+      net:run(5)
+      assert.equal(0, cat.core:crew().generation)
+      assert.equal(1, cat:count("notice", "crewNotFound"))
+
+      net.broken[ns.CrewCode.channel(code, 1)] = true
+      assert.is_true(cat.core:searchAhead())
+      net:run(60)
+      assert.equal(2, cat.core:crew().generation)
+      assert.is_true(cat:rowFor(ann).online)
+    end)
+  end)
 end)
