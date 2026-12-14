@@ -1478,4 +1478,42 @@ describe("The channel link", function()
         "6. BFFLOOKAA1", nil, nil, nil, nil, "BFFLOOKAA1"))
     end)
   end)
+
+  describe("when someone types in the Crew channel", function()
+    local function typed(game, sender, channel)
+      game.fire("CHAT_MSG_CHANNEL", "hello?", sender, "", "5. " .. channel, "", "", 0, 5, channel)
+    end
+
+    local function watched(link)
+      local count = 0
+      link.whenTypedIn(function() count = count + 1 end)
+      return function() return count end
+    end
+
+    it("tells BFF when it was you", function()
+      local game, link = linked()
+      local count = watched(link)
+      typed(game, "Me", CHANNEL)
+      assert.equal(1, count())
+      assert.is_true(game.filters.CHAT_MSG_CHANNEL(nil, "CHAT_MSG_CHANNEL", "hello?", "Me", "", "5. " .. CHANNEL,
+        "", "", 0, 5, CHANNEL))
+    end)
+
+    it("tells BFF when it was you with a last name", function()
+      local game, link = linked()
+      game.player = { "Moorwyn", "Stormgaard" }
+      local count = watched(link)
+      typed(game, "Moorwyn Stormgaard", CHANNEL)
+      assert.equal(1, count())
+    end)
+
+    it("stays quiet when it was someone else, or another channel", function()
+      local game, link = linked()
+      local count = watched(link)
+      typed(game, "Bob", CHANNEL)
+      typed(game, "Me", "Campfire")
+      game.fire("CHAT_MSG_CHANNEL", game.secret(), game.secret(), "", game.secret(), "", "", 0, 5, game.secret())
+      assert.equal(0, count())
+    end)
+  end)
 end)

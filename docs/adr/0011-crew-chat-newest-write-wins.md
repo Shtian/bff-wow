@@ -11,6 +11,7 @@ Joining and leaving:
 
 - A personal "Join the Crew chat" setting, on by default, joins the active Crew's chat. A `/leave` holds until the next login or `/reload`; the setting is how a person stays out.
 - The first time BFF joins it, it adds the channel to `ChatFrame1`, and never touches chat windows again.
+- BFF says the Crew chat's channel number in chat once a session, and shows it in Settings. A player who types in the hidden Crew channel is told where the Crew chat is.
 - BFF waits out chat lockdown quietly, and says once per session when the channel limit is full.
 - BFF never leaves a Crew chat when switching Crew or leaving the Crew. It leaves one it joined only when the shared value is renamed or cleared, so renames don't pile up channels.
 

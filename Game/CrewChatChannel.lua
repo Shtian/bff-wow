@@ -13,6 +13,11 @@ local REFUSALS = { WRONG_PASSWORD = true, INVALID_NAME = true, BANNED = true }
 local CONFIRMATIONS = { YOU_CHANGED = true, YOU_JOINED = true }
 local JOINED = "joined the Crew chat %s. Type /%d to talk in it."
 local JOINED_UNNUMBERED = "joined the Crew chat %s."
+local ALREADY_IN = "Your Crew chat %s is /%d."
+local HIDDEN = "That's BFF's hidden channel, so nobody sees what you type there. "
+local TALK_IN = HIDDEN .. "Talk to your Crew in /%d (%s)."
+local JOIN_IT = HIDDEN .. "Your Crew chat is %s: /join it to talk to your Crew."
+local SET_ONE_UP = HIDDEN .. "Set up a Crew chat in BFF's Settings to talk to your Crew."
 local FULL = "Can't join the Crew chat %s: you're in too many chat channels. Leave one and /reload."
 
 local core, trace, saved
@@ -22,6 +27,7 @@ local pending
 local tries = {}
 local refused = {}
 local leftByHand = {}
+local announced = {}
 local leaving = {}
 local toLeave = {}
 local full = false
@@ -77,14 +83,23 @@ local function joined(name)
   end
   entry.joined = true
   traced("in " .. name)
+  announced[key] = true
   local index = channelIndex(name)
   ns.say(index and JOINED:format(name, index) or JOINED_UNNUMBERED:format(name))
+end
+
+local function announce(key, index)
+  if announced[key] then return end
+  announced[key] = true
+  ns.say(ALREADY_IN:format(want.name, index))
 end
 
 local function tryJoin()
   if not started or not want or pending or full or lockdown() then return end
   local key = keyOf(want.name)
-  if refused[key] or leftByHand[key] or channelIndex(want.name) then return end
+  if refused[key] or leftByHand[key] then return end
+  local index = channelIndex(want.name)
+  if index then return announce(key, index) end
   if (tries[key] or 0) >= MAX_JOINS then return end
   tries[key] = (tries[key] or 0) + 1
   pending = { key = key, name = want.name, since = GetTime() }
@@ -205,4 +220,26 @@ function CrewChatChannel.leave(name)
   entry.joined = nil
   toLeave[key] = name
   flushLeaves()
+end
+
+function CrewChatChannel.number(name)
+  return type(name) == "string" and channelIndex(name) or nil
+end
+
+local function crewChatName()
+  if want then return want.name end
+  local chat = core:crewChat()
+  return chat and chat.name
+end
+
+function CrewChatChannel.pointToCrewChat()
+  local name = crewChatName()
+  local index = CrewChatChannel.number(name)
+  if index then
+    ns.say(TALK_IN:format(index, name))
+  elseif name then
+    ns.say(JOIN_IT:format(name))
+  else
+    ns.say(SET_ONE_UP)
+  end
 end
