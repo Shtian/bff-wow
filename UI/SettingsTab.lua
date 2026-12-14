@@ -37,7 +37,7 @@ local view, core
 local back
 local sections
 local rows = {}
-local nameRow, lookRow, codeRow, crewsRow, leaveRow
+local nameRow, lookRow, codeRow, crewsRow, leaveRow, findRow
 local chatRow, chatEditRow, chatPasswordRow
 local chatEditing, passwordShown = false, false
 
@@ -368,9 +368,11 @@ end
 local function createLeave()
   crewsRow = createRow("Your Crews")
   placeControl(crewsRow, smallButton(crewsRow, "Crew menu", function(self) ns.CrewMenu.show(self) end))
+  findRow = createRow("Missing some of your Crew?")
+  placeControl(findRow, smallButton(findRow, "Find them", ns.searchForCrew))
   leaveRow = createRow("Leave your Crew")
   placeControl(leaveRow, smallButton(leaveRow, "Leave Crew", ns.confirmLeave))
-  return crewsRow, leaveRow
+  return crewsRow, findRow, leaveRow
 end
 local extras = { paused = createLeave }
 
@@ -612,6 +614,7 @@ function SettingsTab.draw(page)
   end
   codeRow:SetShown(crew ~= nil)
   leaveRow:SetShown(crew ~= nil and not crew.leaving)
+  findRow:SetShown(crew ~= nil and not crew.leaving and not core:isPaused())
   crewsRow:SetShown(core:crews().menu == true)
   drawCrewChat(crew)
 

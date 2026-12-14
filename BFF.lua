@@ -19,6 +19,15 @@ local MESSAGES = {
   stuckChannel = "BFF couldn't get into its channel: log out and back in (a /reload isn't enough).",
   leftCrew = "You left %s.",
   noChannel = "The game won't let BFF into any channel for your Crew. Try again later.",
+  searchingAhead = "Looking for your Crew in BFF's next channels...",
+  crewFound = "Found your Crew in another channel, and moved there.",
+  crewNotFound = "No one from your Crew is in BFF's next channels. Try again once one of them is online.",
+  searchStrangers = "BFF's next channel has players in it, but none from your Crew. BFF stayed where it was.",
+  searchBroken = "The game won't let BFF into its next channels for your Crew. Try again later.",
+  searchNoAnswer = "The game didn't answer when BFF looked for your Crew. Try again in a moment.",
+  searchLockdown = "Can't look for your Crew right now. The game blocks it in combat and instances.",
+  searchSettling = "BFF is still joining its channel. Try again in a moment.",
+  alreadySearching = "BFF is still looking for your Crew.",
   minimapHidden = "Minimap button hidden. Type /bff minimap to show it again.",
   outOfDate = "BFF is out of date: someone in your Crew has a newer version. Update to keep seeing them.",
   invalidItem = "That isn't an item. Drop one on the Spares tab (/bff spares), or type /bff spares add and shift-click it into the chat box.",
@@ -330,6 +339,11 @@ StaticPopupDialogs.BFF_LEAVE_CREW = {
 function ns.confirmLeave()
   local current = ns.core:crews().current
   StaticPopup_Show("BFF_LEAVE_CREW", current and current.label or "your Crew")
+end
+
+function ns.searchForCrew()
+  local ok, reason = ns.core:searchAhead()
+  if ok then say(MESSAGES.searchingAhead) else say(MESSAGES[reason]) end
 end
 
 -- WoW: a Forever Character's name can be "First Last".

@@ -35,7 +35,7 @@ A chat channel the Crew picks to talk in, with a name and password any Member ma
 _Avoid_: Crew channel, private channel, Crew name
 
 **Channel generation**:
-Which of the Crew channel's names it is using. Each generation is derived from the Crew code, and generation 0 is the first. When the game breaks the current channel, the Crew moves up one. A generation is never left for a lower one.
+Which of the Crew channel's names it is using. Each generation is derived from the Crew code, and generation 0 is the first. When the game breaks the current channel, the Crew moves up one. A Member can also search ahead from Settings and move to a later generation where another Member is. A generation is never left for a lower one.
 _Avoid_: Channel version, channel index
 
 **Leave (the Crew)**:

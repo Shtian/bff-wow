@@ -47,6 +47,8 @@ function FakeNet.new(options)
     chunked = nil,
     channels = options.channels == true,
     sees = nil,
+    broken = {},
+    searches = {},
     throttle = options.throttle,
   }, FakeNet)
 end
@@ -242,9 +244,37 @@ end
 
 local relinkMoved, followChannel
 
+local function namesIn(self, client, channel)
+  local names = {}
+  for _, other in ipairs(self.clients) do
+    if other ~= client and isListening(other) and channelOf(other) == channel then
+      names[#names + 1] = characterName(other)
+    end
+  end
+  return names
+end
+
+local function answerSearch(self, search)
+  for _, at in ipairs(search.channels) do
+    if not self.broken[at.channel] then
+      local names = namesIn(self, search.client, at.channel)
+      if #names == 0 then return search.done(nil, "empty") end
+      return search.done({ generation = at.generation, names = names })
+    end
+  end
+  search.done(nil, "broken")
+end
+
+local function answerSearches(self)
+  local searches = self.searches
+  self.searches = {}
+  for _, search in ipairs(searches) do answerSearch(self, search) end
+end
+
 function FakeNet:step(time)
   local before = self.clock
   self.clock = time or self.clock + 1
+  answerSearches(self)
   for _, client in ipairs(self.clients) do
     relinkMoved(client)
     followChannel(client)
@@ -332,6 +362,10 @@ local function newCore(client, initialLogin)
         if client.core and client.linkUp then net:broadcast(client, message, to, progress, kind) end
       end,
       inChannel = function(name) return inChannel(net, client, name) end,
+      search = function(channels, done)
+        net.searches[#net.searches + 1] = { client = client, channels = channels, done = done }
+        return true
+      end,
     },
     gossip = client.gossip,
     ruleset = factsOf(client),

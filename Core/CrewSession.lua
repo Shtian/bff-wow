@@ -221,12 +221,18 @@ function CrewSession:moveTo(generation, from)
   self.host.trace(("channel generation %d (%s)"):format(generation, from))
 end
 
-function CrewSession:raiseGeneration(quiet)
+function CrewSession:moveUpTo(generation, from)
   local crew = self.slot.crew
-  if not crew then return false end
+  if not crew or generation <= (crew.generation or 0) then return false end
+  self:moveTo(generation, from)
+  return true
+end
+
+function CrewSession:raiseGeneration(quiet)
   local highest, from = self.ledger:highestGeneration()
-  if highest <= (crew.generation or 0) then return false end
-  self:moveTo(highest, ("%s's record"):format(self.ledger:record(from).displayName or from))
+  if not self:moveUpTo(highest, from and ("%s's record"):format(self.ledger:record(from).displayName or from)) then
+    return false
+  end
   if not quiet then self.listener("crewChanged") end
   return true
 end

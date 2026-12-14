@@ -1317,4 +1317,165 @@ describe("The channel link", function()
       assert.is_true(link.state().up)
     end)
   end)
+
+  describe("searching ahead", function()
+    local AHEAD = { "BFFLOOKAA1", "BFFLOOKAA2", "BFFLOOKAA3" }
+
+    local function channels()
+      local list = {}
+      for i, name in ipairs(AHEAD) do list[i] = { generation = i, channel = name, password = "pw" .. i } end
+      return list
+    end
+
+    local function searching(answers)
+      local game, link, core = linked()
+      game.joinAnswer = function(name) return answers[name] or "YOU_CHANGED" end
+      local ended = {}
+      local started = link.search(channels(), function(found, why)
+        ended[#ended + 1] = found and { found.generation, found.names } or why
+      end)
+      return game, link, core, ended, started
+    end
+
+    local function list(game, name, text)
+      game.fire("CHAT_MSG_CHANNEL_LIST", text, nil, nil, "6. " .. name, nil, nil, nil, nil, name)
+    end
+
+    it("walks past channels the game broke and hands Core who is in the first that works", function()
+      local game, _, core, ended, started = searching({ BFFLOOKAA1 = "INVALID_NAME" })
+      assert.is_true(started)
+      game.advance(1)
+      assert.same({ CHANNEL, "BFFLOOKAA1", "BFFLOOKAA2" }, game.joined)
+      list(game, "BFFLOOKAA2", "*Ann Smith, Me")
+      assert.same({ { 2, { "Ann Smith" } } }, ended)
+      assert.equal(0, core.count("channelBroken"))
+      game.advance(5)
+      assert.same({ "BFFLOOKAA1", "BFFLOOKAA2" }, game.left)
+    end)
+
+    it("takes the channel it found as joined when Core moves there", function()
+      local game, link, core = linked()
+      game.joinAnswer = function() return "YOU_CHANGED" end
+      link.search(channels(), function() link.setCrew({ channel = "BFFLOOKAA1", password = "pw1" }) end)
+      game.advance(1)
+      list(game, "BFFLOOKAA1", "*Ann")
+      assert.same({ CHANNEL, "BFFLOOKAA1" }, game.joined)
+      list(game, "BFFLOOKAA1", "*Ann")
+      assert.is_true(link.state().up)
+      assert.equal(1, link.state().peers)
+      assert.equal(2, core.count("up"))
+      game.advance(5)
+      assert.same({ CHANNEL }, game.left)
+    end)
+
+    it("leaves a channel it found when Core doesn't move there", function()
+      local game, _, _, ended = searching({})
+      game.advance(1)
+      list(game, "BFFLOOKAA1", "*Ann")
+      assert.same({ { 1, { "Ann" } } }, ended)
+      game.advance(5)
+      assert.same({ "BFFLOOKAA1" }, game.left)
+    end)
+
+    it("stops at the first channel that works and leaves it when only you are in it", function()
+      local game, _, _, ended = searching({})
+      game.advance(1)
+      list(game, "BFFLOOKAA1", "*Me")
+      assert.same({ "empty" }, ended)
+      game.advance(5)
+      assert.same({ "BFFLOOKAA1" }, game.left)
+      assert.same({ CHANNEL, "BFFLOOKAA1" }, game.joined)
+    end)
+
+    it("takes no member list within 5 s of getting in as an empty channel", function()
+      local game, _, _, ended = searching({})
+      game.advance(4)
+      assert.same({}, ended)
+      game.advance(2)
+      assert.same({ "empty" }, ended)
+    end)
+
+    it("gives up on a channel that doesn't answer within 10 s", function()
+      local game, _, _, ended = searching({ BFFLOOKAA1 = "none" })
+      game.advance(9)
+      assert.same({}, ended)
+      game.advance(2)
+      assert.same({ "noAnswer" }, ended)
+      game.advance(5)
+      assert.same({ "BFFLOOKAA1" }, game.left)
+    end)
+
+    it("says when every channel ahead is broken, and joins no more", function()
+      local game, _, _, ended = searching({
+        BFFLOOKAA1 = "INVALID_NAME", BFFLOOKAA2 = "INVALID_NAME", BFFLOOKAA3 = "INVALID_NAME",
+      })
+      game.advance(1)
+      assert.same({ "broken" }, ended)
+      local joins = #game.joined
+      game.advance(30)
+      assert.equal(joins, #game.joined)
+    end)
+
+    it("takes a wrong password as a channel someone else holds", function()
+      local game, _, _, ended = searching({ BFFLOOKAA1 = "WRONG_PASSWORD" })
+      game.advance(1)
+      assert.same({ "strangers" }, ended)
+    end)
+
+    it("stops when lockdown begins, and joins nothing in it", function()
+      local game, _, _, ended = searching({ BFFLOOKAA1 = "INVALID_NAME" })
+      game.lockdown = true
+      game.advance(1)
+      assert.same({ "lockdown" }, ended)
+      assert.same({ CHANNEL, "BFFLOOKAA1" }, game.joined)
+    end)
+
+    it("says a wait that ran out in lockdown was lockdown", function()
+      local game, _, _, ended = searching({ BFFLOOKAA1 = "none" })
+      game.advance(5)
+      game.lockdown = true
+      game.advance(6)
+      assert.same({ "lockdown" }, ended)
+    end)
+
+    it("refuses while already searching, before the channel list settles, and in lockdown", function()
+      local _, link, core, _, started = searching({ BFFLOOKAA1 = "none" })
+      assert.is_true(started)
+      assert.same({ false, "searching" }, { link.search(channels(), function() end) })
+      assert.is_true(link.state().up)
+      assert.equal(0, core.count("down"))
+
+      local game = wow()
+      local fresh = game.load("Game/ChannelLink.lua", {}).ChannelLink
+      fresh.start(fakeCore(), function() end)
+      fresh.setCrew({ channel = CHANNEL, password = "pw" })
+      assert.same({ false, "settling" }, { fresh.search(channels(), function() end) })
+      game.advance(11)
+      game.lockdown = true
+      assert.same({ false, "lockdown" }, { fresh.search(channels(), function() end) })
+    end)
+
+    it("hands the searched channel's notices to the Crew join when the Crew moves there", function()
+      local game, link, _, ended = searching({ BFFLOOKAA1 = "none" })
+      game.advance(1)
+      link.setCrew({ channel = "BFFLOOKAA1", password = "pw1" })
+      assert.same({ "cancelled" }, ended)
+      game.advance(3)
+      game.fire("CHAT_MSG_CHANNEL_NOTICE", "YOU_CHANGED", "", "", "6. BFFLOOKAA1", "", "", 0, 6, "BFFLOOKAA1")
+      list(game, "BFFLOOKAA1", "*Ann")
+      assert.is_true(link.state().up)
+      assert.equal(1, link.state().peers)
+    end)
+
+    it("hides the channels it searches from chat", function()
+      local game = searching({})
+      game.advance(1)
+      local filter = game.filters.CHAT_MSG_CHANNEL_NOTICE
+      assert.is_true(filter(nil, "CHAT_MSG_CHANNEL_NOTICE", "YOU_CHANGED", "", "", "6. BFFLOOKAA1",
+        "", "", 0, 6, "BFFLOOKAA1"))
+      list(game, "BFFLOOKAA1", "*Me")
+      assert.is_true(game.filters.CHAT_MSG_CHANNEL_LIST(nil, "CHAT_MSG_CHANNEL_LIST", "*Me", nil, nil,
+        "6. BFFLOOKAA1", nil, nil, nil, nil, "BFFLOOKAA1"))
+    end)
+  end)
 end)

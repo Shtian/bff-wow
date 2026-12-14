@@ -543,6 +543,19 @@ local function matchesChannelName(character, channelName)
   return own == lower or own == (lower:match("^(%S+)%s") or lower)
 end
 
+function Ledger:anyMemberNamed(listed)
+  for id, record in pairs(self.db.records) do
+    if id ~= self.db.memberId and not record.left then
+      for _, character in pairs(record.characters) do
+        for _, name in ipairs(listed) do
+          if matchesChannelName(character, name) then return true end
+        end
+      end
+    end
+  end
+  return false
+end
+
 function Ledger:inChannel(id)
   local record = self.db.records[id]
   if not record then return false end

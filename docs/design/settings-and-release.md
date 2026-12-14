@@ -20,6 +20,7 @@ A **Settings** view inside the BFF panel, drawn by `UI/SettingsTab.lua` in the p
 | | Look: a grid of head pieces and a grid of pets, with your seated figure and pet as a preview | none | #241, #242 |
 | | Crew code, read-only, text selected for copying | | #10 |
 | **Sharing** | Appear offline (Pause sharing) | off | #8 |
+| | "Missing some of your Crew?" with a Find them button: searches the next channel generations (hidden while appearing offline or leaving) | | #445, ADR 0008 |
 | | Leave Crew button (asks to confirm) | | #10 |
 | **Notifications and display** | Chat message for live events | on | #14 |
 | | Show While you were away on login | on | #14 |

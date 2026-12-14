@@ -8,6 +8,7 @@ So BFF derives a sequence of channels from the Crew code, its **channel generati
 - **`INVALID_NAME` for the Crew channel**, as the answer to a join or at any time later, makes the client step to N+1, leave the broken channel and join the new one.
 - **The generation is saved and written into the Member's own record**, so gossip carries it (ADR 0001). A client joins the highest generation among its saved one and the records of current Members, skipping left and Removed Members. It never goes down: a channel the game broke isn't worth going back to.
 - **A partial break is bridged by vouched whispers.** When only some Members can't use the channel, the others still whisper them, the whisper is vouched for because the sender is a known Member, and the higher generation reaches them in a record. That's why leaving no longer forgets the Crew's data (`docs/design/joining-a-crew.md`).
+- **Searching ahead, by hand.** A move only reaches Members through the channel, so a Member who was offline while the rest moved comes back to the old generation and never hears of it (#445: two Members saw only each other, the rest saw only each other). Settings has "Find them": the link joins the next 5 generations in turn, walking past any the game answers with `INVALID_NAME`, and stops at the first that works. If its member list names a Character of a current Member, the Crew moves there. Otherwise BFF leaves it and stays put, so a channel holding only players outside the Crew moves no one. It never runs by itself: joining and then leaving an empty channel may be the very thing that breaks it, and a needless move costs everyone a channel.
 - **At most 5 steps per session.** After that the Roster says the game won't let BFF into any channel for the Crew, with a Report a bug button. The count starts again at the next login.
 
 The same bug made "joined" unreliable: the client hands out a channel number even when the server refused the join. A channel now counts as joined only once `YOU_CHANGED` confirms it, the member list arrives, or BFF is already in it after a `/reload`.
@@ -21,6 +22,7 @@ MeetingHorn, a widely used group-finder addon, does the same on a smaller scale:
 - **Each client steps on its own error only:** splits the Crew whenever only some Members are affected, as in #298.
 - **The generation in every message header:** reaches peers sooner but changes the wire format. Own records already reach every Member.
 - **Drop the password:** the bug hits channels without one, and it would be a protocol change.
+- **Search ahead automatically when alone for a while:** heals a split without the player, but it would join and leave empty channels on its own, which may break them, and it could move a Crew when nothing was wrong.
 - **Whisper known Characters directly, without the channel:** adds traffic to Characters who may be offline, and still needs a way to know who's online.
 
 ## Consequences
