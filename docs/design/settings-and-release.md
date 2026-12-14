@@ -20,7 +20,6 @@ A **Settings** view inside the BFF panel, drawn by `UI/SettingsTab.lua` in the p
 | | Look: a grid of head pieces and a grid of pets, with your seated figure and pet as a preview | none | #241, #242 |
 | | Crew code, read-only, text selected for copying | | #10 |
 | **Sharing** | Appear offline (Pause sharing) | off | #8 |
-| | "Missing some of your Crew?" with a Find them button: searches the next channel generations (hidden while appearing offline or leaving) | | #445, ADR 0008 |
 | | Leave Crew button (asks to confirm) | | #10 |
 | **Notifications and display** | Chat message for live events | on | #14 |
 | | Show While you were away on login | on | #14 |
@@ -40,6 +39,8 @@ A **Settings** view inside the BFF panel, drawn by `UI/SettingsTab.lua` in the p
 | | Lock its position and size | off | `docs/design/pocket-camp.md` |
 | | In combat: Stay, Fade or Hide | Stay | #211, `docs/design/pocket-camp.md` |
 | | Fade to, a slider from 0% to 100%, shown only while In combat is Fade | 25% | #211, `docs/design/pocket-camp.md` |
+| **Troubleshooting** | "Friends online but not showing?" with a Find them button: searches the next channel generations (hidden without a Crew, while appearing offline or leaving). Its (?) tooltip says why it happens and that a friend you can't see has to be online | | #445, ADR 0008 |
+| | "Something else wrong?" with a Bug report button: opens `/bff report`, with a (?) tooltip | | #445 |
 
 Not in a Crew: the Crew code and Leave Crew are hidden, Appear offline is greyed out, and the panel's setup view handles joining. The panel has no sidebar there, so Settings (from the minimap menu or `/bff settings`) takes the window's full width with a **Back** button on top to the setup view, and the panel comes back to setup next time it opens.
 

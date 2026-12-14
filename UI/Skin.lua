@@ -415,6 +415,9 @@ local ICONS = {
   group = { width = 10, height = 9, rects = { { 0, 0, 4, 4 }, { 6, 0, 4, 4 }, { 0, 5, 4, 4 }, { 6, 5, 4, 4 } } },
   filter = { width = 10, height = 8, rects = { { 0, 0, 10, 2 }, { 2, 3, 6, 2 }, { 4, 6, 2, 2 } } },
   chevron = { width = 7, height = 4, rects = { { 0, 0, 7, 1 }, { 1, 1, 5, 1 }, { 2, 2, 3, 1 }, { 3, 3, 1, 1 } } },
+  help = { width = 6, height = 10, rects = {
+    { 1, 0, 4, 1 }, { 0, 1, 2, 2 }, { 4, 1, 2, 2 }, { 3, 3, 2, 1 }, { 2, 4, 2, 2 }, { 2, 8, 2, 2 },
+  } },
   sort = { width = 11, height = 9, rects = {
     { 2, 0, 1, 1 }, { 1, 1, 3, 1 }, { 0, 2, 5, 1 }, { 2, 3, 1, 6 },
     { 8, 0, 1, 6 }, { 6, 6, 5, 1 }, { 7, 7, 3, 1 }, { 8, 8, 1, 1 },
@@ -825,6 +828,30 @@ function Skin.headerButton(parent, kind, tooltip, onClick)
     GameTooltip:Hide()
   end)
   return button
+end
+
+function Skin.helpIcon(parent, title, lines)
+  local help = CreateFrame("Button", nil, parent)
+  help:SetSize(16, 16)
+  help.icon = Skin.icon(help, "help", Skin.MUTED)
+  help.icon:SetPoint("CENTER")
+  function help.show(owner)
+    help.icon:SetColor(Skin.TEXT)
+    GameTooltip:SetOwner(owner or help, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(title, 1, 1, 1)
+    for _, line in ipairs(lines) do
+      GameTooltip:AddLine(" ")
+      GameTooltip:AddLine(line, nil, nil, nil, true)
+    end
+    GameTooltip:Show()
+  end
+  function help.hide()
+    help.icon:SetColor(Skin.MUTED)
+    GameTooltip:Hide()
+  end
+  help:SetScript("OnEnter", function(self) self.show() end)
+  help:SetScript("OnLeave", function(self) self.hide() end)
+  return help
 end
 
 function Skin.window(name, width, titleText)

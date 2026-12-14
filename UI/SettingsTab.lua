@@ -17,6 +17,7 @@ local SECTION_GAP = 12
 local ROW = 34
 local ROW_PAD = 8
 local CONTROL_GAP = 16
+local HELP_GAP = 4
 local SMALL_BUTTON = 20
 local NAME_BOX = 160
 local LOOK_CELL = 30
@@ -37,7 +38,7 @@ local view, core
 local back
 local sections
 local rows = {}
-local nameRow, lookRow, codeRow, crewsRow, leaveRow, findRow
+local nameRow, lookRow, codeRow, crewsRow, leaveRow, findRow, reportRow
 local chatRow, chatEditRow, chatPasswordRow
 local chatEditing, passwordShown = false, false
 
@@ -368,13 +369,39 @@ end
 local function createLeave()
   crewsRow = createRow("Your Crews")
   placeControl(crewsRow, smallButton(crewsRow, "Crew menu", function(self) ns.CrewMenu.show(self) end))
-  findRow = createRow("Missing some of your Crew?")
-  placeControl(findRow, smallButton(findRow, "Find them", ns.searchForCrew))
   leaveRow = createRow("Leave your Crew")
   placeControl(leaveRow, smallButton(leaveRow, "Leave Crew", ns.confirmLeave))
-  return crewsRow, findRow, leaveRow
+  return crewsRow, leaveRow
 end
 local extras = { paused = createLeave }
+
+local FIND_HELP = {
+  "Sometimes the game breaks BFF's hidden channel, and your Crew moves on to a new one. "
+    .. "If you were offline then, you can end up behind on the old one.",
+  "Press Find them while a friend you can't see is online. Only the one left behind needs to press it.",
+}
+local REPORT_HELP = {
+  "Opens a report to copy into a CurseForge comment or Discord. It's the same as /bff report.",
+}
+
+local function helpRow(text, help)
+  local row = createRow(text)
+  row.help = Skin.helpIcon(row, text, help)
+  row:EnableMouse(true)
+  row:SetScript("OnEnter", function(self) self.help.show(self.help) end)
+  row:SetScript("OnLeave", function(self) self.help.hide() end)
+  return row
+end
+
+local function createTroubleshooting()
+  findRow = helpRow("Friends online but not showing?", FIND_HELP)
+  placeControl(findRow, smallButton(findRow, "Find them", ns.searchForCrew))
+  reportRow = helpRow("Something else wrong?", REPORT_HELP)
+  local report = smallButton(reportRow, "Bug report", function() ns.Report.show() end)
+  report:SetWidth(report:GetWidth() + Skin.leadIcon(report, "bug"))
+  placeControl(reportRow, report)
+  return { heading = sectionHeading("Troubleshooting"), rows = { findRow, reportRow } }
+end
 
 StaticPopupDialogs.BFF_CREW_CHAT = {
   text = "%s\n\n%s",
@@ -554,6 +581,7 @@ local function create()
     end
     sections[#sections + 1] = { heading = sectionHeading(section.title), rows = list }
   end
+  sections[#sections + 1] = createTroubleshooting()
 end
 
 local function enabled(row, values, crew)
@@ -568,13 +596,19 @@ local function placeRow(row, y, first, width)
   row:SetPoint("TOPLEFT", view.content, "TOPLEFT", 0, y)
   row:SetWidth(width)
   row.line:SetShown(not first)
-  local labelWidth = width - 2 * INSET - row.control:GetWidth() - CONTROL_GAP
+  local helpWidth = row.help and row.help:GetWidth() + HELP_GAP or 0
+  local labelWidth = width - 2 * INSET - row.control:GetWidth() - CONTROL_GAP - helpWidth
   row.label:SetWidth(math.max(60, labelWidth))
   local height = math.max(ROW, row.label:GetStringHeight() + 2 * ROW_PAD, row.control:GetHeight() + 2 * ROW_PAD)
   row.label:ClearAllPoints()
   row.label:SetPoint("LEFT", row, "TOPLEFT", INSET, -height / 2)
   row.control:ClearAllPoints()
   row.control:SetPoint("RIGHT", row, "TOPRIGHT", -INSET, -height / 2)
+  if row.help then
+    row.help:ClearAllPoints()
+    local textWidth = math.min(row.label:GetStringWidth(), row.label:GetWidth())
+    row.help:SetPoint("LEFT", row.label, "LEFT", textWidth + HELP_GAP, 0)
+  end
   if row.error and row.error:GetText() ~= "" then
     row.error:ClearAllPoints()
     row.error:SetPoint("TOPLEFT", row, "TOPLEFT", INSET, -(height - ROW_PAD + ERROR_GAP))
