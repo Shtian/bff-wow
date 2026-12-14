@@ -36,6 +36,7 @@ local FILTERED_EVENTS = {
 
 local core
 local trace
+local youTyped
 local target
 local joining = false
 local joined = false
@@ -604,6 +605,10 @@ function events.CHAT_MSG_CHANNEL_JOIN(_, sender, _, arg4, _, _, _, arg8, arg9)
   if joined and isCrew and readable(sender) and not isSelf(sender) then presence:joined(sender) end
 end
 
+function events.CHAT_MSG_CHANNEL(_, sender, _, arg4, _, _, _, _, arg9)
+  if youTyped and isOurs(baseName(arg4, arg9)) and readable(sender) and isSelf(sender) then youTyped() end
+end
+
 function events.UI_ERROR_MESSAGE(_, text)
   onError(text)
 end
@@ -840,6 +845,10 @@ end
 
 function ChannelLink.setTrace(fn)
   trace = fn
+end
+
+function ChannelLink.whenYouTypeInCrewChannel(fn)
+  youTyped = fn
 end
 
 local function sendable()

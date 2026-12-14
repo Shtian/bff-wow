@@ -5,6 +5,7 @@ local function started(characterDb)
   local said = {}
   local ns = game.load("Game/CrewChatChannel.lua", { say = function(text) said[#said + 1] = text end })
   local core = { refused = {} }
+  function core.crewChat() return core.chat end
   function core.crewChatRefused(_, name) core.refused[#core.refused + 1] = name end
   local db = characterDb or {}
   ns.CrewChatChannel.start(core, nil, db)
@@ -39,12 +40,84 @@ describe("The Crew chat channel", function()
     assert.same({ "joined the Crew chat Campfire. Type /5 to talk in it." }, saidAgain)
   end)
 
-  it("says nothing when you're in the channel already", function()
-    local game, channel, _, _, said = started()
-    game.channels.CAMPFIRE = 6
+  it("says the Crew chat's number once a session when the game joined you to it already", function()
+    local game, channel, core, _, said = started()
+    core.chat = { name = "Campfire" }
+    game.channels.CAMPFIRE = 7
     channel.setTarget({ name = "Campfire" })
     game.advance(30)
+    channel.setTarget({ name = "Campfire" })
+    game.advance(30)
+    assert.same({ "Your Crew chat Campfire is /7." }, said)
+  end)
+
+  it("says the number even with joining the Crew chat turned off, and in lockdown", function()
+    local game, _, core, _, said = started()
+    core.chat = { name = "Campfire" }
+    game.channels.CAMPFIRE = 7
+    game.lockdown = true
+    game.advance(11)
+    assert.same({ "Your Crew chat Campfire is /7." }, said)
+  end)
+
+  it("says nothing about a Crew chat you left by hand", function()
+    local game, channel, core, _, said = started()
+    core.chat = { name = "Campfire" }
+    channel.setTarget({ name = "Campfire" })
+    game.channels.CAMPFIRE = 6
+    notice(game, "YOU_LEFT", "Campfire")
+    game.channels.CAMPFIRE = nil
+    game.advance(30)
     assert.same({}, said)
+  end)
+
+  it("gives the Crew chat's number while you're in it", function()
+    local game, channel = started()
+    assert.is_nil(channel.number("Campfire"))
+    game.channels.CAMPFIRE = 7
+    assert.equal(7, channel.number("Campfire"))
+    assert.is_nil(channel.number(nil))
+  end)
+
+  describe("when you type in BFF's hidden channel", function()
+    local HIDDEN = "That's BFF's hidden channel, so nobody sees what you type there. "
+
+    it("points you to the Crew chat's number", function()
+      local game, channel, core, _, said = started()
+      core.chat = { name = "Campfire" }
+      game.channels.CAMPFIRE = 7
+      channel.pointToCrewChat()
+      assert.same({ HIDDEN .. "Talk to your Crew in /7 (Campfire)." }, said)
+    end)
+
+    it("says it at most every 30 seconds", function()
+      local game, channel, _, _, said = started()
+      channel.pointToCrewChat()
+      game.advance(29)
+      channel.pointToCrewChat()
+      game.advance(1)
+      channel.pointToCrewChat()
+      assert.equal(2, #said)
+    end)
+
+    it("names the Crew chat when you're not in it", function()
+      local _, channel, core, _, said = started()
+      core.chat = { name = "Campfire" }
+      channel.pointToCrewChat()
+      assert.same({ HIDDEN .. "Your Crew chat is Campfire, but you're not in it. "
+        .. "Its name and password are in BFF's Settings." }, said)
+    end)
+
+    it("sends you to Settings when the Crew has no Crew chat", function()
+      local game, channel, core, _, said = started()
+      core.chat = {}
+      channel.pointToCrewChat()
+      game.advance(30)
+      core.crewChat = function() return nil end
+      channel.pointToCrewChat()
+      local settings = HIDDEN .. "Set up a Crew chat in BFF's Settings to talk to your Crew."
+      assert.same({ settings, settings }, said)
+    end)
   end)
 
   it("adds the channel to the chat window only the first time BFF joins it", function()
