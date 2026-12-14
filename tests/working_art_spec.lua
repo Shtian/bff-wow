@@ -79,6 +79,28 @@ describe("The Camp's fight art", function()
     end
   end)
 
+  it("never holds one frame for more than 4 ticks in a row, round the loop's end too", function()
+    local function same(a, b)
+      if a.body ~= b.body or a.dx ~= b.dx or a.lift ~= b.lift or a.alpha ~= b.alpha then return false end
+      for _, slot in ipairs(FIGHT_SLOTS) do
+        local x, y = a[slot], b[slot]
+        if (x == nil) ~= (y == nil) then return false end
+        if x and (x[1] ~= y[1] or x[2] ~= y[2] or x[3] ~= y[3]) then return false end
+      end
+      return true
+    end
+    local Sheet = sheet()
+    for _, class in ipairs(CLASSES) do
+      local frames, run, longest = Sheet.fighting[class], 1, 1
+      for i = 2, 2 * #frames do
+        local here, before = frames[(i - 1) % #frames + 1], frames[(i - 2) % #frames + 1]
+        run = same(here, before) and run + 1 or 1
+        longest = math.max(longest, run)
+      end
+      assert.is_true(longest <= 4, class .. " holds a frame for " .. longest .. " ticks")
+    end
+  end)
+
   it("gets as much room in the Pocket Camp as the art reaches past the figure", function()
     local Sheet, layout = sheet(), load().Core.CAMP_LAYOUT
     for _, class in ipairs(CLASSES) do

@@ -168,7 +168,9 @@ function outlined(rows) {
 
 // Head pieces (docs/design/camp.md, Head pieces), from the prototype
 // (prototypes/look-hats.html on the prototype/241-head-pieces branch):
-// fill-only grids, outlined like the tools, in PAL plus HAT_PAL. Untinted,
+// fill-only grids, outlined like the tools, in PAL plus HAT_PAL, an _ a
+// hole the outline leaves open (the helmets' eye slits on the face's eye
+// row, #438, so the face and its blink show through). Untinted,
 // drawn over a figure's head. brow is the fill row whose underside sits on
 // the seated figure's forehead (its row 2), so CampScene can place each one
 // on any pose; CampSheet.hats carries it.
@@ -186,7 +188,7 @@ const HATS = [
     ".ZNZGOTTt.",
     ".ZZZGOTTt.",
     "GGGGGGGGGO",
-    "ZKKKGOKKKt",
+    "ZK______Kt",
     "GGGGGGGGOO",
     ".TKTGOKTt.",
   ] },
@@ -197,7 +199,7 @@ const HATS = [
     "..ZNZZTt..",
     ".ZNZZZTTt.",
     ".ZZZZZTTt.",
-    "ZKKKKKKKKt",
+    "ZK______Kt",
     "ZZZTKKZTTt",
     ".ZZTKKTTt.",
     ".ZT.KK.Tt.",
@@ -208,7 +210,7 @@ const HATS = [
     ".TZZZTTTt.",
     "GGGGGGGGGO",
     "T...GO...t",
-    "T...GO...t",
+    "TK______Kt",
     "aAaaaaaaAa",
     ".aaAaaAaa.",
     "...aaaa...",
@@ -368,10 +370,19 @@ const HAMMER = outlined(["ZZZZZt", "ZNZZZt", "ZZZZZt", "..Aa..", "..Aa..", "..Aa
 // carries the frames and how far each animation reaches past the figure,
 // toward the fire and away; Core's LAYOUT gives each that much room.
 const CROUCH = [...SIT.slice(0, 10), "KBBBbKKBBBbK", "KKKKK..KKKKK"];
+// The wheel and the boar sit on the ground, so their fills are light
+// enough to read at 3:1 on the night's ground and the day's grass (#437),
+// the dark outline doing the rest: a pale wood (rim U, spokes D, hub and
+// stand Q) and a sandy boar (k, l and o lit), its dark lines drawn in the
+// outline's tone.
+const LIGHT_WOOD = { U: "#e0b880", D: "#ecd09c", Q: "#dcb47e" };
+const PALE_BOAR = { k: "#dab28a", l: "#e6c39a", o: "#f4dfbe", v: "#f2b8c4", u: "#eeacba" };
+const BOAR_SKIN = { j: "K", n: "k", m: "l", M: "o" };
 const WORK_PAL = {
   ...PAL, h: "#468a46", g: "#2c5a33", i: "#9bd47a", c: "#c8682c", e: "#f2a868", p: "#e7e1f0",
   m: "#7a3e24", M: "#a8643a", n: "#4e2818", j: "#2a1410", u: "#c46a78", v: "#e89aa8", q: "#4a1c24",
   X: "#b8141e", E: "#d42a2a", V: "#9a5ce0", I: "#d6b4ff",
+  ...LIGHT_WOOD, ...PALE_BOAR,
 };
 const FIGURE_COLUMNS = 12;
 const ORE = ["..tTTt..", ".tTeTct.", "tTcTTTTt", "tTTTeTcT", "ttTtTTtt"];
@@ -520,7 +531,7 @@ function herbalism(t) {
 }
 function skinning(t) {
   const n = t % CUT.length, dir = CUT[n], hit = n - 3;
-  const boar = layer().art(BOAR, BOAR_U, 3).outline();
+  const boar = layer().art(BOAR, BOAR_U, 3, BOAR_SKIN).outline();
   boar.set(BOAR_U + 7, 2, "X").set(BOAR_U + 8, 2, "X");
   const frame = { body: "crouch", back: ["boar", boar], held: [dir[1] ? "knifeDown" : "knifeLevel", knife(KNIFE_HAND, dir)] };
   const tip = [KNIFE_HAND[0] + dir[0] * 4, KNIFE_HAND[1] + dir[1] * 4];
@@ -712,10 +723,10 @@ function leatherworking(t) {
 
 function tailoring(t) {
   const [cu, cr] = [14, 9], [dx, dy] = SPOKES[t % SPOKES.length];
-  const wheel = layer().art(WHEEL, cu - 3, cr - 3)
-    .set(cu, cr, "b").set(cu + dx, cr + dy, "a").set(cu - dx, cr - dy, "a").set(cu + 2 * dx, cr + 2 * dy, "a").set(cu - 2 * dx, cr - 2 * dy, "a")
-    .set(12, 4, "b").set(12, 5, "b").set(16, 4, "b").set(16, 5, "b");
-  for (let u = 11; u <= 17; u++) wheel.set(u, 3, "b");
+  const wheel = layer().art(WHEEL, cu - 3, cr - 3, { B: "U" })
+    .set(cu, cr, "Q").set(cu + dx, cr + dy, "D").set(cu - dx, cr - dy, "D").set(cu + 2 * dx, cr + 2 * dy, "D").set(cu - 2 * dx, cr - 2 * dy, "D")
+    .set(12, 4, "Q").set(12, 5, "Q").set(16, 4, "Q").set(16, 5, "Q");
+  for (let u = 11; u <= 17; u++) wheel.set(u, 3, "Q");
   return {
     body: "crouch",
     node: [`wheel${t % SPOKES.length + 1}`, wheel.outline()],
@@ -785,6 +796,7 @@ function frameTables(animations, slots, pal, nameOf) {
       const drawn = draw(t), frame = { body: drawn.body };
       for (const move in FRAME_MOVES) if (drawn[move] != null && drawn[move] !== FRAME_MOVES[move]) frame[move] = drawn[move];
       max = Math.max(max, FIGURE_COLUMNS - 1 + (frame.dx || 0));
+      min = Math.min(min, frame.dx || 0);
       for (const slot of slots) {
         if (!drawn[slot]) continue;
         const [name, l] = nameOf(key, slot, drawn[slot]);
@@ -825,14 +837,14 @@ const POCKET_W = 112, POCKET_MAX_W = 304, POCKET_STEP = 32, POCKET_H = 34;
 // figure's columns and rows as the professions are, and written to
 // CampSheet.fighting by class in the same frames, with three more things a
 // frame can say: dx, how many columns toward the fire the body stands (the
-// rogue's ambush); lift, how many rows up it is (the warrior's jump); and
+// rogue's ambush, the warrior's lunge, -1 for the hunter's recoil); lift, how many rows up it is (the warrior's jump); and
 // alpha, the figure's, its head piece's, its pet's and ALT's (0 for the
 // 3 ticks the rogue has vanished, 0.5 on the 2 before and the 1 after). And two more slots: fill,
 // over the figure at partial alpha (the ice block's fill, which the
 // prototype drew behind it to imitate that), and crown, where a head
 // mark goes, so it rises over a head piece as they do.
 const FIGHT_PAL = {
-  ...PAL, c: "#d8f0ff", i: "#b6e38a", g: "#2c7a3a", V: "#9a5ce0", I: "#d6b4ff", q: "#4a2470", E: "#d42a2a",
+  ...PAL, c: "#d8f0ff", i: "#b6e38a", g: "#2c7a3a", V: "#d0aaff", I: "#d6b4ff", q: "#4a2470", E: "#d42a2a",
   e: "#f2a868", j: "#b4c0f7", J: "#8e9be6", k: "#7480d6", n: "#5a62b8",
 };
 const FIGHT_RANGE = 8;
@@ -855,6 +867,16 @@ const WEAPONS = {
 };
 const weapon = (name, hand, dir) => tool(WEAPONS[name][0], WEAPONS[name][1], hand, dir);
 function fight(body, extra) { return { body, ...extra }; }
+function shifted(l, du) {
+  const moved = layer();
+  for (const [k, ch] of l.px) {
+    const [u, r] = k.split(",").map(Number);
+    moved.set(u + du, r, ch);
+  }
+  return moved;
+}
+// The standing figure's near hand, where its arms hang (STAND's row 9).
+const STAND_HAND = [9, 6];
 function smoke(u, r, k, c, fade = "t") {
   const l = layer();
   for (const [du, dr] of CLOUD[Math.min(k, CLOUD.length - 1)]) l.set(u + du, r + k + dr, k < 3 ? c : fade);
@@ -872,7 +894,7 @@ function burst(u, r, k, c1, c2, c3) {
   return l;
 }
 const SLASH = () => layer().set(12, 17, "N").set(14, 16, "W").set(15, 14, "W").set(16, 12, "Y").set(17, 11, "Y");
-const SHADOW = ["I", "V", "q"];
+const SHADOW = ["I", "V", "V"];
 const NATURE = ["i", "L", "g"];
 function orb(p, u, r, [c1, c2, c3]) {
   const l = layer();
@@ -890,15 +912,20 @@ function orb(p, u, r, [c1, c2, c3]) {
 const SHIELD = ["ZZZZZ", "ZrGrZ", "ZGGGZ", "ZrGrZ", ".ZrZ.", "..Z.."];
 const shield = (r0) => layer().art(SHIELD, -1, r0).outline();
 const WARRIOR_FOR = 16;
+// The slam lunges a column toward the fire on its 4 strike ticks, then the
+// warrior recovers over 4: the sword's tip on the ground, then level,
+// standing, before the guard.
+const LUNGE = 1;
+const RECOVER = [[1, -1], [1, -1], [1, 0], [1, 0]];
 function warrior(t) {
   const p = t % WARRIOR_FOR, shout = Math.floor(t / WARRIOR_FOR) % 3 === 2;
   let f;
   if (p < 3) f = fight("raise", { held: weapon("sword", [10, 12], [p < 2 ? -1 : 0, 1]) });
   else if (p === 3) f = fight("raise", { lift: 1, held: weapon("sword", [10, 12], [1, 1]) });
-  else if (p === 4) f = fight("strike", { held: weapon("sword", [10, 9], [1, 0]), fleck: SLASH() });
+  else if (p === 4) f = fight("strike", { dx: LUNGE, held: weapon("sword", [10 + LUNGE, 9], [1, 0]), fleck: shifted(SLASH(), LUNGE) });
   else if (p < 8) {
     const k = p - 5;
-    f = fight("strike", { held: weapon("sword", [10, 9], [1, -1]), find: merge(smoke(15, 3, k, "T"), smoke(18, 3, k, "T")) });
+    f = fight("strike", { dx: LUNGE, held: weapon("sword", [10 + LUNGE, 9], [1, -1]), find: merge(smoke(15, 3, k, "T"), smoke(18, 3, k, "T")) });
     if (k === 0) f.find = merge(f.find, burst(17, 5, 0, "W", "Y"));
   } else if (shout && p < 13) {
     const arcs = layer();
@@ -908,20 +935,27 @@ function warrior(t) {
       for (let d = 1; d <= k + 1; d++) arcs.set(u, 12 + d, c).set(u, 12 - d, c);
     }
     return fight("hop", { node: shield(12), held: weapon("sword", [9, 15], [1, 1]), find: arcs });
-  } else f = fight("strike", { held: weapon("sword", [10, 9], [1, 1]) });
-  f.node = shield(5);
+  } else if (!shout && p < 8 + RECOVER.length) f = fight("stand", { held: weapon("sword", STAND_HAND, RECOVER[p - 8]) });
+  else f = fight("strike", { held: weapon("sword", [10, 9], [1, 1]) });
+  f.node = shifted(shield(5), f.dx || 0);
   return f;
 }
 
+// Two pairs of stabs a cycle, each followed by a 2-tick recovery: standing,
+// the dagger's point down, then level.
+const GUARD = { dir: [1, 1] };
 const STAB = [
-  { dir: [1, 1] }, { dir: [1, 1] }, { dir: [1, 0], dx: 1, hit: 0 }, { dir: [1, 0] }, { dir: [1, 0], dx: 1, hit: 1 }, { dir: [1, 0] },
-  ...Array(6).fill({ dir: [1, 1] }),
+  GUARD, GUARD, { dir: [1, 0], dx: 1, hit: 0 }, { dir: [1, 0] }, { dir: [1, 0], dx: 1, hit: 1 }, { dir: [1, 0] },
+  { recover: [1, -1] }, { recover: [1, -1] }, { recover: [1, 0] }, GUARD, GUARD, GUARD,
+  { dir: [1, 0], dx: 1, hit: 0 }, { dir: [1, 0] }, { dir: [1, 0], dx: 1, hit: 1 }, { dir: [1, 0] },
+  { recover: [1, -1] }, { recover: [1, 0] },
 ];
-const ROGUE_FOR = 18;
+const ROGUE_FOR = STAB.length;
 const offhand = (dx = 0) => weapon("dagger", [2 + dx, 6], [-1, 0]);
 const CRIT = ["Y", "Y", "Y", ".", "Y"];
 function stabs(t) {
-  const s = STAB[t % STAB.length], dx = s.dx || 0;
+  const s = STAB[t % ROGUE_FOR], dx = s.dx || 0;
+  if (s.recover) return fight("stand", { held: weapon("dagger", STAND_HAND, s.recover), node: offhand() });
   const f = fight("strike", { dx, held: weapon("dagger", [10 + dx, 9], s.dir), node: offhand() });
   if (s.hit === 0) f.find = burst(16, 9, 0, "W", "Y");
   if (s.hit === 1) f.find = burst(16, 8, 0, "W", "Y");
@@ -997,11 +1031,18 @@ function paladin(t) {
   return f;
 }
 
+// A shot: rest, nock for 2 ticks, draw for 3, loose (the body recoiling a
+// column), the arrow in flight for 2, the hit for 2, the string twanging
+// for 2, then rest.
 const BOW_FOR = 15;
-function bow(drawn) {
+const SHOT = { nock: 1, draw: 3, loose: 6, fly: 7, hit: 9, twang: 11, rest: 13 };
+const RECOIL = -1;
+const FLIGHT = [17, 19];
+function bow(string) {
   const l = layer().set(13, 8, "a").set(13, 9, "a").set(13, 10, "a").set(13, 11, "A").set(12, 12, "A").set(11, 13, "A")
     .set(13, 7, "A").set(12, 6, "A").set(11, 5, "A").outline();
-  if (drawn) l.line(11, 13, 8, 9, "N").line(8, 9, 11, 5, "N");
+  if (string === "drawn") l.line(11, 13, 8, 9, "N").line(8, 9, 11, 5, "N");
+  else if (string === "twang") l.line(11, 12, 10, 9, "N").line(10, 9, 11, 6, "N");
   else l.line(11, 12, 11, 6, "N");
   return l.set(11, 9, "S").set(12, 9, "S");
 }
@@ -1010,17 +1051,20 @@ function arrow(head, row, slope) {
   for (let k = 0; k < 5; k++) l.set(head - k, row - Math.round((k * slope) / 3), k === 0 ? "Z" : k === 4 ? "E" : "A");
   return l.outline();
 }
+function volley(head, multi) {
+  const d = Math.round((head - 15) / 4);
+  return multi ? merge(arrow(head, 9, 0), arrow(head - 1, 9 + d + 1, -1), arrow(head - 1, 9 - d - 1, 1)) : arrow(head, 9, 0);
+}
 function hunter(t) {
   const p = t % BOW_FOR, multi = Math.floor(t / BOW_FOR) % 3 === 2;
-  const f = fight("strike", { held: bow(p >= 2 && p <= 4) });
-  if (p >= 1 && p <= 4) f.fleck = arrow(p === 1 ? 12 : 14, 9, 0);
-  const steps = Math.max(1, Math.ceil((FIGHT_TARGET - 15) / 4)), fly = p - 5;
-  if (fly >= 0 && fly < steps) {
-    const head = 15 + 4 * fly, d = Math.round((head - 15) / 4);
-    f.find = multi ? merge(arrow(head, 9, 0), arrow(head - 1, 9 + d + 1, -1), arrow(head - 1, 9 - d - 1, 1)) : arrow(head, 9, 0);
-  }
-  if (fly >= steps && fly < steps + 2) {
-    const k = fly - steps;
+  if (p === SHOT.loose) return fight("strike", { dx: RECOIL, held: shifted(bow("twang"), RECOIL), find: volley(15, multi) });
+  const string = p >= SHOT.draw && p < SHOT.loose ? "drawn" : p >= SHOT.twang && p < SHOT.rest && p % 2 ? "twang" : "rest";
+  const f = fight("strike", { held: bow(string) });
+  if (p >= SHOT.nock && p < SHOT.draw) f.fleck = arrow(12, 9, 0);
+  if (p >= SHOT.draw && p < SHOT.loose) f.fleck = arrow(14, 9, 0);
+  if (p >= SHOT.fly && p < SHOT.hit) f.find = volley(FLIGHT[p - SHOT.fly], multi);
+  if (p >= SHOT.hit && p < SHOT.twang) {
+    const k = p - SHOT.hit;
     f.find = burst(FIGHT_TARGET, 9, k, "W", "Y", "O");
     if (multi) f.find = merge(f.find, burst(FIGHT_TARGET - 1, 13, k, "W", "Y"), burst(FIGHT_TARGET - 1, 5, k, "W", "Y"));
   }
@@ -1028,6 +1072,9 @@ function hunter(t) {
 }
 
 const MAGE_FOR = 20;
+// The fireball's blast by tick: it grows over 3, holds its widest for a
+// second tick, then smoke rises and thins over 3.
+const BLAST = [0, 1, 2, 2, 3, 4, 5];
 function inPoly(u, r, pts) {
   let inside = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
@@ -1092,7 +1139,7 @@ function iceBlock(p) {
 function mage(t) {
   const p = t % MAGE_FOR;
   if (Math.floor(t / MAGE_FOR) % 3 === 2) return iceBlock(p);
-  const f = fight(p < 7 ? "hop" : p < 14 ? "strike" : "stand");
+  const f = fight(p < 7 ? "hop" : p < 15 ? "strike" : "stand");
   if (p < 7) {
     const s = Math.min(3, Math.floor(p / 2) + 1), l = layer(), [cu, cr] = [6, 18];
     for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) l.set(cu + i - (s >> 1), cr + j - (s >> 1), (i + j + p) % 3 ? "O" : "Y");
@@ -1105,27 +1152,29 @@ function mage(t) {
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) l.set(head + i - 1, 9 + j - 1, (i + j) % 2 ? "O" : "Y");
     f.find = l.set(head, 9, "W").outline().set(head - 2, 9, "O").set(head - 3, 10, "R").set(head - 4, 9, "R").set(head - 5, 10 + (head % 2), "t");
   }
-  if (fly >= steps && fly < steps + 4) {
-    const k = fly - steps;
+  if (fly >= steps && fly < steps + BLAST.length) {
+    const k = BLAST[fly - steps];
     f.find = k < 3
       ? merge(burst(FIGHT_TARGET, 9, k, "W", "O", "R"), burst(FIGHT_TARGET, 9, Math.max(0, k - 1), "Y", "O", "R"))
-      : merge(smoke(FIGHT_TARGET - 1, 9, 3, "T"), smoke(FIGHT_TARGET + 1, 10, 4, "T"));
+      : merge(smoke(FIGHT_TARGET - 1, 9, k, "T"), smoke(FIGHT_TARGET + 1, 10, k + 1, "T"));
   }
   return f;
 }
 
 const WARLOCK_FOR = 20;
 const DOT_FOR = 6;
-function boltHead(head, r, [c1, c2, c3]) {
-  const l = layer().set(head, r, c1).set(head + 1, r, c1).set(head, r + 1, c1).set(head + 1, r + 1, c1).outline();
+// The bolt and the orb it grows from are outlined whole on every tick, so
+// the bolt keeps its weight as it travels (#437).
+function boltHead(head, r, [c1, c2]) {
   const w = head % 2 ? 1 : 0;
-  return l.set(head - 1, r + w, c2).set(head - 2, r + 1 - w, c2).set(head - 3, r + w, c3);
+  return layer().set(head, r, c1).set(head + 1, r, c1).set(head, r + 1, c1).set(head + 1, r + 1, c1)
+    .set(head - 1, r + w, c2).set(head - 2, r + 1 - w, c2).set(head - 3, r + w, c2).outline();
 }
 function warlock(t) {
   const p = t % WARLOCK_FOR, f = fight(p < 12 ? "strike" : "stand");
   if (p < 6) {
     const a = p % 4;
-    f.fleck = orb(p, 12, 9, SHADOW).set(12 + [2, 0, -2, 0][a], 9 + [0, 2, 0, -2][a], "q");
+    f.fleck = orb(p, 12, 9, SHADOW).set(12 + [2, 0, -2, 0][a], 9 + [0, 2, 0, -2][a], "V").outline();
   }
   const steps = Math.max(1, Math.ceil((FIGHT_TARGET - 13) / 2)), fly = p - 6;
   if (fly >= 0 && fly < steps) f.find = boltHead(13 + 2 * fly, 9, SHADOW);
@@ -1140,16 +1189,22 @@ function warlock(t) {
 }
 
 const PRIEST_FOR = 20;
+// After the smite, motes of light rise off the target for 6 ticks; the
+// shield bubble swells and breaks up over its last 2.
+const MOTES_FOR = 6;
+const BUBBLE_POP = 14;
 function priest(t) {
   const p = t % PRIEST_FOR;
   if (Math.floor(t / PRIEST_FOR) % 3 === 2) {
     const f = fight(p < 4 ? "raise" : "stand");
-    if (p >= 2 && p < 14) {
-      const bubble = layer();
+    if (p >= 2 && p < BUBBLE_POP + 2) {
+      const bubble = layer(), pop = p - BUBBLE_POP + 1;
       for (let a = 0; a < 40; a++) {
-        const th = (a / 40) * Math.PI * 2, u = Math.round(5.5 + 8 * Math.cos(th)), r = Math.round(9.5 + 9 * Math.sin(th));
+        const th = (a / 40) * Math.PI * 2, reach = pop > 0 ? 1 + pop : 0;
+        const u = Math.round(5.5 + 8 * Math.cos(th)), r = Math.round(9.5 + (9 + reach) * Math.sin(th));
         if (r < 3) continue;
-        if ((a + p) % 5 === 0) bubble.set(u, r, "W");
+        if (pop > 0) { if ((a + p) % (3 + pop) === 0) bubble.set(u, r, pop > 1 ? "c" : "F"); }
+        else if ((a + p) % 5 === 0) bubble.set(u, r, "W");
         else if ((a + p) % 2 === 0) bubble.set(u, r, "F");
       }
       f.back = bubble;
@@ -1168,6 +1223,11 @@ function priest(t) {
     f.find = beam;
   }
   if (p >= 7 && p < 10) f.node = burst(FIGHT_TARGET, 4, p - 7, "W", "Y", "G").line(FIGHT_TARGET - 3, 3, FIGHT_TARGET + 3, 3, "G");
+  if (p >= 10 && p < 10 + MOTES_FOR) {
+    const k = p - 10, motes = layer();
+    for (const [du, at] of [[-2, 0], [1, 1], [-1, 3], [2, 2]]) if (k >= at) motes.set(FIGHT_TARGET + du, 4 + 2 * (k - at), k - at > 2 ? "G" : "Y");
+    f.node = motes;
+  }
   return f;
 }
 
@@ -1179,7 +1239,7 @@ function zigzag(from, to, seed) {
   pts.push([to, 9]);
   for (let k = 1; k < pts.length; k++) {
     const [a, b] = pts[k - 1], [c, d] = pts[k];
-    l.line(a, b + 1, c, d + 1, "F").line(a, b - 1, c, d - 1, "f");
+    l.line(a, b + 1, c, d + 1, "c").line(a, b - 1, c, d - 1, "F");
   }
   for (let k = 1; k < pts.length; k++) {
     const [a, b] = pts[k - 1], [c, d] = pts[k];
@@ -1196,12 +1256,15 @@ function shaman(t) {
     f.fleck = layer().set(12, 9 + k, "W").set(13 - k, 11, "F").set(12 + k, 7, "F").set(14, 9 - k, "c");
   }
   if (p === 4 || p === 5) f.find = zigzag(12, FIGHT_TARGET, p);
-  if (p === 6) f.find = layer().line(12, 9, FIGHT_TARGET, 9, "f");
-  if (p >= 5 && p < 8) f.node = burst(FIGHT_TARGET, 9, p - 5, "W", "F", "f");
+  if (p === 6) f.find = layer().line(12, 9, FIGHT_TARGET, 9, "F");
+  if (p >= 5 && p < 8) f.node = burst(FIGHT_TARGET, 9, p - 5, "W", "c", "F");
   return f;
 }
 
 const DRUID_FOR = 20;
+// The wrath's leaves scatter for 4 ticks, then drift down and settle on the
+// ground for 3 more, darkening.
+const LEAF_FALL = 7;
 function druid(t) {
   const p = t % DRUID_FOR;
   if (Math.floor(t / DRUID_FOR) % 2 === 1) {
@@ -1220,17 +1283,18 @@ function druid(t) {
     return f;
   }
   const steps = Math.max(1, Math.ceil((FIGHT_TARGET - 13) / 2)), fly = p - 6;
-  const f = fight(fly >= steps + 4 ? "stand" : "strike");
+  const f = fight(fly >= steps + 5 ? "stand" : "strike");
   if (p < 6) f.fleck = orb(p, 12, 9, NATURE);
   if (fly >= 0 && fly < steps) {
     const head = 13 + 2 * fly;
     f.find = layer().set(head, 9, "i").set(head + 1, 9, "L").set(head, 10, "L").set(head + 1, 10, "i").outline()
       .set(head - 2, 9 + (fly % 2), "g").set(head - 4, 10 - (fly % 2), "i");
   }
-  if (fly >= steps && fly < steps + 4) {
+  if (fly >= steps && fly < steps + LEAF_FALL) {
     const k = fly - steps, leaves = layer();
     for (const [du, dr] of [[-2, 2], [2, 1], [-1, -1], [1, 3], [3, -2]]) {
-      leaves.set(FIGHT_TARGET + du + (k > 1 ? Math.sign(du) : 0), 9 + dr - k, (du + k) % 2 ? "i" : "L");
+      const row = Math.max(3, 9 + dr - k), c = k < 4 ? ((du + k) % 2 ? "i" : "L") : "g";
+      leaves.set(FIGHT_TARGET + du + (k > 1 ? Math.sign(du) : 0), row, c);
     }
     f.find = leaves;
   }
@@ -1711,7 +1775,7 @@ const hatSprite = (key) => "hat" + key[0].toUpperCase() + key.slice(1);
 const RACE_FEATURE_PAL = { m: "#c9a27a", n: "#b8ae94", x: "#1d1b26" };
 const mirrored = (pts) => pts.flatMap(([x, y, c]) => [[x, y, c], [FIGURE_COLUMNS - 1 - x, y, c]]);
 const EARS = [[1, 3, "s"], [1, 2, "S"], [0, 1, "S"]];
-const TROLL_EARS = [[1, 3, "S"], [1, 4, "s"], [0, 3, "S"], [0, 4, "s"], [-1, 3, "S"], [-1, 4, "s"], [-2, 3, "S"]];
+const TROLL_EARS = [[1, 3, "S"], [1, 4, "s"], [0, 2, "S"], [0, 3, "S"], [0, 4, "s"]];
 const HORNS = [[1, 2, "N"], [1, 3, "n"], [0, 2, "N"], [0, 3, "n"], [-1, 1, "N"], [-1, 2, "n"], [-1, 0, "N"]];
 const MUZZLE = [[4, 5, "m"], [5, 5, "m"], [6, 5, "m"], [7, 5, "m"], [4, 6, "m"], [5, 6, "m"], [6, 6, "m"], [7, 6, "m"],
   [4, 7, "K"], [5, 7, "K"], [6, 7, "K"], [7, 7, "K"]];
@@ -1731,7 +1795,7 @@ const RACE_LOOKS = {
   dwarf: { name: "Dwarf", skin: "Dwarf", pal: { S: "#eaa27e", s: "#b86f55", p: "#d9634f", h: "#8a3414", H: "#c2581f" },
     m: { head: DWARF_HAIR, features: BEARD },
     f: { head: DWARF_HAIR, features: mirrored([[1, 4, "H"], [0, 4, "h"], [1, 5, "h"], [0, 5, "H"], [1, 6, "G"]]) } },
-  gnome: { name: "Gnome", skin: "Gnome", pal: { S: "#f3d6c6", s: "#c9a08f", p: "#f29a9a", h: "#c2306f", H: "#f06aa8" },
+  gnome: { name: "Gnome", skin: "Gnome", pal: { S: "#f3d6c6", s: "#c9a08f", p: "#e8a09a", h: "#9a4a6a", H: "#cc7c9c" },
     m: { head: GNOME_HAIR, features: mirrored([...HANDLEBAR, ...POINTED, ...GOGGLES]) },
     f: { head: GNOME_HAIR, features: mirrored([...GNOME_BUNS, ...GOGGLES]) } },
   nightelf: { name: "NightElf", skin: "NightElf", eyes: "#e8f6ff",
@@ -1743,10 +1807,12 @@ const RACE_LOOKS = {
     head: ["....KHHK....", "...KShHSK...", "..KSSHhSsK..", "..KSSSSSsK.."],
     features: [...mirrored([...TROLL_EARS, [2, 6, "N"], [3, 5, "N"]]), [5, -1, "H"], [6, -1, "h"], [5, -2, "H"], [6, -2, "H"]] },
   orc: { name: "Orc", skin: "Orc", pal: { S: "#6e9c45", s: "#4c7230", p: "#5e8a3a", h: "#1d1b26", H: "#3a3545" },
-    head: ["....KKKK....", "...KhhhhK...", "..KhSSSShK..", "..KsSSSSsK.."], features: mirrored([[4, 5, "N"], [5, 5, "K"]]) },
+    head: ["...KKKKKK...", "..KhhhhhhK..", ".KhSSSSSShK.", ".KSsssssssK."],
+    features: mirrored([[1, 4, "S"], [1, 5, "s"], [3, 4, "N"], [3, 5, "N"], [4, 5, "s"], [5, 5, "K"]]) },
   undead: { name: "Undead", skin: "Undead", eyes: "#f2e85a",
     pal: { S: "#a3ada6", s: "#727d77", p: "#727d77", h: "#3b3a33", H: "#5a5848" },
-    head: ["....KKKK....", "...KhSShK...", "..KhSSSShK..", "..KSSSSSsK.."], features: [] },
+    head: ["....KKKK....", "...KhSShK...", "..KhSSSShK..", "..KSSSSSsK.."],
+    features: [...mirrored([[4, 5, "x"], [5, 5, "x"], [4, 6, "S"], [5, 6, "s"]])] },
   tauren: { name: "Tauren", skin: "Tauren", pal: { S: "#8a5c3a", s: "#64412a", p: "#a87850", h: "#3a2518", H: "#5a3a24" },
     head: ["....KKKK....", "...KhHHhK...", "..KHhHHhHK..", "..KSShhSsK.."],
     features: [...mirrored([...HORNS, [1, 4, "S"], [0, 5, "s"]]), ...MUZZLE, [5, 7, "G"], [6, 7, "G"], [5, 8, "K"], [6, 8, "K"]] },
@@ -2634,9 +2700,11 @@ function dither(on) {
 // of frames and how many ticks of the band's 6 a second each holds; one
 // frame is still. Packed into Media/EmptyStates.tga.
 const VIGNETTE_W = 40, VIGNETTE_H = 22, VIGNETTE_BASE = 19;
-// The ground's tones, on top of PAL: v w x the backdrop's firelit glow,
-// g h a cool unlit ground just lighter than the window, so outlines read.
-const VIGNETTE_PAL = { ...PAL, v: "#201619", w: "#35231a", x: "#573518", g: "#17151e", h: "#211e29" };
+// The ground's tones, on top of PAL: v w x a firelit glow, g h a cool
+// unlit ground. The outline (K) and both grounds sit at 1.3:1 or more on
+// the window's darkest (#0e0d14, #439), the ground a step lighter than the
+// outline so outlines still read on it.
+const VIGNETTE_PAL = { ...PAL, K: "#2c2836", v: "#3a281e", w: "#4a321f", x: "#62401e", g: "#34303f", h: "#3a3646" };
 const COOL = ["h", "g"], WARM = ["x", "w", "v"];
 
 // A small painter: everything ends as row strings.
@@ -2671,7 +2739,14 @@ function canvas(w, h) {
   };
   return c;
 }
-const scene = (tones, cx = 20, rx = 15) => canvas(VIGNETTE_W, VIGNETTE_H).ground(cx, VIGNETTE_BASE + 0.6, rx, 2.6, tones);
+// Every scene has a small warm pool of firelight under its subject, as
+// #239 meant the empty states to be warm; a fire's own scene is warm all
+// over.
+const POOL = ["w", "v"];
+const scene = (tones, cx = 20, rx = 15) => {
+  const c = canvas(VIGNETTE_W, VIGNETTE_H).ground(cx, VIGNETTE_BASE + 0.6, rx, 2.6, tones);
+  return tones === COOL ? c.ground(cx, VIGNETTE_BASE + 0.6, rx * 0.5, 1.8, POOL) : c;
+};
 // An outlined sprite standing on the ground line, centred on cx; drop
 // sinks it that many rows.
 // The row a sprite's top lands on when its bottom row (its outline) sits
@@ -2692,8 +2767,9 @@ const VIGNETTES = {
   feed() {
     const charred = outlined(["..BB.......BB..", ".BBRBb...bBRBB.", "BBBBBBRBBBBBBBb", ".bbbbbbbbbbbbb."]);
     const frames = [0, 1, 2, 3, 4, 5].map((f) => {
-      const c = scene(WARM, 20, 16);
+      const c = scene(WARM, 20, 18);
       stand(c, STONE, 8); stand(c, STONE, 32); stand(c, STONE_S, 11, 1); stand(c, STONE_S, 29, 1);
+      stand(c, STONE, 3); stand(c, STONE, 37);
       stand(c, charred, 20);
       c.stamp(EMBER_HEAP[f % 3], 14, 13);
       // A pixel on every row so it reads as a line, swaying more as it
@@ -2759,7 +2835,7 @@ const VIGNETTES = {
       "....NZZZZZZZZZZt", "NZZZZZZZZZZZZZZt", "..ZZZZZZZZZZZZZt", "....tTTTTTTTTtt.",
       ".......TTTt.....", ".......TTTt.....", ".....TTTTTTTt...", "....tttttttttt..",
     ], 0, 0).stamp([".aAAAAAAAAAAAAa.", "BBBBbBBBBBBbBBBb", "BbBBbBBBBBBbBBbb", ".bbbbbbbbbbbbbb."], 0, 8);
-    const c = scene(COOL);
+    const c = scene(COOL, 20, 12);
     stand(c, outlined(raw.rows()), 18);
     stand(c, HAMMER, 30);
     return { frames: [c.rows()], hold: 1 };
@@ -2791,12 +2867,12 @@ const VIGNETTES = {
   // back at the left end. It only ever moves forward, the way it faces.
   flagged() {
     const face = (stir) => [
-      "BBBBBBBBBBBBBBBB", "BBZBBBBBBBBBZBBB", "BBBBBBBBBBBB" + (stir ? "NN" : "NW") + "BB",
-      "BBBBBBZBBBBB" + (stir ? "BN" : "NB") + "BB", "BBBBBBBBBBBBBBBB", "BBBBBBBBBBBBBBBB", "bbbbbbbbbbbbbbbb",
+      "BBBBBBBBBBBB", "BBZBBBBBBZBB", "BBBBBBBB" + (stir ? "NN" : "NW") + "BB",
+      "BBBBZBBB" + (stir ? "BN" : "NB") + "BB", "bbbbbbbbbbbb",
     ];
     const board = (stir) => outlined([
-      "AAAAAAAAAAAAAAAAAAAAAa", "aaaaaaaaaaaaaaaaaaaaaa",
-      ...face(stir).map((r) => ".Aa" + r + "Aa."), ...Array(4).fill(".Aa................Aa."),
+      "AAAAAAAAAAAAAAAAAa", "aaaaaaaaaaaaaaaaaa",
+      ...face(stir).map((r) => ".Aa" + r + "Aa."), ...Array(2).fill(".Aa............Aa."),
     ]);
     const bird = {
       sit: ["..TT.", "TTTTO", ".ttt.", "..t.."],
@@ -2806,13 +2882,13 @@ const VIGNETTES = {
     // Its feet stand on the roof's outline, so its own bottom outline goes.
     const roof = groundTop(board(false));
     const path = [];
-    [8, 12, 16, 20, 24].forEach((x, i) => {
+    [11, 15, 19, 23].forEach((x, i) => {
       if (i > 0) path.push(["sit", x - 2, 1]);
       path.push(["sit", x, 0], ["sit", x, 0], ["peck", x, 0], ["sit", x, 0]);
     });
-    path.push(["fly", 28, 2], ["fly", 31, 5], ["fly", 34, 8], null, null, null, null, null, null, ["fly", 2, 5], ["fly", 5, 2]);
+    path.push(["fly", 27, 2], ["fly", 30, 5], ["fly", 33, 8], null, null, null, null, null, null, ["fly", 5, 5], ["fly", 8, 2]);
     const frames = path.map((step, i) => {
-      const c = scene(COOL, 20, 16);
+      const c = scene(COOL, 20, 14);
       stand(c, board(i % 9 === 6), 20);
       stand(c, STONE, 5); stand(c, STONE_S, 33, 1); stand(c, outlined(["t"]), 37, 1);
       if (step) {
@@ -2874,18 +2950,18 @@ function vignetteSheet() {
 // Rare finds keep the item's own icon. Packed into Media/FeedGlyphs.tga.
 const GLYPH_PAL = { ...PAL, l: "#3fa84a", n: "#b9b3a0", V: "#c799ff", p: "#c97a9a" };
 const GLYPHS = {
-  ding: ["....L....", "...LLl...", "..LLLLl..", ".LLLLLLl.", "LLLLLLLLl", "...LLl...", "...LLl...", "...LLl...", "...LLl..."],
+  ding: ["....L....", "...LLl...", "..LLLLl..", ".LLLLLLl.", "LLLLLLLLl", "..LLLLl..", "..LLLLl..", "..LLLLl..", "..LLLLl.."],
   maxLevel: ["....W....", "....Y....", "...GYG...", "GGGYYYGGO", ".GYYYYYO.", "..GYYYO..", "..GYOYO..", ".GO...GO.", ".O.....O."],
   death: ["..NNNNN..", ".NNNNNNn.", "NNNNNNNNn", "NKKNNNKKn", "NKKNNNKKn", "NNNNKNNNn", ".nNNNNNn.", "..NnNnN..", "..n.n.n.."],
   newCharacter: [".......G.", "..FFF.GYG", ".FFFFf.G.", ".FhHhf...", ".SKSKs...", ".fSSSf...", "..FGf....", ".FFGFf...", "FFFFFFf.."],
   joined: [".FF...GG.", "FFFf.GGGO", "FhHf.GhHO", "FSSf.GSSO", ".fs...sO.", "FFFf.GGGO", "FFFFfGGGO", "FFFFfGGGO"],
-  left: ["...TTT...", "..TTTTT..", "..TTTSS..", "..TTSSs..", ".AaTTTT..", ".AATTTTT.", ".aATTTt..", "...T..T..", "..T....T."],
+  left: ["...ZZZ...", "..ZZZZZ..", "..ZZZSS..", "..ZZSSs..", ".AaZZZZ..", ".AAZZZZZ.", ".aAZZZT..", "...Z..Z..", "..Z....Z."],
   goal: ["GYYYYYYYO", "GYWYYYYYO", "OGYYYYYOO", ".GYYYYYO.", "..GYYYO..", "...GYO...", "....O....", "...GGO...", "..OOOOO.."],
   spare: ["...a.a...", "....a....", "...AAA...", "..AAAAa..", ".AAAVAAa.", "AAAVVVAAa", "AAAAVAAAa", "AAAAAAAAa", ".aaaaaaa."],
   given: ["NNNNNNNNn", "NnNNNNNnn", "NNnNNNnNn", "NNNnVnNNn", "NNNNVNNNn", "nnnnnnnnn"],
-  profession: [".NNN.NNN.", "NNnNBNnNN", "NNNNBNNNN", "NNnNBNnNN", "NNNNBNNNN", "BBBBBBBBB", "...BBB..."],
-  professionMaxed: ["....W....", "...GYG...", "....G....", ".NNN.NNN.", "NNnNBNnNN", "NNNNBNNNN", "NNnNBNnNN", "BBBBBBBBB", "...BBB..."],
-  cheer: ["......P....", "....Y....F.", "......O....", ".......L...", "...R......Y", "..GGR......", "..GGGR...P.", "..RGGGR....", ".RRRGGGR...", ".GRR.......", "G.........."],
+  profession: [".NNN.NNN.", "NNnNaNnNN", "NNNNaNNNN", "NNnNaNnNN", "NNNNaNNNN", "aaaaaaaaa", "...aaa..."],
+  professionMaxed: ["....W....", "...GYG...", "....G....", ".NNN.NNN.", "NNnNaNnNN", "NNNNaNNNN", "NNnNaNnNN", "aaaaaaaaa", "...aaa..."],
+  cheer: ["......P..F.", "...Y....O..", "....R...Y..", "...GGR....P", "...GGGR...O", "..RGGGGR..Y", "..GRRGGGR..", ".GGGGRRGGR.", ".RRGGGG....", ".GRR.......", "G.........."],
   respects: ["..PP.PP..", ".PPPpPPP.", "..pPYPp..", ".PPPpPPP.", "..PP.PP..", "....L....", ".LL.L....", "..LLL....", "....L...."],
   welcome: ["...Z....S....", "..Z...S.S.S..", "..Z..S.S.S...", ".....S.S.S.S.", ".S..S.S.S.S..", ".S..SsSsSsS..", ".SS.SSSSSSS..", "..SSSSSSSSs.Z", "...SSSSSSs..Z", "....SSSSs..Z.", ".....sss....."],
 };
