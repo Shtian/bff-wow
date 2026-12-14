@@ -242,7 +242,7 @@ local function start(isInitialLogin)
   })
   ns.core:setTrace(traceLine)
   ns.ChannelLink.setTrace(traceLine)
-  ns.ChannelLink.whenTypedIn(ns.CrewChatChannel.pointToCrewChat)
+  ns.ChannelLink.whenYouTypeInCrewChannel(ns.CrewChatChannel.pointToCrewChat)
   ns.ChannelLink.start(ns.core, isInitialLogin)
   ns.ChannelLink.setCrew(ns.core:channel())
   ns.CrewChatChannel.start(ns.core, traceLine, BFF_CharacterDB)
@@ -283,6 +283,8 @@ eventFrame:RegisterEvent("ENCOUNTER_END")
 eventFrame:RegisterEvent("LOOT_READY")
 eventFrame:RegisterEvent("LOOT_CLOSED")
 local lootRead = false
+-- WoW: channel numbers change as channels are joined and left.
+eventFrame:RegisterEvent("CHANNEL_UI_UPDATE")
 eventFrame:RegisterEvent("UI_SCALE_CHANGED")
 eventFrame:RegisterEvent("DISPLAY_SIZE_CHANGED")
 -- WoW: Battle.net info, the rich presence among it, may not be ready at login.
@@ -292,7 +294,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     start((...))
   elseif event == "PLAYER_LOGOUT" then
     if ns.core then BFF_CharacterDB.syncLog = syncLog:save() end
-  elseif event == "GET_ITEM_INFO_RECEIVED" then
+  elseif event == "GET_ITEM_INFO_RECEIVED" or event == "CHANNEL_UI_UPDATE" then
     if ns.core then refreshPanelSoon() end
   elseif event == "QUEST_DATA_LOAD_RESULT" then
     ns.Snapshot.questLoaded(...)

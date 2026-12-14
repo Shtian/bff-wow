@@ -1486,7 +1486,7 @@ describe("The channel link", function()
 
     local function watched(link)
       local count = 0
-      link.whenTypedIn(function() count = count + 1 end)
+      link.whenYouTypeInCrewChannel(function() count = count + 1 end)
       return function() return count end
     end
 

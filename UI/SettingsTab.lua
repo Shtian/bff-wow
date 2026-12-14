@@ -523,9 +523,11 @@ end
 local extrasBefore = { crewChat = createCrewChat }
 
 local function chatLabel(chat)
-  local number = ns.CrewChatChannel.number(chat.name)
-  if number then return ("Crew chat: %s (/%d) · %s"):format(chat.name, number, chat.setText) end
-  if chat.name then return ("Crew chat: %s · %s"):format(chat.name, chat.setText) end
+  if chat.name then
+    local number = ns.CrewChatChannel.number(chat.name)
+    local shown = number and ("%s (/%d)"):format(chat.name, number) or chat.name
+    return ("Crew chat: %s · %s"):format(shown, chat.setText)
+  end
   if chat.setText then return ("No Crew chat · %s"):format(chat.setText) end
   return "No Crew chat yet. Set one up for the Crew to talk in."
 end
