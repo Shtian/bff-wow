@@ -76,6 +76,19 @@
 
 
 
+
+## 2.34.2
+<sub>2026-12-14</sub>
+
+- *(patch)*
+  The spinning wheel, the skinned boar, the Warlock's shadow bolt and the Shaman's lightning are lighter, so they stand out from the ground by night and by day.
+- *(patch)*
+  The Feed's pictures and the empty-view scenes are easier to see on the dark panel: the profession books, the leaving figure, Cheer's popper and Ding's arrow are bolder, and every empty scene gets a warm glow of firelight.
+- *(patch)*
+  In the Camp, Orc and Undead heads look more like themselves (a broad, tusked Orc and an Undead with an open jaw), Troll ears are shorter, Gnome hair is a softer pink, and the templar, centurion and dwarven helms show your eyes through a slit.
+- *(patch)*
+  On the Pocket Camp, fights no longer freeze after the hit: warriors lunge and recover, rogues recover between stabs, a hunter's arrow flies and the bow kicks back, a mage's blast lingers, and a priest's or druid's spell trails off.
+
 ## 2.34.1
 <sub>2026-12-14</sub>
 
