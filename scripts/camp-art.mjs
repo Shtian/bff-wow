@@ -376,8 +376,8 @@ const CROUCH = [...SIT.slice(0, 10), "KBBBbKKBBBbK", "KKKKK..KKKKK"];
 // stand Q) and a sandy boar (k, l and o lit), its dark lines drawn in the
 // outline's tone.
 const LIGHT_WOOD = { U: "#e0b880", D: "#ecd09c", Q: "#dcb47e" };
-const PALE_BOAR = { k: "#dab28a", l: "#e6c39a", o: "#f4dfbe", v: "#f2b8c4", u: "#eeacba" };
-const BOAR_SKIN = { j: "K", n: "k", m: "l", M: "o" };
+const PALE_BOAR = { k: "#dab28a", l: "#e6c39a", o: "#f4dfbe", y: "#f2b8c4", z: "#eeacba" };
+const BOAR_SKIN = { j: "K", n: "k", m: "l", M: "o", v: "y", u: "z" };
 const WORK_PAL = {
   ...PAL, h: "#468a46", g: "#2c5a33", i: "#9bd47a", c: "#c8682c", e: "#f2a868", p: "#e7e1f0",
   m: "#7a3e24", M: "#a8643a", n: "#4e2818", j: "#2a1410", u: "#c46a78", v: "#e89aa8", q: "#4a1c24",
@@ -426,6 +426,15 @@ function layer() {
       rows.forEach((line, i) => [...line].forEach((ch, j) => {
         if (ch !== ".") this.set(u0 + j, r0 + rows.length - 1 - i, swap[ch] || ch);
       }));
+      return this;
+    },
+    shift(du) {
+      const moved = [...px];
+      px.clear();
+      for (const [key, ch] of moved) {
+        const [u, r] = key.split(",").map(Number);
+        px.set(u + du + "," + r, ch);
+      }
       return this;
     },
     outline() {
@@ -836,8 +845,9 @@ const POCKET_W = 112, POCKET_MAX_W = 304, POCKET_STEP = 32, POCKET_H = 34;
 // its range of 8 (the foe is FIGHT_TARGET, a column the fire's way), in a
 // figure's columns and rows as the professions are, and written to
 // CampSheet.fighting by class in the same frames, with three more things a
-// frame can say: dx, how many columns toward the fire the body stands (the
-// rogue's ambush, the warrior's lunge, -1 for the hunter's recoil); lift, how many rows up it is (the warrior's jump); and
+// frame can say: dx, how many columns toward the fire the body stands
+// (the rogue's ambush, the warrior's lunge, -1 for the hunter's recoil);
+// lift, how many rows up it is (the warrior's jump); and
 // alpha, the figure's, its head piece's, its pet's and ALT's (0 for the
 // 3 ticks the rogue has vanished, 0.5 on the 2 before and the 1 after). And two more slots: fill,
 // over the figure at partial alpha (the ice block's fill, which the
@@ -867,16 +877,12 @@ const WEAPONS = {
 };
 const weapon = (name, hand, dir) => tool(WEAPONS[name][0], WEAPONS[name][1], hand, dir);
 function fight(body, extra) { return { body, ...extra }; }
-function shifted(l, du) {
-  const moved = layer();
-  for (const [k, ch] of l.px) {
-    const [u, r] = k.split(",").map(Number);
-    moved.set(u + du, r, ch);
-  }
-  return moved;
-}
 // The standing figure's near hand, where its arms hang (STAND's row 9).
 const STAND_HAND = [9, 6];
+// After a hit a fighter recovers standing, the blade's point down, then
+// level: each a direction the held weapon points from the hanging hand.
+const RECOVER_DOWN = [1, -1], RECOVER_LEVEL = [1, 0];
+const recovery = (name, dir, extra) => fight("stand", { held: weapon(name, STAND_HAND, dir), ...extra });
 function smoke(u, r, k, c, fade = "t") {
   const l = layer();
   for (const [du, dr] of CLOUD[Math.min(k, CLOUD.length - 1)]) l.set(u + du, r + k + dr, k < 3 ? c : fade);
@@ -916,28 +922,29 @@ const WARRIOR_FOR = 16;
 // warrior recovers over 4: the sword's tip on the ground, then level,
 // standing, before the guard.
 const LUNGE = 1;
-const RECOVER = [[1, -1], [1, -1], [1, 0], [1, 0]];
+const STRIKE_END = 8;
+const RECOVER = [RECOVER_DOWN, RECOVER_DOWN, RECOVER_LEVEL, RECOVER_LEVEL];
 function warrior(t) {
   const p = t % WARRIOR_FOR, shout = Math.floor(t / WARRIOR_FOR) % 3 === 2;
   let f;
   if (p < 3) f = fight("raise", { held: weapon("sword", [10, 12], [p < 2 ? -1 : 0, 1]) });
   else if (p === 3) f = fight("raise", { lift: 1, held: weapon("sword", [10, 12], [1, 1]) });
-  else if (p === 4) f = fight("strike", { dx: LUNGE, held: weapon("sword", [10 + LUNGE, 9], [1, 0]), fleck: shifted(SLASH(), LUNGE) });
-  else if (p < 8) {
+  else if (p === 4) f = fight("strike", { dx: LUNGE, held: weapon("sword", [10 + LUNGE, 9], [1, 0]), fleck: SLASH().shift(LUNGE) });
+  else if (p < STRIKE_END) {
     const k = p - 5;
     f = fight("strike", { dx: LUNGE, held: weapon("sword", [10 + LUNGE, 9], [1, -1]), find: merge(smoke(15, 3, k, "T"), smoke(18, 3, k, "T")) });
     if (k === 0) f.find = merge(f.find, burst(17, 5, 0, "W", "Y"));
-  } else if (shout && p < 13) {
+  } else if (shout && p < STRIKE_END + 5) {
     const arcs = layer();
-    for (let k = 0; k <= (p - 8) % 3; k++) {
+    for (let k = 0; k <= (p - STRIKE_END) % 3; k++) {
       const u = 13 + 2 * k, c = k ? "Y" : "W";
       arcs.set(u + 1, 12, c);
       for (let d = 1; d <= k + 1; d++) arcs.set(u, 12 + d, c).set(u, 12 - d, c);
     }
     return fight("hop", { node: shield(12), held: weapon("sword", [9, 15], [1, 1]), find: arcs });
-  } else if (!shout && p < 8 + RECOVER.length) f = fight("stand", { held: weapon("sword", STAND_HAND, RECOVER[p - 8]) });
+  } else if (!shout && p < STRIKE_END + RECOVER.length) f = recovery("sword", RECOVER[p - STRIKE_END]);
   else f = fight("strike", { held: weapon("sword", [10, 9], [1, 1]) });
-  f.node = shifted(shield(5), f.dx || 0);
+  f.node = shield(5).shift(f.dx || 0);
   return f;
 }
 
@@ -946,16 +953,16 @@ function warrior(t) {
 const GUARD = { dir: [1, 1] };
 const STAB = [
   GUARD, GUARD, { dir: [1, 0], dx: 1, hit: 0 }, { dir: [1, 0] }, { dir: [1, 0], dx: 1, hit: 1 }, { dir: [1, 0] },
-  { recover: [1, -1] }, { recover: [1, -1] }, { recover: [1, 0] }, GUARD, GUARD, GUARD,
+  { recover: RECOVER_DOWN }, { recover: RECOVER_DOWN }, { recover: RECOVER_LEVEL }, GUARD, GUARD, GUARD,
   { dir: [1, 0], dx: 1, hit: 0 }, { dir: [1, 0] }, { dir: [1, 0], dx: 1, hit: 1 }, { dir: [1, 0] },
-  { recover: [1, -1] }, { recover: [1, 0] },
+  { recover: RECOVER_DOWN }, { recover: RECOVER_LEVEL },
 ];
 const ROGUE_FOR = STAB.length;
 const offhand = (dx = 0) => weapon("dagger", [2 + dx, 6], [-1, 0]);
 const CRIT = ["Y", "Y", "Y", ".", "Y"];
 function stabs(t) {
   const s = STAB[t % ROGUE_FOR], dx = s.dx || 0;
-  if (s.recover) return fight("stand", { held: weapon("dagger", STAND_HAND, s.recover), node: offhand() });
+  if (s.recover) return recovery("dagger", s.recover, { node: offhand() });
   const f = fight("strike", { dx, held: weapon("dagger", [10 + dx, 9], s.dir), node: offhand() });
   if (s.hit === 0) f.find = burst(16, 9, 0, "W", "Y");
   if (s.hit === 1) f.find = burst(16, 8, 0, "W", "Y");
@@ -1037,7 +1044,8 @@ function paladin(t) {
 const BOW_FOR = 15;
 const SHOT = { nock: 1, draw: 3, loose: 6, fly: 7, hit: 9, twang: 11, rest: 13 };
 const RECOIL = -1;
-const FLIGHT = [17, 19];
+const RELEASE = 15;
+const FLIGHT = [FIGHT_TARGET - 2, FIGHT_TARGET];
 function bow(string) {
   const l = layer().set(13, 8, "a").set(13, 9, "a").set(13, 10, "a").set(13, 11, "A").set(12, 12, "A").set(11, 13, "A")
     .set(13, 7, "A").set(12, 6, "A").set(11, 5, "A").outline();
@@ -1052,12 +1060,12 @@ function arrow(head, row, slope) {
   return l.outline();
 }
 function volley(head, multi) {
-  const d = Math.round((head - 15) / 4);
+  const d = Math.round((head - RELEASE) / 4);
   return multi ? merge(arrow(head, 9, 0), arrow(head - 1, 9 + d + 1, -1), arrow(head - 1, 9 - d - 1, 1)) : arrow(head, 9, 0);
 }
 function hunter(t) {
   const p = t % BOW_FOR, multi = Math.floor(t / BOW_FOR) % 3 === 2;
-  if (p === SHOT.loose) return fight("strike", { dx: RECOIL, held: shifted(bow("twang"), RECOIL), find: volley(15, multi) });
+  if (p === SHOT.loose) return fight("strike", { dx: RECOIL, held: bow("twang").shift(RECOIL), find: volley(RELEASE, multi) });
   const string = p >= SHOT.draw && p < SHOT.loose ? "drawn" : p >= SHOT.twang && p < SHOT.rest && p % 2 ? "twang" : "rest";
   const f = fight("strike", { held: bow(string) });
   if (p >= SHOT.nock && p < SHOT.draw) f.fleck = arrow(12, 9, 0);
@@ -1263,7 +1271,7 @@ function shaman(t) {
 
 const DRUID_FOR = 20;
 // The wrath's leaves scatter for 4 ticks, then drift down and settle on the
-// ground for 3 more, darkening.
+// ground for 3 more, darkening; the druid lowers the hand for the last 2.
 const LEAF_FALL = 7;
 function druid(t) {
   const p = t % DRUID_FOR;
@@ -1283,7 +1291,7 @@ function druid(t) {
     return f;
   }
   const steps = Math.max(1, Math.ceil((FIGHT_TARGET - 13) / 2)), fly = p - 6;
-  const f = fight(fly >= steps + 5 ? "stand" : "strike");
+  const f = fight(fly >= steps + LEAF_FALL - 2 ? "stand" : "strike");
   if (p < 6) f.fleck = orb(p, 12, 9, NATURE);
   if (fly >= 0 && fly < steps) {
     const head = 13 + 2 * fly;
@@ -1812,7 +1820,7 @@ const RACE_LOOKS = {
   undead: { name: "Undead", skin: "Undead", eyes: "#f2e85a",
     pal: { S: "#a3ada6", s: "#727d77", p: "#727d77", h: "#3b3a33", H: "#5a5848" },
     head: ["....KKKK....", "...KhSShK...", "..KhSSSShK..", "..KSSSSSsK.."],
-    features: [...mirrored([[4, 5, "x"], [5, 5, "x"], [4, 6, "S"], [5, 6, "s"]])] },
+    features: mirrored([[4, 5, "x"], [5, 5, "x"], [4, 6, "S"], [5, 6, "s"]]) },
   tauren: { name: "Tauren", skin: "Tauren", pal: { S: "#8a5c3a", s: "#64412a", p: "#a87850", h: "#3a2518", H: "#5a3a24" },
     head: ["....KKKK....", "...KhHHhK...", "..KHhHHhHK..", "..KSShhSsK.."],
     features: [...mirrored([...HORNS, [1, 4, "S"], [0, 5, "s"]]), ...MUZZLE, [5, 7, "G"], [6, 7, "G"], [5, 8, "K"], [6, 8, "K"]] },
