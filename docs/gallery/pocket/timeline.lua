@@ -26,6 +26,7 @@ ns.Skin = {
   MUTED = { 0.6, 0.6, 0.6 }, GOLD = { 1, 0.8, 0 }, ONLINE = { 0, 1, 0 },
 }
 assert(loadfile("UI/CampSheet.lua"))("BFF", ns)
+assert(loadfile("UI/CampCave.lua"))("BFF", ns)
 assert(loadfile("UI/CampScene.lua"))("BFF", ns)
 
 local band = ns.CampScene.new(CreateFrame("Frame"),

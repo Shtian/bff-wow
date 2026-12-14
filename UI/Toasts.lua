@@ -122,7 +122,7 @@ end
 
 local function drawPicture(frame, entry)
   if entry.entryKey then
-    frame.picture:SetPicture(Skin.REACTION_ICONS[entry.reaction], Skin.GOLD)
+    frame.picture:SetGlyph(entry.reaction)
   else
     frame.picture:SetKind(entry.kind, entry.icon, entry.edge)
   end

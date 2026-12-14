@@ -291,6 +291,8 @@ function Api.install(dbOverride)
   G.UnitLevel = function() return player.level end
   G.UnitXP = function() return 4200 end
   G.UnitXPMax = function() return 9000 end
+  G.UnitRace = function() return "Human", "Human", 1 end
+  G.UnitSex = function() return 3 end
   G.UnitFactionGroup = function() return player.faction, player.faction end
   G.UnitIsDead = function() return false end
   G.UnitIsDeadOrGhost = function() return false end

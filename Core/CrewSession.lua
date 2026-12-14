@@ -164,6 +164,9 @@ local OWN_CHANGES = {
   reaction = {},
   playTimes = {},
   bffVersion = {},
+  legacyPoints = {
+    entries = function(self, change) return self.feed:ownLegacyPoints(change.before) end,
+  },
   quests = {},
   crewChat = { markSeen = CrewSession.noticeCrewChat },
 }

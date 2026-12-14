@@ -20,11 +20,16 @@ local function muted(text)
   GameTooltip:AddLine(text, MUTED[1], MUTED[2], MUTED[3])
 end
 
+local function whose(row)
+  return row.own and "Your" or ("%s's"):format(row.displayName or "?")
+end
+
 function CharacterTooltip.add(row, character)
   GameTooltip:AddLine(character.fullName, Skin.classColor(character.classFilename))
   GameTooltip:AddLine(("Level %d %s %s"):format(character.level, className(character.classFilename),
     character.main and "(Main)" or "(Alt)"), 1, 1, 1)
-  GameTooltip:AddLine(row.own and "Your Character" or ("%s's Character"):format(row.displayName or "?"), 1, 1, 1)
+  GameTooltip:AddLine(whose(row) .. " Character", 1, 1, 1)
+  if row.legacyPoints then muted(("%s Legacy Points: %d"):format(whose(row), row.legacyPoints)) end
   if character.zone then GameTooltip:AddLine(character.zone) end
   if character.xpPercent then muted(("XP %d%%"):format(character.xpPercent)) end
   muted(("Deaths: %d"):format(character.deaths or 0))

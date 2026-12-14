@@ -87,8 +87,10 @@ local function createEntry()
   entry.new:SetPoint("CENTER", node, "LEFT", -(NEW_DOT / 2 + 3), 0)
   entry.time = Skin.label(entry, "small", MUTED)
   entry.time:SetPoint("TOPLEFT", entry.text, "BOTTOMLEFT", 0, -2)
+  entry.reactorMark = Skin.glyph(entry, 1)
+  entry.reactorMark:SetPoint("LEFT", entry.time, "RIGHT", 8, 0)
   entry.reactors = Skin.label(entry, "small", MUTED)
-  entry.reactors:SetPoint("LEFT", entry.time, "RIGHT", 8, 0)
+  entry.reactors:SetPoint("LEFT", entry.reactorMark, "RIGHT", 4, 0)
   entry.reactors:SetPoint("RIGHT", -INSET - 36, 0)
   entry.reactors:SetWordWrap(false)
 
@@ -109,12 +111,15 @@ local function reactorsText(entry)
   for i, reactor in ipairs(entry.reactors) do
     names[i] = reactor.you and Skin.hex(TEXT) .. reactor.name .. "|r" or reactor.name
   end
-  return Skin.reactionGlyph(entry.reaction, 12) .. " " .. table.concat(names, ", ")
+  return table.concat(names, ", ")
 end
 
 local function drawEntry(line, entry)
   line.data = entry
   line.reactors:SetText(reactorsText(entry))
+  local reacted = #entry.reactors > 0 and entry.reaction ~= nil
+  if reacted then line.reactorMark:SetGlyph(entry.reaction) end
+  line.reactorMark:SetShown(reacted)
   line.react:SetShown(entry.canReact)
   if entry.canReact then
     line.react:SetReaction(entry.reaction, entry.reacted)

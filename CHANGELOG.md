@@ -69,6 +69,51 @@
 
 
 
+
+
+
+
+
+## 2.33.1
+<sub>2026-12-13</sub>
+
+- *(patch)*
+  Pocket Camp friends hold their weapon or tool in their hand.
+
+  Someone fighting, mining, crafting or gathering on the right of the fire now turns to face it as a whole, so a raised sword, hammer or pick no longer floats beside an empty hand. Someone who hops for a ding in the middle of a fight on the left of the fire faces it too.
+
+## 2.33.0
+<sub>2026-12-12</sub>
+
+- *(minor)*
+  Hear when a friend earns a Legacy Point.
+
+  When a friend's Legacy Points go up, the Feed says so, for example "Kari reached 3 Legacy Points". It shows as a chat line and a toast, and in While you were away beside their name. A friend's first total after they update BFF makes no entry.
+
+## 2.32.0
+<sub>2026-12-12</sub>
+
+- *(minor)*
+  See each friend's Legacy Points when you hover them.
+
+  Hover a friend on the Roster, or an awake friend in the Pocket Camp, to see their account's Legacy Points total, for example "Kari's Legacy Points: 23". Friends show a total once they run this version of BFF.
+
+## 2.31.0
+<sub>2026-12-12</sub>
+
+- *(minor)*
+  Friends by the fire turn to face it, blink, and nod.
+
+  Someone seated on the left of the fire turns so the lit side of their clothes faces the flames. Everyone seated or hopping by the fire gets a thin orange rim on the edge facing it, lighter by day. Now and then they blink, and their head and hat dip for a moment while their name stays put. A gnome's goggles don't blink, and a helm that covers the eyes hides the blink.
+
+## 2.30.2
+<sub>2026-12-11</sub>
+
+- *(patch)*
+  The Feed has pixel pictures in the Camp's style.
+
+  Feed entries and toasts show small pixel pictures drawn like the Camp instead of spell icons: a cup for Crew goals, a skull for deaths, an arrow for dings, a star for max level, a book for profession news and more. Cheer, Respects and Welcome have their own pictures too. Rare finds still show the item.
+
 ## 2.30.1
 <sub>2026-12-08</sub>
 
