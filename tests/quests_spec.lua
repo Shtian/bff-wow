@@ -42,9 +42,18 @@ local function log(...)
       headers[#headers + 1] = zone
       headerOf[zone] = #headers
     end
-    quests[#quests + 1] = { id = quest[1], level = quest[2], header = headerOf[zone], shareable = quest[4] == true }
+    quests[#quests + 1] = { id = quest[1], level = quest[2], header = headerOf[zone], shareable = quest[4] == true,
+      step = quest.step, objectives = quest.objectives, ready = quest.ready }
   end
   return { headers = headers, quests = quests }
+end
+
+local function counts(...)
+  local objectives = {}
+  for i = 1, select("#", ...), 2 do
+    objectives[#objectives + 1] = { done = select(i, ...), needed = select(i + 1, ...) }
+  end
+  return objectives
 end
 
 local function questIn(view, id)
@@ -73,8 +82,14 @@ end
 
 local function whoText(entry)
   local parts = {}
-  for i, segment in ipairs(entry.who or entry.summary) do parts[i] = segment.text end
+  for i, segment in ipairs(entry.who or entry.summary) do
+    parts[i] = segment.text
+  end
   return table.concat(parts)
+end
+
+local function bar(entry)
+  return entry.progress and ("%d/4"):format(entry.progress.step) or "none"
 end
 
 local function idOf(client, other)
@@ -106,6 +121,8 @@ describe("Quests", function()
         end,
         getInfo = function(index) return entries[index] end,
         isPushable = function(id) return options.pushable ~= nil and options.pushable[id] == true end,
+        getObjectives = options.objectives and function(id) return options.objectives[id] end,
+        isComplete = options.objectives and function(id) return options.complete ~= nil and options.complete[id] end,
         isSecret = options.secret,
       }
     end
@@ -143,6 +160,67 @@ describe("Quests", function()
       local secret = function(value) return value == BANDANAS end
       assert.equal(last, Quests.read(game({ header("Westfall"), quest(BANDANAS, 24) }, { secret = secret }), last))
       assert.equal(last, Quests.read(game({}, { fail = true }), last))
+    end)
+
+    local function objective(done, needed, extra)
+      local entry = { numFulfilled = done, numRequired = needed, finished = done >= needed }
+      for k, v in pairs(extra or {}) do entry[k] = v end
+      return entry
+    end
+
+    local function steps(objectives, complete, secret, last)
+      local entries, questIds = { header("Westfall") }, {}
+      for id in pairs(objectives) do questIds[#questIds + 1] = id end
+      table.sort(questIds)
+      for _, id in ipairs(questIds) do entries[#entries + 1] = quest(id, 20) end
+      local read = Quests.read(game(entries, { objectives = objectives, complete = complete, secret = secret }), last)
+      local byId = {}
+      for _, entry in ipairs(read.quests) do byId[entry.id] = entry.step or "unset" end
+      return byId
+    end
+
+    it("records each quest's step in quarters, the average of its objectives rounded down", function()
+      assert.same({ [1] = 0, [2] = 1, [3] = 2, [4] = 3, [5] = 2, [6] = 3, [7] = 2 }, steps({
+        [1] = { objective(2, 10) },
+        [2] = { objective(1, 4) },
+        [3] = { objective(6, 10) },
+        [4] = { objective(9, 10) },
+        [5] = { objective(3, 10), objective(10, 10) },
+        [6] = { objective(7, 8), objective(5, 5), objective(3, 4) },
+        [7] = { objective(0, 1), objective(0, 1, { numRequired = 0, finished = true }) },
+      }))
+    end)
+
+    it("shows a quest as ready only when the game says it can be turned in", function()
+      assert.same({ [1] = 3, [2] = 4, [3] = 0, [4] = 4, [5] = 4, [6] = "unset", [7] = 4 }, steps({
+        [1] = { objective(10, 10), objective(5, 5) },
+        [2] = { objective(10, 10), objective(5, 5) },
+        [3] = { objective(0, 1) },
+        [4] = { objective(1, 1) },
+        [5] = {},
+        [6] = {},
+        [7] = "junk",
+      }, { [2] = true, [4] = true, [5] = true, [7] = true }))
+    end)
+
+    it("leaves the step unset when objective data is missing, and keeps the quest", function()
+      assert.same({ [1] = "unset", [2] = "unset", [3] = 2 }, steps({
+        [1] = "junk",
+        [2] = { objective(1, 4), "junk" },
+        [3] = { objective(5, 10) },
+      }))
+      local read = Quests.read(game({ header("Westfall"), quest(DEFIAS, 22) }))
+      assert.is_nil(read.quests[1].step)
+    end)
+
+    it("keeps a quest's last step when its objective data reads secret, and leaves it unset before one", function()
+      local hidden = { done = 7 }
+      local secret = function(value) return value == hidden or value == 7 end
+      local objectives = { [1] = hidden, [2] = { objective(7, 10) }, [3] = { objective(5, 10) } }
+      assert.same({ [1] = "unset", [2] = "unset", [3] = 2 }, steps(objectives, {}, secret))
+      local last = Quests.read(game({ header("Westfall"), quest(1, 20), quest(2, 20) },
+        { objectives = { [1] = { objective(1, 4) }, [2] = { objective(6, 10) } }, complete = {} }))
+      assert.same({ [1] = 1, [2] = 2, [3] = 2 }, steps(objectives, {}, secret, last))
     end)
 
     it("reads nothing before its first good read", function()
@@ -428,6 +506,98 @@ describe("Quests", function()
       assert.truthy(questIn(friendView(c[2], c[1]), DEFIAS))
     end)
 
+    it("gives a row the furthest friend's step, on Yours and their tab", function()
+      local net, c = crew({ { "Ann", 22 }, { "Bob", 23 }, { "Cat", 23 } })
+      c[1]:quests(log({ DEFIAS, 22, "Westfall", step = 1 }, { BANDANAS, 24, "Westfall", step = 4 },
+        { WORGEN, 24, "Duskwood", step = 2 }))
+      c[2]:quests(log({ DEFIAS, 22, "Westfall", step = 2, objectives = counts(6, 10, 1, 4) },
+        { BANDANAS, 24, "Westfall", step = 4, ready = true, objectives = counts(8, 8) },
+        { WATCH, 25, "Duskwood" }))
+      c[3]:quests(log({ DEFIAS, 22, "Westfall" }))
+      net:run(70)
+
+      local yours = c[2].core:quests("yours")
+      assert.equal("Ann, Cat", whoText((questIn(yours, DEFIAS))))
+      assert.equal("1/4", bar((questIn(yours, DEFIAS))))
+      assert.equal("4/4", bar((questIn(yours, BANDANAS))))
+      assert.equal("only you", whoText((questIn(yours, WATCH))))
+      assert.equal("none", bar((questIn(yours, WATCH))))
+      local tip = questIn(yours, DEFIAS).tip
+      assert.equal("Ann: Ann · level 22 · a quarter done", tip[1])
+      assert.equal("Cat: Cat · level 23", tip[2])
+      assert.equal("You: 6/10, 1/4", tip[3])
+
+      local annTab = friendView(c[2], c[1])
+      assert.equal("in your log", whoText((questIn(annTab, DEFIAS))))
+      assert.equal("1/4", bar((questIn(annTab, DEFIAS))))
+      assert.equal("", whoText((questIn(annTab, WORGEN))))
+      assert.equal("2/4", bar((questIn(annTab, WORGEN))))
+      assert.equal("Ann: halfway", questIn(annTab, WORGEN).tip[1])
+      assert.equal("in your log", whoText((questIn(friendView(c[2], c[3]), DEFIAS))))
+      assert.equal("none", bar((questIn(friendView(c[2], c[3]), DEFIAS))))
+    end)
+
+    it("keeps a Together mark's words and gives its row the friend's step", function()
+      local net, c = crew({ { "Ann", 22 }, { "Bob", 23 } })
+      c[1]:quests(log({ DEFIAS, 22, "Westfall", step = 3 }))
+      c[2]:quests(log({ DEFIAS, 22, "Westfall", step = 0, objectives = counts(0, 10) }))
+      net:run(70)
+      c[1].core:setQuestTogether(DEFIAS, true)
+      net:run(5)
+      local yours = questIn(c[2].core:quests("yours"), DEFIAS)
+      assert.equal("Ann wants to do it together", whoText(yours))
+      assert.equal("3/4", bar(yours))
+      local annTab = questIn(friendView(c[2], c[1]), DEFIAS)
+      assert.equal("Ann wants to do it together · in your log", whoText(annTab))
+      assert.equal("3/4", bar(annTab))
+      local flagged = questIn(c[2].core:quests("flagged"), DEFIAS)
+      assert.equal("Ann wants to do it together · in your log", whoText(flagged))
+      assert.equal("3/4", bar(flagged))
+      assert.equal("Ann: Ann · level 22 · three quarters done", flagged.tip[#flagged.tip - 1])
+      assert.equal("You: 0/10", flagged.tip[#flagged.tip])
+    end)
+
+    it("sends a step change with the next send, never right away", function()
+      local net, c = crew({ { "Ann", 22 }, { "Bob", 23 } })
+      c[1]:quests(log({ DEFIAS, 22, "Westfall", step = 1 }))
+      c[2]:quests(log({ DEFIAS, 22, "Westfall" }))
+      net:run(70)
+      local mark = #net.wire
+      c[1]:quests(log({ DEFIAS, 22, "Westfall", step = 2 }))
+      net:run(5)
+      assert.equal(0, #net:sent(mark, "Ann", "DATA"))
+      assert.equal("1/4", bar((questIn(c[2].core:quests("yours"), DEFIAS))))
+      net:run(60)
+      assert.equal("2/4", bar((questIn(c[2].core:quests("yours"), DEFIAS))))
+    end)
+
+    it("shows no bar for a friend on an older BFF, and can't read a log with a step outside 0 to 4", function()
+      local net, c, ns = crew({ { "Ann", 22 }, { "Bob", 23 } })
+      c[1]:quests(log({ DEFIAS, 22, "Westfall", objectives = counts(6, 10), step = 2 }))
+      c[2]:quests(log())
+      net:run(70)
+      local function send(id, quest)
+        local guid = "Player-0-" .. id
+        c[1].core:received(ns.Codec.encode({
+          type = "DATA", from = id,
+          records = { { id = id, version = net:now(), displayName = id, characters = {
+            [guid] = { guid = guid, name = id, level = 22, lastPlayed = net:now() },
+          }, quests = { c = guid, h = { "Westfall" }, q = { quest } } } },
+        }))
+      end
+      send("old", { DEFIAS, 22, 1, false, false })
+      send("new", { DEFIAS, 22, 1, false, false, 4 })
+      for i, step in ipairs({ 5, -1, 1.5, "2", true }) do send("bad" .. i, { DEFIAS, 22, 1, false, false, step }) end
+      local yours = questIn(c[1].core:quests("yours"), DEFIAS)
+      assert.equal("new, old", whoText(yours))
+      assert.equal("4/4", bar(yours))
+      assert.equal("in your log", whoText((questIn(c[1].core:quests("old"), DEFIAS))))
+      assert.equal("none", bar((questIn(c[1].core:quests("old"), DEFIAS))))
+      for i = 1, 5 do
+        assert.equal(("Couldn't read bad%d's quest log."):format(i), c[1].core:quests("bad" .. i).note)
+      end
+    end)
+
     it("heads a friend's tab with their Character and where they are, with Whisper and Invite", function()
       local net, c = crew({ { "Ann", 24, { zone = "Darkshire" } }, { "Bob", 23, { zone = "Westfall" } } })
       c[1]:quests(log({ DEFIAS, 22, "Westfall" }, { WORGEN, 24, "Duskwood" }))
@@ -571,14 +741,19 @@ describe("Quests", function()
       net:run(200)
       assert.equal(23, c[2]:rowFor(c[1]).level)
       assert.truthy(questIn(friendView(c[3], c[1]), BANDANAS))
+      c[1]:quests(log({ DEFIAS, 22, "Westfall", step = 3 }, { BANDANAS, 24, "The Deadmines" }))
+      net:run(200)
+      assert.equal("3/4", bar((questIn(friendView(c[3], c[1]), DEFIAS))))
     end)
 
-    it("adds about one chunk to a DATA for a full log, and no new kind of message", function()
-      local function dataSize(withLog)
+    it("adds under 300 bytes to a DATA for a full log, about 40 of them steps, and no new kind of message", function()
+      local function dataSize(withLog, withSteps)
         local net, c = crew({ { "Ann", 30 }, { "Bob", 30 } })
         if withLog then
           local quests = {}
-          for i = 1, 40 do quests[i] = { 24000 + i * 37, 20 + i % 15, "Zone " .. (i % 8) } end
+          for i = 1, 40 do
+            quests[i] = { 24000 + i * 37, 20 + i % 15, "Zone " .. (i % 8), step = withSteps and i % 5 or nil }
+          end
           c[1]:quests(log(unpack(quests)))
           c[1].core:setQuestTogether(24000 + 37, true)
         end
@@ -595,9 +770,11 @@ describe("Quests", function()
       end
       local Framing = load().Framing
       local without, kindsWithout = dataSize(false)
-      local with, kindsWith = dataSize(true)
+      local noSteps = dataSize(true, false)
+      local with, kindsWith = dataSize(true, true)
       assert.is_true(with - without <= 300, ("a full log adds %d bytes"):format(with - without))
-      assert.is_true(Framing.count(with) - Framing.count(without) <= 1)
+      assert.is_true(with - noSteps <= 50, ("steps add %d bytes"):format(with - noSteps))
+      assert.is_true(Framing.count(with) - Framing.count(without) <= 2)
       for kind in pairs(kindsWith) do assert.is_true(kindsWithout[kind], kind) end
     end)
   end)

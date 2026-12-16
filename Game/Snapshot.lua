@@ -40,6 +40,8 @@ local QUEST_API = C_QuestLog and {
   getNumEntries = C_QuestLog.GetNumQuestLogEntries,
   getInfo = C_QuestLog.GetInfo,
   isPushable = C_QuestLog.IsPushableQuest,
+  getObjectives = C_QuestLog.GetQuestObjectives,
+  isComplete = C_QuestLog.IsComplete,
   isSecret = issecretvalue,
 }
 
