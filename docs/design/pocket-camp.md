@@ -61,7 +61,7 @@ It takes no width: Core decides it, so Core can also tell whether a Member is by
 
 **Width.** It's one of a few widths, from `pocketColumns` (112, its usual width: six figures, three each side) in steps of `pocketStep` (32: one more figure each side) up to `pocketMaxColumns` (304: eighteen), all in `Core.CAMP_LAYOUT`. `Camp.pocket` takes the narrowest that fits every online Member, but never wider than `maxColumns`, the player's `pocketCampColumns` setting (default 112, so it doesn't grow until the player gives it room). Past that, "+N" counts the rest. The one exception is a set sharing a doorway (below): it grows past `maxColumns`, up to `pocketMaxColumns`, until they fit on one side, as long as the set fits one cave (at most five), since a dungeon group of five is what the doorway is for. Five in a cave need 208 columns. A flying figure takes two seats, and a shapeshift form more than one, so either can need the next step.
 
-UI never reads a setting or a Member record. `UI/PocketCamp.lua` creates its frame the first time the read isn't nil, so with the setting off (the default) there is no frame at all.
+UI never reads a setting or a Member record. `UI/PocketCamp.lua` creates its frame the first time the read isn't nil, so while the setting is off there is no frame at all.
 
 ## Rules
 
@@ -150,7 +150,7 @@ In a section of their own on the Settings page, Pocket Camp, after Toasts (`docs
 
 | Key | Label | Default |
 |---|---|---|
-| `pocketCamp` | Show the Pocket Camp | off |
+| `pocketCamp` | Show the Pocket Camp | on |
 | `pocketCampOpacity` | Backdrop opacity (0 to 100, a slider) | 60 |
 | `pocketCampLocked` | Lock its position and size | off |
 | `pocketCampCombat` | In combat: Stay, Fade or Hide (a segmented control) | Stay |
