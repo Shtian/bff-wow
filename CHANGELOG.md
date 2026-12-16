@@ -77,6 +77,18 @@
 
 
 
+
+## 2.35.0
+<sub>2026-12-16</sub>
+
+- *(minor)*
+  The Quests tab shows how far your friends have got with a quest, as a small bar at the end of the row. Hover the quest for their step in words and your own objective counts. You see a friend's bar once they've updated BFF too.
+- *(patch)* Refined the Camp’s fire, glowing logs and drifting embers, and added detail to outfits and sleeping quilts.
+- *(patch)*
+  Refined Camp pets, shapeshifts, flying mounts, fishing, profession scenes and class effects. Ghost Wolf and travel form now trot through four poses.
+- *(patch)* Refined the illustrations on empty tabs and made the purple Crew goal flare easier to see behind the trophy cup.
+- *(patch)* Added distant mountains to the Camp and Pocket Camp, opened a clearing around the fire and softened the winter snowline.
+
 ## 2.34.2
 <sub>2026-12-14</sub>
 
