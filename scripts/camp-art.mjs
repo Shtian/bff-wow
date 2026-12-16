@@ -2535,7 +2535,7 @@ const rnd = (s) => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math
 // band above the art with the sky's top colour.
 const NIGHT = {
   sky: ["#070a1e", "#0a0d26", "#0e1030", "#141335", "#1c1636"], hills: "#0e0f26",
-  snow: { ground: SNOW.ground, dusk: SNOW.dusk, far: SNOW.far },
+  snow: { ground: SNOW.ground, dusk: SNOW.dusk, far: "#222437" },
 };
 const DAY = {
   sky: ["#3b62a8", "#4a74b6", "#5c86c2", "#7299cc", "#8fb0d8"], clouds: { c: "#eef0f4", s: "#c4cede" },
@@ -2548,7 +2548,7 @@ const CLOUDS = [
   ["..ccc...", ".cccccc.", "cccccccc", ".ssssss."],
 ];
 // [x in the 384-wide art, y from its top, shape]; the fire is on x 192.
-const CLOUD_SPOTS = [[38, 14, 0], [112, 18, 1], [226, 13, 0], [298, 17, 1], [350, 14, 1], [150, 13, 1]];
+const CLOUD_SPOTS = [[38, 14, 0], [112, 18, 1], [226, 13, 0], [298, 17, 1], [350, 14, 1], [160, 14, 1]];
 const mix = (a, b, t) => "#" + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, "0")).join("");
 // Day pines: a shadow side, a side lit by the sun from the right, a dark
 // band under each tier, a lit tip on each tier's right, a trunk, and a
@@ -2565,6 +2565,33 @@ function dayTrees(L) {
 // tree line barely lighter than the hills.
 const NIGHT_TREES = { mid: "#090a18", deep: "#05060e", lit: "#11142c", tip: "#181c38", far: "#0c0d22", farLit: "#101230",
   trunk: "#120c10", warm: "#2c1b17", snowLit: "#3e4058", snowShade: "#262838" };
+
+// [column, height above the horizon]. The fire sits in the saddle near
+// column 192. The slopes on the right catch the light, as the pines do.
+const RIDGE = [
+  [0, 11], [18, 20], [24, 17], [30, 19], [49, 10], [69, 18], [80, 13], [101, 9], [125, 17],
+  [137, 12], [145, 14], [168, 8], [183, 14], [189, 12], [204, 20], [212, 15], [216, 16], [235, 8],
+  [259, 18], [270, 12], [278, 15], [299, 8], [327, 17], [359, 10], [374, 17], [384, 12],
+];
+function drawRidge(put, rect, horizon, night, winter) {
+  const rock = night ? "#191b3c" : "#788fb3", face = night ? "#202349" : "#91a7c6";
+  const cap = night ? (winter ? "#363a5b" : "#292c50") : (winter ? "#d4deec" : "#b9cbe0");
+  for (let i = 1; i < RIDGE.length; i++) {
+    const [left, start] = RIDGE[i - 1], [right, end] = RIDGE[i];
+    for (let x = left; x < right; x++) {
+      const dx = x - left;
+      const height = Math.round(start + (end - start) * dx / (right - left) + 0.65 * Math.sin(x * 1.6));
+      const top = horizon - height;
+      rect(x, top, 1, height, rock);
+      const edge = start > end ? Math.ceil(dx * 0.8 + 1.8 * Math.sin(dx * 0.68) + rnd(x)) : 0;
+      for (let j = 0; j < Math.min(height, edge); j++) {
+        if (j < edge - 1 || rnd(x) < 0.55) put(x, top + j, face);
+      }
+      const snow = height - (winter ? 14 : 17) + Math.floor(rnd(x) * 3) - 1;
+      for (let j = 0; j < Math.min(snow, edge + 1); j++) put(x, top + j, cap);
+    }
+  }
+}
 
 function backdrop(look, winter) {
   const night = look === NIGHT, L = look;
@@ -2595,7 +2622,8 @@ function backdrop(look, winter) {
       CLOUDS[k].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== ".") put(x + i, y + j, L.clouds[ch]); }));
     }
   }
-  const hill = (x) => 7 + Math.round(3 * Math.sin(x * 0.05) + 2 * Math.sin(x * 0.13 + 1));
+  drawRidge(put, rect, horizon, night, winter);
+  const hill = (x) => 6 + Math.round(2.5 * Math.sin(x * 0.05) + 1.6 * Math.sin(x * 0.13 + 1));
   for (let x = 0; x < W; x++) {
     const h = hill(x);
     rect(x, horizon - h, 1, h, L.hills);
@@ -2638,9 +2666,9 @@ function backdrop(look, winter) {
     rect(x, horizon - 1, 1, 3, T.trunk);
   };
   for (let i = 0; i < W / 9; i++) {
-    const x = Math.floor(i * 9 + rnd(i + 20) * 7), far = Math.abs(x - cx) < 30;
-    if (far && rnd(i) > 0.3) continue;
-    pine(x, 12 + Math.floor(rnd(i + 70) * (far ? 5 : 11)), i * 13.7 + 5);
+    const x = Math.floor(i * 9 + rnd(i + 20) * 7), distance = Math.abs(x - cx);
+    if (distance < 15 || (distance < 30 && rnd(i) > 0.55)) continue;
+    pine(x, 12 + Math.floor(rnd(i + 70) * (distance < 30 ? 5 : 11)), i * 13.7 + 5);
   }
   const glow = ["#141019", "#201619", "#35231a", "#573518", "#7a4c18"];
   for (let y = horizon; y < H; y++) for (let x = 0; x < W; x++) {
@@ -2659,17 +2687,27 @@ function backdrop(look, winter) {
     }
     put(x, y, c);
   }
-  return winter ? withSnow(img, L.snow, !night) : img;
+  if (winter) return withSnow(img, L.snow);
+  for (let x = 0; x < W; x++) {
+    const depth = 1 + Math.round(0.7 * Math.sin(x * 0.18) + 0.5 * Math.sin(x * 0.47) + rnd(x + 91));
+    for (let j = 0; j < depth; j++) {
+      if (j === depth - 1 && rnd(x + 54) < 0.46) continue;
+      put(x, horizon + j, night ? "#0a0a14" : "#33472c");
+    }
+    if (Math.abs(x - cx) < 28 || rnd(x + 212) >= 0.075) continue;
+    const y = horizon + 3 + Math.floor(rnd(x + 18) * 9);
+    const blade = night ? "#252032" : "#6b853e";
+    put(x, y, blade);
+    put(x + 1, y - 1, blade);
+    put(x - 1, y - 1, night ? "#1d1927" : "#58763c");
+  }
+  return img;
 }
 
-// Winter's ground: snow away from the fire's glow, by how far each spot is
-// from the fire (0 at the fire, 1 well clear), solid a way out and
-// dithered where it meets the glow, darker at the top. By night a dithered
-// far-tone edge runs along the horizon; by day that edge read as a rail
-// through the scene, so it's dropped and the ground row under it is
-// snowed too.
+// Dither the snow into the firelight and vary the depth of the bank at
+// the tree line so the far edge never reads as a rail behind the figures.
 const HORIZON_ROW = 12;
-function withSnow(back, snow, day) {
+function withSnow(back, snow) {
   const img = { width: back.width, height: back.height, pixels: Uint8Array.from(back.pixels) };
   const fire = FILE_W / 2;
   const clear = (x, row) => {
@@ -2679,12 +2717,14 @@ function withSnow(back, snow, day) {
   const lit = (x, y) => img.pixels[(y * img.width + x) * 4 + 3] > 0;
   for (let x = 0; x < img.width; x++) {
     const bayer = (y) => BAYER[y % 4][x % 4];
-    const top = FILE_H - 1 - HORIZON_ROW;
-    if (!day && lit(x, top) && bayer(top) < clear(x, HORIZON_ROW)) set(img, x, top, snow.far);
-    for (let row = 0; row < HORIZON_ROW - (day ? 0 : 1); row++) {
-      const y = FILE_H - 1 - row, k = clear(x, row);
-      if (!lit(x, y) || k <= 0 || bayer(y) >= k) continue;
-      set(img, x, y, row >= HORIZON_ROW - 3 && bayer(y) < k - 0.5 ? snow.dusk : snow.ground);
+    const drift = Math.round(1.2 * Math.sin(x * 0.12) + 0.7 * Math.sin(x * 0.32));
+    for (let row = 0; row <= HORIZON_ROW; row++) {
+      const y = FILE_H - 1 - row;
+      if (!lit(x, y) || bayer(y) >= clear(x, row)) continue;
+      const edge = HORIZON_ROW - row;
+      const bank = edge < 2 + drift * 0.5 || (edge < 4 + drift && bayer(y) < 0.32);
+      const shade = bank ? snow.dusk : snow.ground;
+      set(img, x, y, edge === 0 && rnd(x) < 0.28 ? snow.far : shade);
     }
   }
   return img;
