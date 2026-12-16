@@ -78,6 +78,13 @@
 
 
 
+
+## 2.35.1
+<sub>2026-12-16</sub>
+
+- *(patch)*
+  Dungeon and raid entrances have deeper shadows, livelier torches and more detailed treasures. Friends on the Dungeons tab now wear little class-coloured hoods.
+
 ## 2.35.0
 <sub>2026-12-16</sub>
 
