@@ -42,6 +42,9 @@ const SIT = [
   "....KKKK....", "...K1112K...", "..K111223K..", "..K2hHhh3K..", "..KSKSSKsK..", "..KpSSSspK..", "...K2332K...",
   "..K12YG23K..", ".K11244233K.", ".KSHBYBBBsK.", ".KK124423KK.", "..KHbKKBbK..", "..KKK..KKK..",
 ];
+const DUNGEON_HEAD = [
+  "....KKKK....", "...K1112K...", "..K112223K..", "..K1hHhh3K..", ".K2SKSSKs3K.", ".K2pSSSsp4K.", "..K122233K..",
+];
 const HOP = [
   "..K.KKKK.K..", ".KSK1112KsK.", ".K11111233K.", ...SIT.slice(3, 8),
   "..K124423K..", "..KHBYBBBK..", "..K124423K..", ...SIT.slice(11),
@@ -581,16 +584,16 @@ const STAND_JUMP = [...STAND, "............"];
 // wooden handle with the torch's cup on top. The live flame is TORCH_FLAMES
 // in turn, unoutlined like the fire, with embers and a wisp of smoke over it.
 const HOLD = STAND.map((row, y) => row.slice(0, FIGURE_COLUMNS / 2) + HOP[y].slice(FIGURE_COLUMNS / 2));
-const TORCH_HANDLE = ["hHh", ".A.", ".a.", ".A.", ".a."];
+const TORCH_HANDLE = ["AGH", ".H.", ".A.", ".a.", ".B."];
 const TORCH_FLAMES = [
-  ["..R..", "..O..", ".OGO.", ".GYG.", ".GWG.", "RGWGR"],
-  ["...R.", "..OO.", ".OGO.", ".GYG.", ".GWG.", "RGWGR"],
-  ["..R..", ".OGO.", ".GYG.", ".GWG.", "RGWGR"],
-  [".R...", ".OO..", ".OGO.", ".GYG.", ".GWG.", "RGWGR"],
-  ["...R.", ".OGO.", ".GYG.", ".GWG.", "RGWGR"],
-  [".ORO.", ".GYG.", ".GWG.", "RGWGR"],
+  ["..O..", "..OR.", ".OGO.", ".GYGO", "OGWGO", ".OYO."],
+  ["...R.", "..OO.", "..GO.", ".OYG.", "OGWGR", ".GYO."],
+  ["..R..", ".OG..", ".GYOR", "OGWGO", ".OYO."],
+  [".O...", ".OR..", ".GO..", ".GYO.", "RGWGO", ".OYG."],
+  ["...O.", "..GO.", "ROYG.", "OGWGO", ".GYO."],
+  [".O...", ".GYOR", "OGWGO", ".OYO."],
 ];
-const WISP = { near: "#4a4656", far: "#35323f" };
+const WISP = { near: "#777081", far: "#494554" };
 
 const CLOUD = [
   [[0, 0], [1, 0]],
@@ -2067,7 +2070,8 @@ const FIRELIGHT = buildFirelight();
 // CampSheet.caves carries where those go, in the sprite's columns and rows.
 const CAVE_PAL = {
   K: "#0b0a12", inner: "#211e2b", sd: "#3d3a48", sm: "#5d5966", sl: "#8c8796", sh: "#b3aebb",
-  moss: "#3f5a35", mossL: "#6f8f4a", floor: "#1d1a2a", blood: "#7a1a1c", redD: "#5a1620",
+  moss: "#405a36", mossL: "#8da958", mossD: "#23322a", floor: "#252132", recess: "#151421",
+  blood: "#9e2921", redD: "#5a1620", ember: "#dc562c",
 };
 const CAVE = {
   members: 5, gap: 3, reach: 7, mouthReach: 2, floor: 3, mouth: 24, squareness: [4, 5, 6, 7, 8], height: 28, shoulder: 10,
@@ -2085,12 +2089,16 @@ function seeded(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const HORN = ["..b", ".bb", "bb.", "bd.", "bd."];
-const CAVE_SKULL = [".bbb.", "bKbKb", "bbbbb", ".b.b."];
-const BONE_PAL = { b: "#ece8d8", d: "#b9b2a0", K: CAVE_PAL.K };
+const HORN = ["..b", ".bb", "bbd", "bdt", "dt."];
+const CAVE_SKULL = [".bbb.", "bKbKd", "bdKdt", ".d.d."];
+const BONE_PAL = { b: "#fff3d2", d: "#c3b294", t: "#816853", K: CAVE_PAL.K };
 const CAVE_EYES = { normal: ["e.e"], raid: ["e.e", "d.d"] };
-const CAVE_BAT = [["K.K.K", ".KbK."], [".KbK.", "KKKKK"]];
-const DRIP = "#a9b8cc";
+const CAVE_BAT = [
+  ["KK...KK", ".bKbKb.", "..KeK..", "...K..."],
+  [".......", "..KbK..", ".KKeKK.", "Kb.K.bK"],
+  [".......", "K.KbK.K", ".KKeKK.", "...K..."],
+];
+const DRIP = "#b9dafa";
 
 function caveShape(n) {
   const figures = n * FIGURE_COLUMNS + (n - 1) * CAVE.gap;
@@ -2137,12 +2145,14 @@ function caveHill(s) {
   const put = (x, row, color) => { if (x >= 0 && x < s.width && row >= 0 && row < height) grid[height - 1 - row][x] = color; };
   const rock = (x, row) => row >= 0 && row <= s.topOf(x) && !s.open(x, row);
   for (let x = 0; x < s.width; x++) {
-    const top = s.topOf(x);
+    const top = s.topOf(x), roof = s.roofOf(x);
     for (let row = 0; row <= top; row++) {
       if (s.open(x, row)) {
         const u = Math.abs(x + 0.5 - s.cx) / s.mouthHalf;
         const k = (1 - u / CAVE.glowReach) * (1 - (row - CAVE.floor) / CAVE.glowRows);
-        put(x, row, u < CAVE.glowReach && k > caveBayer(x, row) * 1.4 ? CAVE_PAL.floor : CAVE_PAL.K);
+        const inset = Math.min(s.mouthHalf * (1 - u), roof - row);
+        const shadow = inset <= 1.5 + caveBayer(x, row) ? CAVE_PAL.recess : CAVE_PAL.K;
+        put(x, row, u < CAVE.glowReach && k > caveBayer(x, row) * 1.4 ? CAVE_PAL.floor : shadow);
         continue;
       }
       let near = Infinity, second = Infinity, site = null;
@@ -2151,12 +2161,18 @@ function caveHill(s) {
         if (d < near) { second = near; near = d; site = st; } else if (d < second) second = d;
       }
       let c = CAVE_PAL.sm;
-      if (second - near < 0.9) c = CAVE_PAL.sd;
+      if (second - near < 0.55) c = CAVE_PAL.inner;
+      else if (second - near < 1) c = CAVE_PAL.sd;
       else if (x - site.x < -0.5 && row - site.row > 0.5) c = CAVE_PAL.sl;
       else if (x - site.x > 1.5 && row - site.row < -0.5) c = CAVE_PAL.sd;
       const byMouth = s.open(x - 1, row) || s.open(x + 1, row) || s.open(x, row - 1);
       const nearMouth = s.open(x - 2, row) || s.open(x + 2, row) || s.open(x, row - 2);
-      if (byMouth) c = CAVE_PAL.inner; else if (nearMouth && c === CAVE_PAL.sl) c = CAVE_PAL.sm;
+      if (byMouth) c = CAVE_PAL.inner;
+      else if (nearMouth) c = c === CAVE_PAL.sl ? CAVE_PAL.sm : CAVE_PAL.sd;
+      if (row < CAVE.floor) {
+        const seam = (x + Math.floor(x / 6) + row * 3) % 7 === 0;
+        c = seam || row === 0 ? CAVE_PAL.inner : row === 2 && x < site.x ? CAVE_PAL.sm : CAVE_PAL.sd;
+      }
       const edge = !rock(x - 1, row) && !s.open(x - 1, row) || !rock(x + 1, row) && !s.open(x + 1, row);
       if (row === top && x < s.cx) c = CAVE_PAL.sh;
       if (edge && row !== top) c = CAVE_PAL.K;
@@ -2167,22 +2183,27 @@ function caveHill(s) {
   const r = seeded(s.n * 7919 + 3);
   for (let x = 2; x < s.width - 2; x++) {
     const top = s.topOf(x), u = (x + 0.5 - s.cx) / s.half;
-    if (Math.abs(u) < 0.85 && r() < 0.55) {
-      put(x, top, r() < 0.5 ? CAVE_PAL.moss : CAVE_PAL.mossL);
-      if (r() < 0.35) put(x, top + 1, CAVE_PAL.mossL);
-      if (r() < 0.3) put(x, top - 1, CAVE_PAL.moss);
-    }
+    const tuft = Math.sin(x * 0.61 + s.n) + 0.6 * Math.sin(x * 1.17) + r();
+    if (Math.abs(u) > 0.89 || tuft < 0.05) continue;
+    put(x, top, tuft > 1 ? CAVE_PAL.mossL : CAVE_PAL.moss);
+    if (tuft > 1.7) put(x, top + 1, CAVE_PAL.mossL);
+    if (top - 1 >= s.roofOf(x)) put(x, top - 1, tuft > 1 ? CAVE_PAL.moss : CAVE_PAL.mossD);
   }
   for (const side of [-1, 1]) {
     const vx = Math.round(s.cx + side * s.mouthHalf * (0.35 + 0.15 * r()) - 0.5);
     const roof = s.roofOf(vx), long = 2 + Math.floor(r() * 3);
-    for (let i = 1; i <= long; i++) put(vx + (i % 3 === 0 ? side : 0), roof - i, i === long ? CAVE_PAL.mossL : CAVE_PAL.moss);
+    put(vx, roof, CAVE_PAL.mossD);
+    for (let i = 1; i <= long; i++) {
+      put(vx, roof - i, i === long ? CAVE_PAL.moss : CAVE_PAL.mossD);
+      if (i % 2 === 1) put(vx + side, roof - i, CAVE_PAL.moss);
+    }
   }
   const st = seeded(s.n * 7919 + 11);
   for (let x = Math.ceil(s.cx - s.mouthHalf + 2); x < s.cx + s.mouthHalf - 2; x++) {
     if (st() < 0.22) {
       const roof = s.roofOf(x), long = 1 + Math.floor(st() * 2);
-      for (let i = 1; i <= long; i++) put(x, roof - i, i === long ? CAVE_PAL.sd : CAVE_PAL.inner);
+      put(x + 1, roof - 1, CAVE_PAL.inner);
+      for (let i = 1; i <= long; i++) put(x, roof - i, i === 1 ? CAVE_PAL.sd : CAVE_PAL.inner);
     }
   }
   return grid;
@@ -2196,7 +2217,8 @@ function caveGlows(s) {
       const u = Math.abs(x + 0.5 - s.cx) / s.mouthHalf;
       if (!s.open(x, row) || u >= CAVE.glowReach) continue;
       const k = (1 - u / CAVE.glowReach) * (1 - (row - CAVE.floor) / CAVE.glowRows) * pulse;
-      grid[CAVE.floor + CAVE.glowRows - 1 - row][x - from] = k > caveBayer(x, row) * 0.9 ? (k > 0.55 ? CAVE_PAL.blood : CAVE_PAL.redD) : CAVE_PAL.K;
+      const heat = k > 0.8 ? CAVE_PAL.ember : k > 0.39 ? CAVE_PAL.blood : CAVE_PAL.redD;
+      grid[CAVE.floor + CAVE.glowRows - 1 - row][x - from] = k > caveBayer(x, row) * 0.82 ? heat : null;
     }
     return grid;
   });
@@ -2237,7 +2259,7 @@ const caveGlowSprite = (n, k) => `caveGlow${n}${"abc"[k]}`;
 // hill. A raid's version swaps its palette or adds a piece. CampScene
 // animates them with the 1-pixel parts below.
 const PROP_WIDTH = 10;
-const SKULL_ROWS = [".KbbbK.", "KbbbbbK", "KkkbkkK", "KbbKbbK", ".KtttK."];
+const SKULL_ROWS = [".KbbbK.", "KbbbbtK", "KkkbkkK", "KbtKttK", ".KbKtK."];
 const SKULL_TOP = { normal: ["..KKK.."], raid: [".K...K.", "KNK.KNK", "KNKKKNK"] };
 function skullAndCandles(raid) {
   const skull = [...SKULL_TOP[raid ? "raid" : "normal"], ...SKULL_ROWS];
@@ -2253,11 +2275,11 @@ const SKULL_PAL = { normal: { b: "#ece8d8", t: "#b9b2a0", k: "#1a1622", c: "#ece
   raid: { b: "#ece8d8", t: "#b9b2a0", k: "#1a1622", c: "#c9481c", C: "#7a1a1c", N: "#ece8d8" } };
 const CHEST_PAL = { w: "#86562f", v: "#5e3b22", g: "#ffd14a", o: "#f0a21c", k: "#4a2e1a", t: "#ece8d8", e: "#ffe9a0",
   s: "#b3aebb", m: "#5d5966", r: "#2a1a10" };
-const CHEST_BODY = ["KwgwwwgwK", "KvgvovgvK", "KvgvvvgvK", "KKKKKKKKK"];
-const CHEST_OPEN = ["KKKKKKKKK", "KgwwwwwgK", "KwkkkkkwK", "KwkkkkkwK", "KwgkGkgwK", "KgGoGgogK", ...CHEST_BODY];
-const CHEST_LID = [".KKKKKKK.", "KwwgwgwwK", "KvvgvgvvK"];
-const CHEST_SHUT = [...CHEST_LID, "KtetttetK", ...CHEST_BODY];
-const CHEST_BLINK = [...CHEST_LID, "KtKtttKtK", ...CHEST_BODY];
+const CHEST_BODY = ["KwgwewgwK", "KvoKokovK", "KvgvvvovK", "KKKKKKKKK"];
+const CHEST_OPEN = [".KKKKKKK.", "KegggggoK", "KgwvvvwoK", "KokkkkkoK", "KwekgekwK", "KgoegegoK", ...CHEST_BODY];
+const CHEST_LID = [".KKKKKKK.", "KgwgwegwK", "KovovvovK"];
+const CHEST_SHUT = [...CHEST_LID, "KteKtKetK", ...CHEST_BODY];
+const CHEST_BLINK = [...CHEST_LID, "KtKKtKKtK", ...CHEST_BODY];
 const CHEST_CHAINED = [...CHEST_LID, "KKKKKKKKK", "KwgwmwgwK", "KvgvKvgvK", "KvgvvvgvK", "KKKKKKKKK"];
 function chained(rows) {
   const out = rows.map((row) => [...row]);
@@ -2268,7 +2290,7 @@ function chained(rows) {
   }
   return out.map((row) => row.join(""));
 }
-const CHEST_LEAK = ["rrrrrrr"];
+const CHEST_LEAK = ["rRrrRrr"];
 const MARKER_PAL = { normal: { p: "#3d4a8a", q: "#5d6cc0", u: "#c9a23a", l: "#e0dce8", d: "#9d98a8", h: "#5e3b22",
   s: "#5d5966", L: "#8c8796", m: "#3d3a48", b: "#ece8d8", B: "#3d4a8a", c: "#4f5fa8" },
   raid: { p: "#7a1a1c", q: "#a5301c", u: "#c9a23a", l: "#e0dce8", d: "#9d98a8", h: "#5e3b22",
@@ -2276,14 +2298,14 @@ const MARKER_PAL = { normal: { p: "#3d4a8a", q: "#5d6cc0", u: "#c9a23a", l: "#e0
 function marker(raid) {
   const l = layer();
   l.art(["KKKKKKK", "KqpppqK", "KqpupqK", "KquuuqK", "KqpuppK", ".KpppK.", "..KpK..", "...K..."], 3, 1);
-  l.art(["...KKKK..", ".KKsLsLK.", "KsLsmsLsK"], 0, 0);
+  l.art(["...KKKK..", ".KKLLssK.", "KLsmsLsmK"], 0, 0);
   for (let row = 3; row <= 7; row++) l.set(3, row, "K").set(4, row, "l").set(5, row, "d").set(6, row, "K");
-  l.art(["KuuuuuuK"], 1, 8);
-  l.art([".KhhK.", ".KhhK.", "..uu..", "..KK.."], 2, 9);
+  l.art(["KYuuuOuK"], 1, 8);
+  l.art([".KahK.", ".KhhK.", "..Yu..", "..KK.."], 2, 9);
   if (raid) l.art(["b.....b", "bKKKKKb", ".KsLsK.", ".KKKKK."], 1, 12);
   return l;
 }
-const BANNER = [["ccB", "ccB", ".cB", "..B"], ["ccB", "ccB", "cBB", "c.B"], ["ccB", "cBB", "ccB", ".cB"]];
+const BANNER = [["ucc", "ccB", ".cB", "..B"], ["ucc", "cBB", "ccB", "c.B"], [".uc", "ccB", "cBB", ".cB"]];
 const CRYSTAL_PAL = { normal: { l: "#c9b8ff", m: "#8f78e8", d: "#4a3a9a" }, raid: { l: "#ffd14a", m: "#e0602a", d: "#7a1a1c" } };
 const CAVE_SHARDS = [{ x: 4, rows: 10, lean: -1 }, { x: 2, rows: 5, lean: -1 }, { x: 6, rows: 6, lean: 0 }];
 function shard(l, x0, rows, lean, glints) {
@@ -2292,7 +2314,9 @@ function shard(l, x0, rows, lean, glints) {
     const x = x0 + Math.round((i * lean) / (rows - 1));
     if (i === rows - 1) { l.set(x + 1, i, "K"); continue; }
     if (i === rows - 2) { l.set(x, i, "K").set(x + 1, i, "l").set(x + 2, i, "K"); path.push([x + 1, i]); continue; }
-    l.set(x - 1, i, "K").set(x + 3, i, "K").set(x, i, "l").set(x + 1, i, "m").set(x + 2, i, "d");
+    const tip = i >= rows - 4;
+    l.set(x - 1, i, "K").set(x + 3, i, "K").set(x, i, i < 2 ? "m" : "l")
+      .set(x + 1, i, tip ? "l" : i === 0 ? "d" : "m").set(x + 2, i, tip ? "m" : "d");
     path.push([x, i]);
   }
   glints.push(path);
@@ -2304,12 +2328,12 @@ function crystals() {
 }
 const SHROOM_PAL = { normal: { a: "#6650c0", c: "#8f78e8", h: "#b9a6ff", p: "#e5dcff", u: "#2b2266", s: "#d8d0c0" },
   raid: { a: "#a5301c", c: "#e0602a", h: "#f0a21c", p: "#ffe9a0", u: "#5a1620", s: "#d8c8b0" } };
-const SHROOM_BIG = ["..KKK..", ".KhccK.", "KhcpccK", "KuuuuuK", ".KKsKK.", "..KsK..", "..KsK.."];
-const SHROOM_SMALL = [".KK.", "KhcK", ".KsK"];
+const SHROOM_BIG = ["..KKK..", ".KphcK.", "KhccpcK", "KucucuK", ".KKsKK.", "..KsK..", "..KsK.."];
+const SHROOM_SMALL = [".KK.", "KpcK", ".KsK"];
 function shrooms(dim) {
   const l = layer();
-  l.art(SHROOM_BIG, 3, 0, dim ? { c: "a" } : {});
-  l.art(SHROOM_SMALL, 0, 0, dim ? { c: "a" } : {});
+  l.art(SHROOM_BIG, 3, 0, dim ? { c: "a", p: "h", h: "c" } : {});
+  l.art(SHROOM_SMALL, 0, 0, dim ? { c: "a", p: "h", h: "c" } : {});
   return l;
 }
 const PROP_BITS = { rat: "#8c8796", nose: "#e98f80", wax: "#bba98a", waxRaid: "#7a1a1c", red: "#ff4a3a", spore: "#e5dcff",
@@ -2336,7 +2360,7 @@ const PROP_SPRITES = (() => {
   }
   list.push(["propChest", paintProp(CHEST_OPEN, CHEST_PAL)], ["propChestShut", paintProp(CHEST_SHUT, CHEST_PAL)],
     ["propChestBlink", paintProp(CHEST_BLINK, CHEST_PAL)], ["propChestChained", paintProp(chained(CHEST_CHAINED), CHEST_PAL)],
-    ["propChestLeak", paintProp(CHEST_LEAK, { r: "#a5301c" })], ["propChestLeakHot", paintProp(CHEST_LEAK, { r: "#e0602a" })]);
+    ["propChestLeak", paintProp(CHEST_LEAK, { r: "#a5301c", R: "#e0602a" })], ["propChestLeakHot", paintProp(CHEST_LEAK, { r: "#e0602a", R: "#ffbe62" })]);
   for (const [name, color] of Object.entries(PROP_BITS)) list.push([`bit${name[0].toUpperCase()}${name.slice(1)}`, paint(["x"], { x: color })]);
   for (const [name, grid] of list) {
     if (grid[0].length > PROP_WIDTH && name.startsWith("prop") && !name.startsWith("propBanner")) {
@@ -2353,9 +2377,10 @@ const CAVE_SPRITES = [
     ...cave.glow.frames.map((grid, k) => [caveGlowSprite(cave.n, k), grid]),
   ]),
   ["caveHorn", paint(HORN, BONE_PAL)], ["caveSkull", paint(CAVE_SKULL, BONE_PAL)],
-  ["caveEyes", paint(CAVE_EYES.normal, { e: "#c9a23a" })], ["caveEyesRaid", paint(CAVE_EYES.raid, { e: "#ff4a3a", d: CAVE_PAL.redD })],
-  ["caveBat1", paint(CAVE_BAT[0], { K: "#1a1622", b: "#2a2436" })], ["caveBat2", paint(CAVE_BAT[1], { K: "#1a1622", b: "#2a2436" })],
+  ["caveEyes", paint(CAVE_EYES.normal, { e: "#ffcf65" })], ["caveEyesRaid", paint(CAVE_EYES.raid, { e: "#ff4a3a", d: CAVE_PAL.redD })],
+  ...CAVE_BAT.map((rows, i) => [`caveBat${i + 1}`, paint(rows, { K: PAL.K, b: "#645775", e: "#c9481c" })]),
   ["caveDrip", paint(["d"], { d: DRIP })],
+  ["caveDrop", paint(["t", "d"], { t: "#687894", d: DRIP })],
   ["holdCloth", cloth(HOLD, CLOTH)], ["hold", skin(HOLD)], ["torchHandle", skin(TORCH_HANDLE)],
   ...TORCH_FLAMES.map((rows, i) => [`torchFlame${i + 1}`, skin(rows)]),
   ["wisp", paint(["w"], { w: WISP.near })], ["wispFar", paint(["w"], { w: WISP.far })],
@@ -2448,6 +2473,7 @@ const SPRITES = [
     [`wolfPassGlow${i + 1}`, paint(glow(rows), { g: GLOW })],
     [`travelPass${i + 1}`, form(TRAVEL_PASS[i], "travel")],
   ]),
+  ["dungeonHeadCloth", cloth(DUNGEON_HEAD, CLOTH)], ["dungeonHead", skin(DUNGEON_HEAD)],
   ...FIRE.slice(3).flatMap((rows, i) => [
     [`fire${i + 4}`, skin(rows)],
     [`fireAutumn${i + 4}`, paint(rows, AUTUMN_FIRE_PAL)],
@@ -2785,7 +2811,7 @@ function light() {
 
 // The Dungeons tab's dithered bar fills, in the Camp's pixel language:
 // white, tiled and tinted. Dither50 is a checker (a bar ahead of you),
-// Dither25 one pixel in four (one you've outlevelled). A texel is one art
+// Dither25 one pixel in four on staggered rows (one you've outlevelled). A texel is one art
 // pixel; the tab tiles them at the Camp's art unit.
 const DITHER = 8;
 function dither(on) {
@@ -3108,7 +3134,7 @@ for (const [name, look, winter] of [
 }
 writeFileSync(join(root, "Media", "CampLight.tga"), tga(light()));
 writeFileSync(join(root, "Media", "Dither50.tga"), tga(dither((x, y) => (x + y) % 2 === 0)));
-writeFileSync(join(root, "Media", "Dither25.tga"), tga(dither((x, y) => x % 2 === 0 && y % 2 === 0)));
+writeFileSync(join(root, "Media", "Dither25.tga"), tga(dither((x, y) => y % 2 === 0 && (x + y / 2) % 2 === 0)));
 const vignettes = vignetteSheet();
 writeFileSync(join(root, "Media", "EmptyStates.tga"), tga(vignettes.img));
 const glyphs = glyphSheet();
