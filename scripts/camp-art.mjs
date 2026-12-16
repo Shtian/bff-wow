@@ -40,30 +40,33 @@ const BED_CLOTH = { 1: "#ffffff", 2: "#cccccc", 3: "#999999", 5: "#8c8c8c", 6: "
 // leather boots.
 const SIT = [
   "....KKKK....", "...K1112K...", "..K111223K..", "..K2hHhh3K..", "..KSKSSKsK..", "..KpSSSspK..", "...K2332K...",
-  "..K12GG23K..", ".K11244233K.", ".KSBBGBBBsK.", ".KK122233KK.", "..KBbKKBbK..", "..KKK..KKK..",
+  "..K12YG23K..", ".K11244233K.", ".KSHBYBBBsK.", ".KK124423KK.", "..KHbKKBbK..", "..KKK..KKK..",
 ];
 const HOP = [
   "..K.KKKK.K..", ".KSK1112KsK.", ".K11111233K.", ...SIT.slice(3, 8),
-  "..K124423K..", "..KBBGBBBK..", "..K122233K..", ...SIT.slice(11),
+  "..K124423K..", "..KHBYBBBK..", "..K124423K..", ...SIT.slice(11),
 ];
 // Asleep under a quilt, the head in side profile looking up (#340,
 // prototypes/sleep-poses.html, B7): a round hood round the back of the
 // head, the quilt rising over the hip and the feet. Two breathing frames,
 // the hip down in the second.
 const BED = [
-  ["...KKKKK..KKKK.KK.", "..K1SSSSKK5556K56K", ".K12SKSSK55555556K", ".K12SpSSK67776777K", "..K3SSSsK78777877K", "...KKKKKKKKKKKKKK."],
-  ["...KKKKK.......KK.", "..K1SSSSKKKKKKK56K", ".K12SKSSK55555556K", ".K12SpSSK67776777K", "..K3SSSsK78777877K", "...KKKKKKKKKKKKKK."],
+  ["...KKKKK..KKKK.KK.", "..K1SSSSKK5556K56K", ".K12SKSSK56556556K", ".K12SpSSK65667567K", "..K3SSSsK77877878K", "...KKKKKKKKKKKKKK."],
+  ["...KKKKK.......KK.", "..K1SSSSKKKKKKK56K", ".K12SKSSK56555566K", ".K12SpSSK65676567K", "..K3SSSsK77877878K", "...KKKKKKKKKKKKKK."],
 ];
-const GRAVE = ["..TTTT..", ".TTTTTt.", "TTttttTt", "TTTTTTTt", "TTttttTt", "TTTTTTTt", "TTTTTTTt", "ttttttt."];
+const GRAVE = ["..ZZZT..", ".ZTTTTt.", "ZTTTTTTt", "ZTTttTTt", "TTttttTt", "ZTTttTTt", "TTTTTTtt", "ttttttt."];
 const FLOWER = [".P.", "PGP", ".P.", ".L."];
 const SPARK = ["..W..", ".WGW.", "WGYGW", ".WGW.", "..W.."];
 const FIRE = [
-  [".....R.....", "....RR.....", "....ROR..R.", "...ROOR.RR.", ".R.ROOORRR.", ".RRROGGORR.", ".RROOGGOOR.", "RROOGYYGOOR", "ROOGGYYGGOR", "ROGGYYYYGOR", ".ROGYYWYGO.", "..ROGGGGO.."],
-  [".........R.", "..R..R.....", "..RR.RR....", ".RORROR..R.", ".ROORROR.R.", ".ROOOOORRR.", ".ROGGOOGOR.", "RROGYGOGOOR", "ROOGYYGGGOR", "ROGGYYYYGOR", ".ROGYWYYGO.", "..ROGGGGO.."],
-  ["...R.......", "...RR...R..", "..RORR..R..", "..ROOR.RR..", ".RROOORRO..", ".ROOGOOROR.", ".ROGGGOOOR.", "RROGGYGGOOR", "ROOGYYYGGOR", "ROGGYYYYGOR", ".ROGYYWYGO.", "..ROGGGGO.."],
+  [".....R.....", "....RO.....", "....ROR....", "....ROOR.R.", "..R..ROR.R.", "..OR.OGROO.", ".ROOROGGOR.", ".ROGGYGGOR.", "ROGGYYWYGOR", "ROGYYWWYGOR", ".OGYWWWYGO.", "..ROGGGGR.."],
+  ["....R......", "....R......", ".....O...R.", "..R..OR.RO.", ".RO..OO.RO.", ".ROOROGGOR.", "..OGGYYGOR.", "R.OGGYWGO.R", "ROGYYYWYGOR", "ROGYWWWYGOR", ".OGYWWWYGO.", "..ROGGGGR.."],
+  [".........R.", "..R.....R..", "..OR...RO..", "..RO...OO..", "..ROOROGO..", "R.OOGOGOR..", "ROOGGYYGO.R", ".OGYYWYGORO", ".OGYWWYYGO.", "ROGYWWWYGOR", ".OGYYWWYGO.", "..ROGGGGR.."],
+  ["..R........", "...R...R...", "...OR..OR..", "...OO.RO...", ".R.OGROO.R.", ".OROGOOR.O.", ".OGGYGGOOR.", ".OGYWYYGGO.", "ROGYYWWYGOR", "ROGYYWWYGOR", ".OGYWWWYGO.", "..ROGGGGR.."],
+  [".......R...", "....R......", ".R..OR.....", ".O..OOR..R.", ".RO.OGO.RO.", "..OROGGROO.", "..OGGYYGO..", "R.OGGYWYGO.", "ROGYYWWYGOR", "ROGYWWYYGOR", ".OGYWWWYGO.", "..ROGGGGR.."],
+  ["....R......", ".....O.....", "....RO...R.", "....OO..RO.", "..RROGO.O..", "..OOGYGOOR.", ".ROGGYYGGO.", ".OGYYWYYGO.", "ROGYWWWYGOR", "ROGYYWWYGOR", ".OGYYWWYGO.", "..ROGGGGR.."],
 ];
-const LOGS = ["..BB.......BB..", ".BBBBb...bBBBB.", "bbBBBBBBBBBBBbb", "..bbbbbbbbbbb.."];
-const SEAT = ["BBBBBBBBBBBBBB", "bbbbbbbbbbbbbb", "bbbbbbbbbbbbbb"];
+const LOGS = ["..Ha.......aH..", ".aAHHR...RHHAa.", "bHBbHOROROHbBHb", "..bbBBBbBBBbb.."];
+const SEAT = [".aHHHBBHHHHHa.", "aBBbBBBBbbBBHa", ".bbbbbbbbbbbb."];
 // Sleep marks: three z's, small to normal, rising from the sleeper's head.
 const SLEEP = [
   ["ZZZ", ".Z.", "Z..", "ZZZ"],
@@ -564,8 +567,8 @@ function skinning(t) {
 // what the tool throws off. Their sprites are named by what they are and
 // numbered by look, so one drawn in several places is one sprite.
 const STAND = [...SIT.slice(0, 10), ...HOP.slice(10)];
-const STAND_RAISED = [STAND[0], STAND[1], "..K111223KK.", "..K2hHhh3KSK", "..KSKSSKsK3K", "..KpSSSspK3K", "...K2332K3K.", "..K12GG233K.", ".K1124423K..", ".KSBBGBBBK..", ...STAND.slice(10)];
-const STAND_STRIKE = [...STAND.slice(0, 5), "..KpSSSspKK.", "...K233233SK", "..K12GG23KK.", ".K1124423K..", ".KSBBGBBBK..", ...STAND.slice(10)];
+const STAND_RAISED = [STAND[0], STAND[1], "..K111223KK.", "..K2hHhh3KSK", "..KSKSSKsK3K", "..KpSSSspK3K", "...K2332K3K.", "..K12YG233K.", ".K1124423K..", ".KSHBYBBBK..", ...STAND.slice(10)];
+const STAND_STRIKE = [...STAND.slice(0, 5), "..KpSSSspKK.", "...K233233SK", "..K12YG23KK.", ".K1124423K..", ".KSHBYBBBK..", ...STAND.slice(10)];
 const STAND_JUMP = [...STAND, "............"];
 // The held torch (#416): one arm hangs and one is raised, the left half of
 // the standing figure and the right half of the hop, the fist over a light
@@ -1352,7 +1355,7 @@ const AFK = outlined([".W..WWW.W.W", "W.W.W...W.W", "WWW.WW..WW.", "W.W.W...W.W"
 // when walking left) and waves (two frames, one arm raised) with a "hi!"
 // speech bubble over their head.
 const WALK = [
-  [...SIT.slice(0, 8), ".KS124423K..", "..KBBGBBBsK.", HOP[10], ".KBbK..KBbK.", ".KKK....KKK."],
+  [...SIT.slice(0, 8), ".KS124423K..", "..KHBYBBBsK.", HOP[10], ".KBbK..KBbK.", ".KKK....KKK."],
   [...SIT.slice(0, 8), HOP[8], "..KSBGBBsK..", HOP[10], "...KBbBbK...", "...KKKKKK..."],
 ];
 const WAVE_BODY = [...SIT.slice(4, 8), ".KS124423K..", ...HOP.slice(9)];
@@ -2397,6 +2400,11 @@ const SPRITES = [
   ...FIGHT.sprites,
   ...CAVE_SPRITES,
   ...RACES.flatMap((race) => [...race.heads.flatMap((head) => head.placed.map((p) => [p.sprite, p.grid])), ...race.skins]),
+  ...FIRE.slice(3).flatMap((rows, i) => [
+    [`fire${i + 4}`, skin(rows)],
+    [`fireAutumn${i + 4}`, paint(rows, AUTUMN_FIRE_PAL)],
+    [`flare${i + 4}`, paint(flare(rows), FLARE_PAL)],
+  ]),
 ];
 
 function hex(color) {
@@ -2910,11 +2918,11 @@ const VIGNETTES = {
   // The alone state: a log by the fire with nobody on it.
   alone() {
     const log = outlined([".BBBBBBBBBBBBBAAa.", "BBBbBBBBBbBBBAaaAa", "BbBBBBBbBBBBBAaAaA", ".bbbbbbbbbbbbbaaa."]);
-    const frames = [0, 1, 2].map((f) => {
+    const frames = FIRE.map((flame, f) => {
       const c = scene(WARM, 16, 18);
-      c.stamp(LOGS, 4, 17).stamp(FIRE[f], 6, 6);
+      c.stamp(LOGS, 4, 17).stamp(flame, 6, 6);
       stand(c, log, 30); stand(c, STONE_S, 2, 1); stand(c, STONE_S, 20, 1);
-      c.set(11 + (f - 1), 3, f === 1 ? "G" : "R");
+      c.set(11 + Math.floor(f / 2), 5 - f, f < 2 ? "G" : f < 4 ? "O" : "R");
       return c.rows();
     });
     return { frames, hold: 1 };

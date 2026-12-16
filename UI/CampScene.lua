@@ -34,9 +34,9 @@ local FLAKES = { fewest = 6, most = 10, every = 2, drift = 5, seed = 11, farEver
 local TWINKLE = { order = { 3, 1, 5, 2, 4, 6 }, every = 4, flash = 2 }
 local SEASON_ART = {
   winter = { snow = true, flakes = true, lights = Sheet.winter },
-  autumn = { fire = "fireAutumn", bats = true },
+  autumn = { fire = { "fireAutumn1", "fireAutumn2", "fireAutumn3", "fireAutumn4", "fireAutumn5", "fireAutumn6" }, bats = true },
   lunar = { lanterns = true, fireworks = true },
-  midsummer = { fire = "bonfire", fireflies = true },
+  midsummer = { fire = { "bonfire1", "bonfire2", "bonfire3", "bonfire2", "bonfire1", "bonfire3" }, fireflies = true },
 }
 local DECOR = {
   tree = { sprites = { "treePine" }, row = 4, width = LAYOUT.tree },
@@ -78,6 +78,8 @@ local function idleBeat(cadence, place, f)
   return (f + seed) % (cadence.every + seed % cadence.spread) < cadence.ticks
 end
 local Fireside = {
+  fire = { "fire1", "fire2", "fire3", "fire4", "fire5", "fire6" },
+  flare = { "flare1", "flare2", "flare3", "flare4", "flare5", "flare6" },
   blink = { every = 24, spread = 25, seed = 7, ticks = 1 },
   bob = { every = 24, ticks = 2, stagger = 5, head = 6, torso = 6 },
   rim = { alpha = 0.55, dayAlpha = 0.30, sprite = "emberWarm" },
@@ -1864,7 +1866,8 @@ local function drawFrame(scene, f)
   local unit = scene.unit
   setSprite(scene.logs, "logs", unit)
   put(scene, scene.logs, -7, ROW.logs)
-  local flame = (playing(scene, "goal", nil) and "flare" or seasonArt(view).fire or "fire") .. (f % 3 + 1)
+  local flames = playing(scene, "goal", nil) and Fireside.flare or seasonArt(view).fire or Fireside.fire
+  local flame = flames[f % #flames + 1]
   setSprite(scene.flame, flame, unit)
   put(scene, scene.flame, -math.floor(Sheet.sprites[flame][3] / 2), ROW.fire)
   if view.spares then
@@ -1876,7 +1879,7 @@ local function drawFrame(scene, f)
   for i, ember in ipairs(scene.embers) do
     local life = math.floor((f * 0.7 + (i - 1) * 5) % 14)
     local ex = math.floor(math.sin((i - 1) * 2 + f * 0.35) * 3 + (i - 2) * 2 + 0.5)
-    setSprite(ember, life < 7 and "ember" or "emberCool", unit)
+    setSprite(ember, life < 5 and "ember" or life < 10 and "emberWarm" or "emberCool", unit)
     put(scene, ember, ex, ROW.ember + life)
   end
   local twinkle = view.trophies and f % CUP_SPARKLE_EVERY < CUP_SPARKLE_FOR
