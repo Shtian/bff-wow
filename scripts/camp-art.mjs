@@ -1347,7 +1347,7 @@ const CRATE = outlined([".GYG..", "AAAAAA", "aAaaAa", "aAaaAa", "AAAAAA"]);
 // The Pocket Camp's trophy cup, floating over the fire while a Trophy
 // reached this session is under an hour old: a gold cup with handles on a
 // stepped foot. Outlined. Two sparkle frames twinkle round it.
-const TROPHY_CUP = outlined(["G.GYYYYYG.G", "GGGYWYYOGGG", ".G.GYYYO.G.", "....GYO....", ".....O.....", "....GYO....", "...GGOOO..."]);
+const TROPHY_CUP = outlined(["G.GWYYYYG.G", "YGGYWGGOGGO", ".G.GYGGO.O.", "....GYO....", ".....O.....", "....YGO....", "...GGGOO..."]);
 const CUP_SPARKLE = [["..W..", ".WGW.", "..W.."], ["W...W", "..G..", "W...W"]];
 // An inn's sign over a resting figure's head: a post on the side away from
 // the fire (mirrored on its right), and a tankard on a board hung by chains.
@@ -1449,10 +1449,29 @@ const WIND_RIDER_WING_HIGH = outlined([
 const WIND_RIDER_WING_DOWN = outlined([
   "........mMpANAH", ".....mMmAMANA..", "...mMmAMANA....", ".mMMAAA........", "mMAA...........", "AA.............",
 ]);
-// The fire flaring for a Crew goal: each flame frame with its upper rows
-// doubled, so it stands taller on the same logs, and burning purple: the
-// flame's reds to yellows as deep purple to pale lilac.
-const flare = (rows) => rows.flatMap((row, j) => (j < 8 ? [row, row] : [row]));
+// The goal flare curls out beside the floating trophy. Its foot follows
+// the six fire frames so it lands on the same coals when the goal ends.
+const FLARE_TOP = [
+  [".....R.....", "....RO.....", "....OR.....", "....OR...R.", "....ROR....", "..R..OO....",
+    "..O..OGO.R.", "..OR.ROO.RO", "..OOROGO.O.", ".ROGROGGOO.", ".ROGGYYGOR.", "..OGYYYGGO.",
+    ".ROGYYYGOR.", "R.OGGYWGGO.", "ROOGYYWYGO.", ".OGYYWWYGOR"],
+  ["....O......", "....R......", ".........R.", "..R..R..RO.", ".RO..OR.RO.", ".RO..OO.O..",
+    "..OR.RGRO..", "..OO.ROGO..", "R.OGOOGGO..", ".ROGGGYYOR.", ".ROGYWYGGO.", "..OGYYYGOR.",
+    ".ROGYYYGOR.", ".OGYYWYGO.R", ".OGYWWYYGOR", "ROGYWWYYGO."],
+  [".........R.", "..R.....O..", "..O........", "..OR...R...", "...O..RO...", "...OR.ROO..",
+    ".R.OOROGO..", ".O.ROGGOOR.", ".OROGYGO.R.", ".ROGYYGO.OR", ".ROGYWYGRO.", ".OGYYWYYGO.",
+    ".OGYYWYGGO.", "ROOGYYYGGO.", ".ROGGYWYGOR", ".OGYYWWYGOR"],
+  ["..R........", "...O.......", ".......R...", "...R...O...", "..RO..RO...", ".R.OO.RO.R.",
+    ".OROGOOR.O.", ".OOGYGO.RO.", "..OGYGO.OO.", "..OGYYGGO..", ".ROGYWYGO..", ".OGYYWYYGOR",
+    ".ROGYYWYGOR", "..OGYYYGOR.", ".ROGYYYGGO.", "ROGYYWWYGO."],
+  [".......O...", "....R......", ".R..O......", "....OR.....", ".O..RO...R.", ".OR..OO.RO.",
+    "..O.ROGO.O.", "..O.OGGOOR.", ".ROOGYYGOR.", ".ROGGYGGOR.", "..OGYYYGGO.", ".ROGYYWYGO.",
+    ".ROGYWYYGOR", "ROGYYWYGGO.", "ROGYYWYGOR.", ".OGYWWYYGO."],
+  ["....R......", ".....O.....", ".....O...R.", "....RO.....", "..R.OO..RO.", "....OGO.O..",
+    "..ROOGOROR.", ".ROOGYGOOR.", ".ROGGYGGOR.", "..OGYYYGGO.", "..OGYWYYGOR", ".ROGYYWYGO.",
+    ".OGYYWYYGOR", ".OGYYWYGGO.", "ROGYWWYGOR.", "ROGYWWYYGOR"],
+];
+const FLARE = FIRE.map((rows, i) => [...FLARE_TOP[i], ...rows.slice(8)]);
 const FLARE_PAL = { R: "#5b2a9e", O: "#8a45d6", G: "#b77bf2", Y: "#dcc0ff", W: "#f6ecff" };
 const EMBER = ["G"];
 const EMBER_COOL = ["R"];
@@ -2374,8 +2393,8 @@ const SPRITES = [
   ["firefly", paint(["F"], { F: FIREFLY.on })], ["fireflyDim", paint(["F"], { F: FIREFLY.dim })],
   ["rod", skin(ROD)], ["star", skin(STAR)], ["fish", skin(FISH)],
   ["smoke1", skin(SMOKE[0])], ["smoke2", skin(SMOKE[1])], ["skeleton", skin(SKELETON)],
-  ["flare1", paint(flare(FIRE[0]), FLARE_PAL)], ["flare2", paint(flare(FIRE[1]), FLARE_PAL)],
-  ["flare3", paint(flare(FIRE[2]), FLARE_PAL)],
+  ["flare1", paint(FLARE[0], FLARE_PAL)], ["flare2", paint(FLARE[1], FLARE_PAL)],
+  ["flare3", paint(FLARE[2], FLARE_PAL)],
   ["blade", skin(BLADE)], ["hammer", skin(HAMMER)], ["anvil", skin(ANVIL)],
   ["bag", skin(BAG)], ["coins", skin(COINS)], ["innSign", skin(INN_SIGN)], ["quest", skin(QUEST)], ["crate", skin(CRATE)], ["trophyCup", skin(TROPHY_CUP)], ["cupSparkle1", skin(CUP_SPARKLE[0])], ["cupSparkle2", skin(CUP_SPARKLE[1])],
   ["griffin", skin(GRIFFIN)], ["griffinWing", skin(GRIFFIN_WING)], ["griffinWingUp", skin(GRIFFIN_WING_UP)],
@@ -2432,7 +2451,7 @@ const SPRITES = [
   ...FIRE.slice(3).flatMap((rows, i) => [
     [`fire${i + 4}`, skin(rows)],
     [`fireAutumn${i + 4}`, paint(rows, AUTUMN_FIRE_PAL)],
-    [`flare${i + 4}`, paint(flare(rows), FLARE_PAL)],
+    [`flare${i + 4}`, paint(FLARE[i + 3], FLARE_PAL)],
   ]),
 ];
 
@@ -2483,6 +2502,7 @@ function sheet() {
   let x = 0, y = 0, rowHeight = 0;
   for (const [name, grid] of SPRITES) {
     const w = grid[0].length, h = grid.length;
+    if (grid.some((row) => row.length !== w)) throw new Error(`Uneven sprite rows: ${name}`);
     if (x + w + 2 > width) {
       x = 0;
       y += rowHeight;
@@ -2798,8 +2818,8 @@ const scene = (tones, cx = 20, rx = 15) => {
 // just under the ground line; drop sinks it that many rows.
 const groundTop = (rows, drop = 0) => VIGNETTE_BASE + 1 + drop - rows.length + 1;
 const stand = (c, rows, cx, drop = 0) => c.stamp(rows, Math.round(cx - rows[0].length / 2), groundTop(rows, drop));
-const STONE = outlined([".TT.", "TZTt", "Tttt"]);
-const STONE_S = outlined(["TZ", "tt"]);
+const STONE = outlined([".ZT.", "ZTTt", "Tttt"]);
+const STONE_S = outlined(["ZT", "Tt"]);
 const EMBER_HEAP = [
   ["....R..O....", "..RROGOGRR..", ".ROOGYGOOOR.", "RROGOOGORORR"],
   ["......R.....", "..RRGOOORR..", ".ROGOGYGOOR.", "RROOGOOGORRR"],
@@ -2810,7 +2830,7 @@ const VIGNETTES = {
   // The Feed: a fire burned down, charred logs with their cracks still
   // glowing in a ring of stones, one thread of smoke going up.
   feed() {
-    const charred = outlined(["..BB.......BB..", ".BBRBb...bBRBB.", "BBBBBBRBBBBBBBb", ".bbbbbbbbbbbbb."]);
+    const charred = outlined(["..Ha.......aB..", ".aBRBb...bBRHB.", "HBbBbbRbbBbBbBb", ".bbbBbbRbbbBbb."]);
     const frames = [0, 1, 2, 3, 4, 5].map((f) => {
       const c = scene(WARM, 20, 18);
       stand(c, STONE, 8); stand(c, STONE, 32); stand(c, STONE_S, 11, 1); stand(c, STONE_S, 29, 1);
@@ -2820,11 +2840,11 @@ const VIGNETTES = {
       // A pixel on every row so it reads as a line, swaying more as it
       // rises, thinning out at the top.
       for (let y = 12; y >= 2; y--) {
-        const k = 12 - y, x = 20 + Math.round(Math.sin(k * 0.55 - f * 0.8) * (0.3 + k * 0.16));
+        const k = 12 - y, x = 20 + Math.round(Math.sin(k * 0.55 - f * Math.PI / 3) * (0.3 + k * 0.16));
         if (y <= 4 && (y + f) % 2) continue;
-        c.set(x, y, k < 4 ? "T" : "t");
+        c.set(x, y, k < 3 ? "Z" : k < 7 ? "T" : "t");
       }
-      if (f === 2) c.set(23, 9, "O");
+      if (f < 4) c.set(22 + Math.floor(f / 2), 12 - f, ["G", "O", "R", "R"][f]);
       return c.rows();
     });
     return { frames, hold: 1 };
@@ -2833,8 +2853,8 @@ const VIGNETTES = {
   // only its outline in dim brass where it will stand.
   trophies() {
     const stand_ = outlined([
-      "AAAAAAAAAAAAAAAAAAAa", "aaaaaaaaaaaaaaaaaaaa", ".Aa..............Aa.", ".Aa..............Aa.",
-      ".AAAAAAAAAAAAAAAAAa.", ".Aa..............Aa.", ".Aa..............Aa.",
+      "AAAAaaaAAAAAAAaaaAAa", "aZaaHHaaaaaaHHaaZaHH", ".aHB............BaB.", ".Aa..............aB.",
+      ".AaHHHHaaaaaaHHHHaB.", ".Aa..............aB.", ".aB..............HB.",
     ]);
     const ghost = TROPHY_CUP.map((r) => [...r].map((ch) => (ch === "K" ? "a" : ".")).join(""));
     const c = scene(COOL);
@@ -2846,9 +2866,9 @@ const VIGNETTES = {
   // full, a grain falling, a small pile below.
   playTimes() {
     const glass = (grain) => outlined([
-      "AAAAAAAAAAAAa", "aaaaaaaaaaaaa", ".Z.FYGGGGf.t.", ".Z.FYGGGGf.t.", ".Z..FGGGf..t.", ".Z...FGf...t.", ".Z....G....t.",
+      "AAAAAaaaAAAAa", "aZaaHHHHHaaTa", ".Z.NYGGGGf.t.", ".T.FGGGOOf.t.", ".Z..NOOOf..t.", ".T...FGf...t.", ".T....O....t.",
       grain === 0 ? ".Z...FGf...t." : ".Z...F.f...t.", grain === 1 ? ".Z..F.G.f..t." : ".Z..F...f..t.",
-      ".Z.F..G..f.t.", ".Z.F.GGG.f.t.", "AAAAAAAAAAAAa", "aaaaaaaaaaaaa",
+      ".T.N..G..f.t.", ".Z.F.GGO.f.t.", "aZAAAAAAAAaTa", "aaHHHaaHHHHHB",
     ]);
     const moon = [".NNN.", "NNW..", "NW...", "NW...", "NNW..", ".NNN."];
     const frames = [0, 1, 2].map((grain) => {
@@ -2864,10 +2884,10 @@ const VIGNETTES = {
   // lid leaning against its side.
   spares() {
     const crate = outlined([
-      ".aaaaaaaaaaaa.", "abbbbbbbbbbbba", "abbbbbbbbbbbba", "AAAAAAAAAAAAAa",
-      "AAaaaaAAaaaaAa", "AAaaaaAAaaaaAa", "AAaaaaAAaaaaAa", "AAAAAAAAAAAAAa",
+      ".AAaaaaaaaaaa.", "AbbbbbbbbbbbbH", "abBBbbbbbbbBbH", "AAAAaaaaAAAAAa",
+      "AZHHaaAZaaHHaT", "AaHaHHAAHaHBaH", "AaBBHBAaBBHBaB", "aZaaaaaZaaaaaT",
     ]);
-    const lid = outlined(["AAa....", "AAAa...", ".AAa...", ".AAAa..", "..AAa..", "..AAAa.", "...AAa.", "...AAAa", "....AAa"]);
+    const lid = outlined(["AAa....", "AZaB...", ".AaH...", ".AaHB..", "..AaB..", "..AaHB.", "...AaB.", "...AZaB", "....aaB"]);
     const c = scene(COOL);
     stand(c, crate, 18);
     c.stamp(lid, 24, groundTop(lid));
@@ -2877,9 +2897,9 @@ const VIGNETTES = {
   // nobody's working it.
   professions() {
     const raw = canvas(16, 12).stamp([
-      "....NZZZZZZZZZZt", "NZZZZZZZZZZZZZZt", "..ZZZZZZZZZZZZZt", "....tTTTTTTTTtt.",
-      ".......TTTt.....", ".......TTTt.....", ".....TTTTTTTt...", "....tttttttttt..",
-    ], 0, 0).stamp([".aAAAAAAAAAAAAa.", "BBBBbBBBBBBbBBBb", "BbBBbBBBBBBbBBbb", ".bbbbbbbbbbbbbb."], 0, 8);
+      "....NNNNZZZZZZZT", "NZZZZZZZZZTTTTTt", "..ZTTTTTTTTTTttt", "....tTTTttttttt.",
+      ".......ZTtt.....", ".......TTtt.....", ".....ZZTTTTTt...", "....Tttttttttt..",
+    ], 0, 0).stamp([".AAAaaaAAAaaaaH.", "aHHBbHHBHHBbBBBb", "HBbHBHBbBBbBbBbb", ".bbbbbbbbbbbbbb."], 0, 8);
     const c = scene(COOL, 20, 12);
     stand(c, outlined(raw.rows()), 18);
     stand(c, HAMMER, 30);
@@ -2889,7 +2909,8 @@ const VIGNETTES = {
   // a bobber in a pond that fades out at its edges, a ring spreading.
   catches() {
     const rod = canvas(VIGNETTE_W, VIGNETTE_H);
-    rod.line(2, 18, 24, 6, "B").line(22, 7, 24, 6, "A");
+    rod.line(2, 18, 24, 6, "a").line(13, 12, 24, 6, "A");
+    rod.line(2, 18, 6, 16, "H").set(6, 16, "Z").set(7, 17, "T").set(8, 17, "Z");
     rod.line(9, 19, 9, 16, "a").set(8, 15, "a").set(10, 15, "a");
     const rodRows = outlined(rod.rows()).slice(1, VIGNETTE_H + 1).map((r) => r.slice(1, VIGNETTE_W + 1));
     const frames = [0, 1, 2].map((r) => {
@@ -2901,7 +2922,9 @@ const VIGNETTES = {
       const bob = r === 2 ? 1 : 0;
       c.line(24, 6, 28, 17 + bob, "Z");
       c.set(28, 17 + bob, "R").set(28, 16 + bob, "W");
-      c.set(28 - 2 - r, 18, "F").set(28 + 2 + r, 18, "F");
+      const rim = r === 0 ? "N" : "F";
+      c.set(28 - 2 - r, 18, rim).set(28 + 2 + r, 18, rim);
+      if (r === 1) c.line(27, 19, 29, 19, "F");
       return c.rows();
     });
     return { frames, hold: 2 };
@@ -2912,17 +2935,18 @@ const VIGNETTES = {
   // back at the left end. It only ever moves forward, the way it faces.
   flagged() {
     const face = (stir) => [
-      "BBBBBBBBBBBB", "BBZBBBBBBZBB", "BBBBBBBB" + (stir ? "NN" : "NW") + "BB",
-      "BBBBZBBB" + (stir ? "BN" : "NB") + "BB", "bbbbbbbbbbbb",
+      "bbbbbbbbbbbb", "HHZBHHBBHZBB", "BBBBbBBB" + (stir ? "NN" : "NW") + "BB",
+      "HHBBZBHB" + (stir ? "BN" : "NB") + "BB", "BBBbBBbBBBbb",
     ];
     const board = (stir) => outlined([
-      "AAAAAAAAAAAAAAAAAa", "aaaaaaaaaaaaaaaaaa",
-      ...face(stir).map((r) => ".Aa" + r + "Aa."), ...Array(2).fill(".Aa............Aa."),
+      "AAAAAaaAAAAaaAAAAa", "aZaaHHaaaaaaHHaaTH",
+      ...face(stir).map((r) => ".Aa" + r + "aH."), ...Array(2).fill(".aH............HB."),
     ]);
     const bird = {
-      sit: ["..TT.", "TTTTO", ".ttt.", "..t.."],
-      peck: [".....", "TTT..", ".tTTT", "..t.O"],
-      fly: ["T..T.", ".TTTO", ".tt..", "....."],
+      sit: ["..ZZ.", "TTtKO", ".tZN.", "..a.."],
+      peck: [".....", "TZt..", ".tNZK", "..a.O"],
+      fly: ["Z..Z.", ".TtKO", ".tN..", "....."],
+      glide: ["...Z.", "TTtKO", "..NT.", "...t."],
     };
     // Its feet stand on the roof's outline, so its own bottom outline goes.
     const roof = groundTop(board(false));
@@ -2931,7 +2955,7 @@ const VIGNETTES = {
       if (i > 0) path.push(["sit", x - 2, 1]);
       path.push(["sit", x, 0], ["sit", x, 0], ["peck", x, 0], ["sit", x, 0]);
     });
-    path.push(["fly", 27, 2], ["fly", 30, 5], ["fly", 33, 8], null, null, null, null, null, null, ["fly", 5, 5], ["fly", 8, 2]);
+    path.push(["fly", 27, 2], ["glide", 30, 5], ["fly", 33, 8], null, null, null, null, null, null, ["fly", 5, 5], ["glide", 8, 2]);
     const frames = path.map((step, i) => {
       const c = scene(COOL, 20, 14);
       stand(c, board(i % 9 === 6), 20);

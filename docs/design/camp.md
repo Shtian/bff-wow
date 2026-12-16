@@ -196,7 +196,7 @@ At certain times of year the Camp is decorated: in the panel's Camp, While you w
 
 - **The pumpkin.** `pumpkin1` and `pumpkin2`: a carved pumpkin (13 by 12 outlined), on the ground at row 3, its face glowing from inside. The two frames swap the face's bright and dim pixels on every tick, so it flickers on the fire's tick. Lit on the right and mirrored on the fire's right, like the tree.
 - **Bats.** Every 20 to 40 s, one or two bats (`bat1` and `bat2`, two wing frames, flapping on every tick) cross the whole band in 4 s, 6 rows below its top, bobbing a row. The second follows 4 ticks later, 3 rows lower. They're drawn behind everything but the backdrop and the sky's lights (BACKGROUND 3), so labels and head marks are over them (`BATS` in `UI/CampScene.lua`).
-- **The fire.** `fireAutumn1` to `fireAutumn3`: the fire's frames with its yellows pulled to amber. The goal flare still replaces them while it plays.
+- **The fire.** `fireAutumn1` to `fireAutumn6`: the fire's frames with its yellows pulled to amber. The goal flare still replaces them while it plays.
 
 ### The lunar new year
 
@@ -216,7 +216,7 @@ At certain times of year the Camp is decorated: in the panel's Camp, While you w
 - **Fire:** tinted a touch more orange, over leaving today's.
 - **Lanterns:** a few big ones, over many small ones. Dropped where they don't clear the names, rather than hiding only the lanterns that would cover one.
 - **Firework:** a rocket rising, then the burst, over the burst alone, which read as someone reaching max level. A small pop in the short band is fine.
-- **Bonfire:** new, wider frames, over today's frames drawn taller as the goal flare does, which read as a stretched fire.
+- **Bonfire:** new, wider frames, over the original fire frames drawn taller, which read as a stretched fire.
 - **Pole:** a Midsummer pole of the classic shape (from a reference photo), over a pole with streamers and a pole with a wreath and ribbons.
 - **Fireflies:** 8, over 4: with names and the fire kept clear, about 3 are lit at a time in a full band.
 
