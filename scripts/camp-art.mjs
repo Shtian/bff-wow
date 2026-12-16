@@ -40,30 +40,33 @@ const BED_CLOTH = { 1: "#ffffff", 2: "#cccccc", 3: "#999999", 5: "#8c8c8c", 6: "
 // leather boots.
 const SIT = [
   "....KKKK....", "...K1112K...", "..K111223K..", "..K2hHhh3K..", "..KSKSSKsK..", "..KpSSSspK..", "...K2332K...",
-  "..K12GG23K..", ".K11244233K.", ".KSBBGBBBsK.", ".KK122233KK.", "..KBbKKBbK..", "..KKK..KKK..",
+  "..K12YG23K..", ".K11244233K.", ".KSHBYBBBsK.", ".KK124423KK.", "..KHbKKBbK..", "..KKK..KKK..",
 ];
 const HOP = [
   "..K.KKKK.K..", ".KSK1112KsK.", ".K11111233K.", ...SIT.slice(3, 8),
-  "..K124423K..", "..KBBGBBBK..", "..K122233K..", ...SIT.slice(11),
+  "..K124423K..", "..KHBYBBBK..", "..K124423K..", ...SIT.slice(11),
 ];
 // Asleep under a quilt, the head in side profile looking up (#340,
 // prototypes/sleep-poses.html, B7): a round hood round the back of the
 // head, the quilt rising over the hip and the feet. Two breathing frames,
 // the hip down in the second.
 const BED = [
-  ["...KKKKK..KKKK.KK.", "..K1SSSSKK5556K56K", ".K12SKSSK55555556K", ".K12SpSSK67776777K", "..K3SSSsK78777877K", "...KKKKKKKKKKKKKK."],
-  ["...KKKKK.......KK.", "..K1SSSSKKKKKKK56K", ".K12SKSSK55555556K", ".K12SpSSK67776777K", "..K3SSSsK78777877K", "...KKKKKKKKKKKKKK."],
+  ["...KKKKK..KKKK.KK.", "..K1SSSSKK5556K56K", ".K12SKSSK56556556K", ".K12SpSSK65667567K", "..K3SSSsK77877878K", "...KKKKKKKKKKKKKK."],
+  ["...KKKKK.......KK.", "..K1SSSSKKKKKKK56K", ".K12SKSSK56555566K", ".K12SpSSK65676567K", "..K3SSSsK77877878K", "...KKKKKKKKKKKKKK."],
 ];
-const GRAVE = ["..TTTT..", ".TTTTTt.", "TTttttTt", "TTTTTTTt", "TTttttTt", "TTTTTTTt", "TTTTTTTt", "ttttttt."];
+const GRAVE = ["..ZZZT..", ".ZTTTTt.", "ZTTTTTTt", "ZTTttTTt", "TTttttTt", "ZTTttTTt", "TTTTTTtt", "ttttttt."];
 const FLOWER = [".P.", "PGP", ".P.", ".L."];
 const SPARK = ["..W..", ".WGW.", "WGYGW", ".WGW.", "..W.."];
 const FIRE = [
-  [".....R.....", "....RR.....", "....ROR..R.", "...ROOR.RR.", ".R.ROOORRR.", ".RRROGGORR.", ".RROOGGOOR.", "RROOGYYGOOR", "ROOGGYYGGOR", "ROGGYYYYGOR", ".ROGYYWYGO.", "..ROGGGGO.."],
-  [".........R.", "..R..R.....", "..RR.RR....", ".RORROR..R.", ".ROORROR.R.", ".ROOOOORRR.", ".ROGGOOGOR.", "RROGYGOGOOR", "ROOGYYGGGOR", "ROGGYYYYGOR", ".ROGYWYYGO.", "..ROGGGGO.."],
-  ["...R.......", "...RR...R..", "..RORR..R..", "..ROOR.RR..", ".RROOORRO..", ".ROOGOOROR.", ".ROGGGOOOR.", "RROGGYGGOOR", "ROOGYYYGGOR", "ROGGYYYYGOR", ".ROGYYWYGO.", "..ROGGGGO.."],
+  [".....R.....", "....RO.....", "....ROR....", "....ROOR.R.", "..R..ROR.R.", "..OR.OGROO.", ".ROOROGGOR.", ".ROGGYGGOR.", "ROGGYYWYGOR", "ROGYYWWYGOR", ".OGYWWWYGO.", "..ROGGGGR.."],
+  ["....R......", "....R......", ".....O...R.", "..R..OR.RO.", ".RO..OO.RO.", ".ROOROGGOR.", "..OGGYYGOR.", "R.OGGYWGO.R", "ROGYYYWYGOR", "ROGYWWWYGOR", ".OGYWWWYGO.", "..ROGGGGR.."],
+  [".........R.", "..R.....R..", "..OR...RO..", "..RO...OO..", "..ROOROGO..", "R.OOGOGOR..", "ROOGGYYGO.R", ".OGYYWYGORO", ".OGYWWYYGO.", "ROGYWWWYGOR", ".OGYYWWYGO.", "..ROGGGGR.."],
+  ["..R........", "...R...R...", "...OR..OR..", "...OO.RO...", ".R.OGROO.R.", ".OROGOOR.O.", ".OGGYGGOOR.", ".OGYWYYGGO.", "ROGYYWWYGOR", "ROGYYWWYGOR", ".OGYWWWYGO.", "..ROGGGGR.."],
+  [".......R...", "....R......", ".R..OR.....", ".O..OOR..R.", ".RO.OGO.RO.", "..OROGGROO.", "..OGGYYGO..", "R.OGGYWYGO.", "ROGYYWWYGOR", "ROGYWWYYGOR", ".OGYWWWYGO.", "..ROGGGGR.."],
+  ["....R......", ".....O.....", "....RO...R.", "....OO..RO.", "..RROGO.O..", "..OOGYGOOR.", ".ROGGYYGGO.", ".OGYYWYYGO.", "ROGYWWWYGOR", "ROGYYWWYGOR", ".OGYYWWYGO.", "..ROGGGGR.."],
 ];
-const LOGS = ["..BB.......BB..", ".BBBBb...bBBBB.", "bbBBBBBBBBBBBbb", "..bbbbbbbbbbb.."];
-const SEAT = ["BBBBBBBBBBBBBB", "bbbbbbbbbbbbbb", "bbbbbbbbbbbbbb"];
+const LOGS = ["..Ha.......aH..", ".aAHHR...RHHAa.", "bHBbHOROROHbBHb", "..bbBBBbBBBbb.."];
+const SEAT = [".aHHHBBHHHHHa.", "aBBbBBBBbbBBHa", ".bbbbbbbbbbbb."];
 // Sleep marks: three z's, small to normal, rising from the sleeper's head.
 const SLEEP = [
   ["ZZZ", ".Z.", "Z..", "ZZZ"],
@@ -99,9 +102,11 @@ const FISH_LINE = [
   ["Z", "Z", "Z", "Z", "Z", "Z", "Z", "N", "R", "."],
   ["Z", "Z", "Z", "Z", "Z", "Z", "Z", "Z", "N", "R"],
 ];
-const LEAP_FISH = outlined([".F.", "FFf"]);
+const LEAP_FISH = outlined([".NF", "Fff"]);
+const LEAP_RISE = outlined(["NF.", ".ff"]);
+const LEAP_DIVE = outlined(["..F", "NFf"]);
 const POND_PAL = { w: "#0e2238", d: "#1d4a7a", m: "#2f6fae", l: "#6fb3e6", g: "#d8f0ff" };
-const SPLASH = ["g.N.g", ".N.N."];
+const SPLASH = ["g.N.g", ".lgl."];
 // The pond's core is open water across the figure's columns 0 to 14; each
 // row reaches past it at both ends, its outermost columns in the listed end
 // tones (outermost first), so the whole pond is 21 columns from -3. Rows
@@ -138,7 +143,7 @@ function pond(glint) {
 }
 // A ding's gold star, a rare find's fish held up, and a death's smoke.
 const STAR = ["..G..", "GGYGG", ".GYG.", ".G.G.", "G...G"];
-const FISH = [".FFF...F", "FFKFFFFF", "FfffFFFF", ".fff...f"];
+const FISH = [".NNF...F", "FFKFFFfF", "FfFFfffF", ".NNf...f"];
 const SMOKE = [
   ["..TT...", ".TTTT..", "TTtTTT.", ".TTTtT.", "..tt..."],
   [".T..TT.", "T.TT..T", ".T..T..", "T..T..T", "..T.T.."],
@@ -149,6 +154,7 @@ const SKELETON = ["....KKKK....", "...KNNNNK...", "..KNNNNNNK..", "..KNKNNKNK.."
 // A dark outline round a grid's shape, one pixel on every side (corners
 // too), so a tool still reads with the game world behind it.
 function outlined(rows) {
+  if (rows.some((row) => row.length !== rows[0].length)) throw new Error(`Uneven sprite rows: ${rows.join("/")}`);
   const w = rows[0].length + 2, h = rows.length + 2;
   const at = (x, y) => (rows[y - 1] && rows[y - 1][x - 1] && rows[y - 1][x - 1] !== "." ? rows[y - 1][x - 1] : null);
   const out = [];
@@ -309,34 +315,34 @@ const HATS = [
 const PET_PAL = { g: "#2c5a33", h: "#468a46", i: "#9bd47a", c: "#b8501c" };
 const PETS = {
   cat: {
-    sit: [".....T..T", ".....TTTT", "t....YTYT", "t....TPTT", ".t..TTTTT", ".tTTTTTNT", "..TTTTTNT", "..TtTtTTT"],
-    idle: [".....T..T", ".....TTTT", "t....tTtT", "t....TPTT", ".t..TTTTT", ".tTTTTTNT", "..TTTTTNT", "..TtTtTTT"],
-    asleep: [".......T.T", "...TTTTTTT", "..TtTTTtTt", ".TTTtTTTTP", "tTTTTtTTTT", ".ttttttttt"],
+    sit: [".....Z..Z", ".....TtTt", "Z....YTYT", "T....ZPZN", ".t..ZTTNt", ".tZTTtTNT", "..TtTTtNt", "..TtTtTZZ"],
+    idle: [".....Z..Z", ".....TtTt", ".....tTtT", "Z....ZPZN", "T...ZTTNt", ".tZTTtTNT", "..TtTTtNt", "..TtTtTZZ"],
+    asleep: [".......Z.Z", "...ZZTTTtT", "..TtTtTtTt", ".ZTTtTTZZP", "TTTtttTZNN", ".ZZTTttttt"],
   },
   dog: {
-    sit: ["....AAAA..", "...aAAKAAA", "...aAAAANK", "a..aAAAN..", "a..AAANN..", ".AAAAANN..", ".AAAAAAN..", ".AaAAAaA.."],
-    idle: ["....AAAA..", "a..aAAKAAA", "a..aAAAANK", ".a.aAAAN..", "..AAAANN..", ".AAAAANN..", ".AAAAAAN..", ".AaAAAaA.."],
-    asleep: [".....AAA...", "....aAAaAA.", "..AAaAAaANK", ".aAAAAAAANN", "aAAAAAAANNN"],
+    sit: ["....AAAA..", "...HANKAAA", "...HAAAANK", "N..BAAAN..", "a..AAANN..", ".aAAAANZ..", ".AaAaAAN..", ".aaAaaNN.."],
+    idle: ["....AAAA..", "N..HANKAAA", "a..HAAAANK", ".a.BAAAN..", "..AAAANN..", ".aAAAANZ..", ".AaAaAAN..", ".aaAaaNN.."],
+    asleep: [".....AAA...", "....HAAaAA.", "..AAHAAaANK", ".aAAaAAAZNN", "NaaaaaaANNN"],
   },
   owl: {
-    sit: ["bb.....bb", ".bBBBBBb.", "BNNBBBNNB", "NYKNBNKYN", "BNNBOBNNB", "BBBBOBBBB", ".BAbAbAB.", ".BbAbAbB.", "..O...O.."],
-    idle: ["bb.....bb", ".bBBBBBb.", "BNNBBBNNB", "NbbNBNbbN", "BNNBOBNNB", "BBBBOBBBB", ".BAbAbAB.", ".BbAbAbB.", "..O...O.."],
-    asleep: [".bBBBBBb.", "BNNBBBNNB", "NbbNBNbbN", "BNNBOBNNB", "BBBBBBBBB", ".BAbAbAB.", "..BBBBB.."],
+    sit: ["Aa.....aA", ".HAAAAAH.", "HNNHHHNNH", "NYKNANKYN", "BZNHOHNZB", "aBHaOaHBa", ".BHANAHB.", ".bBaAaBb.", "..O...O.."],
+    idle: [".a.....a.", ".HAAAAAH.", "HNNHHHNNH", "NbbNANbbN", "BZNHOHNZB", "aBHaOaHBa", ".BHANAHB.", ".bBaAaBb.", "..O...O.."],
+    asleep: [".aAAAAAa.", "HNNHHHNNH", "NbbNANbbN", "BZNHOHNZB", "aBHAAAHBa", ".BHaAaHB.", "..bBBBb.."],
   },
   frog: {
-    sit: [".WW...WW.", "WKWhhhWKW", "hhhhhhhhh", "hgggggggh", "hhhiiihhh", "ghhiiihhg", "hhg...ghh"],
-    idle: [".hh...hh.", "hgghhhggh", "hhhhhhhhh", "hgggggggh", "hhiiiiihh", "ghiiiiihg", "hhg...ghh"],
-    asleep: [".gg...gg.", "hhhhhhhhh", "hgggggggh", "hhhiiihhh", "hhg...ghh"],
+    sit: [".WW...WW.", "WKWihiWKW", "ihhhhihhi", "hgggggggh", "ghiiiiihg", "hghiNihgh", "ihg...ghi"],
+    idle: [".hh...hh.", "hggihiggh", "ihhhhihhi", "hgggggggh", "ghiiNiihg", "hgiiNiigh", "ihg...ghi"],
+    asleep: [".gg...gg.", "ihhhhihhi", "hgggggggh", "ghiiiiihg", "ihg...ghi"],
   },
   rabbit: {
-    sit: [".....NP..", ".....NP..", ".....NP..", "....NNNN.", "....NKNNP", "N..NNNNN.", "NNNNNNNZ.", "NNNNNNN..", ".ZNNZNN.."],
-    idle: ["....NP...", "....NP...", ".....NP..", "....NNNN.", "....NKNNP", "N..NNNNN.", "NNNNNNNZ.", "NNNNNNN..", ".ZNNZNN.."],
-    asleep: ["....NPPPN..", "..NNNNNNNN.", ".NNNNNNNZNP", "NNNNNNNNNN.", ".ZNNNNNNZ.."],
+    sit: ["...NP.NP.", "....NPNP.", "....ZNZN.", "....NNNN.", "....NKNNP", "N..ZNNNN.", "ZNNNNZNZ.", ".NNNZNZ..", ".ZNNtNN.."],
+    idle: ["......NP.", "..NP.NP..", "....ZNZN.", "....NNNN.", "....NKNNP", "N..ZNNNN.", "ZNNNNZNZ.", ".NNNZNZ..", ".ZNNtNN.."],
+    asleep: ["...ZNNPPN..", "..NNNNNNNN.", ".NNZNZNNtNP", "NNNNNZNNNN.", ".ZZZNNZZZ.."],
   },
   fox: {
-    sit: ["......R.R..", "......OOO..", "N.....OKOOK", "NO....OONN.", "OO...OOON..", "OO..OOOON..", ".OOOOOOON..", "..ObOObON.."],
-    idle: ["......R.R..", "......OOO..", "......cOcOK", "NN....OONN.", "OOO..OOON..", ".OO.OOOON..", ".OOOOOOON..", "..ObOObON.."],
-    asleep: [".......R.R.", "....OOOOOO.", "..OOOOOOcOK", ".OOOOOOOONN", "OOOOOOOONNN", "NNNOOOOOOb."],
+    sit: ["......R.R..", "......OAO..", "N.....OKOOK", "NO....OANN.", "AO...OOON..", "cO..OAcON..", ".cOOOccNZ..", "..cbOcbNN.."],
+    idle: ["......R.R..", "......OAO..", "......OcOOK", "NN....OANN.", "AO...OOON..", ".cO.OAcON..", ".cOOOccNZ..", "..cbOcbNN.."],
+    asleep: [".......R.R.", "....AOOOAO.", "..OOOAcOcOK", ".AOOcccOANN", "OOOOAcccNNN", "NNNccccccZ."],
   },
 };
 const PET_WIDTH = 13;
@@ -385,8 +391,8 @@ const WORK_PAL = {
   ...LIGHT_WOOD, ...PALE_BOAR,
 };
 const FIGURE_COLUMNS = 12;
-const ORE = ["..tTTt..", ".tTeTct.", "tTcTTTTt", "tTTTeTcT", "ttTtTTtt"];
-const ORE_FIND = ["ec", "cc"];
+const ORE = ["..ZTTt..", ".ZTeTct.", "ZTcTTTtt", "TTTTeTct", "ttTttttt"];
+const ORE_FIND = ["We", "ec"];
 const ORE_CHIPS = ["W", "Y", "t"];
 const ORE_U = 7;
 const PICK_UP = [[0, 0, "a"], [0, 1, "A"], [0, 2, "A"], [0, 3, "A"], [-3, 4, "N"], [-2, 4, "Z"], [-1, 4, "Z"], [0, 4, "t"], [1, 4, "Z"], [2, 4, "Z"], [3, 4, "N"], [-1, 5, "Z"], [0, 5, "Z"], [1, 5, "Z"]];
@@ -402,12 +408,12 @@ const SWING = [
   { ...RAISED, dir: [1, 1], pick: "pickFore" },
 ];
 const FIND_EVERY = 4;
-const BASKET = [".aaa.", "a...a", "AaAaA", "aAaAa", ".AaA."];
+const BASKET = [".AAA.", "A...a", "UQAUQ", "aAaAa", ".aAa."];
 const FLOWERS = [{ u: 1, h: 4, c: "P" }, { u: 4, h: 5, c: "p" }, { u: 7, h: 4, c: "F" }];
 const PATCH_U = 8;
 const BASKET_U = -4;
 const PER_FLOWER = 10;
-const BOAR = [".....j.j.jj.....", "...jjjjjjjnj....", "..jmMMmmjmnmj...", ".jmMmnnmjmmmmj.N", "jmmmmmmmjmjNvvvN", "jmmnnmmjmmmNquqN", ".jnnnnnjnnnjuuuj", "..jnjjnjjnjjjjj."];
+const BOAR = [".....j.j.jj.....", "...jjjjjjjnj....", "..jMMMMmjMnmj...", ".jMMmnnmjMmmmj.N", "jmmmnmmmjmjNvvvN", "jmmnnmmjmmmNquqN", ".jnnnnnjnnnjuuuj", "..jnjjnjjnjjjjj."];
 const BOAR_U = 6;
 const CUT = [[1, 1], [1, 1], [1, 1], [1, 0], [1, 0], [1, 0]];
 const KNIFE_HAND = [9, 4];
@@ -456,7 +462,10 @@ function asSprite(l, pal = WORK_PAL) {
   const u = Math.min(...us), row = Math.min(...rs);
   const w = Math.max(...us) - u + 1, h = Math.max(...rs) - row + 1;
   const grid = Array.from({ length: h }, () => Array(w).fill(null));
-  for (const [cu, cr, ch] of cells) grid[h - 1 - (cr - row)][cu - u] = pal[ch];
+  for (const [cu, cr, ch] of cells) {
+    if (!pal[ch]) throw new Error(`Unknown sprite colour ${ch} at ${cu},${cr}`);
+    grid[h - 1 - (cr - row)][cu - u] = pal[ch];
+  }
   return { grid, u, row };
 }
 
@@ -564,8 +573,8 @@ function skinning(t) {
 // what the tool throws off. Their sprites are named by what they are and
 // numbered by look, so one drawn in several places is one sprite.
 const STAND = [...SIT.slice(0, 10), ...HOP.slice(10)];
-const STAND_RAISED = [STAND[0], STAND[1], "..K111223KK.", "..K2hHhh3KSK", "..KSKSSKsK3K", "..KpSSSspK3K", "...K2332K3K.", "..K12GG233K.", ".K1124423K..", ".KSBBGBBBK..", ...STAND.slice(10)];
-const STAND_STRIKE = [...STAND.slice(0, 5), "..KpSSSspKK.", "...K233233SK", "..K12GG23KK.", ".K1124423K..", ".KSBBGBBBK..", ...STAND.slice(10)];
+const STAND_RAISED = [STAND[0], STAND[1], "..K111223KK.", "..K2hHhh3KSK", "..KSKSSKsK3K", "..KpSSSspK3K", "...K2332K3K.", "..K12YG233K.", ".K1124423K..", ".KSHBYBBBK..", ...STAND.slice(10)];
+const STAND_STRIKE = [...STAND.slice(0, 5), "..KpSSSspKK.", "...K233233SK", "..K12YG23KK.", ".K1124423K..", ".KSHBYBBBK..", ...STAND.slice(10)];
 const STAND_JUMP = [...STAND, "............"];
 // The held torch (#416): one arm hangs and one is raised, the left half of
 // the standing figure and the right half of the hop, the fist over a light
@@ -594,11 +603,11 @@ const CLOUD = [
 const HAMMER_AXIS = [[0, 0, "a"], [0, 1, "A"], [0, 2, "A"], [0, 3, "A"], [-1, 4, "Z"], [0, 4, "Z"], [1, 4, "t"], [-1, 5, "N"], [0, 5, "Z"], [1, 5, "Z"]];
 const HAMMER_DIAG = [[0, 0, "a"], [1, 1, "A"], [2, 2, "A"], [3, 3, "A"], [3, 5, "N"], [4, 4, "Z"], [5, 3, "Z"], [4, 5, "Z"], [5, 4, "Z"], [4, 6, "Z"], [5, 5, "Z"], [6, 4, "t"]];
 const WRENCH = [[0, 0, "t"], [0, 1, "T"], [0, 2, "T"], [0, 3, "Z"], [-1, 4, "Z"], [1, 4, "Z"]];
-const FLASK = ["..N..", "..N..", ".NxN.", "NxxxN", "NxxxN", ".NNN."];
+const FLASK = ["..N..", "..Z..", ".NxZ.", "NxxxZ", "NxxxT", ".ZZZ."];
 const BURNER = ["T.f.T", "TTTTT"];
 const BREWS = ["L", "E", "F", "V"];
 const BREW_FOR = 24;
-const ANVIL_SMALL = ["ZZZZZZZ", "tZZZZZt", "..TTt..", ".TTTTt."];
+const ANVIL_SMALL = ["NZZZZZT", "tTTTTtt", "..ZTt..", ".ZTTTt."];
 const SMITH_RAISED = { body: "raise", hand: [10, 12] };
 const SMITH_STRIKE = { body: "strike", hand: [10, 9], dir: [1, 0] };
 const SMITH_SWING = [
@@ -606,19 +615,19 @@ const SMITH_SWING = [
   { ...SMITH_STRIKE, hit: 0 }, { ...SMITH_STRIKE, hit: 1 }, { ...SMITH_RAISED, dir: [1, 1] },
 ];
 const HEAT = ["YWY", "OYO", "ROR", "rRr"];
-const RUNE = [".VVVVV.", "V.....V", ".VVVVV."];
+const RUNE = [".VVIVV.", "I.....I", ".VVIVV."];
 const GEM = [".I.", "IWI", ".I."];
 const ENCHANT_FOR = 18;
-const GADGET = ["ZZZZZ", "TggTT", "TggTZ", "ttttt"];
+const GADGET = ["NZZZT", "ZggTt", "TggtZ", "tTttT"];
 const TINKER_FOR = 24;
-const HIDE_FRAME = ["BBBBBBB", "b.....b", "b.....b", "b.....b", "b.....b", "b.....b", "b.....b", "b.....b", "BBBBBBB", "b.....b", "b.....b"];
-const HIDE = [".AeA.", "AAAaA", "AaAAA", "AAAAa", "AAaAA", "eAAAA", ".AAA."];
+const HIDE_FRAME = ["AAaAaAa", "A.....a", "a.....a", "A.....b", "a.....b", "a.....b", "a.....b", "a.....b", "aaaaabb", "a.....b", "b.....b"];
+const HIDE = [".UeA.", "UAAAa", "AAAAa", "aAAAa", "AAaaA", "eAAaa", ".Aaa."];
 const SCRAPE_FOR = 10;
-const WHEEL = ["..BBB..", ".B...B.", "B.....B", "B.....B", "B.....B", ".B...B.", "..BBB.."];
+const WHEEL = ["..DDD..", ".D...B.", "D.....B", "B.....Q", "B.....Q", ".B...Q.", "..QQQ.."];
 const SPOKES = [[0, 1], [1, 1], [1, 0], [1, -1]];
-const POT = ["ZccccccZ", "TTTTTTTT", "TTTTTTTt", ".TTTTTt.", "..tttt.."];
+const POT = ["ZceccOcZ", "ZZTTTTTt", "TZTTTTtt", ".TTTTtt.", "..tttt.."];
 const STIR = [0, 1, 2, 1];
-const KIT = [".t.t.", "NNENN", "NEEEN", "NNENN"];
+const KIT = [".T.t.", "NNENZ", "NEEEZ", "ZZEZZ"];
 const BANDAGE_FOR = 24;
 
 function merge(...layers) {
@@ -659,7 +668,7 @@ function alchemy(t) {
     const bubbles = layer().set(12 + (t % 3), 6 + (t % 2), "W");
     for (const k of [0, 2]) {
       const r = 12 + ((p + k) % 4);
-      if (r < 15) bubbles.set(13 + (k ? 0 : (p >> 1) % 2), r, "N");
+      if (r < 15) bubbles.set(13 + (k ? 0 : (p >> 1) % 2), r, r === 14 ? "Z" : "N");
     }
     frame.find = ALCHEMY.find(bubbles);
   }
@@ -677,7 +686,7 @@ function blacksmithing(t) {
     held: SMITHING.held(tool(HAMMER_AXIS, HAMMER_DIAG, f.hand, f.dir)),
     find: SMITHING.find(merge(...[...heat].map((c, i) => layer().set(13 + i, 7, c)))),
   };
-  if (f.hit === 0) frame.fleck = SMITHING.fleck(layer().set(16, 9, "Y").set(17, 10, "W").set(12, 9, "O"));
+  if (f.hit === 0) frame.fleck = SMITHING.fleck(layer().set(16, 9, "W").set(17, 10, "Y").set(12, 9, "O").set(13, 9, "W"));
   if (f.hit === 1) frame.fleck = SMITHING.fleck(layer().set(17, 11, "O").set(12, 11, "Y").set(17, 8, "R"));
   return frame;
 }
@@ -753,7 +762,9 @@ function cooking(t) {
   const steam = layer().set(13 + s, 8, "A");
   for (const [u, k] of [[13, 0], [15, 3]]) {
     const q = (t + k) % 6;
-    steam.set(u + ((q >> 1) % 2), 8 + q, q % 2 ? "Z" : "N");
+    const x = u + ((q >> 1) % 2);
+    steam.set(x, 8 + q, q < 3 ? "N" : q < 5 ? "Z" : "T");
+    if (q > 1 && q < 5) steam.set(u + (((q - 1) >> 1) % 2), 7 + q, "Z");
   }
   return {
     body: "crouch",
@@ -892,30 +903,33 @@ function burst(u, r, k, c1, c2, c3) {
   const l = layer();
   if (k === 0) l.set(u, r, c1).set(u + 1, r, c2).set(u - 1, r, c2).set(u, r + 1, c2).set(u, r - 1, c2);
   if (k === 1) {
-    l.set(u, r, c2);
+    l.set(u, r, c1);
     for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) l.set(u + a, r + b, c2);
     for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) l.set(u + a, r + b, c1);
   }
-  if (k === 2) for (const [a, b] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]]) l.set(u + a, r + b, c3);
+  if (k === 2) for (const [a, b] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]]) {
+    l.set(u + a, r + b, c3);
+    if (!a || !b) l.set(u + a - Math.sign(a), r + b - Math.sign(b), c2);
+  }
   return l;
 }
-const SLASH = () => layer().set(12, 17, "N").set(14, 16, "W").set(15, 14, "W").set(16, 12, "Y").set(17, 11, "Y");
-const SHADOW = ["I", "V", "V"];
-const NATURE = ["i", "L", "g"];
+const SLASH = () => layer().art(["NN....", "..WW..", "...W..", "....W.", "....YY", ".....Y", ".....G"], 12, 11);
+const SHADOW = ["W", "V", "q"];
+const NATURE = ["W", "L", "g"];
 function orb(p, u, r, [c1, c2, c3]) {
   const l = layer();
   if (p < 2) l.set(u, r, c1);
   else if (p < 4) l.set(u, r, c1).set(u + 1, r, c2).set(u - 1, r, c2).set(u, r + 1, c2).set(u, r - 1, c2);
   else {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) l.set(u + i, r + j, c2);
-    l.set(u, r, c1);
+    l.set(u, r, c1).set(u - 1, r + 1, c1).set(u + 1, r - 1, c3);
     if (p % 2) l.set(u + 2, r + 1, c3).set(u - 2, r - 1, c3);
     else l.set(u - 2, r + 1, c3).set(u + 2, r - 1, c3);
   }
   return l;
 }
 
-const SHIELD = ["ZZZZZ", "ZrGrZ", "ZGGGZ", "ZrGrZ", ".ZrZ.", "..Z.."];
+const SHIELD = ["NZZZT", "ZrGrT", "ZGYGT", "TrOrT", ".TrT.", "..t.."];
 const shield = (r0) => layer().art(SHIELD, -1, r0).outline();
 const WARRIOR_FOR = 16;
 // The slam lunges a column toward the fire on its 4 strike ticks, then the
@@ -959,7 +973,7 @@ const STAB = [
 ];
 const ROGUE_FOR = STAB.length;
 const offhand = (dx = 0) => weapon("dagger", [2 + dx, 6], [-1, 0]);
-const CRIT = ["Y", "Y", "Y", ".", "Y"];
+const CRIT = ["W", "Y", "G", ".", "Y"];
 function stabs(t) {
   const s = STAB[t % ROGUE_FOR], dx = s.dx || 0;
   if (s.recover) return recovery("dagger", s.recover, { node: offhand() });
@@ -990,7 +1004,7 @@ const HAMMER_SWING = [
   { body: "raise", hand: [10, 12], dir: [1, 1] },
   ...Array(5).fill({ body: "strike", hand: [10, 9], dir: [1, 1] }),
 ];
-const CROWN = ["G.G.G", "GYGYG", "GEGFG", "GGGGG"];
+const CROWN = ["Y.G.Y", "GYGYG", "GEYFG", "OGGGO"];
 const CROWNED_FOR = HAMMER_SWING.length * 2;
 const CROWN_EVERY = HAMMER_SWING.length * 3;
 const PULSE = [0, 1, 2, 3, 4, 3, 2, 1];
@@ -1212,8 +1226,8 @@ function priest(t) {
         const u = Math.round(5.5 + 8 * Math.cos(th)), r = Math.round(9.5 + (9 + reach) * Math.sin(th));
         if (r < 3) continue;
         if (pop > 0) { if ((a + p) % (3 + pop) === 0) bubble.set(u, r, pop > 1 ? "c" : "F"); }
-        else if ((a + p) % 5 === 0) bubble.set(u, r, "W");
-        else if ((a + p) % 2 === 0) bubble.set(u, r, "F");
+        else if ((a + p * 2) % 20 < 3) bubble.set(u, r, "W");
+        else if (a % 5 !== 0) bubble.set(u, r, r > 14 ? "c" : "F");
       }
       f.back = bubble;
     }
@@ -1240,7 +1254,7 @@ function priest(t) {
 }
 
 const SHAMAN_FOR = 18;
-const TOTEM = ["N.....N", ".N...N.", ".NaAaN.", "..eBe..", "..BaB..", "AaaAaaA", ".AaAaA.", "..BBB..", "..aAa..", ".BBBBB."];
+const TOTEM = ["N.....N", ".Z...Z.", ".NaAaZ.", "..eBe..", "..BaB..", "eAAaAaA", ".AaBaa.", "..BaB..", "..aAa..", ".aBBbB."];
 function zigzag(from, to, seed) {
   const l = layer(), pts = [[from, 9]];
   for (let u = from + 2; u < to; u += 2) pts.push([u, 9 + (((u + seed) >> 1) % 3) - 1 + ((u + seed) % 4 === 0 ? 1 : 0)]);
@@ -1333,7 +1347,7 @@ const CRATE = outlined([".GYG..", "AAAAAA", "aAaaAa", "aAaaAa", "AAAAAA"]);
 // The Pocket Camp's trophy cup, floating over the fire while a Trophy
 // reached this session is under an hour old: a gold cup with handles on a
 // stepped foot. Outlined. Two sparkle frames twinkle round it.
-const TROPHY_CUP = outlined(["G.GYYYYYG.G", "GGGYWYYOGGG", ".G.GYYYO.G.", "....GYO....", ".....O.....", "....GYO....", "...GGOOO..."]);
+const TROPHY_CUP = outlined(["G.GWYYYYG.G", "YGGYWGGOGGO", ".G.GYGGO.O.", "....GYO....", ".....O.....", "....YGO....", "...GGGOO..."]);
 const CUP_SPARKLE = [["..W..", ".WGW.", "..W.."], ["W...W", "..G..", "W...W"]];
 // An inn's sign over a resting figure's head: a post on the side away from
 // the fire (mirrored on its right), and a tankard on a board hung by chains.
@@ -1352,7 +1366,7 @@ const AFK = outlined([".W..WWW.W.W", "W.W.W...W.W", "WWW.WW..WW.", "W.W.W...W.W"
 // when walking left) and waves (two frames, one arm raised) with a "hi!"
 // speech bubble over their head.
 const WALK = [
-  [...SIT.slice(0, 8), ".KS124423K..", "..KBBGBBBsK.", HOP[10], ".KBbK..KBbK.", ".KKK....KKK."],
+  [...SIT.slice(0, 8), ".KS124423K..", "..KHBYBBBsK.", HOP[10], ".KBbK..KBbK.", ".KKK....KKK."],
   [...SIT.slice(0, 8), HOP[8], "..KSBGBBsK..", HOP[10], "...KBbBbK...", "...KKKKKK..."],
 ];
 const WAVE_BODY = [...SIT.slice(4, 8), ".KS124423K..", ...HOP.slice(9)];
@@ -1379,12 +1393,12 @@ const HI_BUBBLE = bubble(HI);
 // other frame, a row taller.
 const GRIFFIN = outlined([
   "...............NNNNN..", "................NKNOO.", "................NNNOR.", "...............NNNNN..", "................NNNN..",
-  "......AAAAAAAAAaNNNN..", ".aaa.AAAAAAAAAAAaNNA..", "a...aAAAAAAAAAAAAAAA..", "a....AAAaAAAAAAAAAA...", ".a..aAAa.....aAAAa....",
-  "..aa.AAa......OO......", ".....AAAa.....OOO.....",
+  "......AAAAAAaaaANNNZ..", ".aaa.AAAaaaaAAAAaNZA..", "a...aAAaAAAAAAAaAAAa..", "a....AAAaaaaaaAAaaa...", ".a..aAAa.....aAAAa....",
+  "..aa.AAa......OO......", ".....AaaA.....ORO.....",
 ]);
-const GRIFFIN_WING = outlined(["NNNNNNNNNNNNNNNNN", "...ZNNNNNNNNNNNNN", "......ZNNNNNZNNNN", ".........ZNNNNNNN", "............ZNNNN"]);
+const GRIFFIN_WING = outlined(["WWWWNNNNNNNNNNNNN", "...ZNNNZNNNZNNNZN", "......TZZNNNZNNNZ", ".........TZZNNZZN", "............TZZZZ"]);
 const GRIFFIN_WING_UP = outlined([
-  "NNNN.............", "ZNNNNNNNN........", "...ZNNNNNNNNNNNNN", "......ZNNNNNZNNNN", ".........ZNNNNNNN", "............ZNNNN",
+  "NNNN.............", "ZNNNNNNNN........", "...ZNNNZNNNZNNNZN", "......TZZNNNZNNNZ", ".........TZZNNZZN", "............TZZZZ",
 ]);
 // The full wingbeat's other two frames (#352, B in prototypes/griffin-flaps.html
 // on the t3/griffin-wing-flap-animation branch): high keeps the glide's root
@@ -1393,10 +1407,10 @@ const GRIFFIN_WING_UP = outlined([
 // POSE.flying places it).
 const GRIFFIN_WING_HIGH = outlined([
   "N................", "ZN...............", ".ZNN.............", ".ZNNNN...........", "..ZNNNNN.........", "..ZNNNNNNN.......",
-  "...ZNNZNNNNNNNNNN", ".....ZNNNZNNNNNNN", ".......ZNNNNZNNNN", ".........ZNNNNNNN", "............ZNNNN",
+  "...TNNZNNNZNNNNNN", ".....TZZNZNNNZZNN", ".......TZZNNZNNNZ", ".........TZZNNZZN", "............TZZZZ",
 ]);
 const GRIFFIN_WING_DOWN = outlined([
-  ".......NNNNNNNNNN", "....NNNNNNNNNNNNN", ".NNNNNNNNNZNNNNN.", "NNNNNNZNNNNNN....", "NNNZNNNNN........",
+  ".......NNNNNNNNNN", "....NNNNZNNNZNNNZ", ".NNNZZNNNNZNNNZZ.", "NNZZNNZNNNZZZ....", "NZZTNNZZZ........",
   ".ZNNZ............", "..Z..............",
 ]);
 // The Horde's wind rider, drawn in the griffin's place when the viewer is
@@ -1416,29 +1430,48 @@ const WIND_RIDER_PAL = {
 };
 const WIND_RIDER = outlined([
   "..uttu..................", ".ut..tu.................", "ut...pp.................", "tu...pp.................",
-  "ut....W...........H..H..", "tu...............bHBBH..", "ut..............bBBBBAA.", ".tu............bBBBBAEAN",
-  ".ut............bBBBBAANN", "..tu..........bBBBBBBNWK", "...ut.AAAAAAAAbBBBBBBNN.", "....tAAAAAAAAAAbBBBBb...",
-  "....aAAAAAAAAAAAAa......", "...aaAAANNNNNNAAAAA.....", ".aaAAa.aNNNNNa.AAA......", "aWa...........aAW.......",
+  "ut....W...........H..H..", "tu...............bHBBH..", "ut..............bBBBBAA.", ".tu............bBBAaAEAN",
+  ".ut............bBBaBAANN", "..tu..........bBBaBbBNWK", "...ut.AAANAAAAbBBaBbBNN.", "....tAAAAAAAAAAbBBBBb...",
+  "....aAAaAAAAaaaAAa......", "...aaAAANNNNNNAAAAA.....", ".aaAAa.aNNNNNa.AAA......", "aWa...........aAW.......",
   "W...............W.......",
 ]);
-const WIND_RIDER_WING = outlined(["aAAAAAAAAAAAAAH", ".MMMMMMMMAMMAM.", "...mMMMMAMMAMM.", ".....m.mA.mA.m."]);
+const WIND_RIDER_WING = outlined(["aNNNAAAAANAAANH", ".pMMMpMMMAMmAm.", "...mmMMmAMmAMm.", ".....m.mA.mA.m."]);
 const WIND_RIDER_WING_UP = outlined([
-  "M..............", "MA.............", "mMA............", ".mMAA..........", "..mMMAAAAAAAAAH", "....mMMAMMAMM..",
+  "M..............", "MA.............", "mMA............", ".mMAA..........", "..mMpANAAANAANH", "....mmMAMmAMm..",
   "......m.mA.m...",
 ]);
 // The wind rider's high and down frames, as the griffin's: down sits 2 rows
 // lower than the others.
 const WIND_RIDER_WING_HIGH = outlined([
   "a..............", "MA.............", "mMA............", ".mMAA..........", "..mMMAA........", "...mMAMAA......",
-  "....mMMMAAAAAAH", ".....mMMMAMMAM.", ".......mMAMMAM.", "........mA.mAm.",
+  "....mMpMANAAANH", ".....mmMMAMmAm.", ".......mMAMMAM.", "........mA.mAm.",
 ]);
 const WIND_RIDER_WING_DOWN = outlined([
-  "........mMMAAAH", ".....mMMAMAAA..", "...mMMAMAAA....", ".mMMAAA........", "mMAA...........", "AA.............",
+  "........mMpANAH", ".....mMmAMANA..", "...mMmAMANA....", ".mMMAAA........", "mMAA...........", "AA.............",
 ]);
-// The fire flaring for a Crew goal: each flame frame with its upper rows
-// doubled, so it stands taller on the same logs, and burning purple: the
-// flame's reds to yellows as deep purple to pale lilac.
-const flare = (rows) => rows.flatMap((row, j) => (j < 8 ? [row, row] : [row]));
+// The goal flare curls out beside the floating trophy. Its foot follows
+// the six fire frames so it lands on the same coals when the goal ends.
+const FLARE_TOP = [
+  [".....R.....", "....RO.....", "....OR.....", "....OR...R.", "....ROR....", "..R..OO....",
+    "..O..OGO.R.", "..OR.ROO.RO", "..OOROGO.O.", ".ROGROGGOO.", ".ROGGYYGOR.", "..OGYYYGGO.",
+    ".ROGYYYGOR.", "R.OGGYWGGO.", "ROOGYYWYGO.", ".OGYYWWYGOR"],
+  ["....O......", "....R......", ".........R.", "..R..R..RO.", ".RO..OR.RO.", ".RO..OO.O..",
+    "..OR.RGRO..", "..OO.ROGO..", "R.OGOOGGO..", ".ROGGGYYOR.", ".ROGYWYGGO.", "..OGYYYGOR.",
+    ".ROGYYYGOR.", ".OGYYWYGO.R", ".OGYWWYYGOR", "ROGYWWYYGO."],
+  [".........R.", "..R.....O..", "..O........", "..OR...R...", "...O..RO...", "...OR.ROO..",
+    ".R.OOROGO..", ".O.ROGGOOR.", ".OROGYGO.R.", ".ROGYYGO.OR", ".ROGYWYGRO.", ".OGYYWYYGO.",
+    ".OGYYWYGGO.", "ROOGYYYGGO.", ".ROGGYWYGOR", ".OGYYWWYGOR"],
+  ["..R........", "...O.......", ".......R...", "...R...O...", "..RO..RO...", ".R.OO.RO.R.",
+    ".OROGOOR.O.", ".OOGYGO.RO.", "..OGYGO.OO.", "..OGYYGGO..", ".ROGYWYGO..", ".OGYYWYYGOR",
+    ".ROGYYWYGOR", "..OGYYYGOR.", ".ROGYYYGGO.", "ROGYYWWYGO."],
+  [".......O...", "....R......", ".R..O......", "....OR.....", ".O..RO...R.", ".OR..OO.RO.",
+    "..O.ROGO.O.", "..O.OGGOOR.", ".ROOGYYGOR.", ".ROGGYGGOR.", "..OGYYYGGO.", ".ROGYYWYGO.",
+    ".ROGYWYYGOR", "ROGYYWYGGO.", "ROGYYWYGOR.", ".OGYWWYYGO."],
+  ["....R......", ".....O.....", ".....O...R.", "....RO.....", "..R.OO..RO.", "....OGO.O..",
+    "..ROOGOROR.", ".ROOGYGOOR.", ".ROGGYGGOR.", "..OGYYYGGO.", "..OGYWYYGOR", ".ROGYYWYGO.",
+    ".OGYYWYYGOR", ".OGYYWYGGO.", "ROGYWWYGOR.", "ROGYWWYYGOR"],
+];
+const FLARE = FIRE.map((rows, i) => [...FLARE_TOP[i], ...rows.slice(8)]);
 const FLARE_PAL = { R: "#5b2a9e", O: "#8a45d6", G: "#b77bf2", Y: "#dcc0ff", W: "#f6ecff" };
 const EMBER = ["G"];
 const EMBER_COOL = ["R"];
@@ -1662,7 +1695,7 @@ const FIREFLY = { on: "#d8f070", dim: "#6a8a30" };
 // Shapeshift forms (docs/design/pocket-camp.md), from the prototype
 // (prototypes/shapeshift-sprites.html on PR #217's branch): fill-only grids facing right, the
 // way a figure left of the fire faces it, outlined like the tools. Each
-// form has its own palette, K being the outline's. Ghost Wolf trots (two
+// form has its own palette, K being the outline's. Ghost Wolf trots (four
 // frames); the bear stands breathing (two frames), rears up and swipes,
 // with claw marks in front of its paw; the night elf's cat (Alliance) and
 // the tauren's lion (Horde) prowl and swish their tails; the travel form,
@@ -1681,60 +1714,72 @@ const FORM_PAL = {
   spirit: { V: "#bfe8ff", F: "#5fb4ef" },
 };
 for (const palette of Object.values(FORM_PAL)) palette.K = PAL.K;
+const WOLF_BODY = [
+  "..........d.d.", ".........dFdF.", ".....V.VVFVFF.", "VV..VFVFFFEFFV", ".F..VFFFFdFFWK", "..dFFFFdFFVWW.",
+  "..dFVVVddFV...",
+];
 const WOLF_RUN = [
-  ["..........d.d.", ".........dFdF.", ".....d.ddFFFF.", "dd..dFdFFFEFFF", ".d..FFFFFFFFFK", "..dFFFFFFFVVV.",
-    "..dFVVVVVFF...", ".dFF....dFF...", "dFF......dFF..", "VV........VVV."],
-  ["..........d.d.", ".........dFdF.", ".....d.ddFFFF.", "dd..dFdFFFEFFF", ".d..FFFFFFFFFK", "..dFFFFFFFVVV.",
-    "..dFVVVVVFF...", "...dFF.dFF....", "...dFF.dFF....", "...VVV.VVV...."],
+  [...WOLF_BODY, "..dFF...FFd...", ".ddF....F.d...", ".ddVV...VVdd.."],
+  [...WOLF_BODY, "..FFd...dFF...", ".FFd....d.F...", ".VVdd...ddVV.."],
+];
+const WOLF_PASS = [
+  [...WOLF_BODY, "..dFF...FFd...", "..dF.....Vd...", "...VV.....dd.."],
+  [...WOLF_BODY, "..FFd...dFF...", "..Vd.....dF...", "...dd.....VV.."],
 ];
 const BEAR_STAND = [
-  ["........AAA.b.b.", "....AAAABBBBbBb.", "..AABBBBBBBBBBB.", ".ABBBBBBBBBbBEaa", ".BBBBBBBBBBbBBaK", ".BBBBBBBBBBbBba.",
-    ".bBBBBBBBBBBBb..", ".bBBb.bbbbbBBb..", "..BBb.....bBBb..", "..BBb.....bBBb..", "..bbb.....bbbb.."],
-  ["............b.b.", "....AAAAAAAAbBb.", "..AABBBBBBBBBBB.", ".ABBBBBBBBBbBEaa", ".BBBBBBBBBBbBBaK", ".BBBBBBBBBBbBba.",
-    ".bBBBBBBBBBBBb..", ".bBBb.bbbbbBBb..", "..BBb.....bBBb..", "..BBb.....bBBb..", "..bbb.....bbbb.."],
+  ["........AAA.b.b.", "....AAAABBBBbBb.", "..AAAAABBAABABB.", ".ABBBBBAABBbBEaa", ".BBBbBBABBBbBAaK", ".BBbbBBBBBBbbaa.",
+    ".bBBbBBBBbbBBb..", ".bBBb.bbbbbBBb..", "..BBb.....bBBb..", "..BBb.....bBBb..", "..bbb.....bbbb.."],
+  ["............b.b.", "....AAAAAAAAbBb.", "..AAAAABBAABABB.", ".ABBBBBAABBbBEaa", ".BBBbBBABBBbBAaK", ".BBbbBBBBBBbbaa.",
+    ".bBBbBBBBbbBBb..", ".bBBb.bbbbbBBb..", "..BBb.....bBBb..", "..BBb.....bBBb..", "..bbb.....bbbb.."],
 ];
 const BEAR_REAR = [
   "......b.b.......", "......bBBBB.....", "......BBBEaa....", "......BBBBaK..WW", ".....ABBBBB..BBW", "....AABBBBBBBBB.",
-  "....ABBBBBBBB...", "....BBBBBBBb....", "....BBBBaaBb....", "....BBBBaaBb....", "...bBBBBBBBb....", "...bBBBBBBBb....",
+  "....ABBBBBBAA...", "....BBBBBBBb....", "....ABBaAabb....", "....ABBaAabb....", "...bBBBBAAbb....", "...bBBBBAAbb....",
   "...bBBb.bBBb....", "...bBBb.bBBb....", "..bbbb..bbbbb...",
 ];
 const BEAR_SWIPE = [
   "......b.b.......", "......bBBBB.....", "......BBBEaa....", "......BBBBaK....", ".....ABBBBB.....", "....AABBBBBB....",
-  "....ABBBBBBBBB..", "....BBBBBBBbBBBW", "....BBBBaaBb..WW", "....BBBBaaBb....", "...bBBBBBBBb....", "...bBBBBBBBb....",
+  "....ABBBBBBBBB..", "....BBBBBBBbBBBW", "....BBBBaaBb..WW", "....ABBaAabb....", "...bBBBBAAbb....", "...bBBBBAAbb....",
   "...bBBb.bBBb....", "...bBBb.bBBb....", "..bbbb..bbbbb...",
 ];
 // The swipe's claw marks, not outlined: drawn in front of the paw, at
 // column 16 and row 4 of the outlined swipe frame (CampScene's CLAWS).
 const BEAR_CLAWS = ["....W..W", "...W..W.", "..W..W..", ".W..W...", "W..W...."];
 const CAT_ELF = [
-  ["d.............", "d.............", ".d....m.m..d.d", ".d...mmmmmMMMM", "..MMMMMmMdMMEM", "..MMMMMMMdMMMK",
-    "..MnnnnnnMMWW.", "..dM...dM.....", "..dM...dM.....", "..nn...nnn...."],
-  ["..............", "d.............", "dd....m.m..d.d", ".d...mmmmmMMMM", "..MMMMMmMdMMMM", "..MMMMMMMdMMMK",
-    "..MnnnnnnMMWW.", "..dM...dM.....", "..dM...dM.....", "..nn...nnn...."],
+  ["d.............", "d.............", ".d....m.m..d.d", ".d...mmmmmMMMM", "..nMMmMmMdnMEM", "..MmMMmMMdMMnK",
+    "..MnnnMMMmnWW.", "..dM...dM.....", "..dM...dM.....", "..nn...nnn...."],
+  ["..............", "d.............", "dd....m.m..d.d", ".d...mmmmmMMMM", "..nMMmMmMdnMdM", "..MmMMmMMdMMnK",
+    "..MnnnMMMmnWW.", "..dM...dM.....", "..dM...dM.....", "..nn...nnn...."],
 ];
 const CAT_LION = [
-  ["b..............", "b.............H", ".a....bBbB.HHHH", ".a...bBBBBAAAA.", "..AAABBBBBAAEA.", "..AAAABBBBAANNK",
-    "..AaNNNNBBANWW.", "..aA...aA......", "..aA...aA......", "..aa...aaa....."],
-  ["...............", "b.............H", "ba....bBbB.HHHH", ".a...bBBBBAAAA.", "..AAABBBBBAAAA.", "..AAAABBBBAANNK",
-    "..AaNNNNBBANWW.", "..aA...aA......", "..aA...aA......", "..aa...aaa....."],
+  ["b..............", "b.............H", ".a....bBbB.HHHH", ".a...bBBBBAAAA.", "..NAABaBBBAAEA.", "..AAaABbBbAANNK",
+    "..AaNNNabbANWW.", "..aA...aA......", "..aA...aA......", "..aa...aaa....."],
+  ["...............", "b.............H", "ba....bBbB.HHHH", ".a...bBBBBAAAA.", "..NAABaBBBAAaA.", "..AAaABbBbAANNK",
+    "..AaNNNabbANWW.", "..aA...aA......", "..aA...aA......", "..aa...aaa....."],
+];
+const TRAVEL_BODY = [
+  "...........a.a.", "..........AAAA.", "..........AAAEA", "N..NsAAsAAsAANK", ".s.AAAsAAsAaNa.", "..aAsAAasAsN.W.",
+  "..aANNNNNAN..W.",
 ];
 const TRAVEL_RUN = [
-  ["...........a.a.", "..........AAAA.", "..........AAAEA", "a..AsAAsAAAAAAK", ".a.AAAsAAsAAAa.", "..aAsAAAAAsN.W.",
-    "..aNNNNNNNN..W.", ".aA.......aA...", "aA.........aA..", "A...........AA."],
-  ["...........a.a.", "..........AAAA.", "..........AAAEA", "a..AsAAsAAAAAAK", ".a.AAAsAAsAAAa.", "..aAsAAAAAsN.W.",
-    "..aNNNNNNNN..W.", "....aA.aA......", "....aAaA.......", "...AA.AA......."],
+  [...TRAVEL_BODY, "..aAA....AAa...", ".aaA.....A.a...", ".aaAN....ANaa.."],
+  [...TRAVEL_BODY, "..AAa....aAA...", ".AAa.....a.A...", ".ANaa....aaAN.."],
+];
+const TRAVEL_PASS = [
+  [...TRAVEL_BODY, "..aAA....AAa...", "..aA......Na...", "...AN......aa.."],
+  [...TRAVEL_BODY, "..AAa....aAA...", "..Na......aA...", "...aa......AN.."],
 ];
 const SEAL = [
-  ["..........TTT..", ".........TTTET.", ".........TTTTTK", ".........tTNN..", "........TTNNN..", "......TTTTNNN..",
-    "...TTTTTTTNNt..", ".tTTTTTTTTTNt..", "ttNNNNNNNNTtt..", "t.t........tttt"],
-  ["..........TTT..", ".........TTTET.", ".........TTTTTK", ".........tTNN..", "........TTNNN..", "......TTTTNNNtt",
-    "...TTTTTTTNNttt", ".tTTTTTTTTTNt..", "ttNNNNNNNNTt...", ".t............."],
+  ["..........TTT..", ".........TTTET.", ".........TTTNNK", ".........tTNN..", "........TTNNN..", "......NNTTNNN..",
+    "...NNNTTtTNNt..", ".tTTTTttttTNt..", "ttNNNNNNNNTtt..", "t.t........tttt"],
+  ["..........TTT..", ".........TTTET.", ".........TTTNNK", ".........tTNN..", "........TTNNN..", "......NNTTNNNtt",
+    "...NNNTTtTNNttt", ".tTTTTttttTNt..", "ttNNNNNNNNTt...", ".t............."],
 ];
 const MOONKIN = [
-  ["..a......a..", "..aa....aa..", "...aBBBBa...", "..BBBBBBBB..", "..BEBGGBEB..", "..BBBGGBBB..", ".BBBNNNNBBB.",
-    "BBBNNNNNNBBB", "BBBNNNNNNBBB", ".BBNNNNNNBB.", "..BBBBBBBB..", "..BBB..BBB..", "..bbb..bbb.."],
-  ["..a......a..", "..aa....aa..", "...aBBBBa...", "..BBBBBBBB..", "..BBBGGBBB..", "..BBBGGBBB..", ".BBBNNNNBBB.",
-    "BBBNNNNNNBBB", "BBBNNNNNNBBB", ".BBNNNNNNBB.", "..BBBBBBBB..", "..BBB..BBB..", "..bbb..bbb.."],
+  ["..a......a..", "..aa....aa..", "...aBBBBa...", "..BaBBBBaB..", "..BEbGGbEB..", "..BbbAAbbB..", ".aBBaNNaBBa.",
+    "BaBNNaaNNBaB", "BaBNNaaNNBaB", ".bBaNNNNaBb.", "..BaBBBBaB..", "..BaB..BaB..", "..bbb..bbb.."],
+  ["..a......a..", "..aa....aa..", "...aBBBBa...", "..BaBBBBaB..", "..BbbAAbbB..", "..BbbAAbbB..", ".aBBaNNaBBa.",
+    "BaBNNaaNNBaB", "BaBNNaaNNBaB", ".bBaNNNNaBb.", "..BaBBBBaB..", "..BaB..BaB..", "..bbb..bbb.."],
 ];
 // Shifting puffs leaves (a druid) or spirit wisps (Ghost Wolf), two
 // frames each, not outlined.
@@ -2348,8 +2393,8 @@ const SPRITES = [
   ["firefly", paint(["F"], { F: FIREFLY.on })], ["fireflyDim", paint(["F"], { F: FIREFLY.dim })],
   ["rod", skin(ROD)], ["star", skin(STAR)], ["fish", skin(FISH)],
   ["smoke1", skin(SMOKE[0])], ["smoke2", skin(SMOKE[1])], ["skeleton", skin(SKELETON)],
-  ["flare1", paint(flare(FIRE[0]), FLARE_PAL)], ["flare2", paint(flare(FIRE[1]), FLARE_PAL)],
-  ["flare3", paint(flare(FIRE[2]), FLARE_PAL)],
+  ["flare1", paint(FLARE[0], FLARE_PAL)], ["flare2", paint(FLARE[1], FLARE_PAL)],
+  ["flare3", paint(FLARE[2], FLARE_PAL)],
   ["blade", skin(BLADE)], ["hammer", skin(HAMMER)], ["anvil", skin(ANVIL)],
   ["bag", skin(BAG)], ["coins", skin(COINS)], ["innSign", skin(INN_SIGN)], ["quest", skin(QUEST)], ["crate", skin(CRATE)], ["trophyCup", skin(TROPHY_CUP)], ["cupSparkle1", skin(CUP_SPARKLE[0])], ["cupSparkle2", skin(CUP_SPARKLE[1])],
   ["griffin", skin(GRIFFIN)], ["griffinWing", skin(GRIFFIN_WING)], ["griffinWingUp", skin(GRIFFIN_WING_UP)],
@@ -2397,6 +2442,17 @@ const SPRITES = [
   ...FIGHT.sprites,
   ...CAVE_SPRITES,
   ...RACES.flatMap((race) => [...race.heads.flatMap((head) => head.placed.map((p) => [p.sprite, p.grid])), ...race.skins]),
+  ["leapRise", skin(LEAP_RISE)], ["leapDive", skin(LEAP_DIVE)],
+  ...WOLF_PASS.flatMap((rows, i) => [
+    [`wolfPass${i + 1}`, form(rows, "wolf")],
+    [`wolfPassGlow${i + 1}`, paint(glow(rows), { g: GLOW })],
+    [`travelPass${i + 1}`, form(TRAVEL_PASS[i], "travel")],
+  ]),
+  ...FIRE.slice(3).flatMap((rows, i) => [
+    [`fire${i + 4}`, skin(rows)],
+    [`fireAutumn${i + 4}`, paint(rows, AUTUMN_FIRE_PAL)],
+    [`flare${i + 4}`, paint(FLARE[i + 3], FLARE_PAL)],
+  ]),
 ];
 
 function hex(color) {
@@ -2446,6 +2502,7 @@ function sheet() {
   let x = 0, y = 0, rowHeight = 0;
   for (const [name, grid] of SPRITES) {
     const w = grid[0].length, h = grid.length;
+    if (grid.some((row) => row.length !== w)) throw new Error(`Uneven sprite rows: ${name}`);
     if (x + w + 2 > width) {
       x = 0;
       y += rowHeight;
@@ -2761,8 +2818,8 @@ const scene = (tones, cx = 20, rx = 15) => {
 // just under the ground line; drop sinks it that many rows.
 const groundTop = (rows, drop = 0) => VIGNETTE_BASE + 1 + drop - rows.length + 1;
 const stand = (c, rows, cx, drop = 0) => c.stamp(rows, Math.round(cx - rows[0].length / 2), groundTop(rows, drop));
-const STONE = outlined([".TT.", "TZTt", "Tttt"]);
-const STONE_S = outlined(["TZ", "tt"]);
+const STONE = outlined([".ZT.", "ZTTt", "Tttt"]);
+const STONE_S = outlined(["ZT", "Tt"]);
 const EMBER_HEAP = [
   ["....R..O....", "..RROGOGRR..", ".ROOGYGOOOR.", "RROGOOGORORR"],
   ["......R.....", "..RRGOOORR..", ".ROGOGYGOOR.", "RROOGOOGORRR"],
@@ -2773,7 +2830,7 @@ const VIGNETTES = {
   // The Feed: a fire burned down, charred logs with their cracks still
   // glowing in a ring of stones, one thread of smoke going up.
   feed() {
-    const charred = outlined(["..BB.......BB..", ".BBRBb...bBRBB.", "BBBBBBRBBBBBBBb", ".bbbbbbbbbbbbb."]);
+    const charred = outlined(["..Ha.......aB..", ".aBRBb...bBRHB.", "HBbBbbRbbBbBbBb", ".bbbBbbRbbbBbb."]);
     const frames = [0, 1, 2, 3, 4, 5].map((f) => {
       const c = scene(WARM, 20, 18);
       stand(c, STONE, 8); stand(c, STONE, 32); stand(c, STONE_S, 11, 1); stand(c, STONE_S, 29, 1);
@@ -2783,11 +2840,11 @@ const VIGNETTES = {
       // A pixel on every row so it reads as a line, swaying more as it
       // rises, thinning out at the top.
       for (let y = 12; y >= 2; y--) {
-        const k = 12 - y, x = 20 + Math.round(Math.sin(k * 0.55 - f * 0.8) * (0.3 + k * 0.16));
+        const k = 12 - y, x = 20 + Math.round(Math.sin(k * 0.55 - f * Math.PI / 3) * (0.3 + k * 0.16));
         if (y <= 4 && (y + f) % 2) continue;
-        c.set(x, y, k < 4 ? "T" : "t");
+        c.set(x, y, k < 3 ? "Z" : k < 7 ? "T" : "t");
       }
-      if (f === 2) c.set(23, 9, "O");
+      if (f < 4) c.set(22 + Math.floor(f / 2), 12 - f, ["G", "O", "R", "R"][f]);
       return c.rows();
     });
     return { frames, hold: 1 };
@@ -2796,8 +2853,8 @@ const VIGNETTES = {
   // only its outline in dim brass where it will stand.
   trophies() {
     const stand_ = outlined([
-      "AAAAAAAAAAAAAAAAAAAa", "aaaaaaaaaaaaaaaaaaaa", ".Aa..............Aa.", ".Aa..............Aa.",
-      ".AAAAAAAAAAAAAAAAAa.", ".Aa..............Aa.", ".Aa..............Aa.",
+      "AAAAaaaAAAAAAAaaaAAa", "aZaaHHaaaaaaHHaaZaHH", ".aHB............BaB.", ".Aa..............aB.",
+      ".AaHHHHaaaaaaHHHHaB.", ".Aa..............aB.", ".aB..............HB.",
     ]);
     const ghost = TROPHY_CUP.map((r) => [...r].map((ch) => (ch === "K" ? "a" : ".")).join(""));
     const c = scene(COOL);
@@ -2809,9 +2866,9 @@ const VIGNETTES = {
   // full, a grain falling, a small pile below.
   playTimes() {
     const glass = (grain) => outlined([
-      "AAAAAAAAAAAAa", "aaaaaaaaaaaaa", ".Z.FYGGGGf.t.", ".Z.FYGGGGf.t.", ".Z..FGGGf..t.", ".Z...FGf...t.", ".Z....G....t.",
+      "AAAAAaaaAAAAa", "aZaaHHHHHaaTa", ".Z.NYGGGGf.t.", ".T.FGGGOOf.t.", ".Z..NOOOf..t.", ".T...FGf...t.", ".T....O....t.",
       grain === 0 ? ".Z...FGf...t." : ".Z...F.f...t.", grain === 1 ? ".Z..F.G.f..t." : ".Z..F...f..t.",
-      ".Z.F..G..f.t.", ".Z.F.GGG.f.t.", "AAAAAAAAAAAAa", "aaaaaaaaaaaaa",
+      ".T.N..G..f.t.", ".Z.F.GGO.f.t.", "aZAAAAAAAAaTa", "aaHHHaaHHHHHB",
     ]);
     const moon = [".NNN.", "NNW..", "NW...", "NW...", "NNW..", ".NNN."];
     const frames = [0, 1, 2].map((grain) => {
@@ -2827,10 +2884,10 @@ const VIGNETTES = {
   // lid leaning against its side.
   spares() {
     const crate = outlined([
-      ".aaaaaaaaaaaa.", "abbbbbbbbbbbba", "abbbbbbbbbbbba", "AAAAAAAAAAAAAa",
-      "AAaaaaAAaaaaAa", "AAaaaaAAaaaaAa", "AAaaaaAAaaaaAa", "AAAAAAAAAAAAAa",
+      ".AAaaaaaaaaaa.", "AbbbbbbbbbbbbH", "abBBbbbbbbbBbH", "AAAAaaaaAAAAAa",
+      "AZHHaaAZaaHHaT", "AaHaHHAAHaHBaH", "AaBBHBAaBBHBaB", "aZaaaaaZaaaaaT",
     ]);
-    const lid = outlined(["AAa....", "AAAa...", ".AAa...", ".AAAa..", "..AAa..", "..AAAa.", "...AAa.", "...AAAa", "....AAa"]);
+    const lid = outlined(["AAa....", "AZaB...", ".AaH...", ".AaHB..", "..AaB..", "..AaHB.", "...AaB.", "...AZaB", "....aaB"]);
     const c = scene(COOL);
     stand(c, crate, 18);
     c.stamp(lid, 24, groundTop(lid));
@@ -2840,9 +2897,9 @@ const VIGNETTES = {
   // nobody's working it.
   professions() {
     const raw = canvas(16, 12).stamp([
-      "....NZZZZZZZZZZt", "NZZZZZZZZZZZZZZt", "..ZZZZZZZZZZZZZt", "....tTTTTTTTTtt.",
-      ".......TTTt.....", ".......TTTt.....", ".....TTTTTTTt...", "....tttttttttt..",
-    ], 0, 0).stamp([".aAAAAAAAAAAAAa.", "BBBBbBBBBBBbBBBb", "BbBBbBBBBBBbBBbb", ".bbbbbbbbbbbbbb."], 0, 8);
+      "....NNNNZZZZZZZT", "NZZZZZZZZZTTTTTt", "..ZTTTTTTTTTTttt", "....tTTTttttttt.",
+      ".......ZTtt.....", ".......TTtt.....", ".....ZZTTTTTt...", "....Tttttttttt..",
+    ], 0, 0).stamp([".AAAaaaAAAaaaaH.", "aHHBbHHBHHBbBBBb", "HBbHBHBbBBbBbBbb", ".bbbbbbbbbbbbbb."], 0, 8);
     const c = scene(COOL, 20, 12);
     stand(c, outlined(raw.rows()), 18);
     stand(c, HAMMER, 30);
@@ -2852,7 +2909,8 @@ const VIGNETTES = {
   // a bobber in a pond that fades out at its edges, a ring spreading.
   catches() {
     const rod = canvas(VIGNETTE_W, VIGNETTE_H);
-    rod.line(2, 18, 24, 6, "B").line(22, 7, 24, 6, "A");
+    rod.line(2, 18, 24, 6, "a").line(13, 12, 24, 6, "A");
+    rod.line(2, 18, 6, 16, "H").set(6, 16, "Z").set(7, 17, "T").set(8, 17, "Z");
     rod.line(9, 19, 9, 16, "a").set(8, 15, "a").set(10, 15, "a");
     const rodRows = outlined(rod.rows()).slice(1, VIGNETTE_H + 1).map((r) => r.slice(1, VIGNETTE_W + 1));
     const frames = [0, 1, 2].map((r) => {
@@ -2864,7 +2922,9 @@ const VIGNETTES = {
       const bob = r === 2 ? 1 : 0;
       c.line(24, 6, 28, 17 + bob, "Z");
       c.set(28, 17 + bob, "R").set(28, 16 + bob, "W");
-      c.set(28 - 2 - r, 18, "F").set(28 + 2 + r, 18, "F");
+      const rim = r === 0 ? "N" : "F";
+      c.set(28 - 2 - r, 18, rim).set(28 + 2 + r, 18, rim);
+      if (r === 1) c.line(27, 19, 29, 19, "F");
       return c.rows();
     });
     return { frames, hold: 2 };
@@ -2875,17 +2935,18 @@ const VIGNETTES = {
   // back at the left end. It only ever moves forward, the way it faces.
   flagged() {
     const face = (stir) => [
-      "BBBBBBBBBBBB", "BBZBBBBBBZBB", "BBBBBBBB" + (stir ? "NN" : "NW") + "BB",
-      "BBBBZBBB" + (stir ? "BN" : "NB") + "BB", "bbbbbbbbbbbb",
+      "bbbbbbbbbbbb", "HHZBHHBBHZBB", "BBBBbBBB" + (stir ? "NN" : "NW") + "BB",
+      "HHBBZBHB" + (stir ? "BN" : "NB") + "BB", "BBBbBBbBBBbb",
     ];
     const board = (stir) => outlined([
-      "AAAAAAAAAAAAAAAAAa", "aaaaaaaaaaaaaaaaaa",
-      ...face(stir).map((r) => ".Aa" + r + "Aa."), ...Array(2).fill(".Aa............Aa."),
+      "AAAAAaaAAAAaaAAAAa", "aZaaHHaaaaaaHHaaTH",
+      ...face(stir).map((r) => ".Aa" + r + "aH."), ...Array(2).fill(".aH............HB."),
     ]);
     const bird = {
-      sit: ["..TT.", "TTTTO", ".ttt.", "..t.."],
-      peck: [".....", "TTT..", ".tTTT", "..t.O"],
-      fly: ["T..T.", ".TTTO", ".tt..", "....."],
+      sit: ["..ZZ.", "TTtKO", ".tZN.", "..a.."],
+      peck: [".....", "TZt..", ".tNZK", "..a.O"],
+      fly: ["Z..Z.", ".TtKO", ".tN..", "....."],
+      glide: ["...Z.", "TTtKO", "..NT.", "...t."],
     };
     // Its feet stand on the roof's outline, so its own bottom outline goes.
     const roof = groundTop(board(false));
@@ -2894,7 +2955,7 @@ const VIGNETTES = {
       if (i > 0) path.push(["sit", x - 2, 1]);
       path.push(["sit", x, 0], ["sit", x, 0], ["peck", x, 0], ["sit", x, 0]);
     });
-    path.push(["fly", 27, 2], ["fly", 30, 5], ["fly", 33, 8], null, null, null, null, null, null, ["fly", 5, 5], ["fly", 8, 2]);
+    path.push(["fly", 27, 2], ["glide", 30, 5], ["fly", 33, 8], null, null, null, null, null, null, ["fly", 5, 5], ["glide", 8, 2]);
     const frames = path.map((step, i) => {
       const c = scene(COOL, 20, 14);
       stand(c, board(i % 9 === 6), 20);
@@ -2910,11 +2971,11 @@ const VIGNETTES = {
   // The alone state: a log by the fire with nobody on it.
   alone() {
     const log = outlined([".BBBBBBBBBBBBBAAa.", "BBBbBBBBBbBBBAaaAa", "BbBBBBBbBBBBBAaAaA", ".bbbbbbbbbbbbbaaa."]);
-    const frames = [0, 1, 2].map((f) => {
+    const frames = FIRE.map((flame, f) => {
       const c = scene(WARM, 16, 18);
-      c.stamp(LOGS, 4, 17).stamp(FIRE[f], 6, 6);
+      c.stamp(LOGS, 4, 17).stamp(flame, 6, 6);
       stand(c, log, 30); stand(c, STONE_S, 2, 1); stand(c, STONE_S, 20, 1);
-      c.set(11 + (f - 1), 3, f === 1 ? "G" : "R");
+      c.set(11 + Math.floor(f / 2), 5 - f, f < 2 ? "G" : f < 4 ? "O" : "R");
       return c.rows();
     });
     return { frames, hold: 1 };
@@ -3018,6 +3079,7 @@ const skyColor = (look) => luaColor(look.sky[0]);
 // A Camp name sits on a tag in the outline's black, with a lighter lip along its top.
 const NAME_TAG = { fill: PAL.K, lip: "#1d1a26" };
 const lines = placed.map((s) => `    ${s.name} = { ${s.x}, ${s.y}, ${s.w}, ${s.h} },`);
+const flameNames = (prefix) => FIRE.map((_, i) => `"${prefix}${i + 1}"`).join(", ");
 const vignetteLines = vignettes.art.map((v) =>
   `      ${v.name} = { hold = ${v.hold}, ${v.cells.map((c) => `{ ${c.x}, ${c.y} }`).join(", ")} },`);
 const luaPoints = (points) => points.map(([x, y]) => `{ ${x}, ${y} }`).join(", ");
@@ -3042,6 +3104,11 @@ ns.CampSheet = {
   height = ${img.height},
   sprites = {
 ${lines.join("\n")}
+  },
+  flames = {
+    normal = { ${flameNames("fire")} },
+    autumn = { ${flameNames("fireAutumn")} },
+    goal = { ${flameNames("flare")} },
   },
   backdrop = {
     file = "Interface\\\\AddOns\\\\BFF\\\\Media\\\\CampBackdrop",
