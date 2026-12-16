@@ -245,10 +245,10 @@ All account-wide. With `camp` off the Pocket Camp never shows, whatever its own 
 
   | Form | Sprites | Moves |
   |---|---|---|
-  | wolf | `wolfRun1`/`wolfRun2`, and two passing poses, each with its matching glow behind | trots; see-through at alpha 0.6, its glow at 0.15, both a little brighter for 2 ticks in 9 |
+  | wolf | `wolfRun1`, `wolfPass1`, `wolfRun2`, `wolfPass2`, paired in order with `wolfGlow1`, `wolfPassGlow1`, `wolfGlow2`, `wolfPassGlow2` | trots; see-through at alpha 0.6, its glow at 0.15, both a little brighter for 2 ticks in 9 |
   | bear | `bearStand1`/`bearStand2`, `bearRear`, `bearSwipe`, `bearClaws` | breathes (a frame every 9 ticks); every 10 s rears up for 3 ticks, swipes for 2 with claw marks in front of its paw, rears for 2 more |
   | cat | `catElf1`/`catElf2` (an Alliance viewer), `catLion1`/`catLion2` (a Horde one) | the tail swishes for 3 ticks in 24 |
-  | travel | `travelRun1`/`travelRun2` and two passing poses | trots |
+  | travel | `travelRun1`, `travelPass1`, `travelRun2`, `travelPass2` | trots |
   | seal | `seal1`/`seal2` | waves a flipper for 3 ticks in 24 |
   | moonkin | `moonkin1`/`moonkin2` | blinks for 3 ticks in 24 |
 

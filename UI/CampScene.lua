@@ -34,7 +34,7 @@ local FLAKES = { fewest = 6, most = 10, every = 2, drift = 5, seed = 11, farEver
 local TWINKLE = { order = { 3, 1, 5, 2, 4, 6 }, every = 4, flash = 2 }
 local SEASON_ART = {
   winter = { snow = true, flakes = true, lights = Sheet.winter },
-  autumn = { fire = { "fireAutumn1", "fireAutumn2", "fireAutumn3", "fireAutumn4", "fireAutumn5", "fireAutumn6" }, bats = true },
+  autumn = { fire = Sheet.flames.autumn, bats = true },
   lunar = { lanterns = true, fireworks = true },
   midsummer = { fire = { "bonfire1", "bonfire2", "bonfire3", "bonfire2", "bonfire1", "bonfire3" }, fireflies = true },
 }
@@ -78,8 +78,7 @@ local function idleBeat(cadence, place, f)
   return (f + seed) % (cadence.every + seed % cadence.spread) < cadence.ticks
 end
 local Fireside = {
-  fire = { "fire1", "fire2", "fire3", "fire4", "fire5", "fire6" },
-  flare = { "flare1", "flare2", "flare3", "flare4", "flare5", "flare6" },
+  ember = { warmAt = 5, coolAt = 10, height = 14, stagger = 5, rise = 0.7 },
   blink = { every = 24, spread = 25, seed = 7, ticks = 1 },
   bob = { every = 24, ticks = 2, stagger = 5, head = 6, torso = 6 },
   rim = { alpha = 0.55, dayAlpha = 0.30, sprite = "emberWarm" },
@@ -161,11 +160,18 @@ local AWAY = { x = -1, row = 1, every = 6 }
 local ALT = { x = -1, row = 1 }
 local SPARK_ROW = { seated = 13, asleep = 4 }
 local FORM = {
-  wolf = { trot = { "wolfRun1", "wolfPass1", "wolfRun2", "wolfPass2" },
-    glow = { "wolfGlow1", "wolfPassGlow1", "wolfGlow2", "wolfPassGlow2" }, puff = "spirit" },
+  wolf = { puff = "spirit", trot = {
+    { sprite = "wolfRun1", glow = "wolfGlow1" },
+    { sprite = "wolfPass1", glow = "wolfPassGlow1" },
+    { sprite = "wolfRun2", glow = "wolfGlow2" },
+    { sprite = "wolfPass2", glow = "wolfPassGlow2" },
+  } },
   bear = { idle = { "bearStand1", "bearStand2" }, breathe = true, swipe = true },
   cat = { idle = { "catElf1", "catElf2" }, horde = { "catLion1", "catLion2" } },
-  travel = { trot = { "travelRun1", "travelPass1", "travelRun2", "travelPass2" } },
+  travel = { trot = {
+    { sprite = "travelRun1" }, { sprite = "travelPass1" },
+    { sprite = "travelRun2" }, { sprite = "travelPass2" },
+  } },
   seal = { idle = { "seal1", "seal2" } },
   moonkin = { idle = { "moonkin1", "moonkin2" } },
 }
@@ -964,7 +970,7 @@ local function drawForm(scene, parts, actor, f)
   local seed = math.abs(actor.x)
   local right = actor.x > 0
   local x, mirrored = actor.x, right
-  local name, stride
+  local name, glow
   local clawing = false
   if form.trot then
     local step = math.floor(f / TROT.step)
@@ -973,8 +979,8 @@ local function drawForm(scene, parts, actor, f)
     local off = outward and p or TROT.span * 2 - p
     x = right and x + off or x - off
     mirrored = right ~= outward
-    stride = (f + seed * TROT.step) % #form.trot + 1
-    name = form.trot[stride]
+    local stride = form.trot[(f + seed * TROT.step) % #form.trot + 1]
+    name, glow = stride.sprite, stride.glow
   else
     local phase = (f + seed * 9) % SWIPE.every
     if form.swipe and phase < SWIPE.rear + SWIPE.swipe + SWIPE.after then
@@ -996,9 +1002,9 @@ local function drawForm(scene, parts, actor, f)
   left = math.max(-scene.fire, math.min(scene.view.columns - scene.fire - s[3], left))
   setSprite(parts.skin, name, unit, mirrored)
   put(scene, parts.skin, left, ROW.standing)
-  if form.glow then
+  if glow then
     local pulse = f % PULSE.every < PULSE.ticks
-    setSprite(parts.back, form.glow[stride], unit, mirrored)
+    setSprite(parts.back, glow, unit, mirrored)
     put(scene, parts.back, left - 1, ROW.standing - 1)
     parts.back:SetAlpha(pulse and GHOST.pulseGlow or GHOST.glow)
     parts.skin:SetAlpha(pulse and GHOST.pulseAlpha or GHOST.alpha)
@@ -1869,7 +1875,7 @@ local function drawFrame(scene, f)
   local unit = scene.unit
   setSprite(scene.logs, "logs", unit)
   put(scene, scene.logs, -7, ROW.logs)
-  local flames = playing(scene, "goal", nil) and Fireside.flare or seasonArt(view).fire or Fireside.fire
+  local flames = playing(scene, "goal", nil) and Sheet.flames.goal or seasonArt(view).fire or Sheet.flames.normal
   local flame = flames[f % #flames + 1]
   setSprite(scene.flame, flame, unit)
   put(scene, scene.flame, -math.floor(Sheet.sprites[flame][3] / 2), ROW.fire)
@@ -1879,10 +1885,11 @@ local function drawFrame(scene, f)
   else
     scene.crate:Hide()
   end
+  local drift = Fireside.ember
   for i, ember in ipairs(scene.embers) do
-    local life = math.floor((f * 0.7 + (i - 1) * 5) % 14)
+    local life = math.floor((f * drift.rise + (i - 1) * drift.stagger) % drift.height)
     local ex = math.floor(math.sin((i - 1) * 2 + f * 0.35) * 3 + (i - 2) * 2 + 0.5)
-    setSprite(ember, life < 5 and "ember" or life < 10 and "emberWarm" or "emberCool", unit)
+    setSprite(ember, life < drift.warmAt and "ember" or life < drift.coolAt and "emberWarm" or "emberCool", unit)
     put(scene, ember, ex, ROW.ember + life)
   end
   local twinkle = view.trophies and f % CUP_SPARKLE_EVERY < CUP_SPARKLE_FOR

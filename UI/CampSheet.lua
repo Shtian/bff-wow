@@ -744,6 +744,11 @@ ns.CampSheet = {
     fireAutumn6 = { 92, 1259, 11, 12 },
     flare6 = { 105, 1259, 11, 20 },
   },
+  flames = {
+    normal = { "fire1", "fire2", "fire3", "fire4", "fire5", "fire6" },
+    autumn = { "fireAutumn1", "fireAutumn2", "fireAutumn3", "fireAutumn4", "fireAutumn5", "fireAutumn6" },
+    goal = { "flare1", "flare2", "flare3", "flare4", "flare5", "flare6" },
+  },
   backdrop = {
     file = "Interface\\AddOns\\BFF\\Media\\CampBackdrop",
     seasons = { winter = "Interface\\AddOns\\BFF\\Media\\CampBackdropWinter" },

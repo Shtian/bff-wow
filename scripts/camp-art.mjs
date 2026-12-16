@@ -3079,6 +3079,7 @@ const skyColor = (look) => luaColor(look.sky[0]);
 // A Camp name sits on a tag in the outline's black, with a lighter lip along its top.
 const NAME_TAG = { fill: PAL.K, lip: "#1d1a26" };
 const lines = placed.map((s) => `    ${s.name} = { ${s.x}, ${s.y}, ${s.w}, ${s.h} },`);
+const flameNames = (prefix) => FIRE.map((_, i) => `"${prefix}${i + 1}"`).join(", ");
 const vignetteLines = vignettes.art.map((v) =>
   `      ${v.name} = { hold = ${v.hold}, ${v.cells.map((c) => `{ ${c.x}, ${c.y} }`).join(", ")} },`);
 const luaPoints = (points) => points.map(([x, y]) => `{ ${x}, ${y} }`).join(", ");
@@ -3103,6 +3104,11 @@ ns.CampSheet = {
   height = ${img.height},
   sprites = {
 ${lines.join("\n")}
+  },
+  flames = {
+    normal = { ${flameNames("fire")} },
+    autumn = { ${flameNames("fireAutumn")} },
+    goal = { ${flameNames("flare")} },
   },
   backdrop = {
     file = "Interface\\\\AddOns\\\\BFF\\\\Media\\\\CampBackdrop",
