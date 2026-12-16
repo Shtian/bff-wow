@@ -136,7 +136,7 @@ for _, frames in pairs(Sheet.fighting) do
   HELD_TOP[frames] = topOf(frames, "held")
   CROWN_TOP[frames] = topOf(frames, "crown")
 end
-local TORCH = { x = 7, row = 16, column = 9, frames = { 1, 2, 1, 3, 4, 1, 5, 2, 6, 1, 4, 3 }, stagger = 3,
+local TORCH = { x = 7, row = 16, column = 9, frames = { 1, 2, 5, 3, 4, 1, 2, 5, 6, 3, 4, 1 }, stagger = 3,
   embers = { { every = 8, rises = 5 }, { every = 11, rises = 4 } }, emberTones = { "ember", "emberWarm", "emberCool" },
   wisp = { every = 13, rises = 7, above = 2 },
   glow = { reach = 9, alpha = 0.3, flicker = { 0.9, 1, 0.84, 0.97, 0.88, 1, 0.86, 0.95 } } }
@@ -352,15 +352,7 @@ function CampScene.figure(parent)
   return frame
 end
 
-CampScene.HEAD_ROWS = 7
-
-local function setSpriteTop(t, name, unit, rows)
-  local s = Sheet.sprites[name]
-  t:SetTexCoord(s[1] / Sheet.width, (s[1] + s[3]) / Sheet.width, s[2] / Sheet.height, (s[2] + rows) / Sheet.height)
-  t.sprite = name .. " top"
-  t:SetSize(s[3] * unit, rows * unit)
-  t:Show()
-end
+CampScene.HEAD_ROWS = Sheet.sprites.dungeonHead[4]
 
 local function setSpriteBottom(t, name, unit, rows)
   local s = Sheet.sprites[name]
@@ -403,9 +395,9 @@ function CampScene.head(parent)
   frame.skin:SetPoint("BOTTOMLEFT")
   function frame:SetClass(classFilename)
     local unit = CampScene.artUnit(self, CampScene.FIGURE_TARGET)
-    self:SetSize(Sheet.sprites.seated[3] * unit, CampScene.HEAD_ROWS * unit)
-    setSpriteTop(self.cloth, "seatedCloth", unit, CampScene.HEAD_ROWS)
-    setSpriteTop(self.skin, "seated", unit, CampScene.HEAD_ROWS)
+    self:SetSize(Sheet.sprites.dungeonHead[3] * unit, CampScene.HEAD_ROWS * unit)
+    setSprite(self.cloth, "dungeonHeadCloth", unit)
+    setSprite(self.skin, "dungeonHead", unit)
     tint(self.cloth, classFilename)
     self:Show()
   end
@@ -793,7 +785,7 @@ local function drawTorch(scene, parts, actor, f, row)
   local phase = (f + seat * 2) % wisp.every
   if phase < wisp.rises then
     setSprite(parts.wisp, phase < wisp.rises / 2 and "wisp" or "wispFar", scene.unit)
-    put(scene, parts.wisp, actor.x + TORCH.column + math.floor(math.sin((f + seat) * 0.4) * 1.5 + 0.5),
+    put(scene, parts.wisp, actor.x + TORCH.column + math.floor(math.sin(phase * 0.65 + seat) * (0.5 + phase * 0.25) + 0.5),
       top + wisp.above + phase)
   else
     parts.wisp:Hide()

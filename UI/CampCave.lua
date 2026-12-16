@@ -7,9 +7,10 @@ local Sheet = ns.CampSheet
 
 local CAVE = {
   pulse = { frames = { 1, 2, 3, 2 }, every = 3 },
-  eyes = { every = 42, shown = 14, blink = 7 },
+  eyes = { every = 42, shown = 14, blink = 7, halfClosed = 0.45 },
   drip = { every = 16, spread = 11, fall = 3 },
-  bat = { every = 90, ticks = 13, reach = 40, rise = 18, wobble = 1.5, waves = 18 },
+  bat = { wings = { "caveBat1", "caveBat3", "caveBat2", "caveBat3" },
+    every = 90, ticks = 13, reach = 40, rise = 18, wobble = 1.5, waves = 18 },
 }
 local PROP = { row = 1, bits = 8, sideApart = 37 }
 local LOOKS = {
@@ -157,7 +158,7 @@ local function drawDrips(canvas, parts, art, x, f, seed)
         if phase >= hangs / 2 then canvas.paint(drop[1], "caveDrip", column, roof) end
       elseif phase < hangs + drip.fall then
         local k = (phase - hangs + 1) / drip.fall
-        canvas.paint(drop[1], "caveDrip", column, roof - math.floor(k * k * (roof - canvas.floor)))
+        canvas.paint(drop[1], "caveDrop", column, roof - math.floor(k * k * (roof - canvas.floor)))
       else
         canvas.paint(drop[1], "caveDrip", column - 1, canvas.floor)
         canvas.paint(drop[2], "caveDrip", column + 1, canvas.floor)
@@ -175,7 +176,7 @@ local function drawBat(canvas, parts, art, x, f, seed)
   end
   local k = phase / bat.ticks
   local way = seed % 2 == 0 and 1 or -1
-  local name = "caveBat" .. (f % 2 + 1)
+  local name = bat.wings[phase % #bat.wings + 1]
   local row = art.bat[2] + round(k * bat.rise + math.sin(k * bat.waves) * bat.wobble)
   canvas.paint(parts.bat, name, x + art.bat[1] + way * math.floor(k * bat.reach),
     math.min(row, canvas.top - Sheet.sprites[name][4]))
@@ -222,6 +223,7 @@ function CampCave.draw(canvas, parts, doorway, f)
   end
   local watching = (f + seed) % CAVE.eyes.every
   if watching < CAVE.eyes.shown and watching ~= CAVE.eyes.blink then
+    parts.eyes:SetAlpha(math.abs(watching - CAVE.eyes.blink) == 1 and CAVE.eyes.halfClosed or 1)
     canvas.paint(parts.eyes, doorway.raid and "caveEyesRaid" or "caveEyes", x + art.eyes[1], art.eyes[2])
   else
     parts.eyes:Hide()
