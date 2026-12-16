@@ -148,6 +148,7 @@ local FISH = { x = 2 }
 local FISHING = {
   pondTicks = 5, rippleTicks = 4, bobTicks = 9,
   leap = { every = 84, seed = 7, splashTicks = 3, splash = { 2, 2 },
+    sprites = { "leapRise", "leapFish", "leapDive" },
     path = { { 13, 1 }, { 12, 4 }, { 11, 6 }, { 9, 7 }, { 8, 7 }, { 7, 7 }, { 6, 6 }, { 4, 4 }, { 3, 1 } } },
 }
 local SMOKE = { x = 2, row = -4, rise = 6 }
@@ -160,10 +161,11 @@ local AWAY = { x = -1, row = 1, every = 6 }
 local ALT = { x = -1, row = 1 }
 local SPARK_ROW = { seated = 13, asleep = 4 }
 local FORM = {
-  wolf = { trot = { "wolfRun1", "wolfRun2" }, glow = { "wolfGlow1", "wolfGlow2" }, puff = "spirit" },
+  wolf = { trot = { "wolfRun1", "wolfPass1", "wolfRun2", "wolfPass2" },
+    glow = { "wolfGlow1", "wolfPassGlow1", "wolfGlow2", "wolfPassGlow2" }, puff = "spirit" },
   bear = { idle = { "bearStand1", "bearStand2" }, breathe = true, swipe = true },
   cat = { idle = { "catElf1", "catElf2" }, horde = { "catLion1", "catLion2" } },
-  travel = { trot = { "travelRun1", "travelRun2" } },
+  travel = { trot = { "travelRun1", "travelPass1", "travelRun2", "travelPass2" } },
   seal = { idle = { "seal1", "seal2" } },
   moonkin = { idle = { "moonkin1", "moonkin2" } },
 }
@@ -671,7 +673,8 @@ local function drawFishing(scene, parts, actor, f, row)
   local leapTick = (f + actor.x * leap.seed) % leap.every
   local at = leap.path[leapTick + 1]
   if at then
-    placeBeside(scene, parts.leap, actor, "leapFish", at[1], at[2], mirrored)
+    local sprite = leap.sprites[math.floor(leapTick * #leap.sprites / #leap.path) + 1]
+    placeBeside(scene, parts.leap, actor, sprite, at[1], at[2], mirrored)
   elseif leapTick < #leap.path + leap.splashTicks then
     placeBeside(scene, parts.leap, actor, "splash", leap.splash[1], leap.splash[2], mirrored)
   else
@@ -961,7 +964,7 @@ local function drawForm(scene, parts, actor, f)
   local seed = math.abs(actor.x)
   local right = actor.x > 0
   local x, mirrored = actor.x, right
-  local name
+  local name, stride
   local clawing = false
   if form.trot then
     local step = math.floor(f / TROT.step)
@@ -970,7 +973,8 @@ local function drawForm(scene, parts, actor, f)
     local off = outward and p or TROT.span * 2 - p
     x = right and x + off or x - off
     mirrored = right ~= outward
-    name = form.trot[step % 2 + 1]
+    stride = (f + seed * TROT.step) % #form.trot + 1
+    name = form.trot[stride]
   else
     local phase = (f + seed * 9) % SWIPE.every
     if form.swipe and phase < SWIPE.rear + SWIPE.swipe + SWIPE.after then
@@ -994,8 +998,7 @@ local function drawForm(scene, parts, actor, f)
   put(scene, parts.skin, left, ROW.standing)
   if form.glow then
     local pulse = f % PULSE.every < PULSE.ticks
-    local frame = form.trot and math.floor(f / TROT.step) % 2 + 1 or 1
-    setSprite(parts.back, form.glow[frame], unit, mirrored)
+    setSprite(parts.back, form.glow[stride], unit, mirrored)
     put(scene, parts.back, left - 1, ROW.standing - 1)
     parts.back:SetAlpha(pulse and GHOST.pulseGlow or GHOST.glow)
     parts.skin:SetAlpha(pulse and GHOST.pulseAlpha or GHOST.alpha)
