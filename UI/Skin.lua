@@ -183,13 +183,13 @@ Skin.FEED_GLYPHS = {
 }
 local GLYPH_UNIT = 2
 
-local function screenPixel(frame)
+function Skin.screenPixel(frame)
   local factor = PixelUtil and PixelUtil.GetPixelToUIUnitFactor and PixelUtil.GetPixelToUIUnitFactor() or 1
   return factor / frame:GetEffectiveScale()
 end
 
 local function artUnit(frame, units)
-  local pixel = screenPixel(frame)
+  local pixel = Skin.screenPixel(frame)
   return math.max(1, math.floor(units / pixel + 0.5)) * pixel
 end
 

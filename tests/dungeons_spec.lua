@@ -299,21 +299,25 @@ describe("Dungeons", function()
       assert.is_nil(shown["Hyjal Summit"])
     end)
 
-    it("put a long name on a dungeon at the top levels left of its bar, inside the chart", function()
-      local _, clients = crew({ { "Gahz", 58 } })
+    it("keep dungeon labels inside their level cells and full names in the tooltip", function()
+      local _, clients = crew({ { "Gahz", 58 }, { "Simba", 60 } })
       local view = clients[1].core:dungeons()
-      local lastTick = view.ticks[#view.ticks]
-      local chartEnd = lastTick.x + (lastTick.x - view.ticks[#view.ticks - 1].x) / 2
-      local shifted = 0
+      local step = view.ticks[2].x - view.ticks[1].x
       for _, bar in ipairs(view.bars) do
-        assert.truthy(bar.x + bar.width <= chartEnd + 0.01, bar.name)
-        assert.truthy(bar.plateX >= 0 and bar.plateX + bar.range <= bar.width + 0.01, bar.name)
-        if bar.plateX > 0 then
-          shifted = shifted + 1
-          assert.equal(bar.plateX, bar.labelEnd, bar.name)
+        if bar.kind ~= "raids" then
+          assert.equal(view.ticks[bar.from].x - step / 2, bar.x, bar.name)
+          assert.equal((bar.to - bar.from + 1) * step, bar.width, bar.name)
+          assert.equal(bar.name, bar.tooltip.title)
+          assert.truthy(#bar.label * 6 + 12 <= bar.width, bar.name)
         end
       end
-      assert.truthy(shifted > 0)
+      assert.equal("UBRS", barFor(view, "Upper Blackrock Spire").label)
+      assert.equal("Scholo", barFor(view, "Scholomance").label)
+      local terrace = barFor(view, "Shaper's Terrace")
+      assert.is_false(terrace.showForever)
+      assert.is_true(terrace.forever)
+      assert.equal("New in WoW: Forever", terrace.tooltip.forever)
+      assert.equal("Blackrock Depths", barFor(view, "Blackrock Depths").label)
     end)
 
     it("give every dungeon shown a lane, as many as they need, the ones you fit first", function()

@@ -16,7 +16,6 @@ local PLATE_ICON = 40
 local PLATE_PAD = 10
 local PLATE_MIN = 60
 local MEDAL_ICON = 40
-local MEDAL_FOOT = 3
 local MEDAL_HEIGHT = 72
 local MEDAL_LABEL = 12
 local SHELF_MEDAL = 63
@@ -34,7 +33,7 @@ local SHINE_TIME = 0.45
 local SHINE_GAP = 0.15
 local TILE_HEIGHT = 78
 local TILE_PAD = 10
-local TILE_ICON = 28
+local TILE_ICON = 34
 local TILE_BAR = 4
 local TWO_COLUMNS = 460
 local CABINET_HEAD = 38
@@ -195,11 +194,6 @@ local function createMedal()
   medal.picture = Skin.feedPicture(medal, MEDAL_ICON)
   medal.picture:SetPoint("TOP")
   medal.shine = Skin.shine(medal.picture, GOLD, SHINE_TIME)
-  medal.foot = medal.picture:CreateTexture(nil, "ARTWORK", nil, 4)
-  medal.foot:SetPoint("BOTTOMLEFT")
-  medal.foot:SetPoint("BOTTOMRIGHT")
-  medal.foot:SetHeight(MEDAL_FOOT)
-  Skin.snapToPixels(medal.foot)
   medal.value = Skin.label(medal, "small")
   medal.value:SetJustifyH("CENTER")
   medal.value:SetWordWrap(true)
@@ -215,7 +209,6 @@ local function newMedal()
   local medal = take(pool("medals", createMedal))
   medal.picture.picture:SetDesaturated(false)
   medal.picture.picture:SetAlpha(1)
-  medal.foot:Show()
   return medal
 end
 
@@ -229,7 +222,6 @@ local function drawMedal(trophy)
   local quality = Skin.TROPHY_QUALITIES[trophy.quality] or MUTED
   medal.picture:SetPicture(iconOf(trophy))
   medal.picture.edge:SetColorTexture(quality[1], quality[2], quality[3], 1)
-  medal.foot:SetColorTexture(quality[1], quality[2], quality[3], 1)
   medal.value:SetText(trophy.label)
   Skin.color(medal.value, trophy.fresh and GOLD or TEXT)
   medal.date:SetText(trophy.date)
@@ -243,7 +235,6 @@ local function drawSlot(slot)
   medal.picture:SetPicture(slot.kind == "rare" and Skin.RARE_ICON or Skin.CLEAR_ICONS[slot.kind], Skin.BORDER)
   medal.picture.picture:SetDesaturated(true)
   medal.picture.picture:SetAlpha(0.35)
-  medal.foot:Hide()
   medal.value:SetText(slot.label)
   Skin.color(medal.value, DIM)
   medal.date:SetText(slot.levels)
@@ -391,11 +382,11 @@ local function createTile()
   tile.right:SetColorTexture(Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], Skin.LINE[4])
   tile.right:SetPoint("TOPLEFT", tile, "TOPRIGHT")
   tile.right:SetPoint("BOTTOMLEFT", tile, "BOTTOMRIGHT")
-  tile.right:SetWidth(1)
+  Skin.snapToPixels(tile.right)
   tile.below = tile:CreateTexture(nil, "BACKGROUND")
   tile.below:SetColorTexture(Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], Skin.LINE[4])
   tile.below:SetPoint("TOPRIGHT", tile, "BOTTOMRIGHT")
-  tile.below:SetHeight(1)
+  Skin.snapToPixels(tile.below)
   tile.picture = Skin.feedPicture(tile, TILE_ICON)
   tile.picture:SetPoint("TOPLEFT", TILE_PAD, -TILE_PAD)
   tile.title = Skin.label(tile, "body", TEXT)
@@ -407,7 +398,7 @@ local function createTile()
   tile.numbers:SetPoint("TOPLEFT", tile.title, "BOTTOMLEFT", 0, -1)
   tile.numbers:SetPoint("RIGHT", -TILE_PAD, 0)
   tile.bar = CreateFrame("StatusBar", nil, tile)
-  tile.bar:SetPoint("TOPLEFT", TILE_PAD, -(TILE_PAD + TILE_ICON + 12))
+  tile.bar:SetPoint("TOPLEFT", TILE_PAD, -(TILE_PAD + TILE_ICON + 6))
   tile.bar:SetPoint("RIGHT", -TILE_PAD, 0)
   tile.bar:SetHeight(TILE_BAR)
   tile.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
@@ -438,6 +429,8 @@ local function drawTile(tile, row)
     tile.bar:SetValue(math.min(row.value, row.goal))
     tile.bar:SetStatusBarColor(hue[1], hue[2], hue[3], 0.75)
   end
+  local size = tile.title:GetStringHeight() + 1 + tile.numbers:GetStringHeight()
+  tile.picture:SetSize(size, size)
   if row.last then
     tile.caption:SetText(("%d reached · last %s"):format(row.reached, row.last.date))
   else
@@ -448,23 +441,31 @@ end
 local function drawTiles(rows, y, width)
   if not tiles then
     tiles = CreateFrame("Frame", nil, view.content)
-    Skin.border(tiles, Skin.LINE)
+    tiles.edges = Skin.border(tiles, Skin.LINE)
+    for _, edge in ipairs(tiles.edges) do Skin.snapToPixels(edge) end
+  end
+  local pixel = Skin.screenPixel(tiles)
+  for i, edge in ipairs(tiles.edges) do
+    if i <= 2 then edge:SetHeight(pixel) else edge:SetWidth(pixel) end
   end
   local columns = width >= TWO_COLUMNS and 2 or 1
-  local tileWidth = (width - (columns + 1)) / columns
+  local tileWidth = (width - (columns + 1) * pixel) / columns
   local lines = math.ceil(#rows / columns)
   local p = pool("tiles", createTile)
   for i, row in ipairs(rows) do
     local tile = take(p)
     local column, line = (i - 1) % columns, math.floor((i - 1) / columns)
-    tile:SetPoint("TOPLEFT", tiles, "TOPLEFT", 1 + column * (tileWidth + 1), -(1 + line * (TILE_HEIGHT + 1)))
+    tile:SetPoint("TOPLEFT", tiles, "TOPLEFT", pixel + column * (tileWidth + pixel),
+      -(pixel + line * (TILE_HEIGHT + pixel)))
     tile:SetWidth(tileWidth)
+    tile.right:SetWidth(pixel)
+    tile.below:SetHeight(pixel)
     tile.right:SetShown(column < columns - 1 and i < #rows)
     tile.below:SetShown(line < lines - 1)
-    tile.below:SetPoint("TOPLEFT", tile, "BOTTOMLEFT", column > 0 and -1 or 0, 0)
+    tile.below:SetPoint("TOPLEFT", tile, "BOTTOMLEFT", column > 0 and -pixel or 0, 0)
     drawTile(tile, row)
   end
-  local height = lines * (TILE_HEIGHT + 1) + 1
+  local height = lines * (TILE_HEIGHT + pixel) + pixel
   tiles:ClearAllPoints()
   tiles:SetPoint("TOPLEFT", view.content, "TOPLEFT", INSET, y)
   tiles:SetSize(width, height)

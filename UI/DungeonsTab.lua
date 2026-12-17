@@ -963,8 +963,8 @@ end
 local function showRange(frame)
   local bar = frame.bar
   view.rangeShade:ClearAllPoints()
-  view.rangeShade:SetPoint("TOPLEFT", view.track, "TOPLEFT", bar.x + bar.plateX, -axisY())
-  view.rangeShade:SetWidth(math.max(2, bar.range))
+  view.rangeShade:SetPoint("TOPLEFT", view.track, "TOPLEFT", bar.x, -axisY())
+  view.rangeShade:SetWidth(math.max(2, bar.width))
   view.rangeShade:Show()
 end
 
@@ -984,8 +984,7 @@ local function createBarFrame()
     linkUp()
   end)
   frame.plate = CreateFrame("Frame", nil, frame)
-  frame.plate:SetPoint("TOPLEFT")
-  frame.plate:SetHeight(BAR)
+  frame.plate:SetAllPoints()
   frame.fill = frame.plate:CreateTexture(nil, "BACKGROUND")
   frame.caps = {}
   for i = 1, 2 do frame.caps[i] = frame.plate:CreateTexture(nil, "BORDER", nil, 1) end
@@ -1035,12 +1034,9 @@ local function drawBar(frame, bar)
   frame.bar = bar
   frame.plate.bar = bar
   at(frame, bar.x, laneY(bar.lane), bar.width, BAR)
-  frame.plate:ClearAllPoints()
-  frame.plate:SetPoint("TOPLEFT", bar.plateX, 0)
-  frame.plate:SetWidth(bar.range)
   local attunement = bar.kind == "attunement"
   local look = PLATE[attunement and "attunement" or (bar.fits and "fits" or (bar.past and "past" or "other"))]
-  local range = bar.range
+  local range = bar.width
   if attunement then
     paint(frame.fill, look.color, look.dither, 0, range, 0, BAR)
     for _, cap in ipairs(frame.caps) do cap:Hide() end
@@ -1051,7 +1047,7 @@ local function drawBar(frame, bar)
     paint(frame.caps[2], color, dither, range - CAP_WIDTH, range, CAP_WIDTH, BAR - CAP_WIDTH)
   end
   if attunement then
-    dashes(frame.plate, bar.range, BAR)
+    dashes(frame.plate, bar.width, BAR)
   elseif frame.plate.dashes then
     Skin.hideFrom(frame.plate.dashes, 1)
   end
@@ -1063,12 +1059,12 @@ local function drawBar(frame, bar)
   frame.name:ClearAllPoints()
   frame.prefix = raids and 12 or 0
   frame.name:SetPoint("LEFT", frame.prefix, 0)
-  frame.name:SetText(bar.name)
+  frame.name:SetText(bar.label)
   Skin.color(frame.name, (bar.fits or bar.shared) and TEXT or MUTED)
   frame.nameWidth = math.ceil(frame.name:GetUnboundedStringWidth())
   local anchor, width = frame.name, frame.prefix + frame.nameWidth
-  frame.forever:SetShown(bar.forever)
-  if bar.forever then
+  frame.forever:SetShown(bar.showForever)
+  if bar.showForever then
     Skin.color(frame.forever, (bar.fits or bar.shared) and TEXT or MUTED)
     frame.forever:ClearAllPoints()
     frame.forever:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
@@ -1268,7 +1264,7 @@ function DungeonsTab.scrolled()
     if frame:IsShown() and frame.bar then
       local bar = frame.bar
       local start = math.max(bar.x, left)
-      local room = math.min(bar.x + bar.labelEnd, left + width) - start - 2 * NAME_INSET
+      local room = math.min(bar.x + bar.width, left + width) - start - 2 * NAME_INSET
       local nameWidth = math.min(frame.nameWidth, room - frame.prefix)
       local readable = nameWidth >= math.min(MIN_LABEL, frame.nameWidth)
       frame.inner:SetShown(readable)
