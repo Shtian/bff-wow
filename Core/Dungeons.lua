@@ -436,7 +436,13 @@ local function buildBars(dungeons, context)
     local span = (dungeon.to - dungeon.from + 1) * LAYOUT.level
     local width = math.max(span, content)
     local plateX = xOf(dungeon.from) - LAYOUT.level / 2
-    local x = math.min(plateX, xOf(LAYOUT.levels) + LAYOUT.level / 2 - width)
+    local x, labelEnd = plateX, width
+    local lineEnd = xOf(LAYOUT.levels) + LAYOUT.level / 2
+    if raids then
+      x = math.min(plateX, lineEnd - width)
+    elseif plateX + width > lineEnd then
+      x, width, labelEnd = plateX - content, content + span, content
+    end
     bars[#bars + 1] = {
       name = dungeon.name,
       kind = dungeon.kind,
@@ -452,6 +458,7 @@ local function buildBars(dungeons, context)
       past = yourLevel > dungeon.to,
       x = x,
       plateX = raids and 0 or plateX - x,
+      labelEnd = labelEnd,
       width = width,
       range = raids and width or span,
       tooltip = tooltip,

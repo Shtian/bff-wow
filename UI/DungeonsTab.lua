@@ -1268,7 +1268,7 @@ function DungeonsTab.scrolled()
     if frame:IsShown() and frame.bar then
       local bar = frame.bar
       local start = math.max(bar.x, left)
-      local room = math.min(bar.x + bar.width, left + width) - start - 2 * NAME_INSET
+      local room = math.min(bar.x + bar.labelEnd, left + width) - start - 2 * NAME_INSET
       local nameWidth = math.min(frame.nameWidth, room - frame.prefix)
       local readable = nameWidth >= math.min(MIN_LABEL, frame.nameWidth)
       frame.inner:SetShown(readable)

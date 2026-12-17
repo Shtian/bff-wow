@@ -299,7 +299,7 @@ describe("Dungeons", function()
       assert.is_nil(shown["Hyjal Summit"])
     end)
 
-    it("keep a long name on a dungeon at the top levels inside the chart, ending with its range", function()
+    it("put a long name on a dungeon at the top levels left of its bar, inside the chart", function()
       local _, clients = crew({ { "Gahz", 58 } })
       local view = clients[1].core:dungeons()
       local lastTick = view.ticks[#view.ticks]
@@ -308,7 +308,10 @@ describe("Dungeons", function()
       for _, bar in ipairs(view.bars) do
         assert.truthy(bar.x + bar.width <= chartEnd + 0.01, bar.name)
         assert.truthy(bar.plateX >= 0 and bar.plateX + bar.range <= bar.width + 0.01, bar.name)
-        if bar.plateX > 0 then shifted = shifted + 1 end
+        if bar.plateX > 0 then
+          shifted = shifted + 1
+          assert.equal(bar.plateX, bar.labelEnd, bar.name)
+        end
       end
       assert.truthy(shifted > 0)
     end)
