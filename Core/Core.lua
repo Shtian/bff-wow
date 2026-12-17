@@ -932,8 +932,8 @@ function Core:playTimes(memberId)
     end
     local result = view(PlayTimes.usuallyPlaying(summaries, now), #rows)
     result.title = "The Crew"
-    result.intro = ("How many of the %d Members usually play each hour: in %d of the last %d weeks. Your local time.")
-      :format(result.max, result.usually, result.weeks)
+    result.intro = ("Each cell counts Members who played that hour in at least %d of the last %d weeks.")
+      :format(result.usually, result.weeks)
     if result.empty then
       result.note = ("After %d weeks of play, the hours the Crew usually plays show up here."):format(result.usually)
     end
@@ -952,8 +952,8 @@ function Core:playTimes(memberId)
       result.collectingSince = since and now - since < PlayTimes.WEEK and since or nil
       local name = result.own and "You" or row.displayName or "?"
       result.title = name
-      result.intro = ("How many of the last %d weeks %s played each hour. Your local time.")
-        :format(result.weeks, result.own and "you" or name)
+      result.intro = ("Brighter hours show when %s played most often in the last %d weeks.")
+        :format(result.own and "you" or name, result.weeks)
       if result.noData then
         result.note = ("%s's BFF doesn't share Play times yet."):format(name)
       elseif result.collectingSince then

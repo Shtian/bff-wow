@@ -7,17 +7,17 @@ local Skin = ns.Skin
 
 local INSET = 12
 local SMALL_BUTTON = 20
-local CELL = 11
-local ROW = 18
+local BLOCK_GAP = 3
+local WEEKEND_GAP = 5
+local MIN_CELL_WIDTH = 6
+local MIN_CELL_HEIGHT = 8
+local LEGEND_STEPS = 5
 local DAYS = 30
-local TOP = -INSET - SMALL_BUTTON - 8 - 36
-local BELOW = 74
 local DAY_NAMES = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
 local EMPTY_TITLE = "Too soon to tell"
 
 local GOLD = Skin.GOLD
 local MUTED = Skin.MUTED
-local DIM = Skin.DIM
 local TEXT = Skin.TEXT
 
 local core
@@ -48,7 +48,7 @@ end
 
 local function shade(cell, value, max)
   if value <= 0 or max <= 0 then
-    cell.texture:SetColorTexture(1, 1, 1, 0.05)
+    cell.texture:SetColorTexture(unpack(Skin.HOVER))
   else
     cell.texture:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.2 + 0.8 * math.min(value / max, 1))
   end
@@ -78,24 +78,33 @@ local function createView()
   view = CreateFrame("Frame", nil, page.frame)
   view:SetAllPoints()
 
-  view.pick = CreateFrame("Button", nil, view)
+  local header = CreateFrame("Frame", nil, view)
+  header:SetPoint("TOPLEFT", INSET, -INSET)
+  header:SetPoint("TOPRIGHT", -INSET, -INSET)
+  header:SetHeight(SMALL_BUTTON)
+  view.heading = Skin.sectionLabel(header, 0, 0)
+  view.pick = CreateFrame("Button", nil, header)
   view.pick:SetHeight(SMALL_BUTTON)
-  view.pick:SetPoint("TOPLEFT", INSET, -INSET)
+  view.pick:SetPoint("RIGHT")
+  local rule = Skin.rule(header)
+  rule:SetPoint("LEFT", view.heading, "RIGHT", 8, 0)
+  rule:SetPoint("RIGHT", view.pick, "LEFT", -8, 0)
   Skin.fill(view.pick, Skin.SECONDARY)
   Skin.border(view.pick, Skin.BORDER)
   Skin.fill(view.pick, Skin.HOVER, "HIGHLIGHT")
   view.pick.label = Skin.label(view.pick, "small", TEXT)
+  view.pick.label:SetWordWrap(false)
   view.pick.iconRoom = Skin.leadIcon(view.pick, "filter", TEXT)
   view.pick:SetScript("OnClick", showMenu)
 
   view.intro = Skin.label(view, "small", MUTED)
-  view.intro:SetPoint("TOPLEFT", view.pick, "BOTTOMLEFT", 0, -8)
+  view.intro:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -6)
   view.intro:SetWordWrap(true)
   view.intro:SetJustifyH("LEFT")
 
   view.hours = {}
   for hour = 0, 21, 3 do
-    local label = Skin.label(view, "tiny", DIM)
+    local label = Skin.label(view, "tiny", MUTED)
     label:SetText(("%02d"):format(hour))
     label.hour = hour
     view.hours[#view.hours + 1] = label
@@ -110,6 +119,7 @@ local function createView()
       local cell = CreateFrame("Frame", nil, view)
       cell.texture = cell:CreateTexture(nil, "ARTWORK")
       cell.texture:SetAllPoints()
+      Skin.fill(cell, Skin.warm(0.2), "HIGHLIGHT")
       cell.day, cell.hour = day, hour
       cell:EnableMouse(true)
       cell:SetScript("OnEnter", showCellTooltip)
@@ -118,24 +128,23 @@ local function createView()
     end
   end
 
-  view.legendLow = Skin.label(view, "tiny", DIM)
+  view.clock = Skin.label(view, "small", MUTED)
+  view.clock:SetText("Your local time")
+  view.legendHigh = Skin.label(view, "small", MUTED)
+  view.legendLow = Skin.label(view, "small", MUTED)
+  view.legendLow:SetText("0")
   view.legend = {}
-  local anchor = view.legendLow
-  for i = 1, 4 do
+  for i = 1, LEGEND_STEPS + 1 do
     local swatch = view:CreateTexture(nil, "ARTWORK")
-    swatch:SetSize(CELL - 1, ROW - 2)
-    swatch:SetPoint("LEFT", anchor, "RIGHT", i == 1 and 6 or 1, 0)
+    swatch:SetSize(10, 10)
     view.legend[i] = { texture = swatch }
-    anchor = swatch
   end
-  view.legendHigh = Skin.label(view, "tiny", DIM)
-  view.legendHigh:SetPoint("LEFT", anchor, "RIGHT", 6, 0)
 
   view.note = Skin.label(view, "small", MUTED)
   view.note:SetWordWrap(true)
   view.note:SetJustifyH("LEFT")
 
-  view.grid = { view.intro, view.legendLow, view.legendHigh, view.note }
+  view.grid = { view.intro, view.clock, view.legendLow, view.legendHigh, view.note }
   for _, list in ipairs({ view.hours, view.days, view.cells }) do
     for _, item in ipairs(list) do view.grid[#view.grid + 1] = item end
   end
@@ -143,22 +152,50 @@ local function createView()
   view.empty = ns.EmptyState.new(view)
 end
 
-local function placeGrid()
-  local cellWidth = math.max(CELL, math.floor((page.width - 2 * INSET - DAYS) / 24))
-  local rowHeight = math.max(ROW, math.floor((page.height + TOP - BELOW) / 7))
+local function placeLegend(data)
+  local steps = math.min(LEGEND_STEPS, data.max)
+  local unit = data.memberId and "weeks" or data.max == 1 and "Member" or "Members"
+  view.legendHigh:SetText(("%d %s"):format(data.max, unit))
+  local anchor = view.legendHigh
+  for i, swatch in ipairs(view.legend) do
+    local step = steps - i + 1
+    swatch.texture:SetShown(step >= 0)
+    if step >= 0 then
+      shade(swatch, step, steps)
+      swatch.texture:SetPoint("RIGHT", anchor, "LEFT", i == 1 and -6 or -2, 0)
+      anchor = swatch.texture
+    end
+  end
+  view.legendLow:SetPoint("RIGHT", anchor, "LEFT", -6, 0)
+end
+
+local function placeGrid(data)
+  local top = -INSET - SMALL_BUTTON - 6 - view.intro:GetStringHeight() - 28
+  local noteHeight = data.note and view.note:GetStringHeight() + 8 or 0
+  local bottom = -page.height + INSET + noteHeight + 24
+  local width = math.max(24 * MIN_CELL_WIDTH, page.width - 2 * INSET - DAYS - 3 * BLOCK_GAP)
+  local height = math.max(7 * MIN_CELL_HEIGHT, top - bottom - WEEKEND_GAP)
+  local function hourX(hour)
+    return INSET + DAYS + math.floor(hour * width / 24) + math.floor(hour / 6) * BLOCK_GAP
+  end
   for _, label in ipairs(view.hours) do
-    label:SetPoint("BOTTOMLEFT", view, "TOPLEFT", INSET + DAYS + label.hour * cellWidth, TOP + 2)
+    label:SetPoint("BOTTOM", view, "TOPLEFT", hourX(label.hour) + math.floor(width / 48), top + 5)
   end
   for day, label in ipairs(view.days) do
-    label:SetPoint("LEFT", view, "TOPLEFT", INSET, TOP - (day - 1) * rowHeight + 1 - math.floor(rowHeight / 2))
+    local y = top - math.floor((day - 1) * height / 7) - (day > 5 and WEEKEND_GAP or 0)
+    local h = math.floor(day * height / 7) - math.floor((day - 1) * height / 7) - 2
+    label:SetPoint("LEFT", view, "TOPLEFT", INSET, y - math.floor(h / 2))
+    for hour = 0, 23 do
+      local cell = view.cells[(day - 1) * 24 + hour + 1]
+      local w = math.floor((hour + 1) * width / 24) - math.floor(hour * width / 24) - 1
+      cell:SetSize(w, h)
+      cell:SetPoint("TOPLEFT", hourX(hour), y)
+    end
   end
-  for _, cell in ipairs(view.cells) do
-    cell:SetSize(cellWidth - 1, rowHeight - 2)
-    cell:SetPoint("TOPLEFT", INSET + DAYS + (cell.hour - 1) * cellWidth, TOP - (cell.day - 1) * rowHeight)
-  end
-  local below = TOP - 7 * rowHeight - 10
-  view.legendLow:SetPoint("TOPLEFT", INSET + DAYS, below)
-  view.note:SetPoint("TOPLEFT", INSET, below - 24)
+  view.clock:SetPoint("TOPLEFT", INSET + DAYS, bottom - 10)
+  view.legendHigh:SetPoint("TOPRIGHT", -INSET, bottom - 10)
+  view.note:SetPoint("TOPLEFT", INSET, bottom - 32)
+  placeLegend(data)
 end
 
 function PlayTimesTab.draw(thePage)
@@ -170,24 +207,22 @@ function PlayTimesTab.draw(thePage)
     data = core:playTimes()
   end
   view.data = data
+  view.heading:SetText(data.memberId and "HOURS PLAYED" or "USUAL HOURS")
   view.pick.label:SetText("Show: " .. data.title)
-  view.pick:SetWidth(view.pick.label:GetStringWidth() + view.pick.iconRoom + 16)
+  local room = page.width - 2 * INSET - view.heading:GetStringWidth() - 36
+  local padding = view.pick.iconRoom + 16
+  local width = math.min(room, view.pick.label:GetUnboundedStringWidth() + padding)
+  view.pick:SetWidth(width)
+  view.pick.label:SetWidth(width - padding)
   view.intro:SetWidth(page.width - 2 * INSET)
   view.intro:SetText(data.intro)
   view.note:SetWidth(page.width - 2 * INSET)
   view.note:SetText(data.note or "")
-  placeGrid()
   for _, cell in ipairs(view.cells) do
     shade(cell, data.grid[cell.day][cell.hour], data.max)
   end
-  view.legendLow:SetText(data.memberId and "0" or "None")
-  view.legendHigh:SetText(data.memberId and ("%d weeks"):format(data.weeks) or "Everyone")
-  for i, swatch in ipairs(view.legend) do
-    shade(swatch, i - 1, 3)
-  end
-  if GameTooltip:GetOwner() and GameTooltip:GetOwner():GetParent() == view then
-    showCellTooltip(GameTooltip:GetOwner())
-  end
+  local owner = GameTooltip:GetOwner()
+  if owner and owner:GetParent() == view and owner.day then showCellTooltip(owner) end
   local empty = data.empty and not data.memberId
   for _, item in ipairs(view.grid) do item:SetShown(not empty) end
   if empty then
@@ -197,5 +232,6 @@ function PlayTimesTab.draw(thePage)
     view.empty:Place(view, page.width, page.height - top, top)
   else
     view.empty:Hide()
+    placeGrid(data)
   end
 end

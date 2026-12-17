@@ -31,9 +31,9 @@ Skin.RAISED = { 0.106, 0.102, 0.137, 1 }
 Skin.LINE = Skin.warm(0.075)
 Skin.BORDER = Skin.warm(0.1)
 Skin.HOVER = Skin.warm(0.05)
-Skin.CHIP = Skin.warm(0.09)
+Skin.CHIP = Skin.warm(0.13)
 Skin.CHIP_HOVER = Skin.warm(0.04)
-Skin.RULE = Skin.warm(0.11)
+Skin.RULE = Skin.warm(0.16)
 Skin.TIMELINE_NEW = Skin.warm(0.16)
 Skin.TIMELINE_OLD = Skin.warm(0.03)
 Skin.TRACK = Skin.warm(0.08)
@@ -50,12 +50,12 @@ Skin.LIT_PLATE_TO = Skin.alpha(Skin.GOLD, 0.03)
 Skin.LIT_PLATE_EDGE = Skin.alpha(Skin.GOLD, 0.3)
 Skin.LIT_PLATE_TOP = Skin.alpha(Skin.GOLD, 0.55)
 Skin.RANK_SHADES = {
-  Apprentice = { 1, 1, 1, 0.11 },
-  Journeyman = { 1, 1, 1, 0.19 },
-  Expert = { 1, 1, 1, 0.29 },
-  Artisan = { 1, 1, 1, 0.41 },
+  Apprentice = { 57 / 255, 39 / 255, 37 / 255, 1 },
+  Journeyman = { 85 / 255, 53 / 255, 42 / 255, 1 },
+  Expert = { 119 / 255, 65 / 255, 46 / 255, 1 },
+  Artisan = { 153 / 255, 81 / 255, 42 / 255, 1 },
 }
-Skin.TILE_CAPPED = { 1, 1, 1, 0.66 }
+Skin.TILE_CAPPED = { 1, 202 / 255, 104 / 255, 1 }
 Skin.TILE_NONE = { 1, 1, 1, 0.035 }
 Skin.FAINT_MARK = { 1, 1, 1, 0.35 }
 
@@ -183,23 +183,45 @@ Skin.FEED_GLYPHS = {
 }
 local GLYPH_UNIT = 2
 
+function Skin.screenPixel(frame)
+  local factor = PixelUtil and PixelUtil.GetPixelToUIUnitFactor and PixelUtil.GetPixelToUIUnitFactor() or 1
+  return factor / frame:GetEffectiveScale()
+end
+
+local function artUnit(frame, units)
+  local pixel = Skin.screenPixel(frame)
+  return math.max(1, math.floor(units / pixel + 0.5)) * pixel
+end
+
+local function insetPicture(frame)
+  local inset = artUnit(frame, 1)
+  if frame.inset == inset then return end
+  frame.inset = inset
+  frame.picture:ClearAllPoints()
+  frame.picture:SetPoint("TOPLEFT", inset, -inset)
+  frame.picture:SetPoint("BOTTOMRIGHT", -inset, inset)
+end
+
 function Skin.feedPicture(parent, size)
   local frame = CreateFrame("Frame", nil, parent)
   frame:SetSize(size, size)
+  Skin.snapToPixels(frame)
   frame.back = frame:CreateTexture(nil, "ARTWORK", nil, 1)
   frame.back:SetAllPoints()
   frame.back:SetColorTexture(Skin.WINDOW[1], Skin.WINDOW[2], Skin.WINDOW[3], 1)
   frame.edge = frame:CreateTexture(nil, "ARTWORK", nil, 2)
   frame.edge:SetAllPoints()
   frame.picture = frame:CreateTexture(nil, "ARTWORK", nil, 3)
-  frame.picture:SetPoint("TOPLEFT", 1, -1)
-  frame.picture:SetPoint("BOTTOMRIGHT", -1, 1)
   frame.picture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  for _, region in ipairs({ frame.back, frame.edge, frame.picture }) do Skin.snapToPixels(region) end
+  insetPicture(frame)
+  frame.FitPicture = insetPicture
   function frame:SetPicture(texture, edgeColor)
     local color = edgeColor or Skin.FEED_ICON_COLOR
     self.edge:SetColorTexture(color[1], color[2], color[3], EDGE_ALPHA)
     self.edge:SetShown(edgeColor ~= false)
     self.picture:SetTexture(texture)
+    insetPicture(self)
     self.picture:Show()
     if self.glyph then self.glyph:Hide() end
   end
@@ -284,6 +306,7 @@ Skin.fonts = {
   title = font("BFFFontTitle", FRIZ, 13),
   heading = font("BFFFontHeading", FRIZ, 12),
   label = font("BFFFontLabel", FRIZ, 10),
+  section = font("BFFFontSection", FRIZ, 11),
   body = font("BFFFontBody", NARROW, 15),
   text = font("BFFFontText", NARROW, 14),
   small = font("BFFFontSmall", NARROW, 12),
@@ -436,16 +459,6 @@ local ICONS = {
   } },
 }
 
-local function screenPixel(frame)
-  local factor = PixelUtil and PixelUtil.GetPixelToUIUnitFactor and PixelUtil.GetPixelToUIUnitFactor() or 1
-  return factor / frame:GetEffectiveScale()
-end
-
-local function artUnit(frame, units)
-  local pixel = screenPixel(frame)
-  return math.max(1, math.floor(units / pixel + 0.5)) * pixel
-end
-
 local function layOutIcon(icon)
   local unit = artUnit(icon, 1)
   icon:SetSize(icon.spec.width * unit, icon.spec.height * unit)
@@ -480,7 +493,7 @@ local function spark(parent)
 end
 
 function Skin.sectionLabel(parent, x, y, point)
-  local label = Skin.label(parent, "label", Skin.DIM)
+  local label = Skin.label(parent, "section", Skin.MUTED)
   local lead = spark(parent)
   lead:SetPoint(point or "LEFT", x, y)
   label:SetPoint("LEFT", lead, "RIGHT", SPARK_GAP, 0)

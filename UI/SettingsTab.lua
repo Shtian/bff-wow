@@ -20,12 +20,14 @@ local CONTROL_GAP = 16
 local HELP_GAP = 4
 local SMALL_BUTTON = 20
 local NAME_BOX = 160
-local LOOK_CELL = 30
+local LOOK_CELL = 28
 local LOOK_GAP = 2
 local LOOK_COLUMNS = 8
-local LOOK_PREVIEW_GAP = 12
+local CHILD_INDENT = 14
+local SELECTED = Skin.CHIP
+local SELECTED_EDGE = Skin.warm(0.56)
 local LOOK_PREVIEW_WIDTH = 56
-local LOOK_NAME_HEIGHT = 18
+local LOOK_NAME_HEIGHT = 20
 local CODE_BOX = 110
 local SLIDER = 120
 local SLIDER_VALUE = 36
@@ -70,10 +72,8 @@ local function createRow(text, clickable)
   if clickable then Skin.fill(row, Skin.HOVER, "HIGHLIGHT") end
   row.line = row:CreateTexture(nil, "BORDER")
   row.line:SetColorTexture(Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], Skin.LINE[4])
-  row.line:SetPoint("TOPLEFT", INSET, 0)
-  row.line:SetPoint("TOPRIGHT", -INSET, 0)
   row.line:SetHeight(1)
-  row.label = Skin.label(row, "text", TEXT)
+  row.label = Skin.label(row, "body", TEXT)
   row.label:SetPoint("LEFT", INSET, 0)
   row.label:SetWordWrap(true)
   row.label:SetText(text)
@@ -118,7 +118,7 @@ function makers.choice(setting)
   for i, choice in ipairs(setting.choices) do
     local cell = CreateFrame("Button", nil, control)
     cell:SetHeight(SMALL_BUTTON)
-    cell.chosen = Skin.fill(cell, Skin.CHIP)
+    cell.chosen = Skin.fill(cell, SELECTED)
     Skin.fill(cell, Skin.HOVER, "HIGHLIGHT")
     cell.label = Skin.label(cell, "small", MUTED)
     cell.label:SetPoint("CENTER")
@@ -136,7 +136,7 @@ function makers.choice(setting)
   function row.draw(value)
     for _, cell in ipairs(cells) do
       cell.chosen:SetShown(cell.key == value)
-      Skin.color(cell.label, cell.key == value and TEXT or MUTED)
+      Skin.color(cell.label, cell.key == value and Skin.WARM or MUTED)
     end
   end
   function row.setEnabled(on)
@@ -258,23 +258,31 @@ local function nameFocusLost(box)
   if ok then showName() else nameRow.error:SetText(ns.MESSAGES[reason]) end
 end
 
-local function lookGrid(control, items, makeArt, choose)
+local function lookGrid(control, title, items, makeArt, choose)
   local grid = CreateFrame("Frame", nil, control)
   local gridRows = math.ceil(#items / LOOK_COLUMNS)
   grid:SetSize(LOOK_COLUMNS * (LOOK_CELL + LOOK_GAP) - LOOK_GAP, gridRows * (LOOK_CELL + LOOK_GAP) - LOOK_GAP)
-  grid.name = Skin.label(control, "small", MUTED)
-  grid.name:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, -4)
+  local caption = Skin.label(control, "small", MUTED)
+  caption:SetText(title)
+  caption:SetPoint("BOTTOMLEFT", grid, "TOPLEFT", 0, 4)
+  grid.name = Skin.label(control, "small", Skin.WARM)
+  grid.name:SetPoint("LEFT", caption, "RIGHT", 6, 0)
   grid.cells = {}
   for i, item in ipairs(items) do
     local cell = CreateFrame("Button", nil, grid)
     cell:SetSize(LOOK_CELL, LOOK_CELL)
     local column, gridRow = (i - 1) % LOOK_COLUMNS, math.floor((i - 1) / LOOK_COLUMNS)
     cell:SetPoint("TOPLEFT", column * (LOOK_CELL + LOOK_GAP), -gridRow * (LOOK_CELL + LOOK_GAP))
-    Skin.border(cell, Skin.BORDER)
-    cell.chosen = Skin.fill(cell, Skin.CHIP)
+    cell.edges = Skin.border(cell, Skin.BORDER)
+    cell.chosen = Skin.fill(cell, SELECTED)
     Skin.fill(cell, Skin.HOVER, "HIGHLIGHT")
     cell.art = makeArt(cell)
     cell.art:SetAllPoints()
+    if item.key == "none" then
+      local none = Skin.label(cell, "tiny", MUTED)
+      none:SetText(item.label)
+      none:SetPoint("CENTER")
+    end
     cell.key = item.key
     cell:SetScript("OnClick", function() choose(item.key) end)
     cell:SetScript("OnEnter", function() grid.name:SetText(item.label) end)
@@ -287,13 +295,12 @@ end
 local function createLook()
   local row = createRow("Look")
   local control = CreateFrame("Frame", nil, row)
-  row.hats = lookGrid(control, ns.Core.HATS, ns.CampScene.hat, function(key) core:setLook({ hat = key }) end)
-  row.hats:SetPoint("TOPRIGHT")
-  row.pets = lookGrid(control, ns.Core.PETS, ns.CampScene.pet, function(key) core:setLook({ pet = key }) end)
+  row.hats = lookGrid(control, "Head", ns.Core.HATS, ns.CampScene.hat, function(key) core:setLook({ hat = key }) end)
+  row.hats:SetPoint("TOPRIGHT", 0, -LOOK_NAME_HEIGHT)
+  row.pets = lookGrid(control, "Pet", ns.Core.PETS, ns.CampScene.pet, function(key) core:setLook({ pet = key }) end)
   row.pets:SetPoint("TOPRIGHT", row.hats, "BOTTOMRIGHT", 0, -LOOK_NAME_HEIGHT)
-  row.preview = ns.CampScene.figure(control)
-  row.preview:SetPoint("BOTTOMRIGHT", row.pets, "BOTTOMLEFT", -LOOK_PREVIEW_GAP, 0)
-  control:SetSize(row.hats:GetWidth() + LOOK_PREVIEW_GAP + LOOK_PREVIEW_WIDTH,
+  row.preview = ns.CampScene.figure(row)
+  control:SetSize(row.hats:GetWidth(),
     row.hats:GetHeight() + row.pets:GetHeight() + 2 * LOOK_NAME_HEIGHT)
   placeControl(row, control)
   return row
@@ -308,7 +315,10 @@ end
 local function drawGrid(grid, chosen, label, setArt)
   for _, cell in ipairs(grid.cells) do
     setArt(cell.art, cell.key)
-    cell.chosen:SetShown(cell.key == (chosen or "none"))
+    local selected = cell.key == (chosen or "none")
+    cell.chosen:SetShown(selected)
+    local edgeColor = selected and SELECTED_EDGE or Skin.BORDER
+    for _, edge in ipairs(cell.edges) do edge:SetColorTexture(unpack(edgeColor)) end
   end
   grid.shownName = label
   grid.name:SetText(label)
@@ -595,17 +605,39 @@ local function enabled(row, values, crew)
   return true
 end
 
+local function hasError(row)
+  return row.error and (row.error:GetText() or "") ~= ""
+end
+
 local function placeRow(row, y, first, width)
   row:ClearAllPoints()
   row:SetPoint("TOPLEFT", view.content, "TOPLEFT", 0, y)
   row:SetWidth(width)
   row.line:SetShown(not first)
   local helpWidth = row.help and row.help:GetWidth() + HELP_GAP or 0
-  local labelWidth = width - 2 * INSET - row.control:GetWidth() - CONTROL_GAP - helpWidth
-  row.label:SetWidth(math.max(60, labelWidth))
+  local nested = row.needs and rows[row.needs].section == row.section
+  local left = INSET + (nested and CHILD_INDENT or 0)
+  row.line:ClearAllPoints()
+  row.line:SetPoint("TOPLEFT", left, 0)
+  row.line:SetPoint("TOPRIGHT", -INSET, 0)
+  local labelWidth = width - left - INSET - row.control:GetWidth() - CONTROL_GAP - helpWidth
+  row.label:SetWidth(row == lookRow and LOOK_PREVIEW_WIDTH or math.max(1, labelWidth))
   local height = math.max(ROW, row.label:GetStringHeight() + 2 * ROW_PAD, row.control:GetHeight() + 2 * ROW_PAD)
   row.label:ClearAllPoints()
-  row.label:SetPoint("LEFT", row, "TOPLEFT", INSET, -height / 2)
+  if row == lookRow then
+    row.preview:ClearAllPoints()
+    if labelWidth >= 2 * LOOK_PREVIEW_WIDTH then
+      row.label:SetJustifyH("LEFT")
+      row.label:SetPoint("LEFT", left, 0)
+      row.preview:SetPoint("CENTER", row.control, "LEFT", -LOOK_PREVIEW_WIDTH / 2 - 8, 0)
+    else
+      row.label:SetJustifyH("CENTER")
+      row.label:SetPoint("LEFT", left, 20)
+      row.preview:SetPoint("TOP", row.label, "BOTTOM", 0, -8)
+    end
+  else
+    row.label:SetPoint("LEFT", row, "TOPLEFT", left, -height / 2)
+  end
   row.control:ClearAllPoints()
   row.control:SetPoint("RIGHT", row, "TOPRIGHT", -INSET, -height / 2)
   if row.help then
@@ -613,7 +645,7 @@ local function placeRow(row, y, first, width)
     local textWidth = math.min(row.label:GetStringWidth(), row.label:GetWidth())
     row.help:SetPoint("LEFT", row.label, "LEFT", textWidth + HELP_GAP, 0)
   end
-  if row.error and row.error:GetText() ~= "" then
+  if hasError(row) then
     row.error:ClearAllPoints()
     row.error:SetPoint("TOPLEFT", row, "TOPLEFT", INSET, -(height - ROW_PAD + ERROR_GAP))
     row.error:SetWidth(width - 2 * INSET)
@@ -644,7 +676,7 @@ function SettingsTab.draw(page)
   end
 
   local box = nameRow.box
-  if not box:HasFocus() and nameRow.error:GetText() == "" then showName() end
+  if not box:HasFocus() and not hasError(nameRow) then showName() end
   drawLook()
   if crew and not codeRow.box:HasFocus() then
     codeRow.box.shown = crew.code

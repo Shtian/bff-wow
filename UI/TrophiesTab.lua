@@ -16,11 +16,11 @@ local PLATE_ICON = 40
 local PLATE_PAD = 10
 local PLATE_MIN = 60
 local MEDAL_ICON = 40
-local MEDAL_FOOT = 3
 local MEDAL_HEIGHT = 72
-local SHELF_MEDAL = 52
+local MEDAL_LABEL = 12
+local SHELF_MEDAL = 63
 local SHELF_GAP = 6
-local CABINET_MEDAL = 60
+local CABINET_MEDAL = 68
 local CABINET_GAP = 4
 local MEDAL_ROW_GAP = 10
 local SHELF = 7
@@ -31,11 +31,11 @@ local SWEEP_COLOR = { 1, 0.914, 0.627, 0.32 }
 local SWEEP_TIME = 0.6
 local SHINE_TIME = 0.45
 local SHINE_GAP = 0.15
-local TILE_HEIGHT = 74
+local TILE_HEIGHT = 78
 local TILE_PAD = 10
-local TILE_ICON = 28
+local TILE_ICON = 34
 local TILE_BAR = 4
-local TWO_COLUMNS = 400
+local TWO_COLUMNS = 460
 local CABINET_HEAD = 38
 local TRACK_LINE = 24
 local TRACK_ICON = 16
@@ -54,7 +54,7 @@ local cabinetOpen = false
 local redraw
 local unveiled = false
 local pools = {}
-local plate, empty, seeAll, tiles, cabinetHead
+local plate, empty, shelfHead, tiles, cabinetHead
 
 local function pool(name, make)
   pools[name] = pools[name] or { items = {}, used = 0, make = make }
@@ -188,20 +188,16 @@ end
 
 local function createMedal()
   local medal = CreateFrame("Frame", nil, view.content)
-  medal:SetHeight(MEDAL_HEIGHT)
   medal:EnableMouse(true)
   medal:SetScript("OnEnter", showMedalTooltip)
   medal:SetScript("OnLeave", hideTooltip)
   medal.picture = Skin.feedPicture(medal, MEDAL_ICON)
   medal.picture:SetPoint("TOP")
   medal.shine = Skin.shine(medal.picture, GOLD, SHINE_TIME)
-  medal.foot = medal.picture:CreateTexture(nil, "ARTWORK", nil, 4)
-  medal.foot:SetPoint("BOTTOMLEFT")
-  medal.foot:SetPoint("BOTTOMRIGHT")
-  medal.foot:SetHeight(MEDAL_FOOT)
   medal.value = Skin.label(medal, "small")
   medal.value:SetJustifyH("CENTER")
-  medal.value:SetWordWrap(false)
+  medal.value:SetWordWrap(true)
+  medal.value:SetMaxLines(2)
   medal.value:SetPoint("TOP", medal.picture, "BOTTOM", 0, -4)
   medal.date = Skin.label(medal, "tiny", DIM)
   medal.date:SetJustifyH("CENTER")
@@ -209,19 +205,15 @@ local function createMedal()
   return medal
 end
 
-local function newMedal(width)
+local function newMedal()
   local medal = take(pool("medals", createMedal))
-  medal:SetWidth(width)
-  medal.value:SetWidth(width)
-  medal.date:SetWidth(width)
   medal.picture.picture:SetDesaturated(false)
   medal.picture.picture:SetAlpha(1)
-  medal.foot:Show()
   return medal
 end
 
-local function drawMedal(trophy, width)
-  local medal = newMedal(width)
+local function drawMedal(trophy)
+  local medal = newMedal()
   if medal.shining and medal.shining ~= trophyKey(trophy) then
     medal.shine:Stop()
     medal.shining = nil
@@ -230,59 +222,81 @@ local function drawMedal(trophy, width)
   local quality = Skin.TROPHY_QUALITIES[trophy.quality] or MUTED
   medal.picture:SetPicture(iconOf(trophy))
   medal.picture.edge:SetColorTexture(quality[1], quality[2], quality[3], 1)
-  medal.foot:SetColorTexture(quality[1], quality[2], quality[3], 1)
   medal.value:SetText(trophy.label)
   Skin.color(medal.value, trophy.fresh and GOLD or TEXT)
   medal.date:SetText(trophy.date)
   return medal
 end
 
-local function drawSlot(slot, width)
-  if slot.trophy then return drawMedal(slot.trophy, width) end
-  local medal = newMedal(width)
+local function drawSlot(slot)
+  if slot.trophy then return drawMedal(slot.trophy) end
+  local medal = newMedal()
   medal.trophy, medal.slot = nil, slot
   medal.picture:SetPicture(slot.kind == "rare" and Skin.RARE_ICON or Skin.CLEAR_ICONS[slot.kind], Skin.BORDER)
   medal.picture.picture:SetDesaturated(true)
   medal.picture.picture:SetAlpha(0.35)
-  medal.foot:Hide()
   medal.value:SetText(slot.label)
   Skin.color(medal.value, DIM)
   medal.date:SetText(slot.levels)
   return medal
 end
 
-local function createSeeAll()
-  local tile = CreateFrame("Button", nil, view.content)
-  tile:SetHeight(MEDAL_HEIGHT)
-  tile:SetScript("OnClick", function() open(true) end)
-  tile.slot = CreateFrame("Frame", nil, tile)
-  tile.slot:SetSize(MEDAL_ICON, MEDAL_ICON)
-  tile.slot:SetPoint("TOP")
-  Skin.fill(tile.slot, Skin.SECONDARY)
-  Skin.border(tile.slot, Skin.BORDER)
-  local hover = Skin.fill(tile.slot, Skin.HOVER, "HIGHLIGHT")
-  hover:SetBlendMode("ADD")
-  tile.more = Skin.label(tile.slot, "text")
-  tile.more:SetPoint("CENTER")
-  tile.value = Skin.label(tile, "small")
-  tile.value:SetJustifyH("CENTER")
-  tile.value:SetPoint("TOP", tile.slot, "BOTTOM", 0, -4)
-  tile.value:SetText("See all")
-  tile.total = Skin.label(tile, "tiny", DIM)
-  tile.total:SetJustifyH("CENTER")
-  tile.total:SetPoint("TOP", tile.value, "BOTTOM", 0, -1)
-  return tile
+local function createNavigation(title, toCabinet)
+  local head = CreateFrame("Frame", nil, view.content)
+  head:SetHeight(CABINET_HEAD)
+  head.label = Skin.sectionLabel(head, INSET, 0)
+  head.label:SetText(title)
+  head.button = Skin.button(head, "", function() open(toCabinet) end)
+  head.button.label:SetFontObject(Skin.fonts.small)
+  head.button:SetPoint("RIGHT", -INSET, 0)
+  local rule = Skin.rule(head)
+  rule:SetPoint("LEFT", head.label, "RIGHT", 8, 0)
+  rule:SetPoint("RIGHT", head.button, "LEFT", -8, 0)
+  return head
 end
 
-local function flow(frames, cell, gap, y, width)
-  local columns = math.max(1, math.floor((width + gap) / (cell + gap)))
-  for i, item in ipairs(frames) do
-    local column, row = (i - 1) % columns, math.floor((i - 1) / columns)
-    item:SetPoint("TOPLEFT", view.content, "TOPLEFT", INSET + column * (cell + gap), y - row * (MEDAL_HEIGHT + MEDAL_ROW_GAP))
-  end
+local function drawNavigation(head, text, y)
+  head:ClearAllPoints()
+  head:SetPoint("TOPLEFT", view.content, "TOPLEFT", 0, y)
+  head:SetPoint("RIGHT", view.content, "RIGHT")
+  head.button:SetText(text)
+  head.button:SetSize(head.button.label:GetStringWidth() + 16, SMALL_BUTTON)
+  shown(head)
+  return y - CABINET_HEAD
+end
+
+local function capacity(width, cell, gap)
+  return math.max(1, math.floor((width + gap) / (cell + gap)))
+end
+
+local function flow(frames, cell, gap, y, width, limit)
   if #frames == 0 then return y end
-  local rows = math.ceil(#frames / columns)
-  return y - rows * MEDAL_HEIGHT - (rows - 1) * MEDAL_ROW_GAP
+  local columns = capacity(width, cell, gap)
+  if limit then columns = math.min(columns, limit) end
+  local pitch = (width + gap) / columns
+  local itemWidth = math.floor(pitch) - gap
+  for first = 1, #frames, columns do
+    if first > 1 then y = y - MEDAL_ROW_GAP end
+    local last = math.min(first + columns - 1, #frames)
+    local labelHeight = MEDAL_LABEL
+    for i = first, last do
+      local medal = frames[i]
+      medal:SetWidth(itemWidth)
+      medal.value:SetWidth(itemWidth)
+      medal.date:SetWidth(itemWidth)
+      medal.value:SetHeight(0)
+      labelHeight = math.max(labelHeight, medal.value:GetStringHeight())
+    end
+    local height = MEDAL_HEIGHT + labelHeight - MEDAL_LABEL
+    for i = first, last do
+      local medal = frames[i]
+      medal:SetHeight(height)
+      medal.value:SetHeight(labelHeight)
+      medal:SetPoint("TOPLEFT", view.content, "TOPLEFT", INSET + math.floor((i - first) * pitch), y)
+    end
+    y = y - height
+  end
+  return y
 end
 
 local function createPlate()
@@ -314,7 +328,7 @@ local function drawPlate(trophies, y, width)
   local textWidth = width - PLATE_ICON - 3 * PLATE_PAD - 2
   plate.title:SetWidth(textWidth)
   plate.title:SetText(latest.text)
-  local sub = latest.date
+  local sub = "Latest win · " .. latest.date
   if trophies.sinceSeen > 0 then
     sub = ("%s · %d more since you last looked"):format(sub, trophies.sinceSeen)
   end
@@ -368,30 +382,30 @@ local function createTile()
   tile.right:SetColorTexture(Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], Skin.LINE[4])
   tile.right:SetPoint("TOPLEFT", tile, "TOPRIGHT")
   tile.right:SetPoint("BOTTOMLEFT", tile, "BOTTOMRIGHT")
-  tile.right:SetWidth(1)
+  Skin.snapToPixels(tile.right)
   tile.below = tile:CreateTexture(nil, "BACKGROUND")
   tile.below:SetColorTexture(Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], Skin.LINE[4])
   tile.below:SetPoint("TOPRIGHT", tile, "BOTTOMRIGHT")
-  tile.below:SetHeight(1)
+  Skin.snapToPixels(tile.below)
   tile.picture = Skin.feedPicture(tile, TILE_ICON)
   tile.picture:SetPoint("TOPLEFT", TILE_PAD, -TILE_PAD)
-  tile.title = Skin.label(tile, "heading", TEXT)
+  tile.title = Skin.label(tile, "body", TEXT)
   tile.title:SetWordWrap(false)
   tile.title:SetPoint("TOPLEFT", tile.picture, "TOPRIGHT", 10, 0)
   tile.title:SetPoint("RIGHT", -TILE_PAD, 0)
   tile.numbers = Skin.label(tile, "figure", TEXT)
   tile.numbers:SetWordWrap(false)
-  tile.numbers:SetPoint("BOTTOMLEFT", tile.picture, "BOTTOMRIGHT", 10, -2)
+  tile.numbers:SetPoint("TOPLEFT", tile.title, "BOTTOMLEFT", 0, -1)
   tile.numbers:SetPoint("RIGHT", -TILE_PAD, 0)
   tile.bar = CreateFrame("StatusBar", nil, tile)
-  tile.bar:SetPoint("TOPLEFT", TILE_PAD, -(TILE_PAD + TILE_ICON + 8))
+  tile.bar:SetPoint("TOPLEFT", TILE_PAD, -(TILE_PAD + TILE_ICON + 6))
   tile.bar:SetPoint("RIGHT", -TILE_PAD, 0)
   tile.bar:SetHeight(TILE_BAR)
   tile.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
   Skin.fill(tile.bar, Skin.TRACK)
-  tile.caption = Skin.label(tile, "small", DIM)
+  tile.caption = Skin.label(tile, "small", MUTED)
   tile.caption:SetWordWrap(false)
-  tile.caption:SetPoint("TOPLEFT", tile.bar, "BOTTOMLEFT", 0, -6)
+  tile.caption:SetPoint("TOPLEFT", tile.bar, "BOTTOMLEFT", 0, -5)
   tile.caption:SetPoint("RIGHT", -TILE_PAD, 0)
   return tile
 end
@@ -408,13 +422,15 @@ local function drawTile(tile, row)
     tile.bar:SetValue(1)
     tile.bar:SetStatusBarColor(GOLD[1], GOLD[2], GOLD[3])
   else
-    tile.numbers:SetText(("%s %s/ %s%s|r"):format(ns.Core.grouped(row.value), Skin.hex(DIM),
+    tile.numbers:SetText(("%s %s/ %s%s|r"):format(ns.Core.grouped(row.value), Skin.hex(MUTED),
       ns.Core.grouped(row.goal), row.unit and " " .. row.unit or ""))
     Skin.color(tile.numbers, TEXT)
     tile.bar:SetMinMaxValues(0, math.max(row.goal, 1))
     tile.bar:SetValue(math.min(row.value, row.goal))
     tile.bar:SetStatusBarColor(hue[1], hue[2], hue[3], 0.75)
   end
+  local size = tile.title:GetStringHeight() + 1 + tile.numbers:GetStringHeight()
+  tile.picture:SetSize(size, size)
   if row.last then
     tile.caption:SetText(("%d reached · last %s"):format(row.reached, row.last.date))
   else
@@ -425,23 +441,31 @@ end
 local function drawTiles(rows, y, width)
   if not tiles then
     tiles = CreateFrame("Frame", nil, view.content)
-    Skin.border(tiles, Skin.LINE)
+    tiles.edges = Skin.border(tiles, Skin.LINE)
+    for _, edge in ipairs(tiles.edges) do Skin.snapToPixels(edge) end
+  end
+  local pixel = Skin.screenPixel(tiles)
+  for i, edge in ipairs(tiles.edges) do
+    if i <= 2 then edge:SetHeight(pixel) else edge:SetWidth(pixel) end
   end
   local columns = width >= TWO_COLUMNS and 2 or 1
-  local tileWidth = (width - (columns + 1)) / columns
+  local tileWidth = (width - (columns + 1) * pixel) / columns
   local lines = math.ceil(#rows / columns)
   local p = pool("tiles", createTile)
   for i, row in ipairs(rows) do
     local tile = take(p)
     local column, line = (i - 1) % columns, math.floor((i - 1) / columns)
-    tile:SetPoint("TOPLEFT", tiles, "TOPLEFT", 1 + column * (tileWidth + 1), -(1 + line * (TILE_HEIGHT + 1)))
+    tile:SetPoint("TOPLEFT", tiles, "TOPLEFT", pixel + column * (tileWidth + pixel),
+      -(pixel + line * (TILE_HEIGHT + pixel)))
     tile:SetWidth(tileWidth)
+    tile.right:SetWidth(pixel)
+    tile.below:SetHeight(pixel)
     tile.right:SetShown(column < columns - 1 and i < #rows)
     tile.below:SetShown(line < lines - 1)
-    tile.below:SetPoint("TOPLEFT", tile, "BOTTOMLEFT", column > 0 and -1 or 0, 0)
+    tile.below:SetPoint("TOPLEFT", tile, "BOTTOMLEFT", column > 0 and -pixel or 0, 0)
     drawTile(tile, row)
   end
-  local height = lines * (TILE_HEIGHT + 1) + 1
+  local height = lines * (TILE_HEIGHT + pixel) + pixel
   tiles:ClearAllPoints()
   tiles:SetPoint("TOPLEFT", view.content, "TOPLEFT", INSET, y)
   tiles:SetSize(width, height)
@@ -472,37 +496,17 @@ local function drawGoalsView(trophies, width)
   if not trophies.latest then
     y = drawEmpty(trophies.settled, y, width)
   else
-    y = drawPlate(trophies, y, width) - 4
-    y = drawHeading("TROPHY SHELF", trophies.count, y)
+    y = drawPlate(trophies, y, width)
+    shelfHead = shelfHead or createNavigation("TROPHY SHELF", true)
+    y = drawNavigation(shelfHead, ("See all (%d)"):format(trophies.count), y)
     local shelf = {}
-    for i = 1, math.min(SHELF, #trophies.shelf) do shelf[i] = drawMedal(trophies.shelf[i], SHELF_MEDAL) end
-    seeAll = seeAll or createSeeAll()
-    seeAll:ClearAllPoints()
-    seeAll:SetWidth(SHELF_MEDAL)
-    local more = #trophies.shelf - SHELF
-    seeAll.more:SetText(more > 0 and ("+%d"):format(more) or "…")
-    seeAll.total:SetText(("%d %s"):format(trophies.count, trophies.count == 1 and "trophy" or "trophies"))
-    shown(seeAll)
-    shelf[#shelf + 1] = seeAll
-    y = flow(shelf, SHELF_MEDAL, SHELF_GAP, y, width) - 6
+    local count = math.min(SHELF, #trophies.shelf, capacity(width, SHELF_MEDAL, SHELF_GAP))
+    for i = 1, count do shelf[i] = drawMedal(trophies.shelf[i]) end
+    y = flow(shelf, SHELF_MEDAL, SHELF_GAP, y, width, SHELF) - 6
     if not unveiled then unveil(trophies, shelf) end
   end
   y = drawHeading("WORKING ON", nil, y)
   return drawTiles(core:goals(), y, width)
-end
-
-local function createCabinetHead()
-  local head = CreateFrame("Frame", nil, view.content)
-  head:SetHeight(CABINET_HEAD)
-  Skin.edge(head, "BOTTOM", Skin.LINE)
-  head.back = Skin.button(head, "Back to Goals", function() open(false) end)
-  head.back.label:SetFontObject(Skin.fonts.small)
-  head.back:SetSize(head.back.label:GetStringWidth() + 16, SMALL_BUTTON)
-  head.back:SetPoint("LEFT", INSET, 0)
-  head.title = Skin.label(head, "heading", TEXT)
-  head.title:SetPoint("LEFT", head.back, "RIGHT", 12, 0)
-  head.title:SetText("Trophy cabinet")
-  return head
 end
 
 local function createTrackLine()
@@ -516,12 +520,8 @@ local function createTrackLine()
 end
 
 local function drawCabinet(trophies, width)
-  cabinetHead = cabinetHead or createCabinetHead()
-  cabinetHead:ClearAllPoints()
-  cabinetHead:SetPoint("TOPLEFT", view.content, "TOPLEFT", 0, 0)
-  cabinetHead:SetPoint("RIGHT", view.content, "RIGHT")
-  shown(cabinetHead)
-  local y = -CABINET_HEAD - 4
+  cabinetHead = cabinetHead or createNavigation("TROPHY CABINET", false)
+  local y = drawNavigation(cabinetHead, "Back to Goals", 0)
   local grids = {
     { "DUNGEONS CLEARED", trophies.dungeons, trophies.dungeons.cleared },
     { "RAIDS CLEARED", trophies.raids, trophies.raids.cleared },
@@ -531,7 +531,7 @@ local function drawCabinet(trophies, width)
     local slots = grid[2]
     y = drawHeading(grid[1], ("%d / %d"):format(grid[3], slots.total), y)
     local medals = {}
-    for i, slot in ipairs(slots.slots) do medals[i] = drawSlot(slot, CABINET_MEDAL) end
+    for i, slot in ipairs(slots.slots) do medals[i] = drawSlot(slot) end
     y = flow(medals, CABINET_MEDAL, CABINET_GAP, y, width) - TRACK_GAP
   end
   y = drawHeading("GOALS REACHED", trophies.goalsReached, y)
@@ -543,7 +543,7 @@ local function drawCabinet(trophies, width)
     line.title:SetText(group.title)
     y = y - TRACK_LINE - 4
     local medals = {}
-    for i, trophy in ipairs(group.trophies) do medals[i] = drawMedal(trophy, CABINET_MEDAL) end
+    for i, trophy in ipairs(group.trophies) do medals[i] = drawMedal(trophy) end
     y = flow(medals, CABINET_MEDAL, CABINET_GAP, y, width) - TRACK_GAP
   end
   return y
@@ -566,7 +566,7 @@ function TrophiesTab.draw(page)
   end
   hideUnused()
   -- WoW: Lua 5.1's ipairs stops at the first nil; frames not made yet are nil.
-  for _, frame in pairs({ plate, empty, seeAll, tiles, cabinetHead }) do
+  for _, frame in pairs({ plate, empty, shelfHead, tiles, cabinetHead }) do
     if frame.drawn ~= drawCount then frame:Hide() end
   end
   view:Fit(-y + INSET)

@@ -10,13 +10,15 @@ local GRIP = 12
 local HEADER = Skin.HEADER_HEIGHT
 local NAV_HEIGHT = 30
 local NAV_TOP = 8
-local NAV_BOTTOM = 22
+local NAV_BOTTOM = 24
+local NAV_GAP = 10
 local NAV_CHIP_X = 6
 local NAV_CHIP_Y = 2
 local NAV_CHIP_RADIUS = 2
 local VERSION_HEIGHT = 18
 local NEW_DOT = Skin.UNREAD_DOT
 local REDRAW_EVERY = 30
+local RESIZE_EVERY = 0.05
 
 local TITLE = "Best Friends in Forever"
 local SETUP_WIDTH = 320
@@ -39,8 +41,8 @@ local ERROR = { 1, 0.42, 0.42 }
 local TABS = {
   { key = "roster", label = "Roster", module = ns.RosterTab },
   { key = "feed", label = "Feed", module = ns.FeedTab, badge = function(core) return core:unseen() end },
-  { key = "trophies", label = "Trophies", module = ns.TrophiesTab },
   { key = "playtimes", label = "Play Times", module = ns.PlayTimesTab },
+  { key = "trophies", startsGroup = true, label = "Trophies", module = ns.TrophiesTab },
   { key = "spares", label = "Spares", module = ns.SparesTab, badge = function(core) return core:unseenSpares() end },
   { key = "professions", label = "Professions", module = ns.ProfessionsTab },
   { key = "dungeons", label = "Dungeons", module = ns.DungeonsTab },
@@ -68,21 +70,24 @@ local function tabNamed(key)
   end
 end
 
+local function navDivider(button, y)
+  local line = button:CreateTexture(nil, "BORDER")
+  line:SetColorTexture(unpack(Skin.RULE))
+  line:SetHeight(1)
+  line:SetPoint("TOPLEFT", 16, y)
+  line:SetPoint("TOPRIGHT", -16, y)
+end
+
 local function navButton(label, onClick)
   local button = CreateFrame("Button", nil, frame.sidebar)
   button:SetHeight(NAV_HEIGHT)
   button.selected = Skin.chip(button, Skin.CHIP, NAV_CHIP_X, NAV_CHIP_Y, NAV_CHIP_RADIUS)
   Skin.chip(button, Skin.CHIP_HOVER, NAV_CHIP_X, NAV_CHIP_Y, NAV_CHIP_RADIUS, "HIGHLIGHT")
-  button.label = Skin.label(button, "text", MUTED)
+  button.label = Skin.label(button, "body", MUTED)
   button.label:SetPoint("LEFT", NAV_CHIP_X + 10, 0)
   button.label:SetText(label)
   button:SetScript("OnClick", onClick)
   return button
-end
-
-local function setSelected(button, selected)
-  button.selected:SetShown(selected)
-  Skin.color(button.label, selected and TEXT or MUTED)
 end
 
 local function createVersion(onClick)
@@ -120,11 +125,14 @@ local function createNav()
       button = navButton(entry.label, open)
       nav.buttons[#nav.buttons + 1] = button
       if entry.nav == "foot" then
+        navDivider(button, NAV_GAP / 2)
         button:SetPoint("BOTTOMLEFT", 0, NAV_BOTTOM)
         button:SetPoint("BOTTOMRIGHT", 0, NAV_BOTTOM)
       elseif above then
-        button:SetPoint("TOPLEFT", above, "BOTTOMLEFT")
-        button:SetPoint("TOPRIGHT", above, "BOTTOMRIGHT")
+        local gap = entry.startsGroup and NAV_GAP or 0
+        if entry.startsGroup then navDivider(button, gap / 2) end
+        button:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -gap)
+        button:SetPoint("TOPRIGHT", above, "BOTTOMRIGHT", 0, -gap)
         above = button
       else
         button:SetPoint("TOPLEFT", 0, -NAV_TOP)
@@ -143,16 +151,13 @@ end
 local function drawNav()
   if not nav then createNav() end
   local sidebarHeight = frame:GetHeight() - HEADER - campHeight - 1
-  local height = math.min(NAV_HEIGHT, math.floor((sidebarHeight - NAV_TOP - NAV_BOTTOM) / #nav.buttons))
+  local height = math.min(NAV_HEIGHT, math.floor((sidebarHeight - NAV_TOP - NAV_BOTTOM - 2 * NAV_GAP) / #nav.buttons))
   for _, entry in ipairs(TABS) do
     local button = nav[entry.key]
-    if entry.nav == "version" then
-      button.selected:SetShown(tab == entry.key)
-      Skin.color(button.label, tab == entry.key and TEXT or DIM)
-    else
-      setSelected(button, tab == entry.key)
-      button:SetHeight(height)
-    end
+    local selected = tab == entry.key
+    button.selected:SetShown(selected)
+    Skin.color(button.label, selected and Skin.WARM or entry.nav == "version" and DIM or MUTED)
+    if entry.nav ~= "version" then button:SetHeight(height) end
     if entry.badge then
       local count = entry.badge(core)
       button.badge:SetText(count)
@@ -223,7 +228,7 @@ end
 -- WoW: the game's layout cache (SetUserPlaced) is applied before the panel
 -- exists.
 local function savePlace()
-  frame.sizing, frame.moving = nil, nil
+  frame.sizing, frame.moving, frame.resizePending = nil, nil, nil
   frame:StopMovingOrSizing()
   frame:SetUserPlaced(false)
   core:setPanelPlace(frame:GetWidth(), frame:GetHeight(), frame:GetLeft(), frame:GetTop())
@@ -268,7 +273,7 @@ local function createGrip()
   frame.grip = grip
 end
 
-local CREW_BUTTON_HEIGHT = 18
+local CREW_BUTTON_HEIGHT = 20
 
 local function createCrewButton()
   local button = CreateFrame("Button", nil, frame.header)
@@ -303,6 +308,10 @@ end
 
 local function create()
   frame = Skin.window("BFFPanel", ns.Core.PANEL_WIDTH, TITLE)
+  local mark = Skin.foreverMark(frame.header, GOLD)
+  mark:SetPoint("LEFT", 12, 0)
+  frame.title:ClearAllPoints()
+  frame.title:SetPoint("LEFT", mark, "RIGHT", 7, 0)
   applyPlace()
   frame:SetScript("OnDragStart", function()
     frame.moving = true
@@ -319,10 +328,14 @@ local function create()
     if shown and shown.withoutCrew and not core:crew() then tab = TABS[1].key end
     core:panelClosed()
   end)
+  frame:SetScript("OnSizeChanged", function(self)
+    if self.sizing then self.resizePending = true end
+  end)
   local sinceRedraw = 0
   frame:SetScript("OnUpdate", function(_, elapsed)
     sinceRedraw = sinceRedraw + elapsed
-    if sinceRedraw >= REDRAW_EVERY then
+    if sinceRedraw >= REDRAW_EVERY or (frame.resizePending and sinceRedraw >= RESIZE_EVERY) then
+      frame.resizePending = nil
       sinceRedraw = 0
       Panel.refresh()
     end
@@ -334,7 +347,12 @@ local function create()
   frame.report:SetPoint("RIGHT", frame.contact, "LEFT", -2, 0)
 
   frame.headerRight:ClearAllPoints()
-  frame.headerRight:SetPoint("RIGHT", frame.report, "LEFT", -8, 0)
+  frame.headerRight:SetPoint("RIGHT", frame.report, "LEFT", -18, 0)
+  local dividerLine = frame.header:CreateTexture(nil, "ARTWORK")
+  dividerLine:SetSize(1, 14)
+  dividerLine:SetPoint("RIGHT", frame.report, "LEFT", -9, 0)
+  dividerLine:SetColorTexture(unpack(Skin.BORDER))
+  frame.statusDivider = dividerLine
   createCrewButton()
   frame.onlineDot = frame.header:CreateTexture(nil, "OVERLAY")
   frame.onlineDot:SetSize(6, 6)
@@ -385,8 +403,15 @@ local function layout(inCrew)
   frame.content:SetPoint("TOPLEFT", inCrew and SIDEBAR or 1, top)
   frame.content:SetPoint("BOTTOMRIGHT", -1, 1)
   frame.onlineDot:SetShown(inCrew)
-  if not inCrew then frame.headerRight:SetText("") end
+  frame.statusDivider:SetShown(inCrew)
+  frame.headerRight:SetText(inCrew and core:rosterCounts().header or "")
   drawCrewButton(core:crews())
+  frame.title:SetText(TITLE)
+  local last = frame.crewButton:IsShown() and frame.crewButton or frame.title
+  if inCrew then
+    local right, left = last:GetRight(), frame.onlineDot:GetLeft()
+    if not right or not left or right + 12 > left then frame.title:SetText("BFF") end
+  end
 end
 
 local function createSetup()
@@ -604,7 +629,6 @@ function Panel.refresh()
   switchTo(entry)
   if not entry then return showSetup() end
   hideSetup()
-  if crew then frame.headerRight:SetText(core:rosterCounts().header) end
   drawTab(entry, crew ~= nil)
   if crew then drawNav() end
 end

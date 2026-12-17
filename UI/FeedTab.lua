@@ -7,9 +7,16 @@ local Skin = ns.Skin
 
 local INSET = 12
 local FEED_ENTRY = 38
-local REACT = 20
+local REACT = 28
+local TIME_WIDTH = 34
+local TIME_RIGHT = INSET + REACT + 6
+local TEXT_RIGHT = TIME_RIGHT + TIME_WIDTH + 8
+local COMPACT_WIDTH = 400
+local ROW_PAD = 5
+local REACTOR_GAP = 2
 local FEED_DAY = 26
 local NODE = 26
+local TEXT_X = INSET + NODE + 10
 local NEW_DOT = Skin.UNREAD_DOT
 local LINE_X = INSET + NODE / 2 - 1
 local DAY_HEIGHT = 16
@@ -74,25 +81,23 @@ end
 
 local function createEntry()
   local entry = CreateFrame("Frame", nil, view.content)
-  entry:SetHeight(FEED_ENTRY)
   local node = Skin.feedPicture(entry, NODE)
-  node:SetPoint("TOPLEFT", INSET, -4)
+  node:SetPoint("LEFT", INSET, 0)
   entry.node = node
 
-  entry.text = Skin.label(entry, "text")
-  entry.text:SetPoint("TOPLEFT", node, "TOPRIGHT", 10, -2)
-  entry.text:SetPoint("RIGHT", -INSET - 36, 0)
-  entry.text:SetWordWrap(false)
+  entry.text = Skin.label(entry, "body")
+  entry.text:SetWordWrap(true)
   entry.new = Skin.unreadDot(entry)
   entry.new:SetPoint("CENTER", node, "LEFT", -(NEW_DOT / 2 + 3), 0)
   entry.time = Skin.label(entry, "small", MUTED)
-  entry.time:SetPoint("TOPLEFT", entry.text, "BOTTOMLEFT", 0, -2)
+  entry.time:SetWidth(TIME_WIDTH)
+  entry.time:SetJustifyH("RIGHT")
+  entry.time:SetPoint("RIGHT", -TIME_RIGHT, 0)
   entry.reactorMark = Skin.glyph(entry, 1)
-  entry.reactorMark:SetPoint("LEFT", entry.time, "RIGHT", 8, 0)
+  entry.reactorMark:SetPoint("TOPLEFT", entry.text, "BOTTOMLEFT", 0, -REACTOR_GAP)
   entry.reactors = Skin.label(entry, "small", MUTED)
-  entry.reactors:SetPoint("LEFT", entry.reactorMark, "RIGHT", 4, 0)
-  entry.reactors:SetPoint("RIGHT", -INSET - 36, 0)
-  entry.reactors:SetWordWrap(false)
+  entry.reactors:SetPoint("TOPLEFT", entry.reactorMark, "TOPRIGHT", 4, 0)
+  entry.reactors:SetWordWrap(true)
 
   entry.react = Skin.reactionButton(entry, REACT, function(self)
     local data = self:GetParent().data
@@ -100,7 +105,7 @@ local function createEntry()
       ns.Panel.cheered(data.memberId)
     end
   end)
-  entry.react:SetPoint("TOPRIGHT", -INSET - 4, -4)
+  entry.react:SetPoint("RIGHT", -INSET, 0)
   view.entries[#view.entries + 1] = entry
   return entry
 end
@@ -114,18 +119,30 @@ local function reactorsText(entry)
   return table.concat(names, ", ")
 end
 
-local function drawEntry(line, entry)
+local function drawEntry(line, entry, width, font)
   line.data = entry
   line.reactors:SetText(reactorsText(entry))
   local reacted = #entry.reactors > 0 and entry.reaction ~= nil
   if reacted then line.reactorMark:SetGlyph(entry.reaction) end
   line.reactorMark:SetShown(reacted)
+  line.reactors:SetShown(reacted)
   line.react:SetShown(entry.canReact)
   if entry.canReact then
     line.react:SetReaction(entry.reaction, entry.reacted)
   end
   line.node:SetKind(entry.kind, entry.icon, entry.edge)
+  line.text:SetFontObject(font)
+  line.text:SetWidth(width)
   line.text:SetText(entry.text)
+  local height = line.text:GetStringHeight()
+  if reacted then
+    line.reactors:SetWidth(width - line.reactorMark:GetWidth() - 4)
+    height = height + REACTOR_GAP + math.max(line.reactorMark:GetHeight(), line.reactors:GetStringHeight())
+  end
+  local rowHeight = math.max(FEED_ENTRY, height + 2 * ROW_PAD)
+  line:SetHeight(rowHeight)
+  line.text:ClearAllPoints()
+  line.text:SetPoint("TOPLEFT", TEXT_X, -math.floor((rowHeight - height) / 2))
   Skin.color(line.text, entry.highlight and GOLD or entry.own and MUTED or TEXT)
   line.time:SetText(date("%H:%M", entry.time))
   line.new:SetShown(entry.new)
@@ -138,9 +155,14 @@ function FeedTab.draw(page)
   local feed = core:feed()
   local y, dayCount, entryCount = -INSET, 0, 0
   local stretches = {}
+  local width = page.listWidth - TEXT_X - TEXT_RIGHT
+  local font = page.listWidth < COMPACT_WIDTH and Skin.fonts.text or Skin.fonts.body
   for _, day in ipairs(feed.days) do
     dayCount = dayCount + 1
-    if stretches[dayCount - 1] then stretches[dayCount - 1].bottom = y + DAY_GAP end
+    if dayCount > 1 then
+      stretches[dayCount - 1].bottom = y + DAY_GAP
+      y = y - (FEED_DAY - DAY_HEIGHT)
+    end
     stretches[dayCount] = { top = y - DAY_HEIGHT - DAY_GAP }
     local chip = view.days[dayCount] or createDay()
     chip:ClearAllPoints()
@@ -155,9 +177,9 @@ function FeedTab.draw(page)
       line:ClearAllPoints()
       line:SetPoint("TOPLEFT", view.content, "TOPLEFT", 0, y)
       line:SetPoint("RIGHT", view.content, "RIGHT")
-      drawEntry(line, entry)
+      drawEntry(line, entry, width, font)
       line:Show()
-      y = y - FEED_ENTRY
+      y = y - line:GetHeight()
     end
   end
   Skin.hideFrom(view.days, dayCount + 1)

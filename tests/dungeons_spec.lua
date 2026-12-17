@@ -103,7 +103,14 @@ describe("Dungeons", function()
       end
       assert.equal(x24, view.you)
       assert.truthy(view.band.left < x24 and view.band.right > x24)
+      assert.equal("Can play · 21–27", view.band.text)
       assert.equal(60, #view.ticks)
+    end)
+
+    it("keeps the can-play caption inside the level limits", function()
+      local _, clients = crew({ { "Gahz", 1 }, { "Ann", 60 } })
+      assert.equal("Can play · 1–4", clients[1].core:dungeons().band.text)
+      assert.equal("Can play · 57–60", clients[2].core:dungeons().band.text)
     end)
 
     it("numbers every 5 levels, level 1 and your level", function()
@@ -151,26 +158,6 @@ describe("Dungeons", function()
       assert.equal(("24 · %d dungeons"):format(at24), view.levels[24])
       assert.equal("1 · no dungeons", view.levels[1])
       assert.equal(60, #view.levels)
-    end)
-
-    it("gives the overview how many dungeons fit each level, and which are near you", function()
-      local _, clients = crew({ { "Gahz", 24 } })
-      local view = clients[1].core:dungeons()
-      local most = 0
-      for level = 1, 60 do
-        local count = 0
-        for _, bar in ipairs(view.bars) do
-          if bar.from <= level and bar.to >= level then count = count + 1 end
-        end
-        assert.equal(count, view.density.levels[level].count, level)
-        most = math.max(most, count)
-      end
-      assert.equal(most, view.density.most)
-      assert.equal(60, #view.density.levels)
-      assert.is_true(view.density.levels[21].near)
-      assert.is_true(view.density.levels[27].near)
-      assert.is_false(view.density.levels[20].near)
-      assert.is_false(view.density.levels[28].near)
     end)
 
     it("is nil before you play a Character", function()
@@ -310,6 +297,27 @@ describe("Dungeons", function()
       assert.equal("attunement", shown["Onyxia attunement"].kind)
       assert.is_nil(shown["Molten Core"])
       assert.is_nil(shown["Hyjal Summit"])
+    end)
+
+    it("keep dungeon labels inside their level cells and full names in the tooltip", function()
+      local _, clients = crew({ { "Gahz", 58 }, { "Simba", 60 } })
+      local view = clients[1].core:dungeons()
+      local step = view.ticks[2].x - view.ticks[1].x
+      for _, bar in ipairs(view.bars) do
+        if bar.kind ~= "raids" then
+          assert.equal(view.ticks[bar.from].x - step / 2, bar.x, bar.name)
+          assert.equal((bar.to - bar.from + 1) * step, bar.width, bar.name)
+          assert.equal(bar.name, bar.tooltip.title)
+          assert.truthy(#bar.label * 6 + 12 <= bar.width, bar.name)
+        end
+      end
+      assert.equal("UBRS", barFor(view, "Upper Blackrock Spire").label)
+      assert.equal("Scholo", barFor(view, "Scholomance").label)
+      local terrace = barFor(view, "Shaper's Terrace")
+      assert.is_false(terrace.showForever)
+      assert.is_true(terrace.forever)
+      assert.equal("New in WoW: Forever", terrace.tooltip.forever)
+      assert.equal("Blackrock Depths", barFor(view, "Blackrock Depths").label)
     end)
 
     it("give every dungeon shown a lane, as many as they need, the ones you fit first", function()
