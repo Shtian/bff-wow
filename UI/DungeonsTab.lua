@@ -963,7 +963,7 @@ end
 local function showRange(frame)
   local bar = frame.bar
   view.rangeShade:ClearAllPoints()
-  view.rangeShade:SetPoint("TOPLEFT", view.track, "TOPLEFT", bar.x, -axisY())
+  view.rangeShade:SetPoint("TOPLEFT", view.track, "TOPLEFT", bar.x + bar.plateX, -axisY())
   view.rangeShade:SetWidth(math.max(2, bar.range))
   view.rangeShade:Show()
 end
@@ -1035,6 +1035,8 @@ local function drawBar(frame, bar)
   frame.bar = bar
   frame.plate.bar = bar
   at(frame, bar.x, laneY(bar.lane), bar.width, BAR)
+  frame.plate:ClearAllPoints()
+  frame.plate:SetPoint("TOPLEFT", bar.plateX, 0)
   frame.plate:SetWidth(bar.range)
   local attunement = bar.kind == "attunement"
   local look = PLATE[attunement and "attunement" or (bar.fits and "fits" or (bar.past and "past" or "other"))]

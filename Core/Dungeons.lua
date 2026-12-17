@@ -434,6 +434,9 @@ local function buildBars(dungeons, context)
       + (questsText and measure(questsText, "tiny") + 6 or 0)
     local shared = sharedBy(dungeon, context)
     local span = (dungeon.to - dungeon.from + 1) * LAYOUT.level
+    local width = math.max(span, content)
+    local plateX = xOf(dungeon.from) - LAYOUT.level / 2
+    local x = math.min(plateX, xOf(LAYOUT.levels) + LAYOUT.level / 2 - width)
     bars[#bars + 1] = {
       name = dungeon.name,
       kind = dungeon.kind,
@@ -447,9 +450,10 @@ local function buildBars(dungeons, context)
       dots = dots,
       moreDots = moreDots,
       past = yourLevel > dungeon.to,
-      x = xOf(dungeon.from) - LAYOUT.level / 2,
-      width = math.max(span, content),
-      range = raids and math.max(span, content) or span,
+      x = x,
+      plateX = raids and 0 or plateX - x,
+      width = width,
+      range = raids and width or span,
       tooltip = tooltip,
       shared = shared,
       faded = #chosen > 0 and not shared,
@@ -464,8 +468,18 @@ local function buildBars(dungeons, context)
     return a.index < b.index
   end)
   local lanes = {}
+  local function aboveFitting(bar)
+    local lowest = 1
+    if bar.fits then return lowest end
+    for _, other in ipairs(order) do
+      if other.fits and other.lane and other.x < bar.x + bar.width and bar.x < other.x + other.width then
+        lowest = math.max(lowest, other.lane + 1)
+      end
+    end
+    return lowest
+  end
   for _, bar in ipairs(order) do
-    for lane = 1, #lanes + 1 do
+    for lane = aboveFitting(bar), #lanes + 1 do
       lanes[lane] = lanes[lane] or {}
       if free(lanes[lane], bar.x, bar.x + bar.width, LAYOUT.laneGap) then
         table.insert(lanes[lane], { bar.x, bar.x + bar.width })
