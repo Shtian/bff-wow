@@ -5,13 +5,14 @@ ns.WhatsNewTab = WhatsNewTab
 
 local Skin = ns.Skin
 
-local GOLD = Skin.GOLD
 local TEXT = Skin.TEXT
 local MUTED = Skin.MUTED
 local DIM = Skin.DIM
 
 local INSET = 12
-local TOP_GAP = 10
+local TOP_GAP = 8
+local HEADER_GAP = 12
+local MARK_ROOM = 16
 local PLATE_PAD_X = 12
 local PLATE_PAD_Y = 10
 local PLATE_GAP = 8
@@ -20,7 +21,7 @@ local RELEASE_GAP = 10
 local ENTRY_PAD = 5
 local PICTURE = 18
 local PICTURE_GAP = 8
-local DETAIL_GAP = 2
+local DETAIL_GAP = 4
 local DETAIL_LINES = 2
 local DOT = Skin.UNREAD_DOT
 
@@ -33,16 +34,17 @@ local expanded = {}
 
 local function createHead()
   head = CreateFrame("Frame", nil, view.content)
-  head.title = Skin.label(head, "heading", TEXT)
+  head.title = Skin.label(head, "title", Skin.WARM)
   head.title:SetPoint("TOPLEFT")
   head.line = Skin.label(head, "small", MUTED)
-  head.line:SetPoint("TOPLEFT", head.title, "BOTTOMLEFT", 0, -4)
+  head.line:SetWordWrap(true)
 end
 
 local function createPlate()
   plate = CreateFrame("Frame", nil, view.content)
-  Skin.fill(plate, Skin.RAISED, "BACKGROUND")
-  Skin.border(plate, GOLD)
+  Skin.litWash(plate, Skin.LIT_PLATE_FROM, Skin.LIT_PLATE_TO)
+  for _, side in ipairs({ "BOTTOM", "LEFT", "RIGHT" }) do Skin.edge(plate, side, Skin.LIT_PLATE_EDGE) end
+  Skin.edge(plate, "TOP", Skin.LIT_PLATE_TOP)
   plate.title = Skin.label(plate, "heading", TEXT)
   plate.title:SetPoint("TOPLEFT", PLATE_PAD_X, -PLATE_PAD_Y)
   plate.title:SetText("Make sure the whole Crew updates too")
@@ -57,9 +59,11 @@ local function section(index)
   local item = CreateFrame("Frame", nil, view.content)
   item:SetHeight(SECTION)
   item.label = Skin.sectionLabel(item, 0, 0)
+  item.date = Skin.label(item, "small", MUTED)
+  item.date:SetPoint("RIGHT")
   local rule = Skin.rule(item)
   rule:SetPoint("LEFT", item.label, "RIGHT", 8, 0)
-  rule:SetPoint("RIGHT")
+  rule:SetPoint("RIGHT", item.date, "LEFT", -8, 0)
   sections[index] = item
   return item
 end
@@ -67,7 +71,9 @@ end
 local function entry(index)
   if entries[index] then return entries[index] end
   local item = CreateFrame("Button", nil, view.content)
-  Skin.fill(item, Skin.HOVER, "HIGHLIGHT")
+  item.hover = Skin.fill(item, Skin.HOVER, "HIGHLIGHT")
+  item.mark = Skin.label(item, "body", Skin.WARM)
+  item.mark:SetPoint("TOPRIGHT", 0, -ENTRY_PAD)
   item.picture = Skin.feedPicture(item, PICTURE)
   item.picture:SetPoint("TOPLEFT", INSET, -ENTRY_PAD)
   item.dot = Skin.unreadDot(item)
@@ -126,7 +132,6 @@ local function drawPlate(notice, y, width)
 end
 
 local function drawEntry(item, change, key, new, y, width)
-  item.key = change.detail and key or nil
   item.kindName = change.kindName
   item.picture:SetPicture(Skin.CHANGE_PICTURES[change.kind] or Skin.CHANGE_PICTURES.patch,
     Skin.CHANGE_EDGES[change.kind] or Skin.CHANGE_EDGES.patch)
@@ -134,20 +139,31 @@ local function drawEntry(item, change, key, new, y, width)
   item:SetPoint("TOPLEFT", view.content, "TOPLEFT", 0, y)
   item:SetPoint("RIGHT", view.content, "RIGHT", -INSET, 0)
   item.dot:SetShown(new)
-  item.title:SetWidth(width)
-  item.title:SetText(change.title)
-  Skin.color(item.title, new and TEXT or MUTED)
   local open = expanded[key] == true
   local showDetail = change.detail ~= nil and (new or open)
+  local expandable = change.detail ~= nil and not new
   item.detail:SetShown(showDetail)
-  local height = ENTRY_PAD + math.max(PICTURE, item.title:GetStringHeight() - 1) + ENTRY_PAD
   if showDetail then
     item.detail:SetWidth(width)
-    item.detail:SetMaxLines(open and 0 or DETAIL_LINES)
     item.detail:SetText(change.detail)
-    height = math.max(height, ENTRY_PAD + item.title:GetStringHeight() + DETAIL_GAP
-      + item.detail:GetStringHeight() + ENTRY_PAD)
+    item.detail:SetMaxLines(0)
+    if new then
+      local fullHeight = item.detail:GetStringHeight()
+      item.detail:SetMaxLines(DETAIL_LINES)
+      expandable = fullHeight > item.detail:GetStringHeight()
+      if open then item.detail:SetMaxLines(0) end
+    end
   end
+  item.key = expandable and key or nil
+  item.hover:SetShown(expandable)
+  item.mark:SetShown(expandable)
+  item.mark:SetText(open and "-" or "+")
+  item.title:SetWidth(width - (expandable and MARK_ROOM or 0))
+  item.title:SetText(change.title)
+  Skin.color(item.title, (new or open) and TEXT or MUTED)
+  local textHeight = item.title:GetStringHeight()
+  if showDetail then textHeight = textHeight + DETAIL_GAP + item.detail:GetStringHeight() end
+  local height = 2 * ENTRY_PAD + math.max(PICTURE, textHeight - 1)
   item:SetHeight(height)
   item:Show()
   return y - height
@@ -166,12 +182,24 @@ function WhatsNewTab.draw(page)
 
   head:ClearAllPoints()
   head:SetPoint("TOPLEFT", view.content, "TOPLEFT", INSET, y)
-  head:SetSize(inner, 1)
-  head.line:SetWidth(inner)
   if data then
     head.title:SetText(data.title)
     head.line:SetText(data.line)
-    y = y - head.title:GetStringHeight() - 4 - head.line:GetStringHeight() - TOP_GAP
+    head.line:ClearAllPoints()
+    local height = head.title:GetStringHeight()
+    local room = inner - head.title:GetStringWidth() - HEADER_GAP
+    if head.line:GetUnboundedStringWidth() <= room then
+      head.line:SetWidth(room)
+      head.line:SetJustifyH("RIGHT")
+      head.line:SetPoint("RIGHT")
+    else
+      head.line:SetWidth(inner)
+      head.line:SetJustifyH("LEFT")
+      head.line:SetPoint("TOPLEFT", head.title, "BOTTOMLEFT", 0, -4)
+      height = height + 4 + head.line:GetStringHeight()
+    end
+    head:SetSize(inner, height)
+    y = y - height - TOP_GAP
   end
 
   if plate then plate:Hide() end
@@ -185,7 +213,9 @@ function WhatsNewTab.draw(page)
     label:ClearAllPoints()
     label:SetPoint("TOPLEFT", view.content, "TOPLEFT", INSET - 4, y)
     label:SetPoint("RIGHT", view.content, "RIGHT", -INSET, 0)
-    label.label:SetText((release.version .. " · " .. release.date):upper())
+    label.label:SetText(release.version)
+    Skin.color(label.label, release.new and Skin.WARM or MUTED)
+    label.date:SetText(release.date)
     label:Show()
     y = y - SECTION
     for i, change in ipairs(release.entries) do

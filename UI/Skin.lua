@@ -50,12 +50,12 @@ Skin.LIT_PLATE_TO = Skin.alpha(Skin.GOLD, 0.03)
 Skin.LIT_PLATE_EDGE = Skin.alpha(Skin.GOLD, 0.3)
 Skin.LIT_PLATE_TOP = Skin.alpha(Skin.GOLD, 0.55)
 Skin.RANK_SHADES = {
-  Apprentice = { 1, 1, 1, 0.11 },
-  Journeyman = { 1, 1, 1, 0.19 },
-  Expert = { 1, 1, 1, 0.29 },
-  Artisan = { 1, 1, 1, 0.41 },
+  Apprentice = { 57 / 255, 39 / 255, 37 / 255, 1 },
+  Journeyman = { 85 / 255, 53 / 255, 42 / 255, 1 },
+  Expert = { 119 / 255, 65 / 255, 46 / 255, 1 },
+  Artisan = { 153 / 255, 81 / 255, 42 / 255, 1 },
 }
-Skin.TILE_CAPPED = { 1, 1, 1, 0.66 }
+Skin.TILE_CAPPED = { 1, 202 / 255, 104 / 255, 1 }
 Skin.TILE_NONE = { 1, 1, 1, 0.035 }
 Skin.FAINT_MARK = { 1, 1, 1, 0.35 }
 

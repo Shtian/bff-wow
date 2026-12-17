@@ -15,18 +15,20 @@ local SMALL_BUTTON = 20
 local PICKER_GAP = 6
 local BAR = 4
 local TICK = 8
-local SUMMARY_PAD = 9
+local SUMMARY_PAD = 8
+local MIN_TRACK = 120
+local TRACK_GAP = 10
+local PROGRESS = Skin.warm(0.6)
 local TILE = 28
 local GAP_X = 4
 local GAP_Y = 7
 local FRESH_LINE = 2
-local SECTION_PAD = 9
-local HEADING = 16
+local SECTION_PAD = 7
+local HEADING = 18
 local RECENT_ROW = 22
 local RECENT_ICON = 16
 local RECENT_LABEL = 14
-local RECENT_SHORT = 300
-local RECENT_NARROW = 400
+local RECENT_SHORT = 320
 local EMPTY_PAD = 18
 local UNCAUGHT_ALPHA = 0.45
 local QUESTION_MARK = "Interface\\Icons\\INV_Misc_QuestionMark"
@@ -97,7 +99,7 @@ local function picture(parent, size)
   for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
     frame.border[#frame.border + 1] = Skin.edge(frame, side, Skin.BORDER, "OVERLAY")
   end
-  frame.question = Skin.label(frame, "small", Skin.FAINT_MARK)
+  frame.question = Skin.label(frame, "text", Skin.FAINT_MARK)
   frame.question:SetPoint("CENTER", 0, 0)
   frame.question:SetText("?")
   function frame:Draw(t)
@@ -139,13 +141,12 @@ end
 
 local function createSection()
   local frame = CreateFrame("Frame", nil, view.content)
-  frame.line = Skin.edge(frame, "TOP", Skin.LINE)
-  frame.title = Skin.label(frame, "heading", TEXT)
+  frame.title = Skin.label(frame, "section", MUTED)
   frame.title:SetPoint("TOPLEFT", INSET, -SECTION_PAD)
   frame.count = Skin.label(frame, "small", MUTED)
-  frame.count:SetPoint("TOPRIGHT", -INSET, -SECTION_PAD)
-  frame.sub = Skin.label(frame, "small", DIM)
-  frame.sub:SetPoint("TOPLEFT", INSET, -SECTION_PAD - HEADING)
+  frame.count:SetPoint("LEFT", frame.title, "RIGHT", 7, 0)
+  frame.rule = Skin.rule(frame)
+  frame.sub = Skin.label(frame, "small", MUTED)
   frame.sub:SetWordWrap(true)
   return frame
 end
@@ -183,7 +184,7 @@ local function picker(kind, onClick)
   Skin.fill(button, Skin.SECONDARY)
   Skin.border(button, Skin.BORDER)
   Skin.fill(button, Skin.HOVER, "HIGHLIGHT")
-  button.label = Skin.label(button, "small", MUTED)
+  button.label = Skin.label(button, "text", TEXT)
   button.iconRoom = Skin.leadIcon(button, kind, MUTED)
   button:SetScript("OnClick", onClick)
   return button
@@ -202,9 +203,9 @@ local function createView()
   view.summary:SetPoint("TOPLEFT")
   view.summary:SetPoint("TOPRIGHT")
   view.summary.line = Skin.edge(view.summary, "BOTTOM", Skin.LINE)
-  view.count = Skin.label(view.summary, "body", TEXT)
+  view.count = Skin.label(view.summary, "figure", TEXT)
   view.countOf = Skin.label(view.summary, "small", MUTED)
-  view.countOf:SetPoint("BOTTOMLEFT", view.count, "BOTTOMRIGHT", 4, 1)
+  view.countOf:SetPoint("BOTTOMLEFT", view.count, "BOTTOMRIGHT", 4, 2)
   view.show = picker("filter", function(self) showMenu(self, view.data.show, function(id) show = id end) end)
   view.group = picker("group", function(self) showMenu(self, view.data.group, function(id) group = id end) end)
   view.track = view.summary:CreateTexture(nil, "ARTWORK")
@@ -219,7 +220,8 @@ local function createView()
   view.recent = CreateFrame("Frame", nil, view)
   view.recent:SetPoint("BOTTOMLEFT")
   view.recent:SetPoint("BOTTOMRIGHT")
-  Skin.edge(view.recent, "TOP", Skin.LINE)
+  Skin.fill(view.recent, Skin.SIDEBAR)
+  Skin.edge(view.recent, "TOP", Skin.RULE)
   view.recent.label = Skin.sectionLabel(view.recent, INSET, -10, "TOPLEFT")
 
   view.scroller = page:scrollView()
@@ -266,20 +268,25 @@ local function drawSummary(data, width)
     oneLine = countWidth + 8 + pickers <= inner
   end
   view.count:ClearAllPoints()
-  view.count:SetPoint("TOPLEFT", INSET, -SUMMARY_PAD - 2)
+  view.count:SetPoint("TOPLEFT", INSET, -SUMMARY_PAD)
   view.show:ClearAllPoints()
   local pickersY = oneLine and -SUMMARY_PAD or -SUMMARY_PAD - SMALL_BUTTON - 4
   view.show:SetPoint("TOPRIGHT", -INSET, pickersY)
   view.group:ClearAllPoints()
   view.group:SetPoint("RIGHT", view.show, "LEFT", -PICKER_GAP, 0)
 
-  local barY = pickersY - SMALL_BUTTON - 7
+  view.next:ClearAllPoints()
+  view.next:SetText(data.next)
+  local caption = view.next:GetUnboundedStringWidth()
+  local inline = inner - caption - TRACK_GAP >= MIN_TRACK
+  local trackWidth = inline and inner - caption - TRACK_GAP or inner
+  local barY = pickersY - SMALL_BUTTON - 11
   view.track:ClearAllPoints()
-  view.track:SetPoint("TOPLEFT", INSET, barY)
-  view.track:SetPoint("TOPRIGHT", -INSET, barY)
-  local color = data.done and GOLD or Skin.BAR
+  view.track:SetPoint("LEFT", view.summary, "TOPLEFT", INSET, barY)
+  view.track:SetWidth(trackWidth)
+  local color = data.done and GOLD or PROGRESS
   view.fill:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
-  view.fill:SetWidth(math.max(1, inner * data.fill))
+  view.fill:SetWidth(math.max(1, trackWidth * data.fill))
   view.fill:SetShown(data.fill > 0)
   for i, at in ipairs(data.ticks) do
     local tick = view.ticks[i]
@@ -291,14 +298,19 @@ local function drawSummary(data, width)
       view.ticks[i] = tick
     end
     tick:ClearAllPoints()
-    tick:SetPoint("CENTER", view.track, "LEFT", math.floor(inner * at), 0)
+    tick:SetPoint("CENTER", view.track, "LEFT", math.floor(trackWidth * at), 0)
     tick:Show()
   end
   Skin.hideFrom(view.ticks, #data.ticks + 1)
-  view.next:ClearAllPoints()
-  view.next:SetPoint("TOPLEFT", INSET, barY - BAR - 5)
-  view.next:SetText(data.next)
-  local height = -barY + BAR + 5 + view.next:GetStringHeight() + 8
+  view.next:SetWidth(inline and caption or inner)
+  local height = -barY + SUMMARY_PAD
+  if inline then
+    view.next:SetPoint("LEFT", view.track, "RIGHT", TRACK_GAP, 0)
+    height = height + view.next:GetStringHeight() / 2
+  else
+    view.next:SetPoint("TOPLEFT", INSET, barY - TICK)
+    height = height + TICK + view.next:GetStringHeight()
+  end
   view.summary:SetHeight(height)
   return height
 end
@@ -312,6 +324,8 @@ local function drawRecent(data, width, height)
     return 0
   end
   view.recent.label:SetText(data.recentTitle)
+  local room = width - 2 * INSET - RECENT_ICON - 12
+  local compact = false
   for i = 1, shown do
     local r = data.recent[i]
     local row = recentRows[i]
@@ -326,6 +340,17 @@ local function drawRecent(data, width, height)
       row.text:SetPoint("LEFT", row.picture, "RIGHT", 6, 0)
       row.text:SetPoint("RIGHT", row.when, "LEFT", -6, 0)
       row.text:SetWordWrap(false)
+      row:EnableMouse(true)
+      row:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        line(self.text:GetText(), TEXT, true)
+        line(self.details, MUTED, true)
+        GameTooltip:Show()
+      end)
+      row:SetScript("OnLeave", hideTooltip)
+      row:SetScript("OnHide", function(self)
+        if GameTooltip:IsOwned(self) then hideTooltip() end
+      end)
       recentRows[i] = row
     end
     row:ClearAllPoints()
@@ -334,8 +359,13 @@ local function drawRecent(data, width, height)
     row.picture:Draw({ itemId = r.itemId, name = r.name, caught = true, named = true })
     local name, _, quality = item(r.itemId, r.name)
     row.text:SetText(who(r.first) .. " " .. r.caught .. " " .. colored(name, quality or TEXT))
-    row.when:SetText(width >= RECENT_NARROW and r.when or r.first.since)
+    row.details = r.when
+    row.when:SetText(r.when)
+    if row.text:GetUnboundedStringWidth() + row.when:GetStringWidth() > room then compact = true end
     row:Show()
+  end
+  if compact then
+    for i = 1, shown do recentRows[i].when:SetText(data.recent[i].first.since) end
   end
   Skin.hideFrom(recentRows, shown + 1)
   local stripHeight = 7 + RECENT_LABEL + shown * RECENT_ROW + 6
@@ -384,20 +414,13 @@ local function drawSections(data, width)
     frame:ClearAllPoints()
     frame:SetPoint("TOPLEFT", 0, y)
     frame:SetPoint("TOPRIGHT", 0, y)
-    frame.line:SetShown(i > 1 or y < 0)
-    frame.title:SetText(s.title)
+    frame.title:SetText(s.title:upper())
     frame.count:SetText(s.count or "")
-    Skin.color(frame.count, s.done and TEXT or MUTED)
+    frame.rule:ClearAllPoints()
+    frame.rule:SetPoint("LEFT", s.count and frame.count or frame.title, "RIGHT", 8, 0)
+    frame.rule:SetPoint("RIGHT", frame, "RIGHT", -INSET, 0)
+    Skin.color(frame.count, s.done and Skin.WARM or s.got == 0 and DIM or TEXT)
     local top = SECTION_PAD + HEADING
-    if s.sub then
-      frame.sub:SetWidth(width - 2 * INSET)
-      frame.sub:SetText(s.sub)
-      frame.sub:Show()
-      top = top + frame.sub:GetStringHeight() + 7
-    else
-      frame.sub:Hide()
-      top = top + 5
-    end
     for j, t in ipairs(s.tiles) do
       tiles = tiles + 1
       local tile = tileFrames[tiles] or createTile()
@@ -412,7 +435,15 @@ local function drawSections(data, width)
       tile:Show()
     end
     local rows = math.ceil(#s.tiles / columns)
-    local height = top + rows * (TILE + GAP_Y) + 4
+    local height = top + rows * (TILE + GAP_Y)
+    frame.sub:SetShown(s.sub ~= nil)
+    if s.sub then
+      frame.sub:ClearAllPoints()
+      frame.sub:SetPoint("TOPLEFT", INSET, -height)
+      frame.sub:SetWidth(width - 2 * INSET)
+      frame.sub:SetText(s.sub)
+      height = height + frame.sub:GetStringHeight() + 3
+    end
     frame:SetHeight(height)
     frame:Show()
     y = y - height

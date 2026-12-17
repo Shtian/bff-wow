@@ -25,14 +25,21 @@ local HEAD_PAD = 7
 local ACTION_HEIGHT = 20
 local ACTION_GAP = 4
 local ZONE = 28
-local ROW = 22
+local ROW = 25
+local LEVEL_WIDTH = 22
+local TITLE_GAP = 7
+local DETAIL_GAP = 2
+local INLINE_MIN = 300
 local NOTE = 24
 local FLAG = 10
-local WHO_SHARE = 0.58
 local FADED = 0.6
 local STEPS = 4
-local BAR_WIDTH = 28
-local BAR_HEIGHT = 4
+local STEP_WIDTH = 6
+local STEP_GAP = 2
+local BAR_WIDTH = STEPS * (STEP_WIDTH + STEP_GAP) - STEP_GAP
+local BAR_HEIGHT = 5
+local STEP_ON = Skin.warm(0.64)
+local STEP_OFF = Skin.warm(0.14)
 local BAR_GAP = 8
 
 local core
@@ -72,8 +79,8 @@ local function chip(index)
   if button then return button end
   button = CreateFrame("Button", nil, view.toolbar)
   button:SetHeight(CHIP_HEIGHT)
-  button.on = Skin.fill(button, Skin.CHIP, "BACKGROUND")
-  button.lines = Skin.border(button, Skin.BORDER)
+  button.on = Skin.fill(button, Skin.warm(0.13), "BACKGROUND")
+  button.lines = Skin.border(button, Skin.warm(0.18))
   Skin.fill(button, Skin.CHIP_HOVER, "HIGHLIGHT")
   button.dot = Skin.fill(button, ONLINE, "ARTWORK")
   button.dot:ClearAllPoints()
@@ -104,7 +111,7 @@ local function drawChip(button, entry)
   if entry.classFilename then
     button.label:SetTextColor(Skin.classColor(entry.classFilename))
   else
-    Skin.color(button.label, TEXT)
+    Skin.color(button.label, entry.on and Skin.WARM or TEXT)
   end
   button.on:SetShown(entry.on == true)
   for _, line in ipairs(button.lines) do line:SetShown(entry.on == true) end
@@ -206,10 +213,6 @@ local function segmentsText(segments)
   return table.concat(parts)
 end
 
-local function capWidth(label)
-  label:SetWidth(math.min(label:GetUnboundedStringWidth(), math.floor(page.listWidth * WHO_SHARE)))
-end
-
 local function pooled(kind, make)
   local pool = view.pools[kind]
   pool.used = pool.used + 1
@@ -230,7 +233,8 @@ local function zoneLine()
   line.mark:SetWidth(FLAG + 4)
   line.mark:SetJustifyH("LEFT")
   line.mark:SetPoint("LEFT", INSET, -3)
-  line.name = Skin.label(line, "label", MUTED)
+  line.name = Skin.label(line, "section", MUTED)
+  line.name:SetWordWrap(false)
   line.name:SetPoint("LEFT", line.mark, "RIGHT", 0, 0)
   line.count = Skin.label(line, "small", DIM)
   line.count:SetPoint("LEFT", line.name, "RIGHT", 6, 0)
@@ -239,6 +243,12 @@ local function zoneLine()
   line.summary:SetWordWrap(false)
   line.summary:SetPoint("RIGHT", -INSET, -3)
   line.rule = Skin.rule(line)
+  line:SetScript("OnEnter", function(self)
+    if self.name:IsTruncated() or self.summary:IsTruncated() then
+      showLines(self, self.zoneName, { self.summary:GetText() })
+    end
+  end)
+  line:SetScript("OnLeave", hideTooltip)
   line:SetScript("OnClick", function(self)
     zoneOpen[zoneKey(self.zoneName)] = not self.open
     redraw()
@@ -297,7 +307,6 @@ local function questLine()
   line.hover:Hide()
   line.flag = CreateFrame("Button", nil, line)
   line.flag:SetSize(FLAG + 6, FLAG + 6)
-  line.flag:SetPoint("LEFT", INSET - 3, 0)
   line.flag.mark = line.flag:CreateTexture(nil, "ARTWORK")
   line.flag.mark:SetSize(FLAG, FLAG)
   line.flag.mark:SetPoint("CENTER")
@@ -316,23 +325,21 @@ local function questLine()
   end)
   line.bar = CreateFrame("Frame", nil, line)
   line.bar:SetSize(BAR_WIDTH, BAR_HEIGHT)
-  line.bar:SetPoint("RIGHT", -INSET, 0)
-  line.bar.track = line.bar:CreateTexture(nil, "ARTWORK")
-  line.bar.track:SetColorTexture(Skin.TRACK[1], Skin.TRACK[2], Skin.TRACK[3], Skin.TRACK[4])
-  line.bar.track:SetSize(BAR_WIDTH, BAR_HEIGHT)
-  line.bar.track:SetPoint("LEFT")
-  line.bar.fill = line.bar:CreateTexture(nil, "ARTWORK", nil, 1)
-  line.bar.fill:SetColorTexture(Skin.BAR[1], Skin.BAR[2], Skin.BAR[3], Skin.BAR[4])
-  line.bar.fill:SetHeight(BAR_HEIGHT)
-  line.bar.fill:SetPoint("LEFT")
+  line.bar.steps = {}
+  for i = 1, STEPS do
+    local step = line.bar:CreateTexture(nil, "ARTWORK")
+    step:SetSize(STEP_WIDTH, BAR_HEIGHT)
+    step:SetPoint("LEFT", (i - 1) * (STEP_WIDTH + STEP_GAP), 0)
+    line.bar.steps[i] = step
+  end
   Skin.snapToPixels(line.bar)
   line.who = Skin.label(line, "small")
-  line.who:SetJustifyH("RIGHT")
-  line.who:SetWordWrap(false)
-  line.title = Skin.label(line, "text", TEXT)
-  line.title:SetWordWrap(false)
-  line.title:SetJustifyH("LEFT")
-  line.title:SetPoint("RIGHT", line.who, "LEFT", -8, 0)
+  line.who:SetWordWrap(true)
+  line.level = Skin.badge(line, "small")
+  line.level:SetHeight(16)
+  line.level:SetWidth(LEVEL_WIDTH)
+  line.title = Skin.label(line, "body", TEXT)
+  line.title:SetWordWrap(true)
   line:SetScript("OnClick", function(self)
     local quest = self.quest
     if not quest then return end
@@ -372,8 +379,42 @@ end
 local function drawBar(bar, progress)
   bar:SetShown(progress ~= nil)
   if not progress then return end
-  bar.fill:SetShown(progress.step > 0)
-  bar.fill:SetWidth(BAR_WIDTH * progress.step / STEPS)
+  for i, step in ipairs(bar.steps) do
+    step:SetColorTexture(unpack(i <= progress.step and STEP_ON or STEP_OFF))
+  end
+end
+
+local function layoutQuest(line, left, barSlot)
+  local titleX = left + LEVEL_WIDTH + TITLE_GAP
+  local slot = barSlot and BAR_WIDTH + BAR_GAP or 0
+  local room = page.listWidth - titleX - INSET
+  local whoWidth = line.who:GetUnboundedStringWidth()
+  local detail = whoWidth > 0 and whoWidth + BAR_GAP or 0
+  local stacked = whoWidth > 0 and (room < INLINE_MIN or line.title:GetUnboundedStringWidth() + detail + slot > room)
+  line.title:SetWidth(stacked and room or room - detail - slot)
+  line.who:SetWidth(math.max(1, math.min(whoWidth, room - slot)))
+  line.who:SetJustifyH(stacked and "LEFT" or "RIGHT")
+  local titleHeight = math.max(16, line.title:GetStringHeight())
+  local height = ROW - 16 + titleHeight
+  local center = height / 2
+  line.title:ClearAllPoints()
+  line.title:SetPoint("LEFT", line, "TOPLEFT", titleX, -center)
+  line.level:ClearAllPoints()
+  line.level:SetPoint("LEFT", line, "TOPLEFT", left, -ROW / 2)
+  line.flag:ClearAllPoints()
+  line.flag:SetPoint("LEFT", line, "TOPLEFT", INSET - 3, -ROW / 2)
+  line.who:ClearAllPoints()
+  if stacked then
+    local h = line.who:GetStringHeight()
+    center = center + titleHeight / 2 + DETAIL_GAP + h / 2
+    height = height + DETAIL_GAP + h
+    line.who:SetPoint("LEFT", line, "TOPLEFT", titleX, -center)
+  else
+    line.who:SetPoint("RIGHT", line, "TOPRIGHT", -INSET - slot, -center)
+  end
+  line.bar:ClearAllPoints()
+  line.bar:SetPoint("RIGHT", line, "TOPRIGHT", -INSET, -center)
+  line:SetHeight(height)
 end
 
 local function drawQuest(quest, y, barSlot)
@@ -381,7 +422,6 @@ local function drawQuest(quest, y, barSlot)
   line.quest = quest
   local flagged = quest.flaggable == true
   line.flag:SetShown(flagged)
-  line.title:SetPoint("LEFT", flagged and INSET + FLAG + 6 or INSET, 0)
   line.flag.questId = flagged and quest.id or nil
   line.flag.together = quest.together == true
   line.flag.tip = quest.flagTip
@@ -391,15 +431,15 @@ local function drawQuest(quest, y, barSlot)
     line.flag.mark:SetColorTexture(0, 0, 0, 0)
   end
   line.flag.edge:SetShown(not quest.together)
-  local level = quest.levelText ~= "" and ("%s[%s]|r "):format(Skin.hex(levelColor(quest.level)), quest.levelText) or ""
+  line.level:SetShown(quest.levelText ~= "")
+  line.level.label:SetText(quest.levelText)
+  Skin.color(line.level.label, levelColor(quest.level))
   local tag = quest.tag and (" %s(%s)|r"):format(Skin.hex(DIM), quest.tag) or ""
-  line.title:SetText(level .. quest.title .. tag)
+  line.title:SetText(quest.title .. tag)
   Skin.color(line.title, quest.loading and MUTED or TEXT)
   drawBar(line.bar, quest.progress)
-  line.who:ClearAllPoints()
-  line.who:SetPoint("RIGHT", -(INSET + (barSlot and BAR_WIDTH + BAR_GAP or 0)), 0)
   line.who:SetText(segmentsText(quest.who))
-  capWidth(line.who)
+  layoutQuest(line, flagged and INSET + FLAG + 6 or INSET, barSlot)
   line:SetAlpha(quest.faded and FADED or 1)
   return place(line, y)
 end
@@ -419,10 +459,15 @@ local function drawZone(zone, y, barSlot)
   heading.name:SetText(zone.name:upper())
   heading.count:SetText(zone.count)
   heading.summary:SetText(open and "" or segmentsText(zone.summary))
-  capWidth(heading.summary)
+  local room = page.listWidth - 2 * INSET - FLAG - 4 - heading.count:GetStringWidth() - 6 - 20
+  local nameWidth = math.min(heading.name:GetUnboundedStringWidth(), room)
+  heading.name:SetWidth(nameWidth)
+  local summaryWidth = math.min(heading.summary:GetUnboundedStringWidth(), room - nameWidth)
+  heading.summary:SetWidth(math.max(1, summaryWidth))
+  heading.summary:SetShown(summaryWidth > 0)
   heading.rule:ClearAllPoints()
   heading.rule:SetPoint("LEFT", heading.count, "RIGHT", 8, 0)
-  if open then
+  if summaryWidth <= 0 then
     heading.rule:SetPoint("RIGHT", heading, "RIGHT", -INSET, 0)
   else
     heading.rule:SetPoint("RIGHT", heading.summary, "LEFT", -8, 0)

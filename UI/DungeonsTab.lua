@@ -17,8 +17,8 @@ local TINY = "small"
 local FONT_FOR = { small = SMALL, tiny = TINY }
 
 local INSET = 12
-local TOOLBAR = 32
-local OVERVIEW = 22
+local TOOLBAR = 36
+local OVERVIEW = 38
 local ROW = 21
 local ROWS_TOP = 20
 local LABEL_HEIGHT = 20
@@ -34,7 +34,7 @@ local DASH = 3
 local CLICK_SLOP = 4
 local FADED = 0.3
 local SHARED = { 1, 1, 1, 0.6 }
-local MENU_WIDTH = 240
+local MENU_WIDTH = 300
 local MENU_PAD = 10
 local DECADE = Skin.warm(0.022)
 local YOU_LINE = Skin.warm(0.28)
@@ -47,19 +47,17 @@ local PLATE = {
 }
 local CAP_WIDTH = 2
 local NAME_INSET = 6
-local PAST_ALPHA = 0.7
+local MIN_LABEL = 40
+local PAST_ALPHA = 0.78
 local RANGE_SHADE = { 1, 1, 1, 0.1 }
 local RANGE_EDGE = { 1, 1, 1, 0.55 }
 local HEAD_GAP = 4
 local GROUND = 2
-local DENSITY = Skin.warm(0.2)
-local DENSITY_NEAR = Skin.warm(0.55)
-local DENSITY_BASE = Skin.warm(0.12)
-local DENSITY_TALL = 12
-local FEET = 2
-local FOOT_OFFLINE = 0.55
-local STRIP_WINDOW = Skin.warm(0.04)
-local STRIP_WINDOW_EDGE = Skin.warm(0.35)
+local STRIP_BASE = Skin.warm(0.24)
+local STRIP_WINDOW = Skin.warm(0.1)
+local STRIP_WINDOW_EDGE = Skin.warm(0.52)
+local STRIP_Y = 11
+local STRIP_OFFLINE = 0.65
 local HOP_EVERY = 4.2
 local HOP_FOR = 0.25
 local GLIDE_FROM = 260
@@ -74,7 +72,8 @@ local selected = {}
 local barFrames = {}
 local labelFrames, dotFrames, stemTextures = {}, {}, {}
 local tickTextures, numberLabels, overviewTicks = {}, {}, {}
-local headFrames, decadeTextures, overviewColumns = {}, {}, {}
+local headFrames, decadeTextures = {}, {}
+local overviewLabels, overviewDots = {}, {}
 
 local function classHex(classFilename)
   local r, g, b = Skin.classColor(classFilename)
@@ -339,7 +338,7 @@ local function linkUp(groupsLit, barsLit)
     local pin = (lit and headFrames or dotFrames)[i]
     if pin then pin:SetAlpha(alpha) end
     local label = labelFrames[i]
-    if label and label:IsShown() then
+    if label then
       label:SetAlpha(alpha)
       if label.stem then label.stem:SetAlpha(alpha) end
     end
@@ -404,12 +403,9 @@ local function createMenu(show)
   menu.checks = {}
   local y = 6
   local function heading(text)
-    local label = Skin.label(menu, "label", MUTED)
-    label:SetPoint("TOPLEFT", MENU_PAD, -(y + 6))
+    local label = Skin.sectionLabel(menu, MENU_PAD, -(y + 9), "TOPLEFT")
     label:SetText(text)
-    local rule = Skin.fill(menu, Skin.LINE, "BORDER")
-    rule:ClearAllPoints()
-    rule:SetHeight(1)
+    local rule = Skin.rule(menu)
     rule:SetPoint("LEFT", label, "RIGHT", 6, 0)
     rule:SetPoint("RIGHT", menu, "RIGHT", -MENU_PAD, 0)
     y = y + 22
@@ -426,20 +422,21 @@ local function createMenu(show)
       check:SetHitRectInsets(0, -(check.label:GetStringWidth() + 6), 0, 0)
       check:SetPoint("TOPLEFT", MENU_PAD, -(y + 4))
       menu.checks[key] = check
-      y = y + 24
+      y = y + 22
     end
   end
   heading(show.key.title)
-  for _, item in ipairs(show.key.items) do
+  for i, item in ipairs(show.key.items) do
     local swatch = keySwatch(menu, item.kind)
-    swatch:SetPoint("TOPLEFT", MENU_PAD, -(y + 4))
+    local column = (i - 1) % 2
+    swatch:SetPoint("TOPLEFT", MENU_PAD + column * (MENU_WIDTH / 2 - MENU_PAD), -(y + 4))
     if swatch.dashed then dashes(swatch, 22, 9) end
-    local label = Skin.label(menu, SMALL, MUTED)
+    local label = Skin.label(menu, TINY, MUTED)
     label:SetPoint("LEFT", swatch, "RIGHT", 7, 0)
     label:SetText(item.text)
-    y = y + 20
+    if column == 1 or i == #show.key.items then y = y + 20 end
   end
-  local help = Skin.label(menu, SMALL, DIM)
+  local help = Skin.label(menu, TINY, MUTED)
   help:SetPoint("TOPLEFT", MENU_PAD, -(y + 6))
   help:SetWidth(MENU_WIDTH - 2 * MENU_PAD)
   help:SetText(show.help)
@@ -509,6 +506,12 @@ function DungeonsTab.escapeKeys()
   view.escapeKeys:EnableKeyboard(active and true or false)
 end
 
+local function levelAt(x)
+  local geometry = layout()
+  local level = math.floor((x - geometry.left) / geometry.level + 0.5) + 1
+  return math.max(1, math.min(geometry.levels, level))
+end
+
 local function createView(parent)
   view = CreateFrame("Frame", nil, parent)
   view:SetAllPoints()
@@ -518,59 +521,101 @@ local function createView(parent)
   view.toolbar:SetPoint("TOPRIGHT")
   view.toolbar:SetHeight(TOOLBAR)
   Skin.edge(view.toolbar, "BOTTOM", Skin.LINE)
-  view.as = Skin.label(view.toolbar, SMALL, MUTED)
+  view.as = Skin.label(view.toolbar, "body", MUTED)
   view.as:SetPoint("LEFT", INSET, 0)
+  view.as:SetWordWrap(false)
+  view.level = Skin.badge(view.toolbar)
+  view.level:SetPoint("LEFT", view.as, "RIGHT", 6, 0)
   view.asAlt = Skin.badge(view.toolbar, TINY, MUTED)
-  view.asAlt:SetPoint("LEFT", view.as, "RIGHT", 4, 0)
+  view.asAlt:SetPoint("LEFT", view.level, "RIGHT", 4, 0)
   view.asAlt:SetText("alt")
   view.showButton = Skin.button(view.toolbar, "Show", toggleMenu)
   view.showButton:SetHeight(22)
   view.showButton.label:SetFontObject(Skin.fonts[SMALL])
   view.showButton.iconRoom = Skin.leadIcon(view.showButton, "filter", TEXT)
-  view.showButton:SetPoint("RIGHT", -8, 0)
+  view.showButton:SetPoint("RIGHT", -INSET, 0)
   view.clear = Skin.button(view.toolbar, "Clear", clearSelection)
   view.clear:SetHeight(22)
   view.clear.label:SetFontObject(Skin.fonts[SMALL])
   view.clear:SetPoint("RIGHT", view.showButton, "LEFT", -6, 0)
-  view.hidden = Skin.label(view.toolbar, SMALL, DIM)
+  view.hidden = Skin.label(view.toolbar, TINY, MUTED)
+  view.hidden:SetWordWrap(false)
   view.hidden:SetJustifyH("RIGHT")
 
   view.overview = CreateFrame("Frame", nil, view)
   view.overview:SetPoint("BOTTOMLEFT")
   view.overview:SetPoint("BOTTOMRIGHT")
   view.overview:SetHeight(OVERVIEW)
+  Skin.fill(view.overview, Skin.SIDEBAR)
   Skin.edge(view.overview, "TOP", Skin.LINE)
   view.strip = CreateFrame("Frame", nil, view.overview)
   view.strip:SetPoint("LEFT", INSET, 0)
   view.strip:SetPoint("RIGHT", -INSET, 0)
   view.strip:SetHeight(OVERVIEW - 4)
   view.strip:EnableMouse(true)
-  view.stripBase = Skin.fill(view.strip, DENSITY_BASE, "BACKGROUND")
+  view.stripBase = Skin.fill(view.strip, STRIP_BASE, "BACKGROUND")
   view.stripBase:ClearAllPoints()
-  view.stripBase:SetHeight(1)
+  view.stripBase:SetPoint("TOPLEFT", 0, -STRIP_Y)
+  view.stripBase:SetPoint("TOPRIGHT", 0, -STRIP_Y)
+  view.stripBase:SetHeight(2)
   view.stripYou = Skin.fill(view.strip, GOLD, "OVERLAY")
   view.stripYou:ClearAllPoints()
-  view.stripYou:SetSize(2, OVERVIEW - 8)
+  view.stripYou:SetSize(3, 14)
+  local cap = Skin.fill(view.strip, GOLD, "OVERLAY")
+  cap:ClearAllPoints()
+  cap:SetPoint("TOP", view.stripYou)
+  cap:SetSize(7, 3)
   view.stripWindow = CreateFrame("Frame", nil, view.strip)
   view.stripWindow:SetHeight(OVERVIEW - 6)
   Skin.fill(view.stripWindow, STRIP_WINDOW)
-  Skin.border(view.stripWindow, STRIP_WINDOW_EDGE)
-  local function jump()
-    view.glide = nil
-    local scale = view.strip:GetEffectiveScale()
-    local x = GetCursorPosition() / scale - view.strip:GetLeft()
-    local share = math.min(1, math.max(0, x / view.strip:GetWidth()))
-    scrollTo(share * view.track:GetWidth() - view.scroller:GetWidth() / 2)
+  local edges = Skin.border(view.stripWindow, STRIP_WINDOW_EDGE)
+  edges[3]:SetWidth(2)
+  edges[4]:SetWidth(2)
+  view.stripTag = Skin.badge(view.strip, TINY, TEXT, Skin.RAISED)
+  view.stripTag:SetHeight(18)
+  Skin.border(view.stripTag, Skin.BORDER)
+  view.stripTag:SetFrameLevel(view.strip:GetFrameLevel() + 20)
+  view.stripTag:Hide()
+  local function stripPosition(self)
+    return (cursorX() - self:GetLeft()) * view.data.width / self:GetWidth()
   end
-  view.strip:SetScript("OnMouseDown", function(self)
-    self.dragging = true
-    jump()
+  view.strip:SetScript("OnMouseDown", function(self, button)
+    if button ~= "LeftButton" or not view.data then return end
+    view.glide = nil
+    local x = stripPosition(self)
+    local left = view.scroller:GetHorizontalScroll()
+    local width = view.scroller:GetWidth()
+    if x < left or x > left + width then scrollTo(x - width / 2) end
+    self.offset = x - view.scroller:GetHorizontalScroll()
   end)
-  view.strip:SetScript("OnMouseUp", function(self) self.dragging = false end)
+  view.strip:SetScript("OnMouseUp", function(self) self.offset = nil end)
+  view.strip:SetScript("OnHide", function(self)
+    self.offset = nil
+    view.stripTag:Hide()
+  end)
   view.strip:SetScript("OnUpdate", function(self)
-    if self.dragging then
-      if IsMouseButtonDown("LeftButton") then jump() else self.dragging = false end
+    if not view.data then return end
+    if self.offset then
+      if IsMouseButtonDown("LeftButton") then
+        scrollTo(stripPosition(self) - self.offset)
+      else
+        self.offset = nil
+      end
     end
+    if not self:IsMouseOver() then
+      view.stripTag:Hide()
+      return
+    end
+    local level = levelAt(stripPosition(self))
+    if view.stripTag.level ~= level then
+      view.stripTag.level = level
+      view.stripTag:SetText(view.data.levels[level])
+      local half = view.stripTag:GetWidth() / 2
+      local x = view.data.ticks[level].x * self:GetWidth() / view.data.width
+      view.stripTag:ClearAllPoints()
+      view.stripTag:SetPoint("BOTTOM", self, "TOPLEFT", math.max(half, math.min(x, self:GetWidth() - half)), 4)
+    end
+    view.stripTag:Show()
   end)
 
   view.scroller = CreateFrame("ScrollFrame", nil, view)
@@ -587,7 +632,17 @@ local function createView(parent)
     scrollTo(self:GetHorizontalScroll() - delta * WHEEL_STEP)
   end)
   passDrag(view.scroller)
-  view.scroller.onClick = clearSelection
+  view.scroller.onClick = function(self)
+    local now = GetTime()
+    if self.lastClick and now - self.lastClick < 0.35
+        and math.abs(cursorX() - self.lastX) < CLICK_SLOP and math.abs(cursorY() - self.lastY) < CLICK_SLOP then
+      self.lastClick = nil
+      centreOnYou()
+    else
+      self.lastClick, self.lastX, self.lastY = now, cursorX(), cursorY()
+      clearSelection()
+    end
+  end
   view.scroller:SetScript("OnUpdate", function()
     DungeonsTab.glided()
     DungeonsTab.idle()
@@ -696,8 +751,11 @@ local function drawAxis(data)
   at(view.band, data.band.left, 0, data.band.right - data.band.left, trackHeight)
   at(view.bandLeft, data.band.left, 0, nil, trackHeight)
   at(view.bandRight, data.band.right - 1, 0, nil, trackHeight)
-  at(view.bandLabel, data.band.left + 5, 3)
   view.bandLabel:SetText(data.band.text)
+  local bandCentre = (math.max(0, data.band.left) + math.min(data.width, data.band.right)) / 2
+  view.bandCentre = bandCentre
+  view.bandLabel:ClearAllPoints()
+  view.bandLabel:SetPoint("TOP", view.track, "TOPLEFT", bandCentre, -4)
 
   for i, decade in ipairs(data.decades) do
     local texture = decadeTextures[i]
@@ -739,6 +797,7 @@ local function drawAxis(data)
         label = Skin.label(view.track, TINY)
         numberLabels[numbers] = label
       end
+      label.tickX = tick.x
       label:SetText(tick.level)
       Skin.color(label, MUTED)
       label:ClearAllPoints()
@@ -747,6 +806,7 @@ local function drawAxis(data)
     end
   end
   Skin.hideFrom(tickTextures, #data.ticks + 1)
+  view.numbers = numbers
   Skin.hideFrom(numberLabels, numbers + 1)
 end
 
@@ -943,10 +1003,13 @@ local function createBarFrame()
   frame.diamond:SetColorTexture(Skin.BAR[1], Skin.BAR[2], Skin.BAR[3], 1)
   frame.diamond:SetRotation(math.rad(45))
   frame.name = Skin.label(frame.inner, SMALL)
-  frame.forever = Skin.foreverMark(frame.inner)
+  frame.name:SetWordWrap(false)
+  frame.details = CreateFrame("Frame", nil, frame.inner)
+  frame.details:SetAllPoints()
+  frame.forever = Skin.foreverMark(frame.details)
   frame.dots = {}
-  frame.more = Skin.label(frame.inner, TINY, MUTED)
-  frame.quests = Skin.label(frame.inner, TINY, MUTED)
+  frame.more = Skin.label(frame.details, TINY, MUTED)
+  frame.quests = Skin.label(frame.details, TINY, MUTED)
   return frame
 end
 
@@ -996,10 +1059,12 @@ local function drawBar(frame, bar)
   local raids = bar.kind == "raids"
   frame.diamond:SetShown(raids)
   frame.name:ClearAllPoints()
-  frame.name:SetPoint("LEFT", raids and 12 or 0, 0)
+  frame.prefix = raids and 12 or 0
+  frame.name:SetPoint("LEFT", frame.prefix, 0)
   frame.name:SetText(bar.name)
-  Skin.color(frame.name, (bar.fits or bar.shared) and TEXT or DIM)
-  local anchor, width = frame.name, (raids and 12 or 0) + frame.name:GetStringWidth()
+  Skin.color(frame.name, (bar.fits or bar.shared) and TEXT or MUTED)
+  frame.nameWidth = math.ceil(frame.name:GetUnboundedStringWidth())
+  local anchor, width = frame.name, frame.prefix + frame.nameWidth
   frame.forever:SetShown(bar.forever)
   if bar.forever then
     Skin.color(frame.forever, (bar.fits or bar.shared) and TEXT or MUTED)
@@ -1011,10 +1076,10 @@ local function drawBar(frame, bar)
   for i, classFilename in ipairs(bar.dots) do
     local dot = frame.dots[i]
     if not dot then
-      dot = frame.inner:CreateTexture(nil, "ARTWORK")
+      dot = frame.details:CreateTexture(nil, "ARTWORK")
       dot:SetSize(6, 6)
       dot:SetColorTexture(1, 1, 1, 1)
-      Skin.round(frame.inner, dot)
+      Skin.round(frame.details, dot)
       frame.dots[i] = dot
     end
     dot:SetVertexColor(Skin.classColor(classFilename))
@@ -1033,6 +1098,7 @@ local function drawBar(frame, bar)
     width = width + 3 + frame.more:GetStringWidth()
     anchor = frame.more
   end
+  frame.detailsWidth = math.ceil(width)
   frame.quests:SetShown(bar.questsText ~= nil)
   if bar.questsText then
     frame.quests:ClearAllPoints()
@@ -1055,10 +1121,10 @@ local function drawDungeons(data)
   Skin.hideFrom(barFrames, #data.bars + 1)
 end
 
-local function stripTexture(list, i, layer)
+local function stripTexture(list, i)
   local texture = list[i]
   if not texture then
-    texture = view.strip:CreateTexture(nil, layer or "ARTWORK")
+    texture = view.strip:CreateTexture(nil, "ARTWORK")
     texture:SetColorTexture(1, 1, 1, 1)
     list[i] = texture
   end
@@ -1069,47 +1135,43 @@ end
 
 local function drawOverview(data)
   local scale = view.strip:GetWidth() / data.width
-  local half = layout().level / 2
-  local function cell(level)
-    local x = data.ticks[level].x
-    local left = math.floor((x - half) * scale + 0.5)
-    return left, math.floor((x + half) * scale + 0.5) - left
-  end
-  local density = data.density
-  local columns = 0
-  for level, entry in ipairs(density.levels) do
-    if entry.count > 0 then
-      columns = columns + 1
-      local column = stripTexture(overviewColumns, columns)
-      column:SetColorTexture(unpack(entry.near and DENSITY_NEAR or DENSITY))
-      local left, width = cell(level)
-      local height = 1 + math.floor(entry.count / density.most * (DENSITY_TALL - 1) + 0.5)
-      column:SetPoint("BOTTOMLEFT", view.strip, "BOTTOMLEFT", left, FEET + 1)
-      column:SetSize(math.max(1, width), height)
+  view.stripTag.level = nil
+  local labels = 0
+  for i, tick in ipairs(data.ticks) do
+    local major = tick.level == 1 or tick.decade
+    local mark = stripTexture(overviewTicks, i)
+    mark:SetPoint("TOP", view.strip, "TOPLEFT", tick.x * scale, major and -8 or -12)
+    mark:SetSize(1, major and 7 or 4)
+    mark:SetColorTexture(1, 1, 1, major and 0.55 or 0.25)
+    if major then
+      labels = labels + 1
+      local label = overviewLabels[labels] or Skin.label(view.strip, TINY, MUTED)
+      overviewLabels[labels] = label
+      label:SetText(tick.level)
+      label:ClearAllPoints()
+      label:SetPoint("TOP", view.strip, "TOPLEFT", tick.x * scale, -18)
+      label:Show()
     end
   end
-  Skin.hideFrom(overviewColumns, columns + 1)
-  local first = cell(1)
-  local last, lastWidth = cell(#density.levels)
-  view.stripBase:ClearAllPoints()
-  view.stripBase:SetPoint("BOTTOMLEFT", view.strip, "BOTTOMLEFT", first, FEET + 1)
-  view.stripBase:SetWidth(last + lastWidth - first)
-
-  local feet = 0
+  Skin.hideFrom(overviewTicks, #data.ticks + 1)
+  Skin.hideFrom(overviewLabels, labels + 1)
+  local dots = 0
   for _, group in ipairs(data.groups) do
     if not group.own then
-      feet = feet + 1
-      local foot = stripTexture(overviewTicks, feet, "OVERLAY")
-      local left, width = cell(group.level)
-      foot:SetPoint("BOTTOMLEFT", view.strip, "BOTTOMLEFT", left + 1, 0)
-      foot:SetSize(math.max(2, width - 1), FEET)
+      dots = dots + 1
+      local fresh = not overviewDots[dots]
+      local dot = stripTexture(overviewDots, dots)
+      dot:SetPoint("CENTER", view.strip, "TOPLEFT", group.x * scale, -STRIP_Y - 1)
+      local size = math.min(DOT, math.max(4, math.floor(layout().level * scale)))
+      dot:SetSize(size, size)
+      if fresh then Skin.round(view.strip, dot) end
       local r, g, b = Skin.classColor(group.classFilename)
-      foot:SetVertexColor(r, g, b, group.online and 1 or FOOT_OFFLINE)
+      dot:SetVertexColor(r, g, b, group.online and 1 or STRIP_OFFLINE)
     end
   end
-  Skin.hideFrom(overviewTicks, feet + 1)
+  Skin.hideFrom(overviewDots, dots + 1)
   view.stripYou:ClearAllPoints()
-  view.stripYou:SetPoint("CENTER", view.strip, "LEFT", data.you * scale, 0)
+  view.stripYou:SetPoint("CENTER", view.strip, "TOPLEFT", data.you * scale, -STRIP_Y)
 end
 
 function DungeonsTab.glided()
@@ -1147,9 +1209,7 @@ function DungeonsTab.hovered()
   local left = view.scroller:GetLeft()
   if not left then return end
   local x = cursorX() - left + view.scroller:GetHorizontalScroll()
-  local layoutLevel = layout().level
-  local level = math.floor((x - layout().left) / layoutLevel + 0.5) + 1
-  level = math.max(1, math.min(layout().levels, level))
+  local level = levelAt(x)
   local tick = data.ticks[level]
   view.guide:ClearAllPoints()
   view.guide:SetPoint("TOPLEFT", view.track, "TOPLEFT", tick.x, 0)
@@ -1163,8 +1223,37 @@ function DungeonsTab.hovered()
     view.guideTag:SetText(data.levels[level])
   end
   view.guideTag:ClearAllPoints()
-  view.guideTag:SetPoint("TOP", view.track, "TOPLEFT", tick.x, -(axisY() + 2))
+  local half = view.guideTag:GetWidth() / 2
+  local start = view.scroller:GetHorizontalScroll()
+  local centre = math.max(start + half, math.min(tick.x, start + view.scroller:GetWidth() - half))
+  view.guideTag:SetPoint("TOP", view.track, "TOPLEFT", centre, -(axisY() + 2))
   view.guideTag:Show()
+end
+
+local function placeLabels(data, left, right)
+  local function fits(x, width)
+    return x - width / 2 >= left and x + width / 2 <= right
+  end
+  for i = 1, view.numbers do
+    local label = numberLabels[i]
+    label:SetShown(fits(label.tickX, label:GetStringWidth()))
+  end
+  view.youFlag:SetShown(fits(data.you, view.youFlag:GetWidth()))
+  view.bandLabel:SetShown(fits(view.bandCentre, view.bandLabel:GetStringWidth()))
+  local ends = {}
+  for i, group in ipairs(data.groups) do
+    if group.row then
+      local label = labelFrames[i]
+      local x = math.max(left, math.min(group.labelX, right - group.labelWidth))
+      local visible = group.x >= left and group.x <= right and x >= (ends[group.row] or left)
+      label:SetShown(visible)
+      label.stem:SetShown(visible)
+      if visible then
+        label:SetPoint("TOPLEFT", view.track, "TOPLEFT", x, -rowY(group.row))
+        ends[group.row] = x + group.labelWidth + layout().rowGap
+      end
+    end
+  end
 end
 
 function DungeonsTab.scrolled()
@@ -1172,12 +1261,22 @@ function DungeonsTab.scrolled()
   local data = view.data
   local left = view.scroller:GetHorizontalScroll()
   local width = view.scroller:GetWidth()
+  placeLabels(data, left, left + width)
   for _, frame in ipairs(barFrames) do
     if frame:IsShown() and frame.bar then
-      local room = frame.bar.width - 2 * NAME_INSET - frame.innerWidth
-      local shift = math.max(0, math.min(left - frame.bar.x, room))
-      frame.inner:ClearAllPoints()
-      frame.inner:SetPoint("LEFT", frame, "LEFT", NAME_INSET + math.max(shift, 0), 0)
+      local bar = frame.bar
+      local start = math.max(bar.x, left)
+      local room = math.min(bar.x + bar.width, left + width) - start - 2 * NAME_INSET
+      local nameWidth = math.min(frame.nameWidth, room - frame.prefix)
+      local readable = nameWidth >= math.min(MIN_LABEL, frame.nameWidth)
+      frame.inner:SetShown(readable)
+      if readable then
+        frame.name:SetWidth(nameWidth)
+        frame.details:SetShown(room >= frame.detailsWidth)
+        frame.quests:SetShown(bar.questsText ~= nil and room >= frame.innerWidth)
+        frame.inner:ClearAllPoints()
+        frame.inner:SetPoint("LEFT", frame, "LEFT", NAME_INSET + start - bar.x, 0)
+      end
     end
   end
   local scale = view.strip:GetWidth() / data.width
@@ -1185,8 +1284,9 @@ function DungeonsTab.scrolled()
   view.stripWindow:SetPoint("LEFT", view.strip, "LEFT", left * scale, 0)
   view.stripWindow:SetWidth(math.max(4, width * scale))
   local you = data.you - left
-  view.backLeft:SetShown(you < 0)
-  view.backRight:SetShown(you > width)
+  local halfFlag = view.youFlag:GetWidth() / 2
+  view.backLeft:SetShown(you < halfFlag)
+  view.backRight:SetShown(you > width - halfFlag)
   for _, button in ipairs({ view.backLeft, view.backRight }) do
     button:SetWidth(button.label:GetStringWidth() + 16)
   end
@@ -1208,6 +1308,10 @@ function DungeonsTab.draw(thePage)
   if not data then
     view.scroller:Hide()
     view.as:SetText("")
+    view.level:Hide()
+    view.overview:Hide()
+    view.backLeft:Hide()
+    view.backRight:Hide()
     view.asAlt:Hide()
     view.hidden:SetText("")
     view.clear:Hide()
@@ -1217,6 +1321,7 @@ function DungeonsTab.draw(thePage)
     return
   end
   view.scroller:Show()
+  view.overview:Show()
   view.showButton:Show()
   view.showButton:SetText(data.show.label)
   view.showButton:SetWidth(view.showButton.label:GetStringWidth() + view.showButton.iconRoom + 16)
@@ -1240,9 +1345,17 @@ function DungeonsTab.draw(thePage)
     view.empty:SetPoint("TOP", view.scroller, "TOP", 0, -(laneY(1) + 30))
   end
 
-  view.as:SetText(("As %s %d"):format(classHex(data.as.classFilename) .. data.as.name .. "|r", data.as.level))
+  view.as:SetText(classHex(data.as.classFilename) .. data.as.name .. "|r")
+  view.level:SetText(data.as.level)
+  view.level:Show()
   view.asAlt:SetShown(data.as.alt)
   view.hidden:SetText(data.hidden or "")
+  local room = page.width - 2 * INSET - view.showButton:GetWidth() - 8 - view.level:GetWidth() - 6
+  if data.clear then room = room - view.clear:GetWidth() - 6 end
+  if data.as.alt then room = room - view.asAlt:GetWidth() - 4 end
+  local hidden = math.min(view.hidden:GetUnboundedStringWidth(), room * 0.55)
+  view.hidden:SetWidth(hidden)
+  view.as:SetWidth(math.min(view.as:GetUnboundedStringWidth() + 1, room - hidden - 8))
 
   drawAxis(data)
   drawGroups(data)

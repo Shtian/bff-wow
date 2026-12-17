@@ -104,9 +104,9 @@ A Give makes a **gave** Feed entry for the owner: "Ana gave Bob [Cruel Barb]", "
 
 ### Spares tab
 
-A sidebar tab under Play Times, opened by `/bff spares`, within the panel's fixed height and scrolling:
+A sidebar tab under Trophies, opened by `/bff spares`, within the panel's fixed height and scrolling:
 
-- **From the Crew:** other Members' open Spares, newest first. Each row has the item's icon and link (hover for its tooltip, shift-click to link it in chat), the required level, the owner, and the Claim state: "No claims yet", "Bob claimed it first", "You claimed it for Jaina", "Bob claimed it first (you claimed it for Jaina)". **Claim** claims it for the Character you're playing, and a right-click on it picks another of your Characters. **Withdraw** takes your Claim back. Rows none of your Characters is high enough level for are dimmed. There's no class or armour check. The heading shows your open Claims, out of 20.
+- **From the Crew:** other Members' open Spares, newest first. Each row has the item's icon and name (hover for its tooltip, shift-click to link it in chat), the required level, the owner, and the Claim state: "No claims yet", "Bob claimed it first", "You claimed it for Jaina", "Bob claimed it first (you claimed it for Jaina)". **Claim** claims it for the Character you're playing, and a right-click on it picks another of your Characters. **Withdraw** takes your Claim back. Rows none of your Characters is high enough level for are dimmed. There's no class or armour check. The heading shows your open Claims, out of 20.
 - **Yours:** each of your Spares, newest first, with the time left (or "This item has left your bags") and its winning Claim ("Bob claimed it for Jaina (2 Claims)"). **Give** (once there's a winner) is for after you've mailed the item: it asks to confirm and records the Give. **Withdraw** takes it down. Given ones stay, dimmed, as "Given to Bob (Jaina)", until their 30 days are up. The heading shows how many are up, out of 20.
 
 ### Roster

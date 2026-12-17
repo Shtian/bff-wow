@@ -6,14 +6,16 @@ ns.ProfessionsTab = ProfessionsTab
 local Skin = ns.Skin
 
 local INSET = 12
-local HEAD = 26
-local ICON = 16
-local NAME = 82
+local SUMMARY = 32
+local HEAD = 34
+local ICON = 21
+local NAME = 76
 local NAME_MAX = 140
-local TILE = 18
-local GAP = 1
-local DIVIDER = 6
-local ROW = 25
+local TILE = 21
+local DIVIDER = 7
+local ROW = 32
+local KEY_HEIGHT = 32
+local RANKS = { "Apprentice", "Journeyman", "Expert", "Artisan", tostring(ns.Professions.CAP) }
 local BAR = 2
 local EMPTY = { art = "professions", title = "No trades yet",
   text = "When anyone learns a profession, it shows up here with their skill." }
@@ -44,10 +46,10 @@ local function hoverable(parent)
   local item = CreateFrame("Frame", nil, parent)
   item:EnableMouse(true)
   item:SetScript("OnEnter", function(self)
-    if self.column then
+    if self.column and not view.data.none then
       view.columnWash:ClearAllPoints()
       view.columnWash:SetPoint("TOPLEFT", view.list.content, "TOPLEFT", self.x, 0)
-      view.columnWash:SetPoint("BOTTOMLEFT", view.list.content, "BOTTOMLEFT", self.x, 0)
+      view.columnWash:SetPoint("BOTTOMLEFT", view.key, "TOPLEFT", self.x, 0)
       view.columnWash:SetWidth(self.width)
       view.columnWash:Show()
     end
@@ -65,20 +67,57 @@ end
 local function createView()
   view = CreateFrame("Frame", nil, page.frame)
   view:SetAllPoints()
+  local summary = CreateFrame("Frame", nil, view)
+  summary:SetPoint("TOPLEFT", 0, -2)
+  summary:SetPoint("TOPRIGHT", 0, -2)
+  summary:SetHeight(SUMMARY - 2)
+  local title = Skin.sectionLabel(summary, INSET, 0)
+  title:SetText("CREW SKILLS")
+  view.coverage = Skin.label(summary, "small", MUTED)
+  view.coverage:SetPoint("RIGHT", -INSET, 0)
+  local rule = Skin.rule(summary)
+  rule:SetPoint("LEFT", title, "RIGHT", 8, 0)
+  rule:SetPoint("RIGHT", view.coverage, "LEFT", -8, 0)
+
   view.head = CreateFrame("Frame", nil, view)
-  view.head:SetPoint("TOPLEFT")
-  view.head:SetPoint("TOPRIGHT")
+  view.head:SetPoint("TOPLEFT", 0, -SUMMARY)
+  view.head:SetPoint("TOPRIGHT", 0, -SUMMARY)
   view.head:SetHeight(HEAD)
   Skin.edge(view.head, "BOTTOM", Skin.LINE)
+  view.sort = Skin.icon(view.head, "sort", MUTED)
+  view.sort:SetPoint("LEFT", INSET, 0)
+  view.order = Skin.label(view.head, "small", MUTED)
+  view.order:SetWordWrap(false)
   view.icons = {}
   view.sortMark = Skin.fill(view.head, TEXT, "ARTWORK")
   view.sortMark:ClearAllPoints()
-  view.sortMark:SetSize(ICON, 2)
-  view.divider = view:CreateTexture(nil, "ARTWORK")
-  view.divider:SetColorTexture(Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], Skin.LINE[4])
-  view.divider:SetWidth(1)
+  view.sortMark:SetHeight(2)
   view.list = page:scrollView()
-  view.list:Between(HEAD, 0)
+  view.list:Between(SUMMARY + HEAD, 0)
+  view.dividers = {}
+  for _, parent in ipairs({ view.head, view.list.content }) do
+    local line = parent:CreateTexture(nil, "ARTWORK")
+    line:SetColorTexture(unpack(Skin.LINE))
+    line:SetWidth(1)
+    view.dividers[#view.dividers + 1] = line
+  end
+  view.key = CreateFrame("Frame", nil, view.list.content)
+  view.key:SetHeight(KEY_HEIGHT)
+  Skin.edge(view.key, "TOP", Skin.LINE)
+  local anchor
+  for _, rank in ipairs(RANKS) do
+    local swatch = view.key:CreateTexture(nil, "ARTWORK")
+    swatch:SetSize(9, 9)
+    swatch:SetColorTexture(unpack(Skin.RANK_SHADES[rank] or Skin.TILE_CAPPED))
+    if anchor then
+      swatch:SetPoint("LEFT", anchor, "RIGHT", 10, 0)
+    else
+      swatch:SetPoint("LEFT", INSET, 0)
+    end
+    anchor = Skin.label(view.key, "tiny", MUTED)
+    anchor:SetPoint("LEFT", swatch, "RIGHT", 4, 0)
+    anchor:SetText(rank)
+  end
   view.columnWash = Skin.fill(view.list.content, Skin.HOVER, "BORDER")
   view.columnWash:Hide()
   view.rows = {}
@@ -91,20 +130,22 @@ local function columns(professions)
     if p.secondary then divider = DIVIDER end
   end
   local count = math.max(#professions, 1)
-  local room = page.listWidth - INSET - divider
-  local name = math.max(NAME, math.min(NAME_MAX, room - count * (TILE + GAP)))
-  local width = math.floor((room - name) / count) - GAP
-  local xs, dividerX = {}, nil
-  local x = INSET + name
+  local room = page.listWidth - INSET - (INSET - ns.ScrollView.GUTTER) - divider
+  local name = math.max(NAME, math.min(NAME_MAX, math.floor(room * 0.24), room - count * 20))
+  local pitch = (room - name) / count
+  local gap = pitch >= 24 and 3 or 1
+  local cells, dividerX = {}, nil
+  local start = INSET + name
   for i, p in ipairs(professions) do
+    local x = start + math.floor((i - 1) * pitch)
     if p.secondary and not dividerX then
-      dividerX = x + DIVIDER / 2 - 1
+      dividerX = x + math.floor((DIVIDER - gap) / 2)
+      start = start + DIVIDER
       x = x + DIVIDER
     end
-    xs[i] = x
-    x = x + width + GAP
+    cells[i] = { x = x, width = start + math.floor(i * pitch) - x - gap }
   end
-  return xs, width, dividerX, name
+  return cells, dividerX, name
 end
 
 local function iconTooltip(icon)
@@ -125,9 +166,10 @@ local function professionIcon(index)
   local icon = view.icons[index]
   if icon then return icon end
   icon = hoverable(view.head)
-  icon:SetSize(ICON, ICON)
+  icon.column = true
+  Skin.fill(icon, Skin.HOVER, "HIGHLIGHT")
   icon.texture = icon:CreateTexture(nil, "ARTWORK")
-  icon.texture:SetAllPoints()
+  icon.texture:SetPoint("CENTER")
   icon.texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   icon.tooltip = iconTooltip
   icon:SetScript("OnMouseUp", function(self)
@@ -188,6 +230,7 @@ local function drawTile(tile, cell, width)
   local shade = not cell and Skin.TILE_NONE or cell.capped and Skin.TILE_CAPPED
     or Skin.RANK_SHADES[cell.rank] or Skin.RANK_SHADES.Apprentice
   tile.plate:SetColorTexture(shade[1], shade[2], shade[3], shade[4])
+  tile.value:SetFontObject(width >= 22 and Skin.fonts.small or Skin.fonts.tiny)
   tile.value:SetShown(cell ~= false)
   tile.track:SetShown(cell ~= false)
   tile.bar:SetShown(cell ~= false and cell.skill > 0)
@@ -223,33 +266,46 @@ function ProfessionsTab.draw(thePage)
   if not view then createView() end
   local data = core:professions(rosterOrder(), sortBy)
   view.data = data
-  local xs, width, dividerX, nameWidth = columns(data.professions)
+  local cells, dividerX, nameWidth = columns(data.professions)
+  local covered, sorted = 0, nil
 
   for i, p in ipairs(data.professions) do
     local icon = professionIcon(i)
     icon.profession, icon.index = p, i
     icon:ClearAllPoints()
-    icon:SetPoint("TOPLEFT", view.head, "TOPLEFT", xs[i] + (width - ICON) / 2, -5)
+    local cell = cells[i]
+    local size = math.max(1, math.min(ICON, cell.width - 3))
+    icon.x, icon.width = cell.x, cell.width
+    icon:SetSize(cell.width, HEAD)
+    icon:SetPoint("TOPLEFT", cell.x, 0)
+    icon.texture:SetSize(size, size)
+    if p.had then covered = covered + 1 end
+    if p.skillLine == sortBy then sorted = i end
     icon.texture:SetTexture(p.icon or QUESTION_MARK)
     icon.texture:SetDesaturated(not p.had)
     icon:SetAlpha(p.had and 1 or 0.55)
     icon:Show()
   end
   Skin.hideFrom(view.icons, #data.professions + 1)
-  local sorted
-  for i, p in ipairs(data.professions) do
-    if p.skillLine == sortBy then sorted = i end
-  end
+  view.coverage:SetText(("%d of %d professions"):format(covered, #data.professions))
+  view.order:SetText(sorted and data.professions[sorted].name or "Roster order")
+  local sortWidth = view.sort:GetWidth() + 4
+  if view.order:GetUnboundedStringWidth() + sortWidth > nameWidth - 6 then sortWidth = 0 end
+  view.sort:SetShown(sortWidth > 0)
+  view.order:ClearAllPoints()
+  view.order:SetPoint("LEFT", INSET + sortWidth, 0)
+  view.order:SetWidth(nameWidth - sortWidth - 6)
   view.sortMark:SetShown(sorted ~= nil)
   if sorted then
     view.sortMark:ClearAllPoints()
-    view.sortMark:SetPoint("BOTTOMLEFT", view.head, "BOTTOMLEFT", xs[sorted] + (width - ICON) / 2, 1)
+    view.sortMark:SetWidth(cells[sorted].width)
+    view.sortMark:SetPoint("BOTTOM", view.icons[sorted], "BOTTOM", 0, 1)
   end
 
   local members = data.none and {} or data.members
   if data.none then
     view.empty:Set(ns.EmptyState.view(EMPTY, not core:setting("camp")))
-    view.empty:Place(view, page.width, page.height - HEAD, HEAD)
+    view.empty:Place(view, page.width, page.height - HEAD - SUMMARY, HEAD + SUMMARY)
   else
     view.empty:Hide()
   end
@@ -270,10 +326,10 @@ function ProfessionsTab.draw(thePage)
     for c, p in ipairs(data.professions) do
       local tile = professionTile(row, c)
       if member.known then
-        tile.member, tile.profession, tile.index, tile.x = member, p, c, xs[c]
+        tile.member, tile.profession, tile.index, tile.x = member, p, c, cells[c].x
         tile:ClearAllPoints()
-        tile:SetPoint("TOPLEFT", row, "TOPLEFT", xs[c], -2)
-        drawTile(tile, member.cells[c], width)
+        tile:SetPoint("TOPLEFT", row, "TOPLEFT", tile.x, -4)
+        drawTile(tile, member.cells[c], cells[c].width)
       else
         tile:Hide()
       end
@@ -284,12 +340,18 @@ function ProfessionsTab.draw(thePage)
   end
   Skin.hideFrom(view.rows, #members + 1)
 
-  view.divider:ClearAllPoints()
-  view.divider:SetShown(dividerX ~= nil)
-  if dividerX then
-    view.divider:SetPoint("TOPLEFT", view, "TOPLEFT", dividerX, -4)
-    view.divider:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", dividerX, 4)
+  view.key:SetShown(not data.none)
+  view.key:SetPoint("TOPLEFT", 0, y)
+  view.key:SetPoint("TOPRIGHT", 0, y)
+  for _, line in ipairs(view.dividers) do
+    line:SetShown(dividerX ~= nil and not data.none)
+  end
+  if dividerX and not data.none then
+    view.dividers[1]:SetPoint("TOPLEFT", dividerX, -4)
+    view.dividers[1]:SetHeight(HEAD - 4)
+    view.dividers[2]:SetPoint("TOPLEFT", dividerX, 0)
+    view.dividers[2]:SetHeight(-y)
   end
 
-  view.list:Fit(-y + 6)
+  view.list:Fit(data.none and 1 or -y + KEY_HEIGHT)
 end

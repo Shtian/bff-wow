@@ -561,19 +561,6 @@ local function decades()
   return list
 end
 
-local function density(bars, yourLevel)
-  local levels, most = {}, 0
-  for level = 1, LAYOUT.levels do
-    local count = 0
-    for _, bar in ipairs(bars) do
-      if fits(level, bar) then count = count + 1 end
-    end
-    levels[level] = { count = count, near = math.abs(level - yourLevel) <= CAN_PLAY }
-    most = math.max(most, count)
-  end
-  return { levels = levels, most = most }
-end
-
 local function link(groups, bars)
   for _, group in ipairs(groups) do group.bars = {} end
   for b, bar in ipairs(bars) do
@@ -686,12 +673,12 @@ function Dungeons.view(rows, measure, options)
     band = {
       left = xOf(yourLevel - CAN_PLAY) - LAYOUT.level / 2,
       right = xOf(yourLevel + CAN_PLAY) + LAYOUT.level / 2,
-      text = "can play",
+      text = ("Can play · %d–%d"):format(math.max(1, yourLevel - CAN_PLAY),
+        math.min(LAYOUT.levels, yourLevel + CAN_PLAY)),
     },
     ticks = ticks,
     decades = decades(),
     levels = levelTexts(bars),
-    density = density(bars, yourLevel),
     rows = rowsUsed,
     groups = groups,
     bars = bars,
