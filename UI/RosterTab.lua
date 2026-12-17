@@ -6,13 +6,20 @@ ns.RosterTab = RosterTab
 local Skin = ns.Skin
 
 local ROW_HEIGHT = 44
+local ROW_HEIGHT_COMPACT = 52
 local ALT_HEIGHT = 20
 local SECTION = 26
 local INSET = 12
 local SMALL_BUTTON = 20
 local CODE_LINE = 15
 local ALONE_CARD_PAD = 16
-local XP_WIDTH = 180
+local XP_WIDTH = 120
+local XP_LABEL_WIDTH = 28
+local XP_GAP = 6
+local XP_CLEARANCE = 12
+local DETAILS_X = INSET + 38
+local ZONE_MIN_WIDTH = 156
+local ALT_COUNT_WIDTH = 84
 local SORTS = { { "online", "Online first" }, { "level", "Level" }, { "name", "Name" } }
 
 local GOLD = Skin.GOLD
@@ -148,7 +155,7 @@ local function createRow()
   row.dot.ring:SetPoint("CENTER", row.icon, "BOTTOMRIGHT", -1, 1)
 
   row.name = Skin.label(row, "body")
-  row.name:SetPoint("TOPLEFT", INSET + 38, -6)
+  row.name:SetPoint("TOPLEFT", DETAILS_X, -6)
   row.level = Skin.badge(row)
   row.level:SetPoint("LEFT", row.name, "RIGHT", 6, 0)
   row.member = createTag(row)
@@ -156,6 +163,7 @@ local function createRow()
   row.canPlay = createTag(row)
 
   row.zone = Skin.label(row, "small", MUTED)
+  row.zone:SetWordWrap(false)
   row.zone:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
 
   row.seen = Skin.label(row, "small")
@@ -166,19 +174,25 @@ local function createRow()
   row.more:SetPoint("TOPRIGHT", row.seen, "BOTTOMRIGHT", 0, -3)
 
   row.xp = CreateFrame("StatusBar", nil, row)
-  row.xp:SetPoint("BOTTOMLEFT", INSET + 38, 2)
   row.xp:SetSize(XP_WIDTH, 3)
   row.xp:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
   row.xp:SetStatusBarColor(Skin.XP[1], Skin.XP[2], Skin.XP[3], 1)
   Skin.fill(row.xp, Skin.XP_TRACK)
   row.xpPercent = Skin.label(row, "tiny", DIM)
-  row.xpPercent:SetPoint("BOTTOMLEFT", row.xp, "BOTTOMRIGHT", 6, -1)
+  row.xpPercent:SetPoint("LEFT", row.xp, "RIGHT", XP_GAP, 0)
+  row.xpPercent:SetWidth(XP_LABEL_WIDTH)
 
   rowFrames[#rowFrames + 1] = row
   return row
 end
 
-local function drawRow(row, data)
+local function xpColumn(width)
+  local last = width - INSET - ALT_COUNT_WIDTH - XP_CLEARANCE - XP_WIDTH - XP_GAP - XP_LABEL_WIDTH
+  local x = math.min(math.floor(width * 0.48), last)
+  if x >= DETAILS_X + ZONE_MIN_WIDTH + XP_CLEARANCE then return x end
+end
+
+local function drawRow(row, data, column)
   row.row, row.character = data, data
   row.ownBackground:SetShown(data.own)
   Skin.color(row.dot, data.online and ONLINE or Skin.OFFLINE)
@@ -195,7 +209,7 @@ local function drawRow(row, data)
   row.zone:SetText(data.zone or "")
 
   row.seen:SetText(data.status or "")
-  Skin.color(row.seen, data.online and ONLINE or DIM)
+  Skin.color(row.seen, data.online and ONLINE or MUTED)
   if #data.alts > 0 then
     row.more:SetText(("%s%d more"):format(expanded[data.memberId] and "- " or "+ ", #data.alts))
     Skin.color(row.more, data.altsCanPlay and GOLD or MUTED)
@@ -204,12 +218,22 @@ local function drawRow(row, data)
   end
 
   local percent = data.xpPercent
+  row:SetHeight(column and ROW_HEIGHT or ROW_HEIGHT_COMPACT)
+  local zoneEnd = column and percent and column - XP_CLEARANCE or page.listWidth - INSET - ALT_COUNT_WIDTH
+  row.zone:SetWidth(zoneEnd - DETAILS_X)
+  row.xpPercent:SetJustifyH(column and "RIGHT" or "LEFT")
+  row.xp:ClearAllPoints()
+  if column then
+    row.xp:SetPoint("LEFT", row, "TOPLEFT", column, -30)
+  else
+    row.xp:SetPoint("BOTTOMLEFT", DETAILS_X, 7)
+  end
   row.xp:SetMinMaxValues(0, 100)
   row.xp:SetValue(percent or 0)
   row.xp:SetShown(percent ~= nil)
   row.xpPercent:SetText(percent and ("%d%%"):format(percent) or "")
   row.xpPercent:SetShown(percent ~= nil)
-  row:SetAlpha(data.online and 1 or 0.75)
+  row:SetAlpha(data.online and 1 or 0.88)
   row:Show()
 end
 
@@ -427,6 +451,7 @@ function RosterTab.draw(thePage)
   drawSection(counts.spares)
   section:Hide()
 
+  local column = xpColumn(page.listWidth)
   local y = -6
   local rowCount, altCount, later = 0, 0, 0
   local current
@@ -446,8 +471,8 @@ function RosterTab.draw(thePage)
     rowCount = rowCount + 1
     local row = rowFrames[rowCount] or createRow()
     place(row, y)
-    drawRow(row, data)
-    y = y - ROW_HEIGHT
+    drawRow(row, data, column)
+    y = y - row:GetHeight()
     if expanded[data.memberId] then
       for _, altData in ipairs(data.alts) do
         altCount = altCount + 1

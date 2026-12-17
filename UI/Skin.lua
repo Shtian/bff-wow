@@ -33,7 +33,7 @@ Skin.BORDER = Skin.warm(0.1)
 Skin.HOVER = Skin.warm(0.05)
 Skin.CHIP = Skin.warm(0.09)
 Skin.CHIP_HOVER = Skin.warm(0.04)
-Skin.RULE = Skin.warm(0.11)
+Skin.RULE = Skin.warm(0.16)
 Skin.TIMELINE_NEW = Skin.warm(0.16)
 Skin.TIMELINE_OLD = Skin.warm(0.03)
 Skin.TRACK = Skin.warm(0.08)
@@ -284,6 +284,7 @@ Skin.fonts = {
   title = font("BFFFontTitle", FRIZ, 13),
   heading = font("BFFFontHeading", FRIZ, 12),
   label = font("BFFFontLabel", FRIZ, 10),
+  section = font("BFFFontSection", FRIZ, 11),
   body = font("BFFFontBody", NARROW, 15),
   text = font("BFFFontText", NARROW, 14),
   small = font("BFFFontSmall", NARROW, 12),
@@ -480,7 +481,7 @@ local function spark(parent)
 end
 
 function Skin.sectionLabel(parent, x, y, point)
-  local label = Skin.label(parent, "label", Skin.DIM)
+  local label = Skin.label(parent, "section", Skin.MUTED)
   local lead = spark(parent)
   lead:SetPoint(point or "LEFT", x, y)
   label:SetPoint("LEFT", lead, "RIGHT", SPARK_GAP, 0)
