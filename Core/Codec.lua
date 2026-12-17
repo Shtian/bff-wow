@@ -10,7 +10,7 @@ Codec.PROTOCOL = 2
 Codec.OLDEST = 1
 
 function Codec.encode(value)
-  local compressed = LibDeflate:CompressDeflate(LibSerialize:Serialize(value))
+  local compressed = LibDeflate:CompressDeflate(LibSerialize:SerializeEx({ stable = true }, value))
   return Codec.PROTOCOL .. "|" .. LibDeflate:EncodeForWoWAddonChannel(compressed)
 end
 
