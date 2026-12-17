@@ -21,9 +21,9 @@ local RELEASE_GAP = 10
 local ENTRY_PAD = 5
 local PICTURE = 18
 local PICTURE_GAP = 8
+local TITLE_INSET = 1
 local DETAIL_GAP = 4
 local DETAIL_LINES = 2
-local DOT = Skin.UNREAD_DOT
 
 local core
 local view
@@ -59,6 +59,8 @@ local function section(index)
   local item = CreateFrame("Frame", nil, view.content)
   item:SetHeight(SECTION)
   item.label = Skin.sectionLabel(item, 0, 0)
+  item.dot = Skin.unreadDot(item)
+  item.dot:SetPoint("CENTER", item.label.spark, "CENTER")
   item.date = Skin.label(item, "small", MUTED)
   item.date:SetPoint("RIGHT")
   local rule = Skin.rule(item)
@@ -73,14 +75,14 @@ local function entry(index)
   local item = CreateFrame("Button", nil, view.content)
   item.hover = Skin.fill(item, Skin.HOVER, "HIGHLIGHT")
   item.mark = Skin.label(item, "body", Skin.WARM)
-  item.mark:SetPoint("TOPRIGHT", 0, -ENTRY_PAD)
   item.picture = Skin.feedPicture(item, PICTURE)
   item.picture:SetPoint("TOPLEFT", INSET, -ENTRY_PAD)
-  item.dot = Skin.unreadDot(item)
-  item.dot:SetPoint("CENTER", item.picture, "LEFT", -(DOT / 2 + 3), 0)
-  item.title = Skin.label(item, "body", TEXT)
-  item.title:SetPoint("TOPLEFT", item.picture, "TOPRIGHT", PICTURE_GAP, 1)
+  item.mark:SetPoint("RIGHT", item, "TOPRIGHT", -2, -ENTRY_PAD - PICTURE / 2)
+  item.title = Skin.label(item, "text", TEXT)
+  item.title:SetSpacing(2)
+  item.title:SetPoint("TOPLEFT", item.picture, "TOPRIGHT", PICTURE_GAP, -TITLE_INSET)
   item.detail = Skin.label(item, "small", MUTED)
+  item.detail:SetSpacing(2)
   item.detail:SetPoint("TOPLEFT", item.title, "BOTTOMLEFT", 0, -DETAIL_GAP)
   item:SetScript("OnClick", function(self)
     if not self.key then return end
@@ -89,7 +91,7 @@ local function entry(index)
   end)
   item:SetScript("OnEnter", function(self)
     if not self.kindName then return end
-    GameTooltip:SetOwner(self.picture, "ANCHOR_RIGHT")
+    GameTooltip:SetOwner(self.picture, "ANCHOR_LEFT")
     GameTooltip:SetText(self.kindName)
     GameTooltip:Show()
   end)
@@ -138,7 +140,6 @@ local function drawEntry(item, change, key, new, y, width)
   item:ClearAllPoints()
   item:SetPoint("TOPLEFT", view.content, "TOPLEFT", 0, y)
   item:SetPoint("RIGHT", view.content, "RIGHT", -INSET, 0)
-  item.dot:SetShown(new)
   local open = expanded[key] == true
   local showDetail = change.detail ~= nil and (new or open)
   local expandable = change.detail ~= nil and not new
@@ -163,7 +164,7 @@ local function drawEntry(item, change, key, new, y, width)
   Skin.color(item.title, (new or open) and TEXT or MUTED)
   local textHeight = item.title:GetStringHeight()
   if showDetail then textHeight = textHeight + DETAIL_GAP + item.detail:GetStringHeight() end
-  local height = 2 * ENTRY_PAD + math.max(PICTURE, textHeight - 1)
+  local height = 2 * ENTRY_PAD + math.max(PICTURE, textHeight + TITLE_INSET)
   item:SetHeight(height)
   item:Show()
   return y - height
@@ -211,8 +212,10 @@ function WhatsNewTab.draw(page)
     if sectionCount > 1 then y = y - RELEASE_GAP end
     local label = section(sectionCount)
     label:ClearAllPoints()
-    label:SetPoint("TOPLEFT", view.content, "TOPLEFT", INSET - 4, y)
+    label:SetPoint("TOPLEFT", view.content, "TOPLEFT", INSET, y)
     label:SetPoint("RIGHT", view.content, "RIGHT", -INSET, 0)
+    label.dot:SetShown(release.new)
+    label.label.spark:SetShown(not release.new)
     label.label:SetText(release.version)
     Skin.color(label.label, release.new and Skin.WARM or MUTED)
     label.date:SetText(release.date)

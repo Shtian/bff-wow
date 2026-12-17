@@ -382,7 +382,7 @@ The event sits beside its picture in Body, switching to Text below 400px of list
 ### Unread dot
 A 6px Ember Gold dot in the 12px margin left of a Feed picture, level with its centre, on each New entry. It's the only mark on the row: the count lives on the sidebar's badge, and a divider wouldn't work because a Reaction can make an older entry New.
 
-What's new uses the same dot: in the margin left of the sidebar's version label while there are changes you haven't seen (never pulsing, and no NEW tag beside it), and left of each change's title in a release new on this visit. Releases already seen show titles only, in Smoke Muted, with a Firelight Cream "+" on each change a click opens.
+What's new uses the same dot: in the margin left of the sidebar's version label while there are changes you haven't seen (never pulsing, and no NEW tag beside it), and in place of the spark beside each release that's new on this visit. Releases already seen show titles only, in Smoke Muted, with a Firelight Cream "+" on each change a click opens.
 
 ### Forever mark
 An 18×9 infinity (`Media/Forever.tga`, `Skin.foreverMark`), drawn after the emblem's ribbon: fat around the loops and pinched at the crossing. It marks dungeons and raids new in WoW: Forever on the Dungeons tab's bars, in tooltips and in the Show menu's key, in Ash Text on a bar you fit and Smoke Muted elsewhere. It's never gold there, because a new dungeon isn't news. The one gold mark is in the panel header, before the window title, as part of the title (Ember Gold is the Window title's colour). It's a UI glyph, tinted and drawn at UI size, so it keeps its soft, antialiased alpha: hard alpha (every pixel fully on or off) is for the Camp's pixel art, which this isn't.

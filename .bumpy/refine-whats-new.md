@@ -2,4 +2,6 @@
 bff: patch
 ---
 
-What's new shows each release's date at the end of its line, and a small "+" marks the changes you can click to read in full.
+What's new marks each unread release with one gold dot.
+
+Dates line up on the right. Click a change marked "+" to read the full note. Hovering shows the kind of change beside the icon, clear of the text.
