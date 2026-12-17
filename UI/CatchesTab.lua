@@ -106,6 +106,7 @@ local function picture(parent, size)
     local _, icon, quality = item(t.itemId, t.name)
     local caught = t.caught
     self.picture:SetTexture(icon)
+    self:FitPicture()
     self.picture:SetDesaturated(not caught)
     self.picture:SetAlpha(caught and 1 or UNCAUGHT_ALPHA)
     self.picture:SetShown(t.named)

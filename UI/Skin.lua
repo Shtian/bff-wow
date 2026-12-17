@@ -183,23 +183,45 @@ Skin.FEED_GLYPHS = {
 }
 local GLYPH_UNIT = 2
 
+local function screenPixel(frame)
+  local factor = PixelUtil and PixelUtil.GetPixelToUIUnitFactor and PixelUtil.GetPixelToUIUnitFactor() or 1
+  return factor / frame:GetEffectiveScale()
+end
+
+local function artUnit(frame, units)
+  local pixel = screenPixel(frame)
+  return math.max(1, math.floor(units / pixel + 0.5)) * pixel
+end
+
+local function insetPicture(frame)
+  local inset = artUnit(frame, 1)
+  if frame.inset == inset then return end
+  frame.inset = inset
+  frame.picture:ClearAllPoints()
+  frame.picture:SetPoint("TOPLEFT", inset, -inset)
+  frame.picture:SetPoint("BOTTOMRIGHT", -inset, inset)
+end
+
 function Skin.feedPicture(parent, size)
   local frame = CreateFrame("Frame", nil, parent)
   frame:SetSize(size, size)
+  Skin.snapToPixels(frame)
   frame.back = frame:CreateTexture(nil, "ARTWORK", nil, 1)
   frame.back:SetAllPoints()
   frame.back:SetColorTexture(Skin.WINDOW[1], Skin.WINDOW[2], Skin.WINDOW[3], 1)
   frame.edge = frame:CreateTexture(nil, "ARTWORK", nil, 2)
   frame.edge:SetAllPoints()
   frame.picture = frame:CreateTexture(nil, "ARTWORK", nil, 3)
-  frame.picture:SetPoint("TOPLEFT", 1, -1)
-  frame.picture:SetPoint("BOTTOMRIGHT", -1, 1)
   frame.picture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  for _, region in ipairs({ frame.back, frame.edge, frame.picture }) do Skin.snapToPixels(region) end
+  insetPicture(frame)
+  frame.FitPicture = insetPicture
   function frame:SetPicture(texture, edgeColor)
     local color = edgeColor or Skin.FEED_ICON_COLOR
     self.edge:SetColorTexture(color[1], color[2], color[3], EDGE_ALPHA)
     self.edge:SetShown(edgeColor ~= false)
     self.picture:SetTexture(texture)
+    insetPicture(self)
     self.picture:Show()
     if self.glyph then self.glyph:Hide() end
   end
@@ -436,16 +458,6 @@ local ICONS = {
     { 2, 3, 7, 1 }, { 2, 5, 5, 1 },
   } },
 }
-
-local function screenPixel(frame)
-  local factor = PixelUtil and PixelUtil.GetPixelToUIUnitFactor and PixelUtil.GetPixelToUIUnitFactor() or 1
-  return factor / frame:GetEffectiveScale()
-end
-
-local function artUnit(frame, units)
-  local pixel = screenPixel(frame)
-  return math.max(1, math.floor(units / pixel + 0.5)) * pixel
-end
 
 local function layOutIcon(icon)
   local unit = artUnit(icon, 1)
