@@ -15,7 +15,6 @@ local NAV_GAP = 10
 local NAV_CHIP_X = 6
 local NAV_CHIP_Y = 2
 local NAV_CHIP_RADIUS = 2
-local NAV_SELECTED = Skin.warm(0.13)
 local VERSION_HEIGHT = 18
 local NEW_DOT = Skin.UNREAD_DOT
 local REDRAW_EVERY = 30
@@ -82,7 +81,7 @@ end
 local function navButton(label, onClick)
   local button = CreateFrame("Button", nil, frame.sidebar)
   button:SetHeight(NAV_HEIGHT)
-  button.selected = Skin.chip(button, NAV_SELECTED, NAV_CHIP_X, NAV_CHIP_Y, NAV_CHIP_RADIUS)
+  button.selected = Skin.chip(button, Skin.CHIP, NAV_CHIP_X, NAV_CHIP_Y, NAV_CHIP_RADIUS)
   Skin.chip(button, Skin.CHIP_HOVER, NAV_CHIP_X, NAV_CHIP_Y, NAV_CHIP_RADIUS, "HIGHLIGHT")
   button.label = Skin.label(button, "body", MUTED)
   button.label:SetPoint("LEFT", NAV_CHIP_X + 10, 0)
@@ -96,7 +95,7 @@ local function createVersion(onClick)
   version:SetHeight(VERSION_HEIGHT)
   version:SetPoint("BOTTOMLEFT", 0, NAV_BOTTOM - VERSION_HEIGHT)
   version:SetPoint("BOTTOMRIGHT", 0, NAV_BOTTOM - VERSION_HEIGHT)
-  version.selected = Skin.chip(version, NAV_SELECTED, NAV_CHIP_X, 1, NAV_CHIP_RADIUS)
+  version.selected = Skin.chip(version, Skin.CHIP, NAV_CHIP_X, 1, NAV_CHIP_RADIUS)
   Skin.chip(version, Skin.CHIP_HOVER, NAV_CHIP_X, 1, NAV_CHIP_RADIUS, "HIGHLIGHT")
   version.label = Skin.label(version, "tiny", DIM)
   version.label:SetPoint("LEFT", NAV_CHIP_X + 10, 0)

@@ -28,13 +28,13 @@ The own record gains `playTimes = { since, week, slots }`:
 
 ## Showing: the Play Times tab
 
-A fourth tab in the sidebar, under Trophies, within the panel's fixed height. `/bff playtimes` opens it (`/bff play` too, and `/bff when` as a hidden alias). From `Core:playTimes(memberId?)`:
+A third tab in the sidebar, under Feed, within the panel's fixed height. `/bff playtimes` opens it (`/bff play` too, and `/bff when` as a hidden alias). From `Core:playTimes(memberId?)`:
 
 - **The Crew** (default): a 7 × 24 grid, Monday to Sunday, 00 to 23, each cell shaded by how many Members **usually play** then (played in at least 2 of the last 4 weeks), out of every Member your Roster shows: you, and everyone not Left, not Removed and not hidden by the 30-day rule. The count is in each cell's tooltip.
 - **One Member:** picked from the "Show:" menu, or with "When does <display name> play?" on their row's right-click menu. Cells shaded by weeks played, 0 to 4.
-- **Size:** the grid fills the tab at the panel's current size, in whole-pixel cells, and redraws when a resize ends. The legend and note sit right below it.
+- **Size:** the grid fills the tab at the panel's current size, in whole-pixel cells (never smaller than 6×8), and redraws while the panel is resized. The legend and note sit right below it.
 - **Local time:** the grid is shifted from UTC by the viewer's `utcOffset`, rounded to the hour (half-hour time zones are off by 30 minutes). DST changes take effect on the next login, like the Feed's days.
-- **Little data:** a Member who started collecting under a week ago shows "Collecting since <date>"; one whose BFF doesn't share Play times says so; an empty Crew view says nobody usually plays yet rather than showing a blank grid silently. Core words all of it: `playTimes()` returns the picker's `title`, the `intro` above the grid and the `note` below it (nil when there's nothing to say).
+- **Little data:** a Member who started collecting under a week ago shows "Collecting since <date>"; one whose BFF doesn't share Play times says so; an empty Crew view says nobody usually plays yet rather than showing a blank grid silently. Core words the lines about the data: `playTimes()` returns the picker's `title`, the `intro` above the grid and the `note` below it (nil when there's nothing to say). The tab adds only fixed labels: the heading ("USUAL HOURS", or "HOURS PLAYED" for one Member), "Your local time" and the legend's unit.
 - No Feed entries, Toasts or chat lines.
 
 ## Dev

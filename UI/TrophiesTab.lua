@@ -292,6 +292,7 @@ local function flow(frames, cell, gap, y, width, limit)
       medal:SetWidth(itemWidth)
       medal.value:SetWidth(itemWidth)
       medal.date:SetWidth(itemWidth)
+      medal.value:SetHeight(0)
       labelHeight = math.max(labelHeight, medal.value:GetStringHeight())
     end
     local height = MEDAL_HEIGHT + labelHeight - MEDAL_LABEL

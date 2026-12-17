@@ -79,7 +79,7 @@ local function chip(index)
   if button then return button end
   button = CreateFrame("Button", nil, view.toolbar)
   button:SetHeight(CHIP_HEIGHT)
-  button.on = Skin.fill(button, Skin.warm(0.13), "BACKGROUND")
+  button.on = Skin.fill(button, Skin.CHIP, "BACKGROUND")
   button.lines = Skin.border(button, Skin.warm(0.18))
   Skin.fill(button, Skin.CHIP_HOVER, "HIGHLIGHT")
   button.dot = Skin.fill(button, ONLINE, "ARTWORK")

@@ -9,6 +9,8 @@ local INSET = 12
 local SMALL_BUTTON = 20
 local BLOCK_GAP = 3
 local WEEKEND_GAP = 5
+local MIN_CELL_WIDTH = 6
+local MIN_CELL_HEIGHT = 8
 local LEGEND_STEPS = 5
 local DAYS = 30
 local DAY_NAMES = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
@@ -171,8 +173,8 @@ local function placeGrid(data)
   local top = -INSET - SMALL_BUTTON - 6 - view.intro:GetStringHeight() - 28
   local noteHeight = data.note and view.note:GetStringHeight() + 8 or 0
   local bottom = -page.height + INSET + noteHeight + 24
-  local width = page.width - 2 * INSET - DAYS - 3 * BLOCK_GAP
-  local height = top - bottom - WEEKEND_GAP
+  local width = math.max(24 * MIN_CELL_WIDTH, page.width - 2 * INSET - DAYS - 3 * BLOCK_GAP)
+  local height = math.max(7 * MIN_CELL_HEIGHT, top - bottom - WEEKEND_GAP)
   local function hourX(hour)
     return INSET + DAYS + math.floor(hour * width / 24) + math.floor(hour / 6) * BLOCK_GAP
   end

@@ -280,7 +280,7 @@ Not embedded: AceDB (Core owns plain SavedVariables), AceConsole and AceEvent (a
 
 `UI/Panel.lua` is a host. It owns the window (size, place, resize grip), the header, the Camp band and its firelight, the sidebar and the setup screen shown before you're in a Crew. Above the setup sits the no-Crew card, which shows the lines from Core's `elsewhere()`: where your Crew is on other Rulesets, the question about a Crew from before Rulesets that BFF can't place (It's here / Start fresh), and Bring your Crew here for the other faction's provisional Crew. Everything inside the content area belongs to a tab.
 
-The panel keeps **one list of tabs**, `TABS`: each with its key (what `Panel.show(key)` and `/bff` commands open), its sidebar label and place, its module, for Feed and Spares the badge count, and for Settings `withoutCrew` (it opens before you're in a Crew; every other tab shows the setup screen then). The sidebar, switching and leaving all read that list. The `.toc` loads every tab before `Panel.lua`.
+The panel keeps **one list of tabs**, `TABS`: each with its key (what `Panel.show(key)` and `/bff` commands open), its sidebar label and place, its module, for Feed and Spares the badge count, `startsGroup` on the first tab after each sidebar divider (Trophies and Settings), and for Settings `withoutCrew` (it opens before you're in a Crew; every other tab shows the setup screen then). The sidebar, switching and leaving all read that list. The `.toc` loads every tab before `Panel.lua`.
 
 **The tab seam.** A tab module has:
 

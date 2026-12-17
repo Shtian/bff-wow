@@ -19,7 +19,7 @@ local DROP = "Drop an item from your bags to share it"
 local HOW = "Or type /bff spares add and Shift-click the item."
 local MAIL = "Mail the item to the winner first, then click Give to let the Crew know."
 local EMPTY = { art = "spares", title = "The crate is empty",
-  text = "Got something your Crew could use? Drop it on the slot below." }
+  text = "Got something your Crew could use? Drag it from your bags to the drop area below." }
 local QUESTION_MARK = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 local GOLD = Skin.GOLD
