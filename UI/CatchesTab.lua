@@ -20,11 +20,11 @@ local MIN_TRACK = 120
 local TRACK_GAP = 10
 local PROGRESS = Skin.warm(0.6)
 local TILE = 28
-local GAP_X = 4
+local GAP_X = 6
 local GAP_Y = 7
 local FRESH_LINE = 2
-local SECTION_PAD = 7
-local HEADING = 18
+local SECTION_PAD = 14
+local HEADING = 21
 local RECENT_ROW = 22
 local RECENT_ICON = 16
 local RECENT_LABEL = 14
@@ -443,7 +443,7 @@ local function drawSections(data, width)
       frame.sub:SetPoint("TOPLEFT", INSET, -height)
       frame.sub:SetWidth(width - 2 * INSET)
       frame.sub:SetText(s.sub)
-      height = height + frame.sub:GetStringHeight() + 3
+      height = height + frame.sub:GetStringHeight() + 7
     end
     frame:SetHeight(height)
     frame:Show()
