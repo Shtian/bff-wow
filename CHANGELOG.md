@@ -79,6 +79,39 @@
 
 
 
+
+## 2.35.2
+<sub>2026-12-17</sub>
+
+- *(patch)*
+  Moved Play Times next to Roster and Feed and made section headings easier to read. Roster XP bars line up beside zones in wide windows and below them in narrow ones.
+- *(patch)*
+  Catches shows each count beside its level range and fishing locations below the fish. Hover a recent catch to see its full details in a narrow window.
+- *(patch)*
+  Drag the new level ruler in Dungeons to see where your Crew can play. The chart shows your can-play range and keeps names and levels readable as you scroll. The Show menu now fits smaller windows.
+- *(patch)*
+  Aligned Feed times beside the reaction buttons and let long entries and reaction lists wrap so you can read them in a narrow window.
+- *(patch)* Made Play Times easier to scan with six-hour blocks, a gap before the weekend and a scale showing Members or weeks.
+- *(patch)*
+  Profession ranks now run from dark brown to copper, with amber at 300. The grid shows a rank key, the number of professions in your Crew and which column you’re sorting by.
+- *(patch)*
+  Long quest titles now wrap, and Crew details move below them in narrow windows. Four ticks show how far friends have progressed on each quest.
+- *(patch)*
+  Settings highlights your selected headwear and pet, labels the None options and groups related controls under their switches. Your display name now appears when you first open Settings.
+- *(patch)*
+  Made Spares easier to scan with item quality colours, a clearer drop area and room for long claim details in narrow windows.
+- *(patch)*
+  Kept the Trophy shelf to one row so more goals stay visible. See all now sits in the heading, and longer medal names can wrap. Medal borders are even on all sides, and goal icons match the height of the title and progress text together.
+- *(patch)*
+  What's new marks each unread release with one gold dot.
+
+  Dates line up on the right. Click a change marked "+" to read the full note. Hovering shows the kind of change beside the icon, clear of the text.
+- *(patch)*
+  The BFF window's title has the Forever mark beside it, and shortens to "BFF" when the window is narrow so the Crew picker and online count stay clear.
+- *(patch)* Icon borders on Trophies, Spares, Catches and the Feed are the same width on every side, whatever your UI scale.
+- *(patch)*
+  Dungeon names stay inside their level bars. Short bars use names like Scholo and UBRS when space is tight. Hover for the full name.
+
 ## 2.35.1
 <sub>2026-12-16</sub>
 
