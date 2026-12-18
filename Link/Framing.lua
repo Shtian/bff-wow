@@ -49,6 +49,19 @@ function Framing.isChunk(text)
   return text:sub(1, #MARKER) == MARKER
 end
 
+function Framing:eachBatch(names, bare, encode, shorter, send)
+  local full, compact = {}, {}
+  for _, name in ipairs(names) do
+    local group = shorter and shorter.peers[bare(name)] and compact or full
+    group[#group + 1] = name
+  end
+  if #compact > 0 then send(compact, { shorter.text }, #shorter.text) end
+  if #full > 0 then
+    local message = encode()
+    send(full, self:split(message), #message)
+  end
+end
+
 function Framing:split(message)
   local total = Framing.count(#message)
   assert(total < LIMIT, "message too long to frame")

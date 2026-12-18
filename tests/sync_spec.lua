@@ -594,10 +594,10 @@ local function size(versions)
   return n
 end
 
-local function bigCrew(count, options)
+local function bigCrew(count, options, netOptions)
   local names = {}
   for i = 1, count do names[i] = "Member" .. i end
-  return crew(names, options)
+  return crew(names, options, netOptions)
 end
 
 describe("Lost and failed sends", function()
@@ -767,14 +767,19 @@ describe("In a Crew of more than ten Members", function()
   end)
 end)
 
+local function noise(length)
+  local letters, state, out = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 12345, {}
+  for i = 1, length do
+    state = (state * 1103515245 + 12345) % 2147483648
+    local at = state % #letters + 1
+    out[i] = letters:sub(at, at)
+  end
+  return table.concat(out)
+end
+
 describe("Lost and reordered chunks", function()
   local function pair()
-    local net, clients, ns = crew({ "Ann", "Bob" }, {
-      Ann = { character = {
-        guid = "Player-0-Ann", name = "Ann", classFilename = "WARRIOR", level = 10, xp = 0, maxXp = 1000,
-        zone = "The Sludge Fen by the Venture Co. tower north of Ratchet, past the oasis, 4h17q9z2", deaths = 0,
-      } },
-    })
+    local net, clients, ns = crew({ "Ann", "Bob" })
     net:run(60)
     return net, clients[1], clients[2], ns
   end
@@ -793,7 +798,7 @@ describe("Lost and reordered chunks", function()
       for i = #chunks, 1, -1 do reversed[#reversed + 1] = chunks[i] end
       return reversed
     end
-    a:play({ level = 11 })
+    a:play({ level = 11, zone = noise(600) })
     net:run(2)
     assert.is_true(dataChunks(net, ns, mark)[1] > 1)
     assert.equal(11, b:rowFor(a).level)
@@ -808,7 +813,7 @@ describe("Lost and reordered chunks", function()
       lost = lost + 1
       return { chunks[1] }
     end
-    a:play({ level = 11 })
+    a:play({ level = 11, zone = noise(600) })
     net:run(2)
     net.chunked = nil
     assert.equal(1, lost)
@@ -828,23 +833,8 @@ end)
 describe("A DATA still on its way", function()
   local THROTTLE = { burst = 4000, rate = 800, overhead = 40 }
 
-  local function noise(length)
-    local letters, state, out = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 12345, {}
-    for i = 1, length do
-      state = (state * 1103515245 + 12345) % 2147483648
-      local at = state % #letters + 1
-      out[i] = letters:sub(at, at)
-    end
-    return table.concat(out)
-  end
-
   local function slowCrew()
-    local net, clients, ns = crew({ "Ann", "Bob", "Cat", "Dan" }, {
-      Ann = { character = {
-        guid = "Player-0-Ann", name = "Ann", classFilename = "WARRIOR", level = 10, xp = 0, maxXp = 1000,
-        zone = noise(4000), deaths = 0,
-      } },
-    }, { throttle = THROTTLE })
+    local net, clients, ns = crew({ "Ann", "Bob", "Cat", "Dan" }, nil, { throttle = THROTTLE })
     net:run(120)
     return net, clients, ns
   end
@@ -872,7 +862,7 @@ describe("A DATA still on its way", function()
     local net, clients, ns = slowCrew()
     local a, d = clients[1], clients[4]
     local mark = #net.wire
-    a:play({ level = 11 })
+    a:play({ level = 11, zone = noise(4000) })
     local seconds = untilDing(net, a, d)
     local data = annData(net, a, mark)
     assert.equal(1, #data)
@@ -885,7 +875,7 @@ describe("A DATA still on its way", function()
     local net, clients = slowCrew()
     local a, b, c, d = clients[1], clients[2], clients[3], clients[4]
     local mark = #net.wire
-    a:play({ level = 11 })
+    a:play({ level = 11, zone = noise(4000) })
     net:run(3)
     assert.equal(10, d:rowFor(a).level)
     d:relink()
@@ -901,7 +891,7 @@ describe("A DATA still on its way", function()
     local net, clients, ns = slowCrew()
     local a, d = clients[1], clients[4]
     local mark = #net.wire
-    a:play({ level = 11 })
+    a:play({ level = 11, zone = noise(4000) })
     net:step()
     local first
     for i = mark + 1, #net.wire do
@@ -930,7 +920,7 @@ describe("A DATA still on its way", function()
     local a, d = clients[1], clients[4]
     a:stall()
     local mark = #net.wire
-    a:play({ level = 11 })
+    a:play({ level = 11, zone = noise(4000) })
     net:run(10)
     d:relink()
     net:run(10)
@@ -983,27 +973,8 @@ end)
 describe("Inside an instance, where the game allows 10 messages at once and then 1 a second", function()
   local LIMITED = { burst = 4000, rate = 800, overhead = 40, messages = { burst = 10, rate = 1 } }
 
-  local function noise(length)
-    local letters, state, out = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 54321, {}
-    for i = 1, length do
-      state = (state * 1103515245 + 12345) % 2147483648
-      local at = state % #letters + 1
-      out[i] = letters:sub(at, at)
-    end
-    return table.concat(out)
-  end
-
-  local function bigCharacter(name)
-    return { character = {
-      guid = "Player-0-" .. name, name = name, classFilename = "WARRIOR", level = 10, xp = 0, maxXp = 1000,
-      zone = noise(1200), deaths = 0,
-    } }
-  end
-
   local function busyCrew()
-    local net, clients, ns = crew({ "Ann", "Bob", "Cat", "Dan", "Eve" }, {
-      Ann = bigCharacter("Ann"),
-    }, { throttle = LIMITED })
+    local net, clients, ns = crew({ "Ann", "Bob", "Cat", "Dan", "Eve" }, nil, { throttle = LIMITED })
     net:run(120)
     return net, clients, ns
   end
@@ -1041,7 +1012,7 @@ describe("Inside an instance, where the game allows 10 messages at once and then
     local net, clients, ns = busyCrew()
     local a = clients[1]
     local mark = #net.went
-    a:play({ level = 11 })
+    a:play({ level = 11, zone = noise(1200) })
     dataStarted(net, ns, mark)
     local handedOver = net:now()
     a.core:doing({ combat = true })
@@ -1074,7 +1045,7 @@ describe("Inside an instance, where the game allows 10 messages at once and then
     local a = clients[1]
     local mark = #net.went
     local wireMark = #net.wire
-    a:play({ level = 11 })
+    a:play({ level = 11, zone = noise(1200) })
     dataStarted(net, ns, mark)
     a:play({ level = 12 })
     while #net:sent(wireMark, "Ann", "DIGEST") == 0 and net:now() < 1500 do net:step() end
@@ -1097,9 +1068,7 @@ describe("Inside an instance, where the game allows 10 messages at once and then
 
   describe("a DIGEST handed over while own DATA goes out and friends' records come in", function()
     local function bigRecordsCrew()
-      local net, clients = crew({ "Ann", "Bob", "Cat" }, {
-        Ann = bigCharacter("Ann"), Bob = bigCharacter("Bob"), Cat = bigCharacter("Cat"),
-      }, { throttle = LIMITED })
+      local net, clients = crew({ "Ann", "Bob", "Cat" }, nil, { throttle = LIMITED })
       net:run(120)
       local dataReceived = {}
       clients[1].core:setTrace(function(line)
@@ -1125,9 +1094,9 @@ describe("Inside an instance, where the game allows 10 messages at once and then
     it("goes out before friends' records come in, so nobody sends them again", function()
       local net, clients, dataReceived = bigRecordsCrew()
       local a, b, c = clients[1], clients[2], clients[3]
-      b:play({ level = 11 })
-      c:play({ level = 11 })
-      a:play({ level = 11 })
+      b:play({ level = 11, zone = noise(1200) })
+      c:play({ level = 11, zone = noise(1200) })
+      a:play({ level = 11, zone = noise(1200) })
       net:step()
       a.core.gossip:askAround()
       net:run(60)
@@ -1140,12 +1109,12 @@ describe("Inside an instance, where the game allows 10 messages at once and then
       local net, clients, dataReceived = bigRecordsCrew()
       local a, b, c = clients[1], clients[2], clients[3]
       net.drop = function(_, _, to) return to == "Ann" end
-      b:play({ level = 11 })
-      c:play({ level = 11 })
+      b:play({ level = 11, zone = noise(1200) })
+      c:play({ level = 11, zone = noise(1200) })
       net:run(40)
       net.drop = nil
       assert.same({ 10, 10 }, levelsSeen(a, b, c))
-      a:play({ level = 11 })
+      a:play({ level = 11, zone = noise(1200) })
       net:step()
       local mark = #dataReceived
       a.core.gossip:askAround()
@@ -1159,9 +1128,9 @@ end)
 
 describe("Traffic", function()
   local function whispersPerMinute(count, grinding)
-    local net, clients, ns = bigCrew(count)
+    local net, clients = bigCrew(count, nil, { throttle = { burst = 4000, rate = 800, overhead = 40 } })
     net:run(120)
-    local mark = #net.wire
+    local mark = #net.went
     local grinder = clients[1]
     for second = 1, 10 * 60 do
       if grinding then
@@ -1174,9 +1143,10 @@ describe("Traffic", function()
     local busiest, total = 0, 0
     for _, client in ipairs(clients) do
       local whispers = 0
-      for _, message in ipairs(net:sent(mark, client.name)) do
-        whispers = whispers + ns.Framing.count(message.size) * (message.to and 1 or count - 1)
+      for i = mark + 1, #net.went do
+        if net.went[i].from == client.name then whispers = whispers + 1 end
       end
+      assert.is_true(whispers > 0, client.name)
       busiest = math.max(busiest, whispers / 10)
       total = total + whispers / 10
     end

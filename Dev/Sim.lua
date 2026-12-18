@@ -806,6 +806,8 @@ local function describeRecord(record)
 end
 
 local function describe(message)
+  local kind = ns.Compact.kind(message)
+  if kind then return kind .. " (compact)" end
   local decoded, reason = ns.Codec.decode(message)
   if type(decoded) ~= "table" then return color(DIM, "undecodable (" .. tostring(reason) .. ")") end
   if decoded.type == "DIGEST" then
@@ -846,6 +848,10 @@ local function watch(core)
 
   local link = core.link
   core.link = {
+    sendCompact = link.sendCompact and function(shorter, encode, progress, kind)
+      log(color(SENT, "-> sent  ") .. (describe(shorter.text)))
+      return link.sendCompact(shorter, encode, progress, kind)
+    end,
     send = function(message, to, progress, kind)
       log(color(SENT, "-> sent  ") .. (describe(message)) .. (to and (" to " .. to) or ""))
       return link.send(message, to, progress, kind)

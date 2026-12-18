@@ -68,6 +68,26 @@ describe("The channel link", function()
     assert.same({ "Gawd Zillah" }, targets(game))
   end)
 
+  it("sends a compact whisper directly and frames the fallback only for peers who need it", function()
+    local game, link, core = linked()
+    local packet = { text = "Gabcde", peers = { Cat = true } }
+    link.sendCompact(packet, function() return "2|full" end, nil, "DIGEST")
+    assert.same({ "Bob", "Cat-Realm" }, targets(game))
+    for _, whisper in ipairs(game.whispers) do
+      if whisper.target == "Bob" then
+        assert.equal("2|full", body(whisper))
+      else
+        assert.equal(packet.text, whisper.text)
+        game.onComm("BFF", whisper.text, "WHISPER", whisper.target)
+        assert.same({ "received", packet.text, "Cat" }, core.calls[#core.calls])
+      end
+    end
+    packet.peers.Bob = true
+    local mark = #game.whispers
+    link.sendCompact(packet, function() error("unneeded full encoding") end, nil, "DIGEST")
+    assert.same({ "Bob", "Cat-Realm" }, targets(game, mark))
+  end)
+
   it("whispers a message to every peer, or to one", function()
     local game, link = linked()
     link.send("1|short")

@@ -75,21 +75,26 @@ local function cancelOwed(self, id)
   for to in pairs(self.owed) do strike(self.owed, to, "ids", id) end
 end
 
-local function digest(self, wanted)
-  local versions, partial, turn = self.ledger:digest(DIGEST_SIZE, self.turn, wanted)
-  self.turn = turn
+function Gossip:published(wanted, limit)
+  local versions, partial, turn = self.ledger:digest(limit or DIGEST_SIZE, self.turn, wanted)
   local own = self.ledger:memberId()
   if self.dirty and self.ownSent and versions[own] then versions[own] = self.ownSent end
+  return versions, partial, turn
+end
+
+local function digest(self, wanted)
+  local versions, partial, turn = self:published(wanted)
+  self.turn = turn
   return { type = "DIGEST", versions = versions, partial = partial or nil, turns = true }
 end
 
-local function sendDigest(self)
+local function sendDigest(self, full)
   local ask = self.asks[EVERYONE]
   local message = digest(self, ask and ask.wanted)
   self.asks[EVERYONE] = nil
   self.confirmDue = nil
   self.everyDue = self.now() + between(self, EVERY_MIN, EVERY_MAX)
-  self.send(message, nil, nil, "DIGEST")
+  self.send(message, nil, nil, "DIGEST", full)
 end
 
 local function progressFor(self, records)
@@ -160,7 +165,7 @@ local function update(self)
   self.owed, self.asks = {}, {}
   self.confirmDue, self.everyDue, self.resync, self.transfers = nil, nil, {}, {}
   if not open then return end
-  sendDigest(self)
+  sendDigest(self, true)
   if self.dirty then
     sendOwn(self)
   else
@@ -284,7 +289,23 @@ function Gossip:forget(id)
 end
 
 function Gossip:askAround()
-  if self.open then sendDigest(self) end
+  if self.open then sendDigest(self, true) end
+end
+
+function Gossip:pending(name)
+  local own = self.ledger:memberId()
+  local transfer = self.transfers[name] and self.transfers[name][own]
+  return transfer and not transfer.gone and stillGoing(self, name, own, transfer.version)
+end
+
+function Gossip:compare(name)
+  if not self.open or self.resync[name] then return end
+  local last = self.resynced[name]
+  if last and self.now() - last < RESYNC_GAP then return end
+  for id, transfer in pairs(self.transfers[name] or {}) do
+    if stillGoing(self, name, id, transfer.version) then return end
+  end
+  self.resync[name] = self.now() + RESYNC_DELAY
 end
 
 function Gossip:sendFailed(name)
@@ -316,7 +337,9 @@ function Gossip:tick()
     if now >= due then
       self.resync[name] = nil
       self.resynced[name] = now
-      self.send(digest(self), name, nil, "DIGEST")
+      local ask = self.asks[name]
+      self.asks[name] = nil
+      self.send(digest(self, ask and ask.wanted), name, nil, "DIGEST", true)
     end
   end
   if self.everyDue and now >= self.everyDue and olderWouldFlood(self) then
@@ -330,6 +353,7 @@ function Gossip:tick()
   for to, ask in pairs(self.asks) do
     if now >= ask.due then
       self.asks[to] = nil
+      if self.resync[to] then self.resync[to], self.resynced[to] = nil, now end
       self.send(digest(self, ask.wanted), to)
     end
   end
