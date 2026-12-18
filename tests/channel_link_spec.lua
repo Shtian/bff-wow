@@ -1407,15 +1407,23 @@ describe("The channel link", function()
       assert.equal(3, #game.left)
     end)
 
-    it("stops probing when the original Crew answers or lockdown begins", function()
-      for _, locked in ipairs({ false, true }) do
-        local game, _, _, ended = searching({}, function() return locked end)
-        game.advance(1)
-        game.lockdown = locked
-        list(game, AHEAD[1], "*Me")
-        assert.same({ CHANNEL, AHEAD[1] }, game.joined)
-        assert.same({ locked and "lockdown" or "empty" }, ended)
-      end
+    it("reports lockdown before trying another empty channel", function()
+      local game, _, _, ended = searching({}, function() return true end)
+      game.advance(1)
+      game.lockdown = true
+      list(game, AHEAD[1], "*Me")
+      assert.same({ CHANNEL, AHEAD[1] }, game.joined)
+      assert.same({ "lockdown" }, ended)
+    end)
+
+    it("reports cancellation when Core stops the search after an empty channel", function()
+      local game, _, _, ended = searching({}, function() return false end)
+      game.advance(1)
+      list(game, AHEAD[1], "*Me")
+      game.advance(12)
+      assert.same({ CHANNEL, AHEAD[1] }, game.joined)
+      assert.same({ AHEAD[1] }, game.left)
+      assert.same({ "cancelled" }, ended)
     end)
 
     it("stops even on a broken channel when the search is no longer needed", function()

@@ -255,13 +255,15 @@ local function namesIn(self, client, channel)
 end
 
 local function answerSearch(self, search)
+  if search.client.locked then return search.done(nil, "lockdown") end
   local sawEmpty = false
-  for _, at in ipairs(search.channels) do
+  for i, at in ipairs(search.channels) do
     if not self.broken[at.channel] then
       local names = namesIn(self, search.client, at.channel)
       if #names > 0 then return search.done({ generation = at.generation, names = names }) end
       sawEmpty = true
-      if not search.keepSearching or not search.keepSearching() then break end
+      if not search.keepSearching or i == #search.channels then break end
+      if not search.keepSearching() then return search.done(nil, "cancelled") end
     end
   end
   search.done(nil, sawEmpty and "empty" or "broken")

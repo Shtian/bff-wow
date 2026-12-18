@@ -2100,7 +2100,7 @@ function Core:searched(crew, found, why, quiet)
   if self.session.slot.crew ~= crew or (quiet and not crew.unheard) then return end
   local ledger = self.session.ledger
   if found and ledger:needsKnownName() and not ledger:anyMemberNamed(found.names) then found, why = nil, "strangers" end
-  if quiet and why == "cancelled" then self.session:unheardSearch(false) end
+  if quiet and (why == "cancelled" or why == "lockdown") then self.session:unheardSearch(false) end
   if not found then
     if SEARCH_FAILED[why] and not quiet then self.listener("notice", SEARCH_FAILED[why]) end
     return
