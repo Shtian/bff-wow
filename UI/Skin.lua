@@ -19,6 +19,14 @@ end
 function Skin.alpha(color, alpha)
   return { color[1], color[2], color[3], alpha }
 end
+
+function Skin.mix(from, to, share)
+  return {
+    from[1] + (to[1] - from[1]) * share,
+    from[2] + (to[2] - from[2]) * share,
+    from[3] + (to[3] - from[3]) * share,
+  }
+end
 -- WoW: ElvUI turns the default pixel snapping off.
 function Skin.snapToPixels(frame)
   if frame.SetRoundLayoutToNearestPixel then frame:SetRoundLayoutToNearestPixel(true) end
@@ -93,12 +101,14 @@ Skin.FEED_PICTURES = {
 local SPARE = { 0.78, 0.6, 1 }
 local CREW = { 0.4, 0.75, 1 }
 local DEATH = { 0.95, 0.4, 0.36 }
+local LEFT = { 0.6, 0.6, 0.66 }
 local EDGE_ALPHA = 0.55
 Skin.FEED_HUES = {
+  level = Skin.ONLINE,
   death = DEATH,
   spare = SPARE,
   crew = CREW,
-  left = { 0.6, 0.6, 0.66 },
+  left = LEFT,
 }
 
 Skin.CHANGE_PICTURES = {
@@ -109,7 +119,7 @@ Skin.CHANGE_PICTURES = {
 Skin.CHANGE_EDGES = {
   major = Skin.GOLD,
   minor = Skin.ONLINE,
-  patch = { 0.6, 0.6, 0.66 },
+  patch = LEFT,
 }
 
 Skin.TROPHY_HUES = {

@@ -23,7 +23,7 @@ local MORE_ICON = "Interface\\FriendsFrame\\UI-Toast-ChatInviteIcon"
 
 local HUES = Skin.FEED_HUES
 local KINDS = {
-  ding = { label = "Level up", hue = Skin.ONLINE },
+  ding = { label = "Level up", hue = HUES.level },
   maxLevel = { label = "Max level" },
   death = { label = "Died", hue = HUES.death },
   newCharacter = { label = "New Character" },
@@ -96,16 +96,16 @@ local function openFeed(toast)
   ns.Panel.show(toast.entry and toast.entry.opens or "feed")
 end
 
+local function hideFullText(self)
+  if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+end
+
 local function showFullText(self)
   local entry = self.toast and self.toast.entry
-  if not (entry and self.text:IsTruncated()) then return end
+  if not (entry and self.text:IsTruncated()) then return hideFullText(self) end
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
   GameTooltip:SetText(entry.text, 1, 1, 1, 1, true)
   GameTooltip:Show()
-end
-
-local function hideFullText(self)
-  if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
 end
 
 local function onClick(self, button)
@@ -114,7 +114,7 @@ local function onClick(self, button)
   Toasts.draw()
 end
 
-local function lookOf(entry)
+local function kindStyle(entry)
   if not entry then return NO_KIND, Skin.DIM end
   local look = entry.entryKey and REACTION or KINDS[entry.kind] or NO_KIND
   if entry.highlight then return look, Skin.GOLD end
@@ -143,6 +143,7 @@ local function createToast()
   toast.divider:SetPoint("TOPRIGHT", toast.plate)
   toast.divider:SetPoint("BOTTOMRIGHT", toast.plate)
   toast.divider:SetWidth(1)
+  Skin.snapToPixels(toast.divider)
   toast.track = toast:CreateTexture(nil, "BORDER")
   toast.track:SetColorTexture(Skin.TRACK[1], Skin.TRACK[2], Skin.TRACK[3], Skin.TRACK[4])
   toast.track:SetPoint("BOTTOMLEFT", PLATE, 0)
@@ -165,7 +166,7 @@ local function createToast()
   toast.icon:SetDesaturated(true)
   Skin.color(toast.icon, Skin.FEED_ICON_COLOR)
   toast.label = Skin.label(toast, "section")
-  toast.label:SetPoint("TOPLEFT", PLATE + INSET, -7)
+  toast.label:SetPoint("TOPLEFT", PLATE + INSET, -6)
   toast.label:SetWordWrap(false)
   toast.text = Skin.label(toast, "body")
   toast.text:SetWordWrap(false)
@@ -195,11 +196,9 @@ local function drawToast(frame, toast)
   frame.react:SetShown(canReact)
   if canReact then frame.react:SetReaction(entry.reaction, entry.reacted) end
   local width = WIDTH - PLATE - INSET - (canReact and REACT + 16 or INSET)
-  local look, hue = lookOf(entry)
-  frame.plate:SetColorTexture(
-    Skin.WINDOW[1] + (hue[1] - Skin.WINDOW[1]) * PLATE_TINT,
-    Skin.WINDOW[2] + (hue[2] - Skin.WINDOW[2]) * PLATE_TINT,
-    Skin.WINDOW[3] + (hue[3] - Skin.WINDOW[3]) * PLATE_TINT, 1)
+  local look, hue = kindStyle(entry)
+  local plate = Skin.mix(Skin.WINDOW, hue, PLATE_TINT)
+  frame.plate:SetColorTexture(plate[1], plate[2], plate[3], 1)
   frame.divider:SetColorTexture(hue[1], hue[2], hue[3], DIVIDER_ALPHA)
   frame.timer:SetColorTexture(hue[1], hue[2], hue[3], TIMER_ALPHA)
   frame.label:SetShown(look.label ~= nil)
@@ -226,6 +225,7 @@ local function drawToast(frame, toast)
     frame.text:SetText(("+%d more in the Feed"):format(toast.more))
     Skin.color(frame.text, Skin.MUTED)
   end
+  if GameTooltip:IsOwned(frame) then showFullText(frame) end
 end
 
 function Toasts.draw()
