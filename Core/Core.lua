@@ -2096,8 +2096,12 @@ local SEARCH_FAILED = {
   lockdown = "searchLockdown",
 }
 
+local function searchStillWanted(self, crew, quiet)
+  return self.session.slot.crew == crew and not crew.leaving and (not quiet or crew.unheard)
+end
+
 function Core:searched(crew, found, why, quiet)
-  if self.session.slot.crew ~= crew or (quiet and not crew.unheard) then return end
+  if not searchStillWanted(self, crew, quiet) then return end
   local ledger = self.session.ledger
   if found and ledger:needsKnownName() and not ledger:anyMemberNamed(found.names) then found, why = nil, "strangers" end
   if quiet and (why == "cancelled" or why == "lockdown") then self.session:unheardSearch(false) end
@@ -2122,12 +2126,12 @@ function Core:searchAhead(quiet)
   end
   local saved = self.session.slot.crew
   local function keepSearching()
-    return self.session.slot.crew == saved and saved.unheard and self.linkUp
+    return searchStillWanted(self, saved, quiet) and (not quiet or self.linkUp)
   end
   local function done(found, why)
     self:searched(saved, found, why, quiet)
   end
-  local started, refused = self.link.search(channels, done, quiet and keepSearching)
+  local started, refused = self.link.search(channels, done, keepSearching)
   if not started then return false, SEARCH_REFUSED[refused] end
   return true
 end

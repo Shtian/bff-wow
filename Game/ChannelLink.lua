@@ -382,7 +382,7 @@ local function searchFailed(why, detail)
     return endSearch(nil, why, detail)
   end
   if lockdown() then return endSearch(nil, "lockdown", detail) end
-  if search.keepSearching and not search.keepSearching() then return endSearch(nil, "cancelled", detail) end
+  if not search.keepSearching() then return endSearch(nil, "cancelled", detail) end
   if trace then trace(("searching ahead: %s (empty)"):format(detail)) end
   search.sawEmpty = true
   LeaveChannelByName(search.at.channel)
@@ -426,7 +426,7 @@ local function searchNotice(kind)
   local at = search.at
   if kind == "INVALID_NAME" then
     if trace then trace(("searching ahead: the game broke generation %d"):format(at.generation)) end
-    if search.keepSearching and not search.keepSearching() then
+    if not search.keepSearching() then
       return searchFailed("cancelled", "search no longer needed")
     end
     leave(at.channel)
