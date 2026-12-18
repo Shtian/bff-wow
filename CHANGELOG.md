@@ -80,6 +80,13 @@
 
 
 
+
+## 2.35.3
+<sub>2026-12-17</sub>
+
+- *(patch)* Made catch groups easier to scan with more space between groups and icons.
+- *(patch)* Internal: Write message fields in a fixed order, so the same data always makes the same message.
+
 ## 2.35.2
 <sub>2026-12-17</sub>
 
