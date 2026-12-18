@@ -5,6 +5,7 @@ CrewSession.__index = CrewSession
 ns.CrewSession = CrewSession
 
 CrewSession.MAX_MOVES = 5
+CrewSession.UNHEARD_WAIT_SECONDS = 15
 CrewSession.CREW_CHAT_REFUSED = "The game won't let you into %s. Pick a new name."
 
 function CrewSession.new(host, id, slot, initialLogin)
@@ -237,6 +238,27 @@ function CrewSession:raiseGeneration(quiet)
   return true
 end
 
+function CrewSession:unheardSearchDue(linkUp)
+  local crew = self.slot.crew
+  if not (crew and crew.unheard) then return false end
+  if self.ledger:knowsMembers() then
+    crew.unheard = nil
+    return false
+  end
+  if not linkUp or self.unheardSearchStarted then
+    self.secondsUpUnheard = nil
+    return false
+  end
+  self.secondsUpUnheard = (self.secondsUpUnheard or 0) + 1
+  if self.secondsUpUnheard < CrewSession.UNHEARD_WAIT_SECONDS then return false end
+  self.secondsUpUnheard = nil
+  return true
+end
+
+function CrewSession:unheardSearch(started)
+  self.unheardSearchStarted = started == true
+end
+
 function CrewSession:channelBroken()
   local crew = self.slot.crew
   local moves = self.slot.channelMoves
@@ -261,6 +283,7 @@ function CrewSession:setLink(up)
   if up then self.feed:linkUp() else self.feed:linkDown() end
   if up then self.goals:linkUp() else self.goals:linkDown() end
   self.gossip:setLink(up)
+  if not up then self.secondsUpUnheard = nil end
 end
 
 function CrewSession:tick()

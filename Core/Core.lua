@@ -880,20 +880,7 @@ function Core:crewChatRefused(name)
 end
 
 local function searchWhileUnheard(self)
-  local session, crew = self.session, self.session.slot.crew
-  if not (crew and crew.unheard) then return end
-  if session.ledger:knowsOthers() then
-    crew.unheard = nil
-    return
-  end
-  if not self.linkUp or session.searchedUnheard then
-    session.upUnheard = nil
-    return
-  end
-  session.upUnheard = (session.upUnheard or 0) + 1
-  if session.upUnheard < Core.UNHEARD_WAIT then return end
-  session.upUnheard = nil
-  session.searchedUnheard = self:searchAhead(true) == true
+  if self.session:unheardSearchDue(self.linkUp) then self.session:unheardSearch(self:searchAhead(true)) end
 end
 
 function Core:tick()
@@ -1708,7 +1695,8 @@ local function enter(self, code, displayName, joining)
   local generation = left and left.generation or nil
   self.session.ledger:writeOwn({ displayName = displayName, left = false, joinedAt = self.now(), generation = generation or false })
   self.session:sendOwnNow()
-  self.session.slot.crew = { code = code, joined = joining or nil, generation = generation, unheard = (joining and not left) or nil }
+  local unheard = joining and not self.session.ledger:knowsMembers() or nil
+  self.session.slot.crew = { code = code, joined = joining or nil, generation = generation, unheard = unheard }
   if left then self:raiseGeneration(true) end
   if joining then self.session.feed:ownJoined() end
   self.listener("crewChanged")
@@ -2096,7 +2084,6 @@ function Core:channelBroken()
 end
 
 Core.SEARCH_AHEAD = 5
-Core.UNHEARD_WAIT = 15
 
 local SEARCH_REFUSED = { searching = "alreadySearching", settling = "searchSettling", lockdown = "searchLockdown" }
 local SEARCH_FAILED = {
@@ -2111,7 +2098,8 @@ function Core:searched(code, found, why, quiet)
   local crew = self.session.slot.crew
   if not crew or crew.code ~= code then return end
   local ledger = self.session.ledger
-  if found and ledger:knowsOthers() and not ledger:anyMemberNamed(found.names) then found, why = nil, "strangers" end
+  if found and ledger:knowsMembers() and not ledger:anyMemberNamed(found.names) then found, why = nil, "strangers" end
+  if quiet and why == "cancelled" then self.session:unheardSearch(false) end
   if not found then
     if SEARCH_FAILED[why] and not quiet then self.listener("notice", SEARCH_FAILED[why]) end
     return

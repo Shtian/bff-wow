@@ -417,12 +417,13 @@ describe("Channel generations", function()
   end)
 
   describe("a fresh join", function()
-    local function joiningCore()
+    local function joiningCore(db)
       local ns = load()
-      local deps = newDeps()
+      local deps = newDeps(db)
       deps.searches = {}
       deps.link.search = function(channels, done)
         deps.searches[#deps.searches + 1] = { channels = channels, done = done }
+        if deps.refusal then return false, deps.refusal end
         return true
       end
       local code = ns.Core.new(newDeps()):startCrew("Ann").code
@@ -452,6 +453,40 @@ describe("Channel generations", function()
       assert.equal(1, #deps.searches)
     end)
 
+    it("start the wait again when the link goes down", function()
+      local _, core, deps = joiningCore()
+      core:up()
+      wait(deps, core, 10)
+      core:down()
+      core:up()
+      wait(deps, core, 14)
+      assert.equal(0, #deps.searches)
+      wait(deps, core, 1)
+      assert.equal(1, #deps.searches)
+    end)
+
+    it("try again after the link refused the search", function()
+      local _, core, deps = joiningCore()
+      deps.refusal = "searching"
+      core:up()
+      wait(deps, core, 15)
+      assert.equal(1, #deps.searches)
+      deps.refusal = nil
+      wait(deps, core, 15)
+      assert.equal(2, #deps.searches)
+      wait(deps, core, 300)
+      assert.equal(2, #deps.searches)
+    end)
+
+    it("try again after the search was cancelled", function()
+      local _, core, deps = joiningCore()
+      core:up()
+      wait(deps, core, 15)
+      deps.searches[1].done(nil, "cancelled")
+      wait(deps, core, 15)
+      assert.equal(2, #deps.searches)
+    end)
+
     it("not search when a Member answers in the channel it joined", function()
       local ns, core, deps = joiningCore()
       core:up()
@@ -461,21 +496,40 @@ describe("Channel generations", function()
       assert.equal(0, #deps.searches)
     end)
 
-    it("not search after starting a Crew or rejoining a left one", function()
-      local ns = load()
-      local deps = newDeps()
-      deps.searches = 0
-      deps.link.search = function() deps.searches = deps.searches + 1 return true end
-      local core = ns.Core.new(deps)
-      local code = core:startCrew("Ann").code
+    it("still search, and take anyone it finds, when it has only heard from a Member who left", function()
+      local ns, core, deps = joiningCore()
+      core:up()
+      receive(ns, core, "ann", { record("ann", 2000, { left = true }) })
+      wait(deps, core, 15)
+      assert.equal(1, #deps.searches)
+      deps.searches[1].done({ generation = 1, names = { "Bob Smith" } })
+      assert.equal(1, core:crew().generation)
+    end)
+
+    it("not search after starting a Crew, or rejoining one where it knows a Member", function()
+      local ns, core, deps = joiningCore()
+      core:startCrew("Dan")
       core:up()
       wait(deps, core, 300)
-      assert.equal(0, deps.searches)
+      assert.equal(0, #deps.searches)
+      local code = core:crew().code
+      receive(ns, core, "ann", { record("ann", 2000) })
       core:leaveCrew()
-      core:joinCrew(code, "Ann")
+      core:joinCrew(code, "Dan")
       core:up()
       wait(deps, core, 300)
-      assert.equal(0, deps.searches)
+      assert.equal(0, #deps.searches)
+    end)
+
+    it("search after leaving and rejoining before hearing anyone", function()
+      local _, core, deps, code = joiningCore()
+      core:up()
+      core:leaveCrew()
+      assert.is_nil(core:crew())
+      core:joinCrew(code, "Dan")
+      core:up()
+      wait(deps, core, 15)
+      assert.equal(1, #deps.searches)
     end)
 
     it("move to the first generation where anyone answers, and say so", function()
@@ -497,21 +551,15 @@ describe("Channel generations", function()
     end)
 
     it("search again at the next login while it still knows no one", function()
-      local ns = load()
       local db = {}
-      local deps = newDeps(db)
-      deps.searches = 0
-      deps.link.search = function() deps.searches = deps.searches + 1 return true end
-      local code = ns.Core.new(newDeps()):startCrew("Ann").code
-      local core = ns.Core.new(deps)
-      core:joinCrew(code, "Dan")
+      local ns, core, deps = joiningCore(db)
       core:up()
       wait(deps, core, 30)
-      assert.equal(1, deps.searches)
+      assert.equal(1, #deps.searches)
       core = ns.Core.new(deps)
       core:up()
       wait(deps, core, 30)
-      assert.equal(2, deps.searches)
+      assert.equal(2, #deps.searches)
     end)
 
     it("find the Crew that moved channel, joining with no saved data (#464)", function()
