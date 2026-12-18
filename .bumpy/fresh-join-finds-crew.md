@@ -2,6 +2,6 @@
 bff: patch
 ---
 
-Joining from a new PC now finds a Crew that moved channel.
+BFF looks for your Crew after joining on a new PC.
 
-A fresh install used to put you on the Crew's first channel, alone, when the Crew had moved on. BFF now looks ahead by itself after 15 seconds and joins the Crew where it is.
+If you joined and never synced, BFF waits 15 seconds, then checks up to five more channels for someone online. This also works for joins saved before this update.

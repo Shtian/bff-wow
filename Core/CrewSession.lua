@@ -19,6 +19,10 @@ function CrewSession.new(host, id, slot, initialLogin)
     playTimesDue = true,
   }, CrewSession)
   self.ledger = ns.Ledger.new(slot, host.now, host.random, initialLogin, host.inChannel)
+  local crew = slot.crew
+  if crew and crew.joined and not slot.syncedAt and not self.ledger:needsKnownName() then
+    crew.unheard = true
+  end
   self.feed = ns.Feed.new(slot, self.ledger, host.now, host.maxLevel, initialLogin, host.itemLink, host.itemLook)
   self.spares = ns.Spares.new({
     db = slot,
@@ -241,10 +245,6 @@ end
 function CrewSession:unheardSearchDue(linkUp)
   local crew = self.slot.crew
   if not (crew and crew.unheard) then return false end
-  if self.ledger:knowsMembers() then
-    crew.unheard = nil
-    return false
-  end
   if not linkUp or self.unheardSearchStarted then
     self.secondsUpUnheard = nil
     return false
@@ -348,6 +348,7 @@ local function mergeRecord(self, record, from)
   local kept, before = self.ledger:merge(record, from)
   self.host.traceData(from, record, kept)
   if not kept then return false end
+  if not record.left and self.slot.crew then self.slot.crew.unheard = nil end
   self.feed:dataMerged()
   self.goals:dataMerged()
   if before and not record.left and self.feed:isSettled() then self.pocket:merged(before, record) end

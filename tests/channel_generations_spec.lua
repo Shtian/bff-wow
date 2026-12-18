@@ -417,15 +417,20 @@ describe("Channel generations", function()
   end)
 
   describe("a fresh join", function()
-    local function joiningCore(db)
-      local ns = load()
+    local function searchDeps(db)
       local deps = newDeps(db)
       deps.searches = {}
-      deps.link.search = function(channels, done)
-        deps.searches[#deps.searches + 1] = { channels = channels, done = done }
+      deps.link.search = function(channels, done, keepSearching)
+        deps.searches[#deps.searches + 1] = { channels = channels, done = done, keepSearching = keepSearching }
         if deps.refusal then return false, deps.refusal end
         return true
       end
+      return deps
+    end
+
+    local function joiningCore(db)
+      local ns = load()
+      local deps = searchDeps(db)
       local code = ns.Core.new(newDeps()):startCrew("Ann").code
       local core = ns.Core.new(deps)
       assert.is_table(core:joinCrew(code, "Dan"))
@@ -560,6 +565,92 @@ describe("Channel generations", function()
       core:up()
       wait(deps, core, 30)
       assert.equal(2, #deps.searches)
+    end)
+
+    it("search on upgrade for a join saved before automatic searches", function()
+      local ns = load()
+      local code = ns.Core.new(newDeps()):startCrew("Ann").code
+      local deps = searchDeps({
+        crews = { dan = { ruleset = "default", memberId = "dan", crew = { code = code, joined = true } } },
+        rulesets = { default = { crews = { "dan" } } },
+      })
+      local core = ns.Core.new(deps)
+      core:up()
+      wait(deps, core, 15)
+      assert.equal(1, #deps.searches)
+      deps.searches[1].done({ generation = 3, names = { "Ann Smith" } })
+      assert.equal(3, core:crew().generation)
+    end)
+
+    it("leave previously synced joins and Crew creators alone on upgrade", function()
+      local ns = load()
+      local code = ns.Core.new(newDeps()):startCrew("Ann").code
+      for _, slot in ipairs({
+        { crew = { code = code, joined = true }, syncedAt = 900 },
+        { crew = { code = code } },
+      }) do
+        slot.ruleset = "default"
+        local deps = searchDeps({ crews = { dan = slot }, rulesets = { default = { crews = { "dan" } } } })
+        local core = ns.Core.new(deps)
+        core:up()
+        wait(deps, core, 30)
+        assert.equal(0, #deps.searches)
+      end
+    end)
+
+    it("ignore a search result if a current Member answered in the meantime", function()
+      local ns, core, deps = joiningCore()
+      core:up()
+      wait(deps, core, 15)
+      assert.is_true(deps.searches[1].keepSearching())
+      receive(ns, core, "ann", { record("ann", 2000) })
+      assert.is_falsy(deps.searches[1].keepSearching())
+      deps.searches[1].done({ generation = 2, names = { "Bob" } })
+      assert.equal(0, core:crew().generation)
+      assert.equal(0, countEvents(deps, "notice"))
+    end)
+
+    it("never follow a Removed Member on rejoin or through Find them", function()
+      local ns, core, deps, code = joiningCore()
+      core:up()
+      receive(ns, core, "ann", { record("ann", 2000) })
+      assert.is_true(core:removeMember("ann"))
+      core:leaveCrew()
+      core:joinCrew(code, "Dan")
+      core:up()
+      wait(deps, core, 30)
+      assert.equal(0, #deps.searches)
+      assert.is_true(core:searchAhead())
+      deps.searches[1].done({ generation = 1, names = { "Ann" } })
+      assert.equal(0, core:crew().generation)
+      assert.equal(1, countEvents(deps, "notice", "searchStrangers"))
+    end)
+
+    it("skip empty and broken channels up to the fifth generation, but never visit the sixth", function()
+      for _, generation in ipairs({ 5, 6 }) do
+        local ns = load()
+        local net = ns.FakeNet.new({ channels = true })
+        local ann = net:add("Ann"):login()
+        local code = ann:join()
+        for step = 1, generation do
+          if step == 6 then ann:logout():login() end
+          ann.core:channelBroken()
+          net:run(5)
+        end
+        assert.equal(generation, ann.core:crew().generation)
+        net.broken[ns.CrewCode.channel(code, 2)] = true
+        local dan = net:add("Dan"):login()
+        dan:join(code)
+        net:run(60)
+        if generation == 5 then
+          assert.equal(5, dan.core:crew().generation)
+          assert.is_true(dan:rowFor(ann).online)
+          assert.equal(1, dan:count("notice", "crewFound"))
+        else
+          assert.equal(0, dan.core:crew().generation)
+          assert.equal(0, dan:count("notice"))
+        end
+      end
     end)
 
     it("find the Crew that moved channel, joining with no saved data (#464)", function()

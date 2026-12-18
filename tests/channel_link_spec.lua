@@ -1327,13 +1327,13 @@ describe("The channel link", function()
       return list
     end
 
-    local function searching(answers)
+    local function searching(answers, keepSearching)
       local game, link, core = linked()
       game.joinAnswer = function(name) return answers[name] or "YOU_CHANGED" end
       local ended = {}
       local started = link.search(channels(), function(found, why)
         ended[#ended + 1] = found and { found.generation, found.names } or why
-      end)
+      end, keepSearching)
       return game, link, core, ended, started
     end
 
@@ -1385,6 +1385,45 @@ describe("The channel link", function()
       game.advance(5)
       assert.same({ "BFFLOOKAA1" }, game.left)
       assert.same({ CHANNEL, "BFFLOOKAA1" }, game.joined)
+    end)
+
+    it("frees each empty channel before trying the next and stops when someone is listed", function()
+      local game, _, _, ended = searching({}, function() return true end)
+      game.advance(1)
+      list(game, AHEAD[1], "*Me")
+      assert.same({ AHEAD[1] }, game.left)
+      game.advance(1)
+      list(game, AHEAD[2], "*Ann, Me")
+      game.advance(12)
+      assert.same({ CHANNEL, AHEAD[1], AHEAD[2] }, game.joined)
+      assert.same({ { 2, { "Ann" } } }, ended)
+    end)
+
+    it("counts missing lists as empty and ends once after exhausting the search", function()
+      local game, _, _, ended = searching({ BFFLOOKAA2 = "INVALID_NAME" }, function() return true end)
+      game.advance(25)
+      assert.same({ CHANNEL, AHEAD[1], AHEAD[2], AHEAD[3] }, game.joined)
+      assert.same({ "empty" }, ended)
+      assert.equal(3, #game.left)
+    end)
+
+    it("stops probing when the original Crew answers or lockdown begins", function()
+      for _, locked in ipairs({ false, true }) do
+        local game, _, _, ended = searching({}, function() return locked end)
+        game.advance(1)
+        game.lockdown = locked
+        list(game, AHEAD[1], "*Me")
+        assert.same({ CHANNEL, AHEAD[1] }, game.joined)
+        assert.same({ locked and "lockdown" or "empty" }, ended)
+      end
+    end)
+
+    it("stops even on a broken channel when the search is no longer needed", function()
+      local game, _, _, ended = searching({ BFFLOOKAA1 = "INVALID_NAME" }, function() return false end)
+      game.advance(5)
+      assert.same({ CHANNEL, AHEAD[1] }, game.joined)
+      assert.same({ AHEAD[1] }, game.left)
+      assert.same({ "cancelled" }, ended)
     end)
 
     it("takes no member list within 5 s of getting in as an empty channel", function()
