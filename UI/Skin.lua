@@ -19,6 +19,14 @@ end
 function Skin.alpha(color, alpha)
   return { color[1], color[2], color[3], alpha }
 end
+
+function Skin.mix(from, to, share)
+  return {
+    from[1] + (to[1] - from[1]) * share,
+    from[2] + (to[2] - from[2]) * share,
+    from[3] + (to[3] - from[3]) * share,
+  }
+end
 -- WoW: ElvUI turns the default pixel snapping off.
 function Skin.snapToPixels(frame)
   if frame.SetRoundLayoutToNearestPixel then frame:SetRoundLayoutToNearestPixel(true) end
@@ -93,7 +101,15 @@ Skin.FEED_PICTURES = {
 local SPARE = { 0.78, 0.6, 1 }
 local CREW = { 0.4, 0.75, 1 }
 local DEATH = { 0.95, 0.4, 0.36 }
+local LEFT = { 0.6, 0.6, 0.66 }
 local EDGE_ALPHA = 0.55
+Skin.FEED_HUES = {
+  level = Skin.ONLINE,
+  death = DEATH,
+  spare = SPARE,
+  crew = CREW,
+  left = LEFT,
+}
 
 Skin.CHANGE_PICTURES = {
   major = "Interface\\Icons\\Ability_Warrior_BattleShout",
@@ -103,7 +119,7 @@ Skin.CHANGE_PICTURES = {
 Skin.CHANGE_EDGES = {
   major = Skin.GOLD,
   minor = Skin.ONLINE,
-  patch = { 0.6, 0.6, 0.66 },
+  patch = LEFT,
 }
 
 Skin.TROPHY_HUES = {
@@ -202,7 +218,7 @@ local function insetPicture(frame)
   frame.picture:SetPoint("BOTTOMRIGHT", -inset, inset)
 end
 
-function Skin.feedPicture(parent, size)
+function Skin.feedPicture(parent, size, glyphUnit)
   local frame = CreateFrame("Frame", nil, parent)
   frame:SetSize(size, size)
   Skin.snapToPixels(frame)
@@ -227,7 +243,7 @@ function Skin.feedPicture(parent, size)
   end
   function frame:SetGlyph(name)
     if not self.glyph then
-      self.glyph = Skin.glyph(self, GLYPH_UNIT)
+      self.glyph = Skin.glyph(self, glyphUnit or GLYPH_UNIT)
       self.glyph:SetPoint("CENTER")
     end
     self.glyph:SetGlyph(name)
@@ -271,18 +287,33 @@ local function reactionHover(button, over)
   end
 end
 
+local PRESS_WINDOW = 1
+
+local function justPressed(button)
+  return button.pressedAt ~= nil and GetTime() - button.pressedAt < PRESS_WINDOW
+end
+
 function Skin.reactionButton(parent, size, onClick)
   local button = CreateFrame("Button", nil, parent)
   button:SetSize(size, size)
   button.glyph = Skin.glyph(button, GLYPH_UNIT)
   button.glyph:SetPoint("CENTER")
   button.restAlpha = 0.85
-  button:SetScript("OnClick", onClick)
+  button:SetScript("OnClick", function(self, ...)
+    self.pressedAt = GetTime()
+    onClick(self, ...)
+  end)
   button:SetScript("OnEnter", function(self) reactionHover(self, true) end)
   button:SetScript("OnLeave", function(self) reactionHover(self, false) end)
   function button:SetReaction(reaction, done)
+    local given = done == true and not self.done and reaction == self.reaction and justPressed(self)
+    if reaction ~= self.reaction or done ~= true then ns.ReactionMotion.stop(self) end
     self.reaction, self.done = reaction, done == true
-    self.glyph:SetGlyph(reaction)
+    if given then
+      self.pressedAt = nil
+      ns.ReactionMotion.play(self, artUnit(self.glyph, GLYPH_UNIT))
+    end
+    if not ns.ReactionMotion.isPlaying(self) then self.glyph:SetGlyph(reaction) end
     self.glyph:SetDesaturated(not self.done)
     self.glyph:SetAlpha(self.done and 1 or self.restAlpha)
   end

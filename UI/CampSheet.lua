@@ -808,7 +808,7 @@ ns.CampSheet = {
   glyphs = {
     file = "Interface\\AddOns\\BFF\\Media\\FeedGlyphs",
     width = 64,
-    height = 64,
+    height = 128,
     art = {
       ding = { 1, 1, 11, 11 },
       maxLevel = { 14, 1, 11, 11 },
@@ -824,6 +824,9 @@ ns.CampSheet = {
       cheer = { 40, 27, 13, 13 },
       respects = { 1, 42, 11, 11 },
       welcome = { 14, 42, 15, 13 },
+      welcomeHand = { 31, 42, 15, 13 },
+      welcomeMarksLeft = { 48, 42, 15, 13 },
+      welcomeMarksRight = { 1, 57, 15, 13 },
     },
   },
   hats = {
