@@ -81,6 +81,15 @@
 
 
 
+
+## 2.35.4
+<sub>2026-12-18</sub>
+
+- *(patch)*
+  BFF looks for your Crew after joining on a new PC.
+
+  If you joined and never synced, BFF waits 15 seconds, then checks up to five more channels for someone online. This also works for joins saved before this update. If combat or an instance interrupts the search, BFF tries again once the connection has been back for 15 seconds.
+
 ## 2.35.3
 <sub>2026-12-17</sub>
 
