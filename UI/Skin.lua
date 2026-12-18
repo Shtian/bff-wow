@@ -287,17 +287,62 @@ local function reactionHover(button, over)
   end
 end
 
+local REACTION_TILTS = { cheer = 18, respects = -12, welcome = 14 }
+local POP_SCALE = 1.45
+local POP_GROW = 0.1
+local POP_SETTLE = 0.22
+local PRESS_WINDOW = 1
+
+-- WoW: a finished animation holds its end state until its group ends, so the settling step undoes the grow.
+local function reactionPop(glyph)
+  local group = glyph.texture:CreateAnimationGroup()
+  local function step(kind, order, duration, smoothing)
+    local animation = group:CreateAnimation(kind)
+    animation:SetOrder(order)
+    animation:SetDuration(duration)
+    animation:SetSmoothing(smoothing)
+    animation:SetOrigin("CENTER", 0, 0)
+    return animation
+  end
+  step("Scale", 1, POP_GROW, "OUT"):SetScale(POP_SCALE, POP_SCALE)
+  step("Scale", 2, POP_SETTLE, "IN_OUT"):SetScale(1 / POP_SCALE, 1 / POP_SCALE)
+  group.tilt = step("Rotation", 1, POP_GROW, "OUT")
+  group.untilt = step("Rotation", 2, POP_SETTLE, "IN_OUT")
+  return group
+end
+
+local function playPop(button)
+  button.pop = button.pop or reactionPop(button.glyph)
+  local tilt = REACTION_TILTS[button.reaction] or 0
+  button.pop.tilt:SetDegrees(tilt)
+  button.pop.untilt:SetDegrees(-tilt)
+  button.pop:Stop()
+  button.pop:Play()
+end
+
+local function justPressed(button)
+  return button.pressedAt ~= nil and GetTime() - button.pressedAt < PRESS_WINDOW
+end
+
 function Skin.reactionButton(parent, size, onClick)
   local button = CreateFrame("Button", nil, parent)
   button:SetSize(size, size)
   button.glyph = Skin.glyph(button, GLYPH_UNIT)
   button.glyph:SetPoint("CENTER")
   button.restAlpha = 0.85
-  button:SetScript("OnClick", onClick)
+  button:SetScript("OnClick", function(self, ...)
+    self.pressedAt = GetTime()
+    onClick(self, ...)
+  end)
   button:SetScript("OnEnter", function(self) reactionHover(self, true) end)
   button:SetScript("OnLeave", function(self) reactionHover(self, false) end)
   function button:SetReaction(reaction, done)
+    local given = done == true and not self.done and reaction == self.reaction and justPressed(self)
     self.reaction, self.done = reaction, done == true
+    if given then
+      self.pressedAt = nil
+      playPop(self)
+    end
     self.glyph:SetGlyph(reaction)
     self.glyph:SetDesaturated(not self.done)
     self.glyph:SetAlpha(self.done and 1 or self.restAlpha)
