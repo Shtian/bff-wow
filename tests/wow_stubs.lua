@@ -101,14 +101,10 @@ return function()
   end
 
   local env = setmetatable({
-    LibStub = function()
-      return {
-        Embed = function(_, target)
-          function target.RegisterComm(_, _, fn) game.onComm = fn end
-        end,
-      }
-    end,
-    C_ChatInfo = { InChatMessagingLockdown = function() return game.lockdown end },
+    C_ChatInfo = {
+      InChatMessagingLockdown = function() return game.lockdown end,
+      RegisterAddonMessagePrefix = function(prefix) game.prefix = prefix end,
+    },
     C_Timer = {
       After = function(delay, fn) schedule(delay, fn) end,
       NewTicker = function(interval, fn) return schedule(interval, fn, interval) end,
@@ -169,7 +165,8 @@ return function()
   function game.load(path, ns)
     for line in io.lines("BFF.toc") do
       local pure = line:match("^%s*(Link/[^%s]+%.lua)%s*$")
-      if pure then assert(loadfile(pure))("BFF", ns) end
+      if line == "Comm/Framing.lua" or line == "Comm/Outbox.lua" or line == "Comm/Whispers.lua" then pure = line end
+      if pure then setfenv(assert(loadfile(pure)), env)("BFF", ns) end
     end
     local chunk = assert(loadfile(path))
     setfenv(chunk, env)

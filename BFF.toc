@@ -9,13 +9,18 @@
 
 Libs/LibStub/LibStub.lua
 Libs/CallbackHandler-1.0/CallbackHandler-1.0.xml
-Libs/AceComm-3.0/AceComm-3.0.xml
+Libs/ChatThrottleLib/ChatThrottleLib.lua
 Libs/LibSerialize/lib.xml
 Libs/LibDeflate/lib.xml
 Libs/LibDataBroker-1.1/LibDataBroker-1.1.lua
 Libs/LibDBIcon-1.0/lib.xml
 Libs/HereBeDragons/HereBeDragons-2.0.lua
 Libs/HereBeDragons/HereBeDragons-Pins-2.0.lua
+
+Comm/Framing.lua
+Comm/Outbox.lua
+Comm/Payload.lua
+Comm/Whispers.lua
 
 Core/Codec.lua
 Core/Text.lua
@@ -55,8 +60,6 @@ Core/CrewSession.lua
 Core/Core.lua
 
 Link/Presence.lua
-Link/Framing.lua
-Link/Outbox.lua
 
 Game/Snapshot.lua
 Game/Ruleset.lua

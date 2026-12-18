@@ -32,7 +32,12 @@ fetch_git() {
     git -c advice.detachedHead=false clone -q --depth 1 --branch "$tag" "$url" "$checkout"
   fi
   mkdir -p "$(dirname "$dir")"
-  cp -R "$checkout/${path:-.}" "$dir"
+  if [ "$dir" = Libs/ChatThrottleLib ]; then
+    mkdir -p "$dir"
+    cp "$checkout/$path/ChatThrottleLib.lua" "$dir/"
+  else
+    cp -R "$checkout/${path:-.}" "$dir"
+  fi
   rm -rf "$dir/.git"
 }
 

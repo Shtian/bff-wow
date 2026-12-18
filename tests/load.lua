@@ -13,6 +13,7 @@ local function pureFiles()
   local files = {}
   for line in io.lines("BFF.toc") do
     local path = line:match("^%s*(Core/[^%s]+%.lua)%s*$") or line:match("^%s*(Link/[^%s]+%.lua)%s*$")
+    if line ~= "Comm/Whispers.lua" then path = path or line:match("^(Comm/[^%s]+%.lua)$") end
     if path then files[#files + 1] = path end
   end
   assert(#files > 0, "BFF.toc lists no Core files")

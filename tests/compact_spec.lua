@@ -94,3 +94,27 @@ describe("Compact whispers", function()
     assert.equal("vendor", pose)
   end)
 end)
+
+describe("Switching addon versions", function()
+  it("renegotiates after a downgrade and upgrade with the same saved Crew", function()
+    local net, a, b = crew()
+    local id, channel = b.memberId, b.core:channel().channel
+    for i, fullOnly in ipairs({ true, false, true, false }) do
+      b:logout(true)
+      b.fullOnly = fullOnly
+      b.version = fullOnly and "v2.35.4" or "v3.0.0-beta-abcdef0"
+      b:login()
+      net:run(150)
+      assert.equal(id, b.memberId)
+      assert.equal(channel, b.core:channel().channel)
+      local mark = #net.went
+      a:play({ level = 10 + i })
+      b:play({ level = 20 + i })
+      net:run(10)
+      assert.equal(10 + i, b:rowFor(a).level)
+      assert.equal(20 + i, a:rowFor(b).level)
+      assert.equal(0, b:count("notice", "outOfDate"))
+      assert.equal(fullOnly and 0 or 1, #packets(net, mark, "Bob", "D"))
+    end
+  end)
+end)

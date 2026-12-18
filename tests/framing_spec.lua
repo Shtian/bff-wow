@@ -63,7 +63,7 @@ describe("Framing", function()
       assert.is_true(tonumber(chunks[1]:match("^(%d+)|")) > 1)
     end)
 
-    it("never starts a chunk with a byte AceComm treats as multipart control", function()
+    it("keeps control bytes inside the payload", function()
       local _, framing = newFraming()
       local message = ("\001\002\003\004"):rep(200)
       for _ = 1, 4000 do

@@ -58,13 +58,21 @@ describe("In-game simulator", function()
       assert.is_true(game.opened)
       assert.equals(4, #ns.Sim.members())
       assert.equals(5, #ns.core:rows())
+      local compactSent = false
+      local sendCompact = ns.core.link.sendCompact
+      ns.core.link.sendCompact = function(...)
+        compactSent = true
+        return sendCompact(...)
+      end
+      game.advance(150)
+      assert.is_true(compactSent)
       assert.is_true(ns.Sim.act(1, "ding"))
       assert(ns.core:setCrewChat("TestChat", ""))
       game.advance(5)
       assert.equals(original, ns.Codec.encode(account))
       game.fire("PLAYER_LOGOUT")
       assert.equals(saved, character.syncLog)
-      assert.is_nil(game.onComm)
+      assert.is_nil(game.prefix)
       assert.is_nil(game.joins)
       assert.same({}, game.whispers)
     end
@@ -74,7 +82,7 @@ describe("In-game simulator", function()
     assert.is_false(ns.Sim.isRunning())
     assert.equals(code, ns.core:crew().code)
     assert.equals(2, #ns.core:rows())
-    assert.is_function(game.onComm)
+    assert.equals("BFF", game.prefix)
   end)
 
   it("can start a crowd without a Crew and returns to normal on a new login", function()

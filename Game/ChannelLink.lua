@@ -5,7 +5,6 @@ local _, ns = ...
 
 local ChannelLink = {}
 ns.ChannelLink = ChannelLink
-LibStub("AceComm-3.0"):Embed(ChannelLink)
 
 local PREFIX = "BFF"
 -- WoW: the channel list keeps changing for a while after login.
@@ -20,7 +19,6 @@ local LEAVE_MAX = 15
 local LIST_REFRESH = 60
 local LIST_HIDE = 5
 local SEARCH_LIST_WAIT = 5
-local SHORTEST_SHOWN_WAIT = 1
 -- WoW: ADDON_RESTRICTION_STATE_CHANGED fires as a restriction is activating,
 -- before it is active, and again once it is inactive.
 local RESTRICTION_INACTIVE = 0
@@ -55,14 +53,12 @@ local restrictionStarting
 local listsTraced = {}
 local lastChannelUpdate
 local presence
-local framing
+local whispers
 local strangerFraming
-local outbox
 local instanceType
 local ours = {}
 local search
 local searchFound
-local slowestMessage = 0
 
 local function lockdown()
   return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()
@@ -124,16 +120,6 @@ local function isSelf(name)
   return readable(last) and last ~= "" and key == (first .. " " .. last):lower()
 end
 
-local function traceDropped(name, count, why)
-  if trace and count > 0 then trace(("  dropped %d unsent chunks to %s (%s)"):format(count, name, why)) end
-end
-
--- WoW: a chunk already handed to ChatThrottleLib can't be taken back.
-local function dropUnsent(key, why)
-  local name, count = outbox:drop(key)
-  if name then traceDropped(name, count, why) end
-end
-
 local FAILURE_REASONS = {
   wrongPassword = "wrong password",
   tooManyChannels = "too many channels",
@@ -141,7 +127,7 @@ local FAILURE_REASONS = {
   stuckChannel = "the game left BFF half in the channel",
 }
 ChannelLink.FAILURE_REASONS = FAILURE_REASONS
-ChannelLink.SHORTEST_SHOWN_WAIT = SHORTEST_SHOWN_WAIT
+ChannelLink.SHORTEST_SHOWN_WAIT = ns.Whispers.SHORTEST_SHOWN_WAIT
 
 local function downReason()
   if not target then return "no Crew" end
@@ -160,8 +146,7 @@ local function update(cause)
   presence:listening(up)
   if trace then trace(up and ("link up (%s)"):format(cause or "ready") or ("link down (%s)"):format(reason)) end
   if not up then
-    for _, dropped in ipairs(outbox:dropAll()) do traceDropped(dropped.name, dropped.count, "link down") end
-    framing:clear()
+    whispers:clear()
     strangerFraming:clear()
   end
   if up then core:up() else core:down() end
@@ -674,74 +659,6 @@ local function onFailed(name)
   if presence:has(name) then core:sendFailed(Ambiguate(name, "none")) end
 end
 
-local pump
-
-local function wholeMessageSent(flight)
-  local took = GetTimePreciseSec() - flight.delivery.firstHandedOver
-  slowestMessage = math.max(slowestMessage, took)
-  if trace and took >= SHORTEST_SHOWN_WAIT then
-    trace(("  to %s · all %d chunks sent after %.1f s"):format(flight.name, flight.total, took))
-  end
-end
-
-local function traceChunk(flight, outcome)
-  local waited = GetTimePreciseSec() - flight.handedOver
-  if waited >= SHORTEST_SHOWN_WAIT then outcome = outcome .. (" · waited %.1f s"):format(waited) end
-  trace(("  chunk %d/%d to %s · %d B · %s"):format(flight.index, flight.total, flight.name, #flight.chunk, outcome))
-end
-
-local function settleFlight(flight, how)
-  local name, refused = flight.name, how.refused == true
-  local result = outbox:sent(flight, refused)
-  if trace then traceChunk(flight, result.late and (how.outcome .. " (late)") or how.outcome) end
-  if result.dropped > 0 then traceDropped(name, result.dropped, "a chunk failed") end
-  local whole = result.whole and not how.stillHeld
-  if whole and not flight.short then wholeMessageSent(flight) end
-  if flight.progress and whole then flight.progress(Ambiguate(name, "none"), true) end
-  if not how.stillHeld then presence:chunk(name, result.queued, refused) end
-  if refused then C_Timer.After(0, function() onFailed(name) end) end
-  pump()
-end
-
--- WoW: ChatThrottleLib calls back once per chunk, possibly inside its own send,
--- and never for a throttled chunk, which it queues again itself.
-local function onSent(flight, didSend, result)
-  if didSend == false then
-    settleFlight(flight, { refused = true, outcome = ("failed (result %s)"):format(tostring(result)) })
-  else
-    settleFlight(flight, { outcome = "sent" })
-  end
-end
-
-local function giveUpWaiting()
-  local flight = outbox:overdue()
-  if not flight then return end
-  settleFlight(flight, {
-    stillHeld = true,
-    outcome = ("no callback after %d s, counted as gone"):format(ns.Outbox.NO_CALLBACK_AFTER),
-  })
-end
-
-function pump()
-  local flight = outbox:take()
-  if not flight then return end
-  local priority = flight.short and "ALERT" or "NORMAL"
-  ChatThrottleLib:SendAddonMessage(priority, PREFIX, flight.chunk, "WHISPER", flight.name, PREFIX, onSent, flight)
-end
-
-local function onWhisper(text, name)
-  if not ns.Framing.isChunk(text) then
-    core:received(text, Ambiguate(name, "none"))
-    return
-  end
-  local message, chunks = framing:receive(peerKey(name), text)
-  if not message then return end
-  if trace and chunks > 1 then
-    trace(("  message from %s whole · %d B · %d chunks"):format(name, #message, chunks))
-  end
-  core:received(message, Ambiguate(name, "none"))
-end
-
 local function vouchIfKnown(name, text)
   local message = text
   if ns.Framing.isChunk(text) then
@@ -754,13 +671,9 @@ local function vouchIfKnown(name, text)
   end
 end
 
-local function onComm(_, message, distribution, sender)
-  if trace then trace(("%s from %s · %d B"):format(distribution, tostring(sender), #message)) end
-  if distribution == "CHANNEL" then
-    if readable(sender) then onWhisper(message, sender) end
-    return
-  end
-  if distribution ~= "WHISPER" or not target or not readable(sender) or isSelf(sender) then return end
+local function onWhisper(message, sender)
+  if not target or isSelf(sender) then return end
+  if message:sub(1, 2) == "1|" or message:find("^[%z\001-\009]") then return end
   presence:heard(sender, message)
   if presence:holds(sender) then vouchIfKnown(sender, message) end
 end
@@ -769,7 +682,7 @@ presence = ns.Presence.new({
   now = GetTime,
   key = peerKey,
   trace = function(line) if trace then trace(line) end end,
-  deliver = onWhisper,
+  deliver = function(text, name) whispers:receive(text, name) end,
   ready = update,
   arrived = function()
     if not isUp then return end
@@ -778,16 +691,19 @@ presence = ns.Presence.new({
     core:up()
   end,
   gone = function(name)
-    dropUnsent(peerKey(name), "gone")
-    framing:forget(peerKey(name))
+    whispers:forget(peerKey(name))
     core:gone(Ambiguate(name, "none"))
   end,
   askList = askList,
 })
 
-framing = ns.Framing.new({
-  now = GetTime,
-  random = math.random,
+whispers = ns.Whispers.new(PREFIX, {
+  key = peerKey,
+  name = function(name) return Ambiguate(name, "none") end,
+  received = function(text, name) core:received(text, name) end,
+  queued = function(name) presence:whispered(name) end,
+  chunk = function(name, queued, refused) presence:chunk(name, queued, refused) end,
+  failed = onFailed,
   lost = function(key, got, total)
     local name = presence:peer(key) or key
     if trace then
@@ -799,13 +715,11 @@ framing = ns.Framing.new({
 
 strangerFraming = ns.Framing.new({ now = GetTime })
 
-outbox = ns.Outbox.new(GetTimePreciseSec)
-
 function ChannelLink.start(theCore, isInitialLogin)
   core = theCore
   afterLogin = isInitialLogin == true
 
-  ChannelLink:RegisterComm(PREFIX, onComm)
+  whispers:listen(onWhisper)
   instanceType = currentInstance()
 
   local addFilter = ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter or ChatFrame_AddMessageEventFilter
@@ -821,8 +735,7 @@ function ChannelLink.start(theCore, isInitialLogin)
   C_Timer.NewTicker(1, function()
     noticeLockdown()
     presence:tick()
-    giveUpWaiting()
-    framing:tick()
+    whispers:tick()
     strangerFraming:tick()
   end)
 end
@@ -863,6 +776,7 @@ end
 
 function ChannelLink.setTrace(fn)
   trace = fn
+  whispers.trace = fn
 end
 
 function ChannelLink.whenYouTypeInCrewChannel(fn)
@@ -878,31 +792,8 @@ function ChannelLink.state()
   return {
     up = up, reason = not up and downReason() or nil, peers = presence:count(),
     instance = currentInstance(), lockdown = lockdown() and true or false,
-    slowestMessage = slowestMessage,
+    slowestMessage = whispers.slowest,
   }
-end
-
-local function traceReplaced(replaced)
-  for _, delivery in ipairs(replaced) do
-    trace(("  to %s · replaced a waiting %s"):format(delivery.name, delivery.message.kind))
-  end
-end
-
-local function whisper(names, chunks, size, progress, kind)
-  local peers = {}
-  for i, name in ipairs(names) do
-    if trace then trace(("  to %s · %d B · %d chunks"):format(name, size, #chunks)) end
-    presence:whispered(name)
-    if progress then progress(Ambiguate(name, "none"), false) end
-    peers[i] = { key = peerKey(name), name = name }
-  end
-  local replaced = outbox:add(peers, { chunks = chunks, kind = kind, progress = progress })
-  if trace then traceReplaced(replaced) end
-  pump()
-end
-
-local function bare(name)
-  return Ambiguate(name, "none")
 end
 
 local function send(encode, to, progress, kind, shorter)
@@ -920,9 +811,7 @@ local function send(encode, to, progress, kind, shorter)
     end
   end
   if #names == 0 then return end
-  framing:eachBatch(names, bare, encode, shorter, function(group, chunks, size)
-    whisper(group, chunks, size, progress, kind)
-  end)
+  whispers:send(names, encode, shorter, progress, kind)
 end
 
 function ChannelLink.send(message, to, progress, kind)

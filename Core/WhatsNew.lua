@@ -64,10 +64,10 @@ local function countChanges(releases)
   return count
 end
 
-local function majorOf(releases)
+local function crewUpdate(releases)
   for _, release in ipairs(releases) do
     for _, entry in ipairs(release.entries) do
-      if entry.kind == "major" then return release end
+      if entry.kind == "major" and release.version ~= "3.0.0" then return release end
     end
   end
 end
@@ -138,7 +138,7 @@ function WhatsNew:view(rows, versionOf)
     view.title = "Updated to " .. self.version
     view.line = plural(countChanges(visit.list), "change") .. " since " .. tostring(visit.since)
     if missedOut > 0 then view.line = view.line .. (" · the last %d updates are below"):format(WhatsNew.SHOWN) end
-    local major = majorOf(visit.list)
+    local major = crewUpdate(visit.list)
     if major then view.updateNotice = updateNotice(major, rows, versionOf) end
   else
     view.title = "What's new in BFF"
@@ -157,7 +157,7 @@ function WhatsNew:takeAwayLine()
   if #new == 0 or self.db.changesTold == self.version then return nil end
   self.db.changesTold = self.version
   local lines = { new[1].entries[1].title }
-  if majorOf(new) then lines[2] = "Make sure the whole Crew updates too" end
+  if crewUpdate(new) then lines[2] = "Make sure the whole Crew updates too" end
   local more = countChanges(new) - 1
   return {
     title = "BFF UPDATED TO " .. self.version,
