@@ -218,7 +218,7 @@ local function insetPicture(frame)
   frame.picture:SetPoint("BOTTOMRIGHT", -inset, inset)
 end
 
-function Skin.feedPicture(parent, size)
+function Skin.feedPicture(parent, size, glyphUnit)
   local frame = CreateFrame("Frame", nil, parent)
   frame:SetSize(size, size)
   Skin.snapToPixels(frame)
@@ -243,7 +243,7 @@ function Skin.feedPicture(parent, size)
   end
   function frame:SetGlyph(name)
     if not self.glyph then
-      self.glyph = Skin.glyph(self, GLYPH_UNIT)
+      self.glyph = Skin.glyph(self, glyphUnit or GLYPH_UNIT)
       self.glyph:SetPoint("CENTER")
     end
     self.glyph:SetGlyph(name)

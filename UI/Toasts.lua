@@ -5,11 +5,12 @@ ns.Toasts = Toasts
 
 local Skin = ns.Skin
 
-local WIDTH = 300
+local WIDTH = 330
 local HEIGHT = 46
 local GAP = 6
-local ICON = 18
-local PICTURE = 24
+local ICON = 22
+local PICTURE = 30
+local ART_UNIT = 2.5
 local PLATE = HEIGHT
 local INSET = 10
 local REACT = 20
@@ -154,10 +155,11 @@ local function createToast()
   toast.timer:SetHeight(TIMER)
   Skin.fill(toast, Skin.HOVER, "HIGHLIGHT")
 
-  toast.picture = Skin.feedPicture(toast, PICTURE)
+  toast.picture = Skin.feedPicture(toast, PICTURE, ART_UNIT)
   toast.picture:SetPoint("CENTER", toast.plate)
   toast.picture.back:Hide()
   toast.figure = ns.CampScene.figure(toast)
+  toast.figure:SetTarget(ART_UNIT)
   toast.figure:SetPoint("CENTER", toast.picture)
   toast.icon = toast:CreateTexture(nil, "ARTWORK")
   toast.icon:SetSize(ICON, ICON)
@@ -191,7 +193,6 @@ end
 
 local function drawToast(frame, toast)
   local entry = toast.entry
-  local highlight = entry ~= nil and entry.highlight == true
   local canReact = entry ~= nil and not entry.entryKey and entry.canReact == true
   frame.react:SetShown(canReact)
   if canReact then frame.react:SetReaction(entry.reaction, entry.reacted) end
@@ -220,7 +221,7 @@ local function drawToast(frame, toast)
   if entry then
     drawPicture(frame, entry)
     frame.text:SetText(entry.text)
-    Skin.color(frame.text, highlight and Skin.GOLD or Skin.TEXT)
+    Skin.color(frame.text, Skin.TEXT)
   else
     frame.text:SetText(("+%d more in the Feed"):format(toast.more))
     Skin.color(frame.text, Skin.MUTED)
