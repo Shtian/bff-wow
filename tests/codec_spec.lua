@@ -20,9 +20,16 @@ describe("Codec", function()
     assert.same(record, value)
   end)
 
-  it("puts a plain-text protocol header in front", function()
+  it("serializes equal maps in the same order for the compression dictionary", function()
     local Codec = load().Codec
-    assert.equal(Codec.PROTOCOL .. "|", Codec.encode(record):match("^%d+|"))
+    local first = { [2] = 3, a = { x = 1, y = 2 }, z = true }
+    local second = { z = true, a = { y = 2, x = 1 }, [2] = 3 }
+    assert.equal(Codec.serialize(first), Codec.serialize(second))
+  end)
+
+  it("keeps the protocol 2 header on full messages", function()
+    local Codec = load().Codec
+    assert.equal("2|", Codec.encode(record):match("^%d+|"))
   end)
 
   it("encodes into something an addon channel can carry", function()
@@ -48,7 +55,7 @@ describe("Codec", function()
 
   it("rejects garbage", function()
     local Codec = load().Codec
-    for _, message in ipairs({ "", "hello", "x|abc", Codec.PROTOCOL .. "|not deflated" }) do
+    for _, message in ipairs({ "", "hello", "x|abc", Codec.FULL .. "|not deflated" }) do
       local value, err = Codec.decode(message)
       assert.is_nil(value)
       assert.equal("invalid", err)

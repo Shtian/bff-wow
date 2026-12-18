@@ -112,8 +112,14 @@ local function traceReceived(self, record, kept)
   return line
 end
 
-local function sendMessage(self, message, to, progress, kind)
+local function sendMessage(self, message, to, progress, kind, full)
   message.from = self.session.ledger:memberId()
+  local compact = self.session.compact
+  local shorter = compact and not full and compact:outgoing(message, to, kind)
+  if shorter then
+    if self.trace then self.trace(sentLine(self, message, #shorter.text, to)) end
+    return self.link.sendCompact(shorter, function() return ns.Codec.encode(message) end, progress, kind)
+  end
   local encoded = ns.Codec.encode(message)
   if self.trace then self.trace(sentLine(self, message, #encoded, to)) end
   self.link.send(encoded, to, progress, kind)
@@ -213,9 +219,10 @@ local function crewHost(self)
     findItem = self.findItem,
     doings = self.doings,
     Gossip = self.Gossip,
+    compact = self.link.sendCompact ~= nil,
     sessionStart = self.sessionStart,
     beforeOwn = sendBeforeOwn(self),
-    send = function(message, to, progress, kind) sendMessage(self, message, to, progress, kind) end,
+    send = function(...) sendMessage(self, ...) end,
     setting = function(key) return self:setting(key) end,
     paused = function(slot) return settingIn(slot, "paused") end,
     rows = function(now) return shownRows(self, now) end,
@@ -2195,6 +2202,7 @@ function Core:up()
 end
 
 function Core:down()
+  if self.session.compact then self.session.compact:reset() end
   self.linkUp = false
   updateLink(self)
 end
@@ -2202,6 +2210,7 @@ end
 -- WoW: a Character leaving the channel has logged out.
 function Core:gone(name)
   if type(name) ~= "string" then return end
+  if self.session.compact then self.session.compact:forget(name) end
   self.session.gossip:peerGone(name)
   if self.session.ledger:wentAway(name) then checkOnline(self) end
 end
@@ -2223,7 +2232,12 @@ end
 -- WoW: the channel echoes your own messages back to you.
 function Core:received(message, from)
   if type(message) ~= "string" or not self.session.slot.crew then return end
-  local decoded, reason = ns.Codec.decode(message)
+  local decoded, reason
+  if self.session.compact then
+    decoded, reason = self.session.compact:incoming(message, from)
+  else
+    decoded, reason = ns.Codec.decode(message)
+  end
   if self.trace and reason then
     self.trace(("receive · %s · %d B"):format(reason, #message))
   end

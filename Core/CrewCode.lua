@@ -49,16 +49,6 @@ function CrewCode.normalise(input)
   return format(plain)
 end
 
--- WoW: Lua 5.1 numbers are doubles, exact only up to 2^53.
-local function fnv1a(text)
-  local hash = 2166136261
-  for i = 1, #text do
-    hash = bit.bxor(hash, text:byte(i)) % 2 ^ 32
-    hash = (hash * 403 + (hash % 256) * 2 ^ 24) % 2 ^ 32
-  end
-  return hash
-end
-
 local function base32(n)
   local chars = {}
   for i = HASH_LENGTH, 1, -1 do
@@ -86,7 +76,7 @@ function CrewCode.channel(code, generation)
   local channel = byGeneration[generation]
   if not channel then
     local named = generation > 0 and code .. "#" .. generation or code
-    channel = { "BFF" .. base32(fnv1a("name:" .. named)), base32(fnv1a("pass:" .. code)) }
+    channel = { "BFF" .. base32(ns.Codec.hash("name:" .. named)), base32(ns.Codec.hash("pass:" .. code)) }
     byGeneration[generation] = channel
   end
   return channel[1], channel[2]

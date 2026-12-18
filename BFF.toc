@@ -50,6 +50,7 @@ Core/WhatsNew.lua
 Core/Stray.lua
 Core/Pocket.lua
 Core/Slots.lua
+Core/Compact.lua
 Core/CrewSession.lua
 Core/Core.lua
 

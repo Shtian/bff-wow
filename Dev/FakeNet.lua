@@ -50,6 +50,7 @@ function FakeNet.new(options)
     broken = {},
     searches = {},
     throttle = options.throttle,
+    fullOnly = options.fullOnly,
   }, FakeNet)
 end
 
@@ -97,26 +98,31 @@ local function targetsOf(self, from, to)
   return names
 end
 
-local function queueThrottled(self, from, message, to, progress, kind)
+local function queueThrottled(self, from, message, names, progress, kind, chunks)
   local peers = {}
-  for _, name in ipairs(targetsOf(self, from, to)) do
+  for _, name in ipairs(names) do
     if progress then progress(name, false) end
     peers[#peers + 1] = { key = name, name = name }
   end
-  local chunks = from.framing:split(message)
   sendingOf(self, from).outbox:add(peers, { chunks = chunks, kind = kind, progress = progress, text = message })
 end
 
-function FakeNet:broadcast(from, message, to, progress, kind)
+local function bare(name) return name end
+
+function FakeNet:broadcast(from, message, to, progress, kind, shorter)
   self.wire[#self.wire + 1] = { from = from.name, message = message, time = self.clock, to = to }
-  if self.throttle then return queueThrottled(self, from, message, to, progress, kind) end
+  if self.throttle then
+    return from.framing:eachBatch(targetsOf(self, from, to), bare, function() return message end, shorter, function(names, chunks)
+      queueThrottled(self, from, message, names, progress, kind, chunks)
+    end)
+  end
   if progress then
     for _, name in ipairs(targetsOf(self, from, to)) do
       progress(name, false)
       progress(name, true)
     end
   end
-  self.queue[#self.queue + 1] = { from = from, message = message, to = to, chunks = from.framing:split(message) }
+  self.queue[#self.queue + 1] = { from = from, message = message, to = to, chunks = from.framing:split(message), shorter = shorter }
 end
 
 local function refill(self, sending, elapsed)
@@ -154,7 +160,7 @@ local function pumpThrottled(self, client, elapsed)
     if sending.messages then sending.messages = sending.messages - 1 end
     local message = flight.delivery.message
     local result = outbox:sent(flight, false)
-    self.went[#self.went + 1] = { from = client.name, to = flight.name, time = self.clock, message = message.text }
+    self.went[#self.went + 1] = { from = client.name, to = flight.name, time = self.clock, message = message.text, chunk = flight.chunk }
     self.queue[#self.queue + 1] = {
       from = client, message = message.text, to = flight.name, chunks = { flight.chunk },
       progress = flight.progress, whole = result.whole,
@@ -174,10 +180,12 @@ end
 
 local function receive(self, item, client)
   local chunks = item.chunks
+  if item.shorter and item.shorter.peers[characterName(client)] then chunks = { item.shorter.text } end
   if self.chunked then chunks = self.chunked(chunks, item.from.name, client.name) end
   for _, chunk in ipairs(chunks) do
     local sender = characterName(item.from)
-    local message = client.framing:receive(sender, chunk)
+    local message = chunk
+    if ns.Framing.isChunk(chunk) then message = client.framing:receive(sender, chunk) end
     if message then client.core:received(message, sender) end
   end
 end
@@ -313,6 +321,7 @@ function FakeNet:add(name, options)
     location = copy(options.location),
     bags = copy(options.bags) or {},
     gossip = options.gossip,
+    fullOnly = options.fullOnly or self.fullOnly,
     version = options.version,
     changelog = options.changelog,
     ruleset = copy(options.ruleset),
@@ -362,6 +371,9 @@ local function newCore(client, initialLogin)
     now = function() return net.clock end,
     random = client.random,
     link = {
+      sendCompact = not client.fullOnly and function(shorter, encode, progress, kind)
+        if client.core and client.linkUp then net:broadcast(client, encode(), nil, progress, kind, shorter) end
+      end or nil,
       send = function(message, to, progress, kind)
         if client.core and client.linkUp then net:broadcast(client, message, to, progress, kind) end
       end,

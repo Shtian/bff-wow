@@ -901,7 +901,11 @@ local function whisper(names, chunks, size, progress, kind)
   pump()
 end
 
-function ChannelLink.send(message, to, progress, kind)
+local function bare(name)
+  return Ambiguate(name, "none")
+end
+
+local function send(encode, to, progress, kind, shorter)
   if not sendable() then
     if trace then trace(("  not sent: link down (%s)"):format(downReason())) end
     return
@@ -916,5 +920,15 @@ function ChannelLink.send(message, to, progress, kind)
     end
   end
   if #names == 0 then return end
-  whisper(names, framing:split(message), #message, progress, kind)
+  framing:eachBatch(names, bare, encode, shorter, function(group, chunks, size)
+    whisper(group, chunks, size, progress, kind)
+  end)
+end
+
+function ChannelLink.send(message, to, progress, kind)
+  send(function() return message end, to, progress, kind)
+end
+
+function ChannelLink.sendCompact(shorter, encode, progress, kind)
+  send(encode, nil, progress, kind, shorter)
 end
