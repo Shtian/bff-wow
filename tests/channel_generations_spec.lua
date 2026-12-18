@@ -415,4 +415,308 @@ describe("Channel generations", function()
       assert.is_true(cat:rowFor(ann).online)
     end)
   end)
+
+  describe("a fresh join", function()
+    local function searchDeps(db)
+      local deps = newDeps(db)
+      deps.searches = {}
+      deps.link.search = function(channels, done, keepSearching)
+        deps.searches[#deps.searches + 1] = { channels = channels, done = done, keepSearching = keepSearching }
+        if deps.refusal then return false, deps.refusal end
+        return true
+      end
+      return deps
+    end
+
+    local function joiningCore(db)
+      local ns = load()
+      local deps = searchDeps(db)
+      local code = ns.Core.new(newDeps()):startCrew("Ann").code
+      local core = ns.Core.new(deps)
+      assert.is_table(core:joinCrew(code, "Dan"))
+      return ns, core, deps, code
+    end
+
+    local function wait(deps, core, seconds)
+      for _ = 1, seconds do
+        deps.clock = deps.clock + 1
+        core:tick()
+      end
+    end
+
+    it("search ahead once by itself when no Member is heard from after the link comes up", function()
+      local _, core, deps = joiningCore()
+      wait(deps, core, 60)
+      assert.equal(0, #deps.searches)
+      core:up()
+      wait(deps, core, 14)
+      assert.equal(0, #deps.searches)
+      wait(deps, core, 1)
+      assert.equal(1, #deps.searches)
+      assert.equal(1, deps.searches[1].channels[1].generation)
+      wait(deps, core, 300)
+      assert.equal(1, #deps.searches)
+    end)
+
+    it("start the wait again when the link goes down", function()
+      local _, core, deps = joiningCore()
+      core:up()
+      wait(deps, core, 10)
+      core:down()
+      core:up()
+      wait(deps, core, 14)
+      assert.equal(0, #deps.searches)
+      wait(deps, core, 1)
+      assert.equal(1, #deps.searches)
+    end)
+
+    it("try again after the link refused the search", function()
+      local _, core, deps = joiningCore()
+      deps.refusal = "searching"
+      core:up()
+      wait(deps, core, 15)
+      assert.equal(1, #deps.searches)
+      deps.refusal = nil
+      wait(deps, core, 15)
+      assert.equal(2, #deps.searches)
+      wait(deps, core, 300)
+      assert.equal(2, #deps.searches)
+    end)
+
+    it("try again after the search was cancelled", function()
+      local _, core, deps = joiningCore()
+      core:up()
+      wait(deps, core, 15)
+      deps.searches[1].done(nil, "cancelled")
+      wait(deps, core, 15)
+      assert.equal(2, #deps.searches)
+    end)
+
+    it("retry an interrupted search only after another 15 seconds with the link up", function()
+      for _, why in ipairs({ "lockdown", "cancelled" }) do
+        local _, core, deps = joiningCore()
+        core:up()
+        wait(deps, core, 15)
+        core:down()
+        deps.searches[1].done(nil, why)
+        wait(deps, core, 30)
+        core:up()
+        wait(deps, core, 14)
+        assert.equal(1, #deps.searches)
+        wait(deps, core, 1)
+        assert.equal(2, #deps.searches)
+        deps.searches[2].done(nil, "empty")
+        wait(deps, core, 300)
+        assert.equal(2, #deps.searches)
+        assert.equal(0, countEvents(deps, "notice"))
+      end
+    end)
+
+    it("not search when a Member answers in the channel it joined", function()
+      local ns, core, deps = joiningCore()
+      core:up()
+      wait(deps, core, 5)
+      receive(ns, core, "ann", { record("ann", 2000) })
+      wait(deps, core, 300)
+      assert.equal(0, #deps.searches)
+    end)
+
+    it("still search, and take anyone it finds, when it has only heard from a Member who left", function()
+      local ns, core, deps = joiningCore()
+      core:up()
+      receive(ns, core, "ann", { record("ann", 2000, { left = true }) })
+      wait(deps, core, 15)
+      assert.equal(1, #deps.searches)
+      deps.searches[1].done({ generation = 1, names = { "Bob Smith" } })
+      assert.equal(1, core:crew().generation)
+    end)
+
+    it("not search after starting a Crew, or rejoining one where it knows a Member", function()
+      local ns, core, deps = joiningCore()
+      core:startCrew("Dan")
+      core:up()
+      wait(deps, core, 300)
+      assert.equal(0, #deps.searches)
+      local code = core:crew().code
+      receive(ns, core, "ann", { record("ann", 2000) })
+      core:leaveCrew()
+      core:joinCrew(code, "Dan")
+      core:up()
+      wait(deps, core, 300)
+      assert.equal(0, #deps.searches)
+    end)
+
+    it("search after leaving and rejoining before hearing anyone", function()
+      local _, core, deps, code = joiningCore()
+      core:up()
+      core:leaveCrew()
+      assert.is_nil(core:crew())
+      core:joinCrew(code, "Dan")
+      core:up()
+      wait(deps, core, 15)
+      assert.equal(1, #deps.searches)
+    end)
+
+    it("move to the first generation where anyone answers, and say so", function()
+      local _, core, deps = joiningCore()
+      core:up()
+      wait(deps, core, 15)
+      deps.searches[1].done({ generation = 1, names = { "Ann Smith" } })
+      assert.equal(1, core:crew().generation)
+      assert.equal(1, countEvents(deps, "notice", "crewFound"))
+    end)
+
+    it("stay put and say nothing when no one is found", function()
+      local _, core, deps = joiningCore()
+      core:up()
+      wait(deps, core, 15)
+      deps.searches[1].done(nil, "empty")
+      assert.equal(0, core:crew().generation)
+      assert.equal(0, countEvents(deps, "notice"))
+    end)
+
+    it("search again at the next login while it still knows no one", function()
+      local db = {}
+      local ns, core, deps = joiningCore(db)
+      core:up()
+      wait(deps, core, 30)
+      assert.equal(1, #deps.searches)
+      core = ns.Core.new(deps)
+      core:up()
+      wait(deps, core, 30)
+      assert.equal(2, #deps.searches)
+    end)
+
+    it("search on upgrade for a join saved before automatic searches", function()
+      local ns = load()
+      local code = ns.Core.new(newDeps()):startCrew("Ann").code
+      local deps = searchDeps({
+        crews = { dan = { ruleset = "default", memberId = "dan", crew = { code = code, joined = true } } },
+        rulesets = { default = { crews = { "dan" } } },
+      })
+      local core = ns.Core.new(deps)
+      core:up()
+      wait(deps, core, 15)
+      assert.equal(1, #deps.searches)
+      deps.searches[1].done({ generation = 3, names = { "Ann Smith" } })
+      assert.equal(3, core:crew().generation)
+    end)
+
+    it("leave previously synced joins and Crew creators alone on upgrade", function()
+      local ns = load()
+      local code = ns.Core.new(newDeps()):startCrew("Ann").code
+      for _, slot in ipairs({
+        { crew = { code = code, joined = true }, syncedAt = 900 },
+        { crew = { code = code } },
+      }) do
+        slot.ruleset = "default"
+        local deps = searchDeps({ crews = { dan = slot }, rulesets = { default = { crews = { "dan" } } } })
+        local core = ns.Core.new(deps)
+        core:up()
+        wait(deps, core, 30)
+        assert.equal(0, #deps.searches)
+      end
+    end)
+
+    it("ignore a search result if a current Member answered in the meantime", function()
+      local ns, core, deps = joiningCore()
+      core:up()
+      wait(deps, core, 15)
+      assert.is_true(deps.searches[1].keepSearching())
+      receive(ns, core, "ann", { record("ann", 2000) })
+      assert.is_falsy(deps.searches[1].keepSearching())
+      deps.searches[1].done({ generation = 2, names = { "Bob" } })
+      assert.equal(0, core:crew().generation)
+      assert.equal(0, countEvents(deps, "notice"))
+    end)
+
+    it("never follow a Removed Member on rejoin or through Find them", function()
+      local ns, core, deps, code = joiningCore()
+      core:up()
+      receive(ns, core, "ann", { record("ann", 2000) })
+      assert.is_true(core:removeMember("ann"))
+      core:leaveCrew()
+      core:joinCrew(code, "Dan")
+      core:up()
+      wait(deps, core, 30)
+      assert.equal(0, #deps.searches)
+      assert.is_true(core:searchAhead())
+      deps.searches[1].done({ generation = 1, names = { "Ann" } })
+      assert.equal(0, core:crew().generation)
+      assert.equal(1, countEvents(deps, "notice", "searchStrangers"))
+    end)
+
+    it("find the Crew after lockdown interrupts the first search", function()
+      local ns = load()
+      local net = ns.FakeNet.new({ channels = true })
+      local ann = net:add("Ann"):login()
+      local code = ann:join()
+      ann.core:channelBroken()
+      net:run(5)
+      ann.core:channelBroken()
+      net:run(5)
+      local dan = net:add("Dan"):login()
+      dan:join(code)
+      net:run(15)
+      dan:lockdown(true)
+      net:run(30)
+      assert.equal(0, dan.core:crew().generation)
+      dan:lockdown(false)
+      net:run(14)
+      assert.equal(0, dan.core:crew().generation)
+      net:run(30)
+      assert.equal(2, dan.core:crew().generation)
+      assert.is_true(dan:rowFor(ann).online)
+      assert.equal(1, dan:count("notice", "crewFound"))
+    end)
+
+    it("skip empty and broken channels up to the fifth generation, but never visit the sixth", function()
+      for _, generation in ipairs({ 5, 6 }) do
+        local ns = load()
+        local net = ns.FakeNet.new({ channels = true })
+        local ann = net:add("Ann"):login()
+        local code = ann:join()
+        for step = 1, generation do
+          if step == 6 then ann:logout():login() end
+          ann.core:channelBroken()
+          net:run(5)
+        end
+        assert.equal(generation, ann.core:crew().generation)
+        net.broken[ns.CrewCode.channel(code, 2)] = true
+        local dan = net:add("Dan"):login()
+        dan:join(code)
+        net:run(60)
+        if generation == 5 then
+          assert.equal(5, dan.core:crew().generation)
+          assert.is_true(dan:rowFor(ann).online)
+          assert.equal(1, dan:count("notice", "crewFound"))
+        else
+          assert.equal(0, dan.core:crew().generation)
+          assert.equal(0, dan:count("notice"))
+        end
+      end
+    end)
+
+    it("find the Crew that moved channel, joining with no saved data (#464)", function()
+      local ns = load()
+      local net = ns.FakeNet.new({ channels = true })
+      local ann = net:add("Ann"):login()
+      local bob = net:add("Bob"):login()
+      local code = ann:join()
+      bob:join(code)
+      net:run(30)
+      ann.core:channelBroken()
+      bob.core:channelBroken()
+      net:run(30)
+      assert.equal(1, bob.core:crew().generation)
+
+      local dan = net:add("Dan"):login()
+      dan:join(code)
+      net:run(60)
+      assert.equal(1, dan.core:crew().generation)
+      assert.is_true(dan:rowFor(ann).online)
+      assert.is_true(ann:rowFor(dan).online)
+      assert.equal(1, dan:count("notice", "crewFound"))
+    end)
+  end)
 end)

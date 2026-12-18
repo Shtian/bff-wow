@@ -337,6 +337,14 @@ function Ledger:knowsOthers()
   return false
 end
 
+function Ledger:needsKnownName()
+  if next(self.db.removed) then return true end
+  for id, record in pairs(self.db.records) do
+    if id ~= self.db.memberId and not record.left then return true end
+  end
+  return false
+end
+
 function Ledger.copied(value)
   if type(value) ~= "table" then return value end
   local result = {}

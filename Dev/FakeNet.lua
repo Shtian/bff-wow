@@ -255,14 +255,18 @@ local function namesIn(self, client, channel)
 end
 
 local function answerSearch(self, search)
-  for _, at in ipairs(search.channels) do
+  if search.client.locked then return search.done(nil, "lockdown") end
+  local sawEmpty = false
+  for i, at in ipairs(search.channels) do
     if not self.broken[at.channel] then
       local names = namesIn(self, search.client, at.channel)
-      if #names == 0 then return search.done(nil, "empty") end
-      return search.done({ generation = at.generation, names = names })
+      if #names > 0 then return search.done({ generation = at.generation, names = names }) end
+      sawEmpty = true
+      if not search.keepSearching or i == #search.channels then break end
+      if not search.keepSearching() then return search.done(nil, "cancelled") end
     end
   end
-  search.done(nil, "broken")
+  search.done(nil, sawEmpty and "empty" or "broken")
 end
 
 local function answerSearches(self)
@@ -362,8 +366,10 @@ local function newCore(client, initialLogin)
         if client.core and client.linkUp then net:broadcast(client, message, to, progress, kind) end
       end,
       inChannel = function(name) return inChannel(net, client, name) end,
-      search = function(channels, done)
-        net.searches[#net.searches + 1] = { client = client, channels = channels, done = done }
+      search = function(channels, done, keepSearching)
+        net.searches[#net.searches + 1] = {
+          client = client, channels = channels, done = done, keepSearching = keepSearching,
+        }
         return true
       end,
     },

@@ -879,9 +879,16 @@ function Core:crewChatRefused(name)
   self.session:crewChatRefused(name)
 end
 
+local function searchWhileUnheard(self)
+  if self.link.search and self.session:unheardSearchDue(self.linkUp) then
+    self.session:unheardSearch(self:searchAhead(true))
+  end
+end
+
 function Core:tick()
   self.session:tick()
   checkOnline(self)
+  searchWhileUnheard(self)
 end
 
 function Core:goals()
@@ -1690,7 +1697,8 @@ local function enter(self, code, displayName, joining)
   local generation = left and left.generation or nil
   self.session.ledger:writeOwn({ displayName = displayName, left = false, joinedAt = self.now(), generation = generation or false })
   self.session:sendOwnNow()
-  self.session.slot.crew = { code = code, joined = joining or nil, generation = generation }
+  local unheard = joining and (not left or left.unheard) or nil
+  self.session.slot.crew = { code = code, joined = joining or nil, generation = generation, unheard = unheard }
   if left then self:raiseGeneration(true) end
   if joining then self.session.feed:ownJoined() end
   self.listener("crewChanged")
@@ -2088,12 +2096,13 @@ local SEARCH_FAILED = {
   lockdown = "searchLockdown",
 }
 
-function Core:searched(code, found, why)
-  local crew = self.session.slot.crew
-  if not crew or crew.code ~= code then return end
-  if found and not self.session.ledger:anyMemberNamed(found.names) then found, why = nil, "strangers" end
+function Core:searched(crew, found, why, quiet)
+  if self.session.slot.crew ~= crew or (quiet and not crew.unheard) then return end
+  local ledger = self.session.ledger
+  if found and ledger:needsKnownName() and not ledger:anyMemberNamed(found.names) then found, why = nil, "strangers" end
+  if quiet and (why == "cancelled" or why == "lockdown") then self.session:unheardSearch(false) end
   if not found then
-    if SEARCH_FAILED[why] then self.listener("notice", SEARCH_FAILED[why]) end
+    if SEARCH_FAILED[why] and not quiet then self.listener("notice", SEARCH_FAILED[why]) end
     return
   end
   if not self.session:moveUpTo(found.generation, "found the Crew there") then return end
@@ -2101,7 +2110,7 @@ function Core:searched(code, found, why)
   self.listener("notice", "crewFound")
 end
 
-function Core:searchAhead()
+function Core:searchAhead(quiet)
   local crew = self:channel()
   if not crew or crew.leaving then return false, "noCrew" end
   if self.lockdown() then return false, "searchLockdown" end
@@ -2111,8 +2120,14 @@ function Core:searchAhead()
     local channel, password = ns.CrewCode.channel(crew.code, generation)
     channels[i] = { generation = generation, channel = channel, password = password }
   end
-  local code = crew.code
-  local started, refused = self.link.search(channels, function(found, why) self:searched(code, found, why) end)
+  local saved = self.session.slot.crew
+  local function keepSearching()
+    return self.session.slot.crew == saved and saved.unheard and self.linkUp
+  end
+  local function done(found, why)
+    self:searched(saved, found, why, quiet)
+  end
+  local started, refused = self.link.search(channels, done, quiet and keepSearching)
   if not started then return false, SEARCH_REFUSED[refused] end
   return true
 end

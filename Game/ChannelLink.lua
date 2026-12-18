@@ -375,8 +375,18 @@ local function endSearch(found, why, detail)
   searchFound = nil
 end
 
+local searchNext
+
 local function searchFailed(why, detail)
-  endSearch(nil, why, detail)
+  if why ~= "empty" or not search.keepSearching or search.index >= #search.channels then
+    return endSearch(nil, why, detail)
+  end
+  if lockdown() then return endSearch(nil, "lockdown", detail) end
+  if not search.keepSearching() then return endSearch(nil, "cancelled", detail) end
+  if trace then trace(("searching ahead: %s (empty)"):format(detail)) end
+  search.sawEmpty = true
+  LeaveChannelByName(search.at.channel)
+  searchNext()
 end
 
 local function searchWait(seconds, why, detail)
@@ -388,12 +398,16 @@ local function searchWait(seconds, why, detail)
   end)
 end
 
-local function searchNext()
+function searchNext()
   search.index = search.index + 1
   local at = search.channels[search.index]
   if not at then
     search.at = nil
-    searchFailed("broken", "the game broke every channel ahead")
+    if search.sawEmpty then
+      searchFailed("empty", "no one else in the channels ahead")
+    else
+      searchFailed("broken", "the game broke every channel ahead")
+    end
     return
   end
   if lockdown() then
@@ -412,7 +426,11 @@ local function searchNotice(kind)
   local at = search.at
   if kind == "INVALID_NAME" then
     if trace then trace(("searching ahead: the game broke generation %d"):format(at.generation)) end
+    if search.keepSearching and not search.keepSearching() then
+      return searchFailed("cancelled", "search no longer needed")
+    end
     leave(at.channel)
+    search.at = nil
     searchNext()
   elseif kind == "WRONG_PASSWORD" then
     searchFailed("strangers", ("wrong password for generation %d"):format(at.generation))
@@ -830,11 +848,11 @@ function ChannelLink.setCrew(crew)
   tryJoin()
 end
 
-function ChannelLink.search(channels, done)
+function ChannelLink.search(channels, done, keepSearching)
   if search then return false, "searching" end
   if not settled then return false, "settling" end
   if lockdown() then return false, "lockdown" end
-  search = { channels = channels, index = 0, done = done }
+  search = { channels = channels, index = 0, done = done, keepSearching = keepSearching }
   searchNext()
   return true
 end
