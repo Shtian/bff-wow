@@ -6,6 +6,10 @@ status: accepted
 
 Protocol 2 compresses each complete message independently. A one-field change resends the player's whole record, including the quest log and Play times. Raising the DEFLATE level cannot remove data repeated across separate messages. BFF now uses the last published record as a compression dictionary and sends smaller representations of the other three messages. Gossip keeps its send intervals, ownership rules and version checks.
 
+## Compatibility
+
+BFF 3 stops accepting protocol 1, ending the one-way compatibility from ADR 0007. BFF 2 and 3 can still exchange full messages in both directions. The [communication modules](../design/communication.md) register the prefix directly and use ChatThrottleLib v32 for sending. No AceComm code is loaded.
+
 ## Choosing a format
 
 The DIGEST on link up is a full protocol 2 message. Subsequent regular DIGESTs advertise protocol 3 in an optional `v` field. A full message associates a whisper sender's bare Character name with its Member id for this Crew session. After sending a full message to a known name, BFF can use compact whispers when that peer advertises support and lists the published own version, or leaves it out of a partial list. A matching compact DIGEST also establishes support. A fresh full DIGEST without the capability resets the sender's eligibility. Going down or changing Character resets outgoing compression. A departure forgets the address.
@@ -14,7 +18,7 @@ Core picks the eligible peers for each broadcast. The link sends them one direct
 
 ## Wire format
 
-One ASCII tag precedes a body escaped with LibDeflate's addon-channel encoding. The whole whisper fits in 255 bytes, contains no NUL and starts outside AceComm's control range. Integers are big-endian.
+One ASCII tag precedes a body escaped with LibDeflate's addon-channel encoding. The whole whisper fits in 255 bytes, contains no NUL and starts with a printable tag. Integers are big-endian.
 
 | Tag | Representation |
 | --- | --- |

@@ -25,12 +25,6 @@ for _, lib in ipairs({
 }) do loadFile(lib) end
 
 local function noop() end
-local aceComm = LibStub:NewLibrary("AceComm-3.0", 1)
-function aceComm.Embed(_, target)
-  target.RegisterComm = noop
-  target.SendCommMessage = noop
-  target.UnregisterComm = noop
-end
 local dbIcon = LibStub:NewLibrary("LibDBIcon-1.0", 1)
 for _, name in ipairs({ "Register", "Show", "Hide", "Refresh", "Lock", "Unlock" }) do dbIcon[name] = noop end
 function dbIcon.GetMinimapButton() return nil end

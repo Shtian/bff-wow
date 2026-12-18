@@ -21,10 +21,10 @@ describe("Codec", function()
   end)
 
   it("serializes equal maps in the same order for the compression dictionary", function()
-    local Codec = load().Codec
+    local Payload = load().Payload
     local first = { [2] = 3, a = { x = 1, y = 2 }, z = true }
     local second = { z = true, a = { y = 2, x = 1 }, [2] = 3 }
-    assert.equal(Codec.serialize(first), Codec.serialize(second))
+    assert.equal(Payload.serialize(first), Payload.serialize(second))
   end)
 
   it("keeps the protocol 2 header on full messages", function()
@@ -44,11 +44,10 @@ describe("Codec", function()
     assert.equal("newer", err)
   end)
 
-  it("still reads a message from a BFF on protocol 1", function()
+  it("rejects a valid payload labeled as protocol 1", function()
     local Codec = load().Codec
     local older = Codec.encode(record):gsub("^%d+|", "1|")
-    assert.same(record, (Codec.decode(older)))
-    local value, err = Codec.decode((Codec.OLDEST - 1) .. "|" .. older:sub(3))
+    local value, err = Codec.decode(older)
     assert.is_nil(value)
     assert.equal("invalid", err)
   end)

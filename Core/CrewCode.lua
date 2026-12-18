@@ -76,7 +76,7 @@ function CrewCode.channel(code, generation)
   local channel = byGeneration[generation]
   if not channel then
     local named = generation > 0 and code .. "#" .. generation or code
-    channel = { "BFF" .. base32(ns.Codec.hash("name:" .. named)), base32(ns.Codec.hash("pass:" .. code)) }
+    channel = { "BFF" .. base32(ns.Payload.hash("name:" .. named)), base32(ns.Payload.hash("pass:" .. code)) }
     byGeneration[generation] = channel
   end
   return channel[1], channel[2]

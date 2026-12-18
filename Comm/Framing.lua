@@ -6,7 +6,6 @@ ns.Framing = Framing
 
 -- WoW: an addon message carries at most 255 bytes.
 local CHUNK_SIZE = 255
--- WoW: AceComm-3.0 treats a message starting with \001 to \004 as multipart control.
 local MARKER = "2|"
 local DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 local BASE = #DIGITS
@@ -15,6 +14,7 @@ local HEADER = #MARKER + 6
 Framing.LOST_AFTER = 30
 local LOST_AFTER = Framing.LOST_AFTER
 
+Framing.MAX_BYTES = CHUNK_SIZE
 Framing.ROOM = CHUNK_SIZE - HEADER
 
 local VALUES = {}

@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       allow_major:
-        description: "Allow a major (protocol) bump: beta players stop seeing the rest of the Crew, who are told they're out of date"
+        description: "Allow a major protocol bump after checking compatibility with the current release"
         type: boolean
         default: false
 
@@ -68,8 +68,7 @@ jobs:
       - name: Resolve bumpy version
         run: echo "BUMPY_VERSION=$(jq -r '.devDependencies["@varlock/bumpy"]' package.json)" >> "$GITHUB_ENV"
 
-      # A major bump is a protocol bump: everyone on the release would be told
-      # they're out of date, with nothing newer to update to on CurseForge.
+      # Review compatibility before a major beta. Some protocol changes split mixed Crews.
       - name: Read the pending release
         id: plan
         run: |
@@ -81,7 +80,7 @@ jobs:
             exit 1
           fi
           if [ "$(jq -r .type <<<"$release")" = major ] && [ "$ALLOW_MAJOR" != true ]; then
-            echo "::error::The pending release is major. A beta of it splits the Crew; use Run workflow with allow_major to do it anyway."
+            echo "::error::Check compatibility before starting a major beta with Run workflow and allow_major."
             exit 1
           fi
           echo "version=$(jq -r .newVersion <<<"$release")-beta-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
