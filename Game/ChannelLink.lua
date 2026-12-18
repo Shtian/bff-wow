@@ -378,11 +378,11 @@ end
 local searchNext
 
 local function searchFailed(why, detail)
-  if why ~= "empty" or not search.keepSearching or search.index >= #search.channels then
+  if why ~= "empty" or search.index >= #search.channels then
     return endSearch(nil, why, detail)
   end
   if lockdown() then return endSearch(nil, "lockdown", detail) end
-  if not search.keepSearching() then return endSearch(nil, "cancelled", detail) end
+  if search.keepSearching and not search.keepSearching() then return endSearch(nil, "cancelled", detail) end
   if trace then trace(("searching ahead: %s (empty)"):format(detail)) end
   search.sawEmpty = true
   LeaveChannelByName(search.at.channel)

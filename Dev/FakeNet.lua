@@ -262,8 +262,8 @@ local function answerSearch(self, search)
       local names = namesIn(self, search.client, at.channel)
       if #names > 0 then return search.done({ generation = at.generation, names = names }) end
       sawEmpty = true
-      if not search.keepSearching or i == #search.channels then break end
-      if not search.keepSearching() then return search.done(nil, "cancelled") end
+      if i == #search.channels then break end
+      if search.keepSearching and not search.keepSearching() then return search.done(nil, "cancelled") end
     end
   end
   search.done(nil, sawEmpty and "empty" or "broken")
