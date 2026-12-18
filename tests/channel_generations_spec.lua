@@ -415,4 +415,125 @@ describe("Channel generations", function()
       assert.is_true(cat:rowFor(ann).online)
     end)
   end)
+
+  describe("a fresh join", function()
+    local function joiningCore()
+      local ns = load()
+      local deps = newDeps()
+      deps.searches = {}
+      deps.link.search = function(channels, done)
+        deps.searches[#deps.searches + 1] = { channels = channels, done = done }
+        return true
+      end
+      local code = ns.Core.new(newDeps()):startCrew("Ann").code
+      local core = ns.Core.new(deps)
+      assert.is_table(core:joinCrew(code, "Dan"))
+      return ns, core, deps, code
+    end
+
+    local function wait(deps, core, seconds)
+      for _ = 1, seconds do
+        deps.clock = deps.clock + 1
+        core:tick()
+      end
+    end
+
+    it("search ahead once by itself when no Member is heard from after the link comes up", function()
+      local _, core, deps = joiningCore()
+      wait(deps, core, 60)
+      assert.equal(0, #deps.searches)
+      core:up()
+      wait(deps, core, 14)
+      assert.equal(0, #deps.searches)
+      wait(deps, core, 1)
+      assert.equal(1, #deps.searches)
+      assert.equal(1, deps.searches[1].channels[1].generation)
+      wait(deps, core, 300)
+      assert.equal(1, #deps.searches)
+    end)
+
+    it("not search when a Member answers in the channel it joined", function()
+      local ns, core, deps = joiningCore()
+      core:up()
+      wait(deps, core, 5)
+      receive(ns, core, "ann", { record("ann", 2000) })
+      wait(deps, core, 300)
+      assert.equal(0, #deps.searches)
+    end)
+
+    it("not search after starting a Crew or rejoining a left one", function()
+      local ns = load()
+      local deps = newDeps()
+      deps.searches = 0
+      deps.link.search = function() deps.searches = deps.searches + 1 return true end
+      local core = ns.Core.new(deps)
+      local code = core:startCrew("Ann").code
+      core:up()
+      wait(deps, core, 300)
+      assert.equal(0, deps.searches)
+      core:leaveCrew()
+      core:joinCrew(code, "Ann")
+      core:up()
+      wait(deps, core, 300)
+      assert.equal(0, deps.searches)
+    end)
+
+    it("move to the first generation where anyone answers, and say so", function()
+      local _, core, deps = joiningCore()
+      core:up()
+      wait(deps, core, 15)
+      deps.searches[1].done({ generation = 1, names = { "Ann Smith" } })
+      assert.equal(1, core:crew().generation)
+      assert.equal(1, countEvents(deps, "notice", "crewFound"))
+    end)
+
+    it("stay put and say nothing when no one is found", function()
+      local _, core, deps = joiningCore()
+      core:up()
+      wait(deps, core, 15)
+      deps.searches[1].done(nil, "empty")
+      assert.equal(0, core:crew().generation)
+      assert.equal(0, countEvents(deps, "notice"))
+    end)
+
+    it("search again at the next login while it still knows no one", function()
+      local ns = load()
+      local db = {}
+      local deps = newDeps(db)
+      deps.searches = 0
+      deps.link.search = function() deps.searches = deps.searches + 1 return true end
+      local code = ns.Core.new(newDeps()):startCrew("Ann").code
+      local core = ns.Core.new(deps)
+      core:joinCrew(code, "Dan")
+      core:up()
+      wait(deps, core, 30)
+      assert.equal(1, deps.searches)
+      core = ns.Core.new(deps)
+      core:up()
+      wait(deps, core, 30)
+      assert.equal(2, deps.searches)
+    end)
+
+    it("find the Crew that moved channel, joining with no saved data (#464)", function()
+      local ns = load()
+      local net = ns.FakeNet.new({ channels = true })
+      local ann = net:add("Ann"):login()
+      local bob = net:add("Bob"):login()
+      local code = ann:join()
+      bob:join(code)
+      net:run(30)
+      ann.core:channelBroken()
+      bob.core:channelBroken()
+      net:run(30)
+      assert.equal(1, bob.core:crew().generation)
+
+      local dan = net:add("Dan"):login()
+      dan:join(code)
+      net:run(60)
+      assert.equal(1, dan.core:crew().generation)
+      assert.is_true(dan:rowFor(ann).online)
+      assert.is_true(ann:rowFor(dan).online)
+      assert.equal(1, dan:count("notice", "crewFound"))
+    end)
+  end)
 end)
