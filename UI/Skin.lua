@@ -287,38 +287,7 @@ local function reactionHover(button, over)
   end
 end
 
-local REACTION_TILTS = { cheer = 18, respects = -12, welcome = 14 }
-local POP_SCALE = 1.45
-local POP_GROW = 0.1
-local POP_SETTLE = 0.22
 local PRESS_WINDOW = 1
-
--- WoW: a finished animation holds its end state until its group ends, so the settling step undoes the grow.
-local function reactionPop(glyph)
-  local group = glyph.texture:CreateAnimationGroup()
-  local function step(kind, order, duration, smoothing)
-    local animation = group:CreateAnimation(kind)
-    animation:SetOrder(order)
-    animation:SetDuration(duration)
-    animation:SetSmoothing(smoothing)
-    animation:SetOrigin("CENTER", 0, 0)
-    return animation
-  end
-  step("Scale", 1, POP_GROW, "OUT"):SetScale(POP_SCALE, POP_SCALE)
-  step("Scale", 2, POP_SETTLE, "IN_OUT"):SetScale(1 / POP_SCALE, 1 / POP_SCALE)
-  group.tilt = step("Rotation", 1, POP_GROW, "OUT")
-  group.untilt = step("Rotation", 2, POP_SETTLE, "IN_OUT")
-  return group
-end
-
-local function playPop(button)
-  button.pop = button.pop or reactionPop(button.glyph)
-  local tilt = REACTION_TILTS[button.reaction] or 0
-  button.pop.tilt:SetDegrees(tilt)
-  button.pop.untilt:SetDegrees(-tilt)
-  button.pop:Stop()
-  button.pop:Play()
-end
 
 local function justPressed(button)
   return button.pressedAt ~= nil and GetTime() - button.pressedAt < PRESS_WINDOW
@@ -338,12 +307,13 @@ function Skin.reactionButton(parent, size, onClick)
   button:SetScript("OnLeave", function(self) reactionHover(self, false) end)
   function button:SetReaction(reaction, done)
     local given = done == true and not self.done and reaction == self.reaction and justPressed(self)
+    if reaction ~= self.reaction or done ~= true then ns.ReactionMotion.stop(self) end
     self.reaction, self.done = reaction, done == true
     if given then
       self.pressedAt = nil
-      playPop(self)
+      ns.ReactionMotion.play(self, artUnit(self.glyph, GLYPH_UNIT))
     end
-    self.glyph:SetGlyph(reaction)
+    if not ns.ReactionMotion.isPlaying(self) then self.glyph:SetGlyph(reaction) end
     self.glyph:SetDesaturated(not self.done)
     self.glyph:SetAlpha(self.done and 1 or self.restAlpha)
   end
