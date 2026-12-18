@@ -82,6 +82,20 @@
 
 
 
+
+## 2.36.0
+<sub>2026-12-18</sub>
+
+- *(minor)*
+  Toasts now show at a glance what kind of news they bring.
+
+  Each toast has a coloured square behind its picture, a small label like LEVEL UP or DIED, and a clearer timer bar in the same colour. Hover a toast whose text is cut short to read all of it.
+- *(patch)* Fixed “Find them” stopping at an empty channel when your Crew had moved further ahead.
+- *(patch)*
+  Reactions now come to life when you give them.
+
+  A Cheer's popper fires confetti, a flower for Respects drops its petals, and a Welcome waves.
+
 ## 2.35.4
 <sub>2026-12-18</sub>
 
