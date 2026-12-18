@@ -6,16 +6,41 @@ ns.Toasts = Toasts
 local Skin = ns.Skin
 
 local WIDTH = 300
-local HEIGHT = 40
+local HEIGHT = 46
 local GAP = 6
 local ICON = 18
 local PICTURE = 24
+local PLATE = HEIGHT
+local INSET = 10
 local REACT = 20
 local FADE = 0.6
-local TIMER = 2
-local TIMER_COLOR = { 1, 1, 1, 0.18 }
+local TIMER = 3
+local TIMER_ALPHA = 0.94
+local PLATE_TINT = 0.14
+local DIVIDER_ALPHA = 0.28
 local DEFAULT_FROM_TOP = 160
 local MORE_ICON = "Interface\\FriendsFrame\\UI-Toast-ChatInviteIcon"
+
+local HUES = Skin.FEED_HUES
+local KINDS = {
+  ding = { label = "Level up", hue = Skin.ONLINE },
+  maxLevel = { label = "Max level" },
+  death = { label = "Died", hue = HUES.death },
+  newCharacter = { label = "New Character" },
+  joined = { label = "Joined" },
+  left = { label = "Left", hue = HUES.left },
+  goal = { label = "Crew goal" },
+  gave = { label = "Spare", hue = HUES.spare },
+  claimed = { label = "Spare", hue = HUES.spare },
+  given = { label = "Spare sent", hue = HUES.spare },
+  newProfession = { label = "Profession", hue = HUES.crew },
+  professionSkill = { label = "Profession", hue = HUES.crew },
+  professionMaxed = { label = "Maxed", hue = HUES.crew },
+  legacyPoints = { label = "Legacy" },
+  rareFind = { label = "Rare find" },
+}
+local REACTION = { label = "Reaction" }
+local NO_KIND = {}
 
 local SOUNDS = {
   { "UI_BNET_TOAST", "Friend online" },
@@ -71,9 +96,29 @@ local function openFeed(toast)
   ns.Panel.show(toast.entry and toast.entry.opens or "feed")
 end
 
+local function showFullText(self)
+  local entry = self.toast and self.toast.entry
+  if not (entry and self.text:IsTruncated()) then return end
+  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  GameTooltip:SetText(entry.text, 1, 1, 1, 1, true)
+  GameTooltip:Show()
+end
+
+local function hideFullText(self)
+  if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+end
+
 local function onClick(self, button)
+  hideFullText(self)
   if button == "LeftButton" then openFeed(self.toast) else queue:dismiss(self.toast) end
   Toasts.draw()
+end
+
+local function lookOf(entry)
+  if not entry then return NO_KIND, Skin.DIM end
+  local look = entry.entryKey and REACTION or KINDS[entry.kind] or NO_KIND
+  if entry.highlight then return look, Skin.GOLD end
+  return look, look.hue or entry.edge or Skin.WARM
 end
 
 local function onReact(self)
@@ -91,31 +136,46 @@ local function createToast()
   toast:SetFrameStrata("HIGH")
   toast:SetClampedToScreen(true)
   Skin.fill(toast, { Skin.WINDOW[1], Skin.WINDOW[2], Skin.WINDOW[3], 0.88 })
+  toast.plate = toast:CreateTexture(nil, "BORDER")
+  toast.plate:SetPoint("TOPLEFT")
+  toast.plate:SetSize(PLATE, HEIGHT)
+  toast.divider = toast:CreateTexture(nil, "BORDER", nil, 1)
+  toast.divider:SetPoint("TOPRIGHT", toast.plate)
+  toast.divider:SetPoint("BOTTOMRIGHT", toast.plate)
+  toast.divider:SetWidth(1)
+  toast.track = toast:CreateTexture(nil, "BORDER")
+  toast.track:SetColorTexture(Skin.TRACK[1], Skin.TRACK[2], Skin.TRACK[3], Skin.TRACK[4])
+  toast.track:SetPoint("BOTTOMLEFT", PLATE, 0)
+  toast.track:SetPoint("BOTTOMRIGHT")
+  toast.track:SetHeight(TIMER)
   toast.timer = toast:CreateTexture(nil, "ARTWORK")
-  toast.timer:SetColorTexture(1, 1, 1, 1)
-  Skin.color(toast.timer, TIMER_COLOR)
-  toast.timer:SetPoint("BOTTOMLEFT")
+  toast.timer:SetPoint("BOTTOMLEFT", toast.track)
   toast.timer:SetHeight(TIMER)
   Skin.fill(toast, Skin.HOVER, "HIGHLIGHT")
 
   toast.picture = Skin.feedPicture(toast, PICTURE)
-  toast.picture:SetPoint("LEFT", 10, 0)
+  toast.picture:SetPoint("CENTER", toast.plate)
+  toast.picture.back:Hide()
   toast.figure = ns.CampScene.figure(toast)
   toast.figure:SetPoint("CENTER", toast.picture)
   toast.icon = toast:CreateTexture(nil, "ARTWORK")
   toast.icon:SetSize(ICON, ICON)
-  toast.icon:SetPoint("LEFT", 10 + (PICTURE - ICON) / 2, 0)
+  toast.icon:SetPoint("CENTER", toast.plate)
   toast.icon:SetTexture(MORE_ICON)
   toast.icon:SetDesaturated(true)
   Skin.color(toast.icon, Skin.FEED_ICON_COLOR)
+  toast.label = Skin.label(toast, "section")
+  toast.label:SetPoint("TOPLEFT", PLATE + INSET, -7)
+  toast.label:SetWordWrap(false)
   toast.text = Skin.label(toast, "body")
-  toast.text:SetPoint("LEFT", toast.picture, "RIGHT", 10, 0)
   toast.text:SetWordWrap(false)
   toast.react = Skin.reactionButton(toast, REACT, onReact)
-  toast.react:SetPoint("RIGHT", -10, 0)
+  toast.react:SetPoint("RIGHT", -INSET, 0)
 
   toast:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   toast:SetScript("OnClick", onClick)
+  toast:SetScript("OnEnter", showFullText)
+  toast:SetScript("OnLeave", hideFullText)
   toast:Hide()
   return toast
 end
@@ -134,7 +194,25 @@ local function drawToast(frame, toast)
   local canReact = entry ~= nil and not entry.entryKey and entry.canReact == true
   frame.react:SetShown(canReact)
   if canReact then frame.react:SetReaction(entry.reaction, entry.reacted) end
-  frame.text:SetPoint("RIGHT", canReact and -(REACT + 16) or -10, 0)
+  local width = WIDTH - PLATE - INSET - (canReact and REACT + 16 or INSET)
+  local look, hue = lookOf(entry)
+  frame.plate:SetColorTexture(
+    Skin.WINDOW[1] + (hue[1] - Skin.WINDOW[1]) * PLATE_TINT,
+    Skin.WINDOW[2] + (hue[2] - Skin.WINDOW[2]) * PLATE_TINT,
+    Skin.WINDOW[3] + (hue[3] - Skin.WINDOW[3]) * PLATE_TINT, 1)
+  frame.divider:SetColorTexture(hue[1], hue[2], hue[3], DIVIDER_ALPHA)
+  frame.timer:SetColorTexture(hue[1], hue[2], hue[3], TIMER_ALPHA)
+  frame.label:SetShown(look.label ~= nil)
+  frame.label:SetWidth(width)
+  frame.text:ClearAllPoints()
+  if look.label then
+    frame.label:SetText(look.label:upper())
+    Skin.color(frame.label, hue)
+    frame.text:SetPoint("TOPLEFT", frame.label, "BOTTOMLEFT", 0, -3)
+  else
+    frame.text:SetPoint("LEFT", PLATE + INSET, 1)
+  end
+  frame.text:SetWidth(width)
   local figure = entry ~= nil and entry.figure
   frame.picture:SetShown(entry ~= nil)
   frame.picture:SetAlpha(figure and 0 or 1)
@@ -179,7 +257,7 @@ local function fade(now)
     if frame:IsShown() then
       local left = frame.toast.hovered and FADE or queue:remaining(frame.toast, now)
       frame:SetAlpha(math.max(0, math.min(1, left / FADE)))
-      frame.timer:SetWidth(math.max(1, WIDTH * queue:share(frame.toast, now)))
+      frame.timer:SetWidth(math.max(1, (WIDTH - PLATE) * queue:share(frame.toast, now)))
     end
   end
 end

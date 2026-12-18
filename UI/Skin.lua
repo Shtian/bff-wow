@@ -94,6 +94,12 @@ local SPARE = { 0.78, 0.6, 1 }
 local CREW = { 0.4, 0.75, 1 }
 local DEATH = { 0.95, 0.4, 0.36 }
 local EDGE_ALPHA = 0.55
+Skin.FEED_HUES = {
+  death = DEATH,
+  spare = SPARE,
+  crew = CREW,
+  left = { 0.6, 0.6, 0.66 },
+}
 
 Skin.CHANGE_PICTURES = {
   major = "Interface\\Icons\\Ability_Warrior_BattleShout",
