@@ -4,6 +4,6 @@ bff: minor
 
 While you were away now illustrates your Crew’s news.
 
-See who gained the most levels on the sunset trail, meet a new Character in the meadow or celebrate a first dungeon clear. A single card fills the row beneath the main picture, and two cards sit side by side.
+Follow your friends from moonlit waterfalls to snowy peaks as they level up. Five landscapes and five smaller illustrations take turns on login. Meet a new Character in the meadow or celebrate a first dungeon clear.
 
 React with the same icons as in the Feed and toasts, and watch a flower bloom when you pay Respects.

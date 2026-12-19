@@ -31,7 +31,8 @@ try {
         g,
         W,
         H,
-        t = 0;
+        t = 0,
+        phase = 0;
       const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
         R = (n) => Math.floor(rand() * n);
       const rect = (x, y, w, h, c) => {
@@ -110,11 +111,11 @@ try {
             if (colors[row[i]]) rect(x + (i - 6) * s, y + (j - 4) * s, s, s, colors[row[i]]);
         });
       }
-      function stars(n, y) {
+      function stars(n, y, angle = t * 0.4) {
         for (let i = 0; i < n; i++) {
           const x = R(W),
             b = R(y),
-            alpha = 0.4 + 0.27 * Math.sin(i + t * 0.4);
+            alpha = 0.4 + 0.27 * Math.sin(i + angle);
           g.globalAlpha = x > 34 && x < 165 && b < 18 ? 0.18 : alpha + 0.2;
           if (i % 16 === 0) star(x, b, "#ffe4a9", 1);
           else dot(x, b, ["#c2edff", "#ffe5b4", "#ece0ff"][R(3)]);
@@ -136,13 +137,13 @@ try {
         sprite("lanternGold", x, y + 7);
         glow(x, y + 4, 13 + Math.sin(t * 0.37), "#ff9834aa");
       }
-      function water(y, colors, ref) {
+      function water(y, colors, ref, angle = t * 0.22) {
         grad(y, H, colors);
         for (let i = 0; i < W * 0.8; i++) {
           let x = R(W),
             yy = y + R(H - y);
           rect(
-            x + Math.sin(t * 0.22 + i) * 2,
+            x + Math.sin(angle + i) * 2,
             yy,
             1 + R(8),
             1,
@@ -255,6 +256,543 @@ try {
             y = 75 + R(9);
           rect(x, y, 3 + R(7), 1, "#fe905238");
         }
+      }
+      function oval(x, y, w, h, c) {
+        for (let i = -h; i <= h; i++) {
+          const d = Math.round(w * Math.sqrt(1 - (i * i) / (h * h)));
+          rect(x - d, y + i, d * 2 + 1, 1, c);
+        }
+      }
+      function fireflies(x, y, w, h, n, col) {
+        for (let i = 0; i < n; i++) {
+          const a = phase + i * 7.5,
+            u = x + R(w) + Math.sin(a) * 2,
+            v = y + R(h) + Math.cos(a);
+          glow(u, v, 4, col + "60");
+          dot(u, v, col);
+          if (i % 7 === 0 && Math.sin(a) > 0.25) star(u, v, col, 1);
+        }
+      }
+      function canopy(x, y, w, h, pal) {
+        for (let i = 0; i < 60; i++) {
+          const a = R(w * 2) - w,
+            b = R(h * 2) - h;
+          if ((a * a) / (w * w) + (b * b) / (h * h) > 1) continue;
+          const d = 2 + R(6);
+          oval(
+            x + a,
+            y + b,
+            d,
+            Math.round(d * 0.65),
+            pal[Math.min(pal.length - 1, Math.floor((((h - b) * 0.5) / h) * pal.length))],
+          );
+        }
+      }
+      function moon(x, y, r, col, bg) {
+        disc(x, y, r, col);
+        disc(x - r * 0.45, y - r * 0.35, r - 1, bg);
+        glow(x, y, r * 2 + 4, col + "42");
+      }
+      function lantern(x, y, red = false) {
+        const rim = red ? "#d24738" : "#b7642c";
+        rect(x - 2, y, 5, 9, "#2d1b35");
+        rect(x - 3, y + 1, 7, 6, rim);
+        rect(x - 2, y + 1, 5, 6, red ? "#ff7035" : "#ffbd42");
+        rect(x - 1, y + 2, 3, 4, "#fff9a3");
+        glow(x, y + 4, 12 + Math.sin(phase + x), "#ff8d438c");
+      }
+      function island(x, y, w, base, lit, edge) {
+        for (let i = -w; i <= w; i++) {
+          const d = Math.floor((i / w) ** 4 * 8),
+            k = y + d + R(2);
+          rect(x + i, k, 1, H, base);
+          rect(x + i, k, 1, 3 + R(5), lit);
+          rect(x + i, k, 1, 1 + R(3), edge);
+        }
+      }
+      function moonfall() {
+        grad(0, 59, ["#141a45", "#265484", "#54cdcc"]);
+        stars(66, 27, phase);
+        moon(184, 10, 7, "#fffad0", "#214271");
+        ridge(40, 10, "#2a5680", "#5b9bb0");
+        for (let i = 0; i < W; i += 3) pine(i, 54, 6 + R(17), "#1e4862", "#306173");
+        for (const x of [0, 40, 84, 112, 125, 219, 234]) {
+          rect(x - 12, 22 + R(8), 25, 35, "#112538");
+          for (let k = 0; k < 10; k++) rect(x - 12 + R(23), 24 + R(10), 1 + R(4), 32, "#164155");
+        }
+        water(54, ["#43c8c4", "#166886", "#172945"], 177, phase);
+        for (const [x, w, y] of [
+          [116, 9, 28],
+          [197, 15, 30],
+          [213, 4, 30],
+        ]) {
+          rect(x - 1, y - 1, w + 2, 2, "#b0fff0");
+          for (let j = 0; j < w; j++) {
+            const col = ["#55bbce", "#6ce6e1", "#3baac7", "#8df2df"][R(4)];
+            rect(x + j, y, 1, 54 - y, col);
+            for (let k = 0; k < 2; k++) rect(x + j, y + ((t * 3 + R(24)) % 24), 1, 3, "#e1fff979");
+          }
+          glow(x + w / 2, 54, 14, "#7fffffb5");
+          for (let i = 0; i < 24; i++)
+            oval(
+              x - 3 + R(w + 6),
+              54 + R(3) + Math.round(Math.sin(phase + i)),
+              1 + R(4),
+              1,
+              i % 2 ? "#baffed" : "#77dfdd",
+            );
+        }
+        for (let u = -36; u <= 36; u++)
+          for (let v = 0; v <= 36; v++) {
+            const r = Math.sqrt(u ** 2 + v ** 2),
+              a = (Math.atan2(v, u) * 15) / Math.PI;
+            if (r < 28 || r > 36) continue;
+            let color = Math.floor(a) % 2 ? "#2d5974" : "#35657b";
+            if (a % 1 < 0.065 || r < 29) color = "#0d2139";
+            else if (r > 34) color = "#69b5ad";
+            else if (r < 31) color = "#1a3954";
+            dot(163 + u, 50 - v, color);
+          }
+        for (let i = 0; i < 45; i++) {
+          const a = R(315) / 100,
+            x = 163 + 35 * Math.cos(a),
+            y = 50 - 35 * Math.sin(a);
+          if (x > 155 && x < 172) continue;
+          rect(x, y, R(4) + 1, 1 + R(5), "#185152");
+          dot(x, y, "#5bba9c");
+        }
+        for (let i = -5; i <= 5; i++) {
+          rect(158 + Math.abs(i), 16 + i, 11 - Math.abs(i) * 2, 1, "#152943");
+          dot(163 + Math.round((5 - Math.abs(i)) * 0.65), 16 + i, "#91fcea");
+          dot(163 - Math.round((5 - Math.abs(i)) * 0.65), 16 + i, "#91fcea");
+        }
+        dot(163, 16, "#fffeb6");
+        glow(163, 16, 12, "#54feff99");
+        for (const x of [131, 195]) {
+          rect(x - 4, 45, 9, 13, "#172a43");
+          rect(x - 6, 47, 13, 2, "#417287");
+          rect(x - 6, 56, 13, 2, "#4b909a");
+          rect(x - 1, 45, 2, 8, "#5a96a3");
+        }
+        for (const x of [8, 45, 81, 103, 225, 233]) {
+          rect(x - 3, 0, 8, 71, "#101931");
+          for (let i = 0; i < 6; i++) line(x, 44 + i, x + (x > 130 ? -1 : 1) * 25, 9 + i, "#101931");
+          canopy(x, 9, 31, 15, ["#131933", "#1b2245", "#343056", "#524078"]);
+          for (let i = 0; i < 11; i++) {
+            const u = x - 24 + R(50),
+              d = 7 + R(27);
+            rect(u, 9, 1, d, "#14223b");
+            for (let j = 0; j < d; j += 2)
+              rect(u + R(3) - 1, 10 + j, 2, 2, ["#342358", "#564091", "#9575de"][Math.floor((3 * j) / d)]);
+          }
+        }
+        for (let i = 0; i < 18; i++) {
+          const x = R(W),
+            y = 59 + R(21);
+          oval(x, y, 4, 1, "#318777");
+          if (i % 3 === 0) {
+            rect(x - 1, y - 2, 3, 2, "#ff8ac2");
+            dot(x, y - 2, "#ffedd0");
+          }
+        }
+        island(161, 63, 38, "#112039", "#1b4851", "#519879");
+        flecks(50, 73, 9, ["#326062", "#1d5259", "#122633"]);
+        for (const x of [124, 196]) {
+          rect(x - 3, 57, 7, 13, "#132039");
+          rect(x - 4, 57, 9, 2, "#59898a");
+          lantern(x, 49);
+        }
+        fireflies(101, 23, 123, 48, 30, "#abfff0");
+      }
+      function glowcapGrove() {
+        grad(0, H, ["#141637", "#38638b", "#62cdbd"]);
+        for (let i = 0; i < 19; i++) {
+          const x = R(W);
+          rect(x, 0, 1 + R(5), 50, "#13244480");
+          canopy(x, 0, 10, 8, ["#11213a", "#132b54"]);
+        }
+        for (const x of [0, 17, 104, 118]) rect(x - 3, 0, 8, 53, "#11152c");
+        ridge(43, 4, "#132b40", "#63ad97");
+        flecks(70, 45, 11, ["#214052", "#277273", "#424472"]);
+        for (const [x, y, r] of [
+          [18, 23, 13],
+          [105, 16, 15],
+          [34, 35, 8],
+          [88, 32, 10],
+          [9, 43, 8],
+          [98, 44, 6],
+          [80, 47, 4],
+        ]) {
+          rect(x - 2, y, 4, 48 - y, "#646099");
+          rect(x - 1, y, 2, 47 - y, "#a7b4d6");
+          glow(x, y, r + 9, "#a970ffaa");
+          for (let i = 0; i < r; i++) {
+            const w = Math.round(Math.sqrt(r * r - i * i));
+            rect(
+              x - w,
+              y - i,
+              2 * w,
+              1,
+              i < 2 ? "#ffd5fa" : i < r * 0.4 ? "#7133ad" : i < r * 0.8 ? "#b453d6" : "#ee94e6",
+            );
+          }
+          for (let i = -1; i <= 1; i++) rect(x + i * Math.round(r * 0.5), y - r * 0.5 + Math.abs(i), 2, 2, "#ffe0e0");
+          oval(x, y + 1, r, 1, "#ffe9b9");
+        }
+        island(61, 46, 22, "#1a1935", "#314464", "#50d2af");
+        fireflies(0, 10, 120, 38, 37, "#ffe079");
+      }
+      function cottage(x, y, s, roof, wall) {
+        rect(x - 6 * s, y - 7 * s, 12 * s, 7 * s, wall);
+        for (let j = 0; j < 7 * s; j++)
+          rect(x - 8 * s + j, y - 7 * s - j, 16 * s - 2 * j, 1, j === 0 ? "#683338" : roof);
+        rect(x - s, y - 4 * s, 2 * s, 4 * s, "#503236");
+        for (const u of [-4, 3]) rect(x + u * s, y - 5 * s, s * 1.5, s * 2, "#ffe293");
+      }
+      function harvestHill() {
+        grad(0, 52, ["#317ca5", "#7fd3dd", "#ffecb6"]);
+        for (const x of [18, 84, 131, 220]) {
+          for (let j = 0; j < 16; j++) oval(x - 16 + R(38), 16 + R(10), 4 + R(11), 2 + R(5), "#fff5da");
+          rect(x - 23, 24, 56, 4, "#ffeac5");
+        }
+        clouds(11, 25, "#ffffe567");
+        ridge(36, 8, "#638f89", "#8daca0");
+        ridge(43, 5, "#708944", "#b0bf5e");
+        for (const x of [132, 143, 218, 233]) cottage(x, 46 + R(3), 1, "#b54c33", "#ffe6b2");
+        ridge(47, 3, "#c09538", "#ffe48b");
+        const x = 192,
+          y = 23;
+        for (let j = 0; j < 25; j++) {
+          const w = 7 + Math.floor(j / 6);
+          rect(x - w, 23 + j, 2 * w, 1, "#a86847");
+          rect(x - w, 23 + j, w + 4, 1, "#ffdc96");
+          rect(x - w, 23 + j, 2, 1, "#fff3bb");
+        }
+        rect(x - 2, 40, 4, 7, "#612e30");
+        rect(x - 5, 32, 3, 4, "#754536");
+        for (let j = 0; j < 11; j++) {
+          rect(x - 11 + j, 24 - j, 22 - j * 2, 1, j < 2 ? "#653438" : "#a5382b");
+          rect(x - 11 + j, 24 - j, 6 - j * 0.45, 1, "#ed7a39");
+        }
+        for (let i = 0; i < 4; i++) {
+          const a = phase / 4 + 0.42 + (i * Math.PI) / 2,
+            c = Math.cos(a),
+            s = Math.sin(a);
+          for (let u = -21; u <= 21; u++)
+            for (let v = -21; v <= 21; v++) {
+              const r = Math.round(u * c + v * s),
+                w = Math.round(-u * s + v * c);
+              if (r < 4 || r > 20 || w < 0 || w > 4) continue;
+              dot(x + u, y + v, w === 0 || w === 4 || r % 5 === 0 ? "#914632" : "#fff7c3");
+            }
+          line(x, y, x + c * 21, y + s * 21, "#592e2b");
+        }
+        disc(x, y, 2, "#512738");
+        dot(x, y, "#ffd679");
+        for (let i = 0; i < 5; i++) {
+          const u = 145 + i * 5,
+            v = 14 + Math.sin(i * 1.8) * 3,
+            k = Math.sin(phase + i) > 0 ? 1 : -1;
+          line(u - 2, v - k, u, v, "#394963");
+          line(u, v, u + 2, v - k, "#394963");
+        }
+        ridge(50, 3, "#b87327", "#ffd254");
+        for (let i = 0; i < 500; i++) {
+          const u = R(W),
+            v = 52 + R(18);
+          line(u, v, u + Math.sin(phase + u * 0.15), v - 4, ["#e59b29", "#ffcd45", "#ffdf81"][R(3)]);
+        }
+        for (const x of [0, 34, 93, 119, 228, 239]) {
+          rect(x - 3, 9, 6, 60, "#513226");
+          canopy(x, 13, 24, 22, ["#354425", "#657328", "#9ca22f", "#e6be35"]);
+        }
+        rect(0, 0, 114, H, "#17183355");
+        const shade = g.createLinearGradient(114, 0, 150, 0);
+        shade.addColorStop(0, "#17183355");
+        shade.addColorStop(1, "#17183300");
+        rect(114, 0, 36, H, shade);
+        for (let x = 116; x < W; x += 18) {
+          rect(x, 50, 4, 18, "#643933");
+          rect(x, 50, 3, 2, "#ffdc93");
+          for (let j = 0; j < 2; j++) {
+            rect(x, 54 + j * 6, 18, 3, "#854831");
+            rect(x, 54 + j * 6, 17, 1, "#ec994e");
+          }
+        }
+        ridge(64, 2, "#6e7529", "#b9b847");
+        flecks(220, 65, 18, ["#46582e", "#ada530", "#d5bd4b"]);
+        oval(160, 68, 26, 4, "#b0833b");
+        for (let i = 0; i < 95; i++) {
+          const u = R(W),
+            v = 66 + R(17);
+          if (u > 141 && u < 182) continue;
+          rect(u, v - 4, 1, 6, "#485d28");
+          oval(u, v - 4, 2, 1, i % 3 ? "#f44e21" : "#fffdb9");
+          dot(u, v - 4, "#ffb121");
+        }
+      }
+      function amberBridge() {
+        grad(0, 47, ["#408ab9", "#afe4d6", "#fff3b3"]);
+        clouds(8, 14, "#fff8c9");
+        ridge(26, 5, "#80af92", "#bfd88d");
+        for (const x of [8, 19, 30, 84, 104, 119]) {
+          rect(x - 2, 5, 4, 42, "#634137");
+          canopy(x, 14, 14, 16, ["#a34026", "#ce5522", "#e68c23", "#ffca40"]);
+        }
+        water(36, ["#71d7d7", "#3289a9", "#185274"], 53, phase);
+        for (let x = 0; x < W; x++) {
+          const y = Math.round(46 + 4 * ((x - 60) / 60) ** 2);
+          const h = 17 - Math.sqrt(Math.max(0, 11 ** 2 - (x - 60) ** 2 * 0.14));
+          rect(x, y, 1, h, "#534043");
+          rect(x, y, 1, h - 2, x % 9 === 0 ? "#715752" : "#bc9070");
+          rect(x, y, 1, 2, "#ffe7a2");
+        }
+        for (const x of [0, 16, 32, 88, 104]) {
+          rect(x, 40, 17, 2, "#88422d");
+          rect(x, 39, 17, 1, "#ffc570");
+        }
+        for (const x of [13, 30, 46, 74, 90, 106]) {
+          rect(x - 2, 36, 4, 12, "#6a4234");
+          rect(x - 3, 36, 6, 2, "#d38a42");
+        }
+        glow(60, 33, 19, "#fff09550");
+        star(61, 17, "#fffbce", 2);
+        for (let i = 0; i < 27; i++) {
+          const x = R(W);
+          if (x < 38 || x > 80) rect(x, Math.sin(i + phase) * 2 + R(44), 2, 1, "#ffce48");
+        }
+      }
+      function lanternQuay() {
+        grad(0, 48, ["#17173c", "#5e3773", "#d36a79", "#ffb478"]);
+        stars(83, 30, phase);
+        disc(161, 24, 10, "#ffe8b2");
+        glow(161, 24, 25, "#ff997054");
+        clouds(17, 34, "#ffac773b");
+        ridge(39, 8, "#774562", "#a85466");
+        for (let i = 0; i < W; i += 9) {
+          const y = 38 + R(9);
+          rect(i, y, 10, 20, "#482e4b");
+          for (let j = 0; j < 6; j++) rect(i + j - 1, y - j, 12 - 2 * j, 1, "#42233f");
+          for (let j = 0; j < 3; j++) rect(i + 1 + j * 3, y + 1, 1, 2, j % 2 ? "#ffcf74" : "#df7755");
+        }
+        for (const x of [94, 190, 208]) {
+          const n = x === 190 ? 3 : 2;
+          rect(x - 6, 19 + (3 - n) * 9, 13, 27, "#412344");
+          for (let k = 0; k < n; k++) {
+            const y = 39 - k * 9,
+              w = 14 - k * 2;
+            rect(x - w + 4, y, w * 2 - 7, 7, "#331c39");
+            for (let j = 0; j < 4; j++) rect(x - 6 + j * 4, y + 2, 2, 3, "#ffb24f");
+            for (let j = -w; j <= w; j++) {
+              const h = Math.round(5 * (1 - Math.abs(j / w)) ** 3 + 2 * (j / w) ** 6);
+              rect(x + j, y - h, 1, h + 1, "#2c1932");
+              dot(x + j, y - h, "#b3504c");
+            }
+          }
+          rect(x, 36 - n * 9, 1, 10, "#2c1932");
+        }
+        water(46, ["#d3636b", "#512952", "#2b2444", "#191730"], 154, phase);
+        for (let i = 0; i < 76; i++) {
+          const x = R(W),
+            y = 46 + R(19);
+          rect(x + Math.sin(phase + i), y, 1 + R(5), 1, i % 3 ? "#fe955987" : "#ffce798c");
+        }
+        for (const x of [118, 210, 221, 226]) {
+          rect(x - 2, 0, 5, 74, "#28172d");
+          rect(x - 2, 0, 1, 67, "#853738");
+        }
+        for (let j = 0; j < 8; j++) {
+          const x = j * 35 + 5,
+            y = 2 + Math.sin((x - 18) / 64) * 9;
+          if (j > 0) line(x - 35, 2 + Math.sin((x - 53) / 64) * 9, x, y, "#200f28");
+          const l = j % 2 === 0 ? 6 : 2;
+          rect(x, y, 1, l + 2, "#241127");
+          lantern(x, y + l, j % 2 === 0);
+        }
+        for (let x = 85; x < W; x += 16) {
+          const y = 60 + R(2);
+          rect(x, y, 16, 24, "#211227");
+          rect(x, y, 15, 9, "#884045");
+          rect(x, y, 15, 1, "#ff9955");
+          rect(x, y + 7, 15, 1, "#562236");
+          rect(x + R(6), y + 3, 5, 1, "#ad5542");
+          rect(x, y + 10, 15, 2, "#55263a");
+        }
+        for (const x of [100, 128, 204, 230]) {
+          rect(x - 3, 56, 7, 26, "#211324");
+          rect(x - 3, 57, 2, 12, "#913b3c");
+          rect(x - 4, 56, 9, 2, "#e9864c");
+          rect(x - 4, 59, 9, 3, "#5b3035");
+        }
+        oval(162, 67, 11, 1, "#411d2f");
+        rect(192, 29, 20, 2, "#261028");
+        rect(195, 30, 1, 5, "#261028");
+        lantern(195, 34, true);
+        glow(195, 38, 20, "#ff6d3670");
+        for (let i = 0; i < 7; i++) {
+          const x = R(88) + 105,
+            y = 49 + R(8) + Math.sin(phase + i);
+          rect(x - 3, y, 7, 1, "#ffb862");
+          rect(x - 1, y - 2, 3, 2, "#ffdd79");
+          dot(x, y - 3, "#fffde2");
+          glow(x, y, 5, "#ff863992");
+        }
+      }
+      function crystalMine() {
+        grad(0, 55, ["#130d24", "#412151", "#c25a96"]);
+        for (let i = 0; i < W; i += 3) {
+          const h = 4 + R(17);
+          for (let j = 0; j < h; j++) rect(i + j * 0.09, j, 5 * (1 - j / h), 1, "#251630");
+        }
+        for (const u of [11, 31, 89, 109]) {
+          rect(u, 4, 5, 44, "#211326");
+          rect(u, 4, 1, 40, "#9a4e47");
+          for (let j = 0; j < 4; j++) line(u, 22 + j, u + (u < 50 ? 14 : -14), 6 + j, "#402039");
+        }
+        rect(0, 5, W, 4, "#30172a");
+        rect(0, 9, W, 1, "#79424a");
+        rect(73, 10, 1, 8, "#17142e");
+        lantern(73, 16);
+        rect(0, 44, W, 12, "#2d1632");
+        flecks(86, 46, 10, ["#84395d", "#b06178", "#1d1231"]);
+        for (const [u, y, h, lean] of [
+          [15, 47, 25, -6],
+          [22, 46, 34, 4],
+          [30, 47, 15, 8],
+          [89, 47, 17, -6],
+          [97, 47, 22, 3],
+          [102, 49, 11, 7],
+        ]) {
+          glow(u, y - h / 2, h * 0.78, "#2cf3ff81");
+          for (let i = 0; i < h; i++) {
+            const w = Math.round(Math.min(4, (h - i) * 0.65)),
+              x = u + (lean * i) / h;
+            rect(x - w, y - i, w * 2, 1, "#2185c6");
+            rect(x - w, y - i, w, 1, "#47dae9");
+            dot(x - w, y - i, "#b0fff5");
+            if (i > h - 6) rect(x - w, y - i, w, 1, "#e4fff4");
+          }
+          star(u + lean, y - h, "#e9fff9", 1 + Math.round(Math.sin(phase + u)));
+        }
+        for (let i = 0; i < 6; i++) {
+          const x = R(40) + 39;
+          rect(x, 50, 5, 1, "#b67588");
+        }
+        fireflies(14, 17, 94, 32, 13, "#fff5c2");
+      }
+      function snowfall(n) {
+        for (let i = 0; i < n; i++) {
+          const age = (t + i) % 8;
+          const y = (R(H) + age * 2) % H;
+          const x = R(W) + Math.round(Math.sin(phase + i) * 2);
+          g.globalAlpha = Math.min(1, age / 2, (7 - age) / 2);
+          dot(x, y, i % 3 ? "#ddf8ff78" : "#fff");
+        }
+        g.globalAlpha = 1;
+      }
+      function peak(x, y, w, base, shadow, snow) {
+        for (let i = -w; i <= w; i++) {
+          const h = Math.round(y + Math.abs(i) * 1.1 + Math.sin(i * 0.6) * 1.1 + R(2));
+          rect(x + i, h, 1, H, i < 0 ? base : shadow);
+          if (h - y < 16)
+            rect(x + i, h, 1, 1 + R(3) + Math.round(Math.abs(Math.sin(i / 4)) * 4), i < 0 ? snow : "#7b95b9");
+        }
+      }
+      function spruce(x, y, h) {
+        pine(x, y, h, "#142443", "#264263");
+        for (let j = 5; j < h - 3; j += 5)
+          for (let i = 0; i < 1 + j * 0.16; i++) {
+            rect(x - i, y - h + j + i * 0.47, 2, 1, i % 3 ? "#b0d7ef" : "#779dc3");
+            dot(x + i, y - h + j + i * 0.47, "#779dc3");
+          }
+      }
+      function frostwatch() {
+        grad(0, 54, ["#0e1643", "#166493", "#7ecbdb"]);
+        for (let x = 0; x < W; x++) {
+          const y = 20 + 9 * Math.sin(x / 36 + Math.sin(phase) * 0.12) + 3 * Math.cos(x / 9);
+          for (let j = 0; j < 26; j++) {
+            g.globalAlpha = 0.55 * (j / 26) ** 2 * (0.7 + 0.22 * Math.sin(x / 7));
+            dot(x, y - 26 + j, "#5cfeca");
+          }
+        }
+        g.globalAlpha = 1;
+        stars(99, 27, phase);
+        peak(120, 12, 50, "#6895b6", "#364e83", "#e1edff");
+        peak(153, 27, 35, "#5581a8", "#304471", "#d8e7ff");
+        peak(229, 15, 36, "#6c9fc1", "#3d568b", "#d9eeff");
+        ridge(46, 6, "#283861", "#859dbf");
+        for (const [x, y, w] of [
+          [182, 29, 5],
+          [195, 13, 6],
+          [206, 24, 5],
+          [216, 32, 3],
+        ]) {
+          rect(x - w, y, w * 2, 44 - y, "#3e5070");
+          rect(x - w, y, w, 44 - y, "#7192ac");
+          for (let j = 0; j < y - 2 && j < 2 * w; j++) {
+            const k = w - Math.round(j * 0.55);
+            rect(x - k - 1, y - j, 2 * k + 3, 1, "#1e2b53");
+            rect(x - k - 1, y - j, 2, 1, "#d0e8f6");
+          }
+          for (let j = 0; j < 2; j++)
+            for (const u of [-3, 1]) {
+              rect(x + u, y + 4 + j * 6, 2, 3, "#162342");
+              rect(x + u, y + 5 + j * 6, 1, 2, "#ffbb53");
+            }
+        }
+        for (let x = 178; x < 222; x += 4) {
+          rect(x, 39, 3, 3, "#364666");
+          rect(x, 39, 3, 1, "#dae8ff");
+        }
+        rect(178, 42, 44, 4, "#364666");
+        ridge(47, 3, "#203357", "#99bbdc");
+        for (let i = 0; i < W; i += 4) pine(i, 61, 7 + R(14), "#172941", "#305074");
+        for (const x of [12, 54, 89, 110, 124, 224, 236]) spruce(x, 68, 27 + R(47));
+        ridge(63, 3, "#718bb0", "#c3dbe4");
+        oval(161, 66, 35, 3, "#b7d1e7");
+        flecks(78, 68, 14, ["#5a759d", "#d3e9fa", "#96aecd"]);
+        for (const x of [129, 201]) {
+          rect(x - 2, 53, 5, 15, "#321e2b");
+          rect(x - 5, 51, 11, 5, "#482031");
+          rect(x - 6, 54, 13, 1, "#915037");
+          glow(x, 50, 18, "#ffa2399c");
+          for (let i = -3; i <= 3; i++) {
+            const h = 5 + Math.round(3 * Math.cos(phase * 2 + i)) + R(4);
+            rect(x + i, 52 - h, 1, h, "#ff8633");
+            rect(x + i, 51 - h * 0.6, 1, h * 0.6, "#ffed7c");
+          }
+        }
+        snowfall(140);
+      }
+      function snowboundInn() {
+        grad(0, 48, ["#4d406a", "#cc7b8a", "#ffe29e"]);
+        disc(51, 20, 8, "#ffe5b0");
+        clouds(6, 20, "#ffe39760");
+        ridge(28, 7, "#705272", "#ffd8c2");
+        for (let x = 0; x < W; x += 4) pine(x, 43, 9 + R(15), "#43314e", "#7c5370");
+        for (const x of [3, 14, 29, 110, 119]) spruce(x, 50, 23 + R(22));
+        ridge(44, 2, "#bba4be", "#ffddce");
+        rect(94, 13, 4, 14, "#4c2d43");
+        for (let i = 0; i < 6; i++) {
+          const p = (i + (t / 8) * 6) % 6;
+          oval(96 + p * 1.3 + Math.sin(p), 12 - p * 2, Math.round(1 + p * 0.45), 1, "#ffe0d659");
+        }
+        cottage(88, 43, 2, "#743644", "#78434a");
+        for (let i = 0; i < 15; i++) {
+          rect(72 + i, 29 - i, 33 - 2 * i, 1, i % 3 ? "#643949" : "#7e4750");
+          rect(72 + i, 29 - i, 3, 2, "#ffe0d5");
+          rect(103 - i, 29 - i, 3, 2, "#ffe0d5");
+        }
+        rect(86, 23, 5, 5, "#ffd486");
+        rect(88, 22, 1, 6, "#713f38");
+        rect(86, 25, 5, 1, "#713f38");
+        rect(73, 29, 32, 2, "#f7d7df");
+        rect(88, 35, 1, 8, "#ae7452");
+        rect(85, 42, 7, 2, "#603848");
+        rect(83, 44, 11, 1, "#764254");
+        for (const x of [81, 95]) glow(x, 35, 10, "#ff9e44bc");
+        flecks(38, 47, 9, ["#96799b", "#ffdfd0"]);
+        snowfall(60);
       }
       function trail() {
         grad(0, 52, ["#242446", "#795178", "#f28b69", "#ffdb84"]);
@@ -577,20 +1115,27 @@ try {
       function strip(file, name, draw, x, y, count, actor, small = false) {
         W = small ? 120 : 240;
         H = small ? 56 : 82;
+        const columns = Math.floor((canvas.width - x) / W);
         const slot = actor ? ", actor = " + actor : "";
         const strike = draw === forge ? ", sequence = { 0, 0, 0, 0, 0, 1, 0 }, secondPose = \"strike\"" : "";
-        const source = `file = "${file}", height = ${canvas.height}`;
-        layout.push(`  ${name} = { ${source}, x = ${x}, y = ${y}, w = ${W}, h = ${H}, frames = ${count}${slot}${strike} },`);
+        layout.push(`  ${name} = { file = "${file}", w = ${W}, h = ${H}${slot}${strike}, frames = {`);
         for (t = 0; t < count; t++) {
           seed = 963;
           g.save();
-          g.translate(x + t * W, y);
+          phase = (t * Math.PI * 2) / count;
+          const left = x + (t % columns) * W;
+          const top = y + Math.floor(t / columns) * (H + 2);
+          if (!columns || left + W > canvas.width || top + H > canvas.height) throw new Error(name + " exceeds " + file);
+          const uv = [left / canvas.width, (left + W) / canvas.width, top / canvas.height, (top + H) / canvas.height];
+          layout.push(`    { ${uv.join(", ")} },`);
+          g.translate(left, top);
           g.beginPath();
           g.rect(0, 0, W, H);
           g.clip();
           draw();
           g.restore();
         }
+        layout.push("  } },");
       }
       sheet("AwayScenes", 512, (strip) => {
         const byFire = figure(140, 69, 3, "seated");
@@ -606,8 +1151,18 @@ try {
         strip("forge", forge, 480, 420, 2, figure(59, 49, 3, "raise"), true);
         strip("mail", mail, 720, 420, 2, null, true);
       });
-      sheet("AwayTrail", 128, (strip) => {
-        strip("trail", trail, 0, 0, 4, figure(162, 67, 4, "stand", true));
+      sheet("AwayTrail", 1024, (strip) => {
+        const lead = figure(162, 67, 4, "stand", true);
+        const card = figure(61, 48, 3, "stand", true);
+        strip("trail", trail, 0, 0, 4, lead);
+        strip("moonfall", moonfall, 0, 84, 8, lead);
+        strip("harvestHill", harvestHill, 0, 252, 8, lead);
+        strip("lanternQuay", lanternQuay, 0, 420, 8, lead);
+        strip("frostwatch", frostwatch, 0, 588, 8, lead);
+        strip("glowcapGrove", glowcapGrove, 0, 756, 8, card, true);
+        strip("amberBridge", amberBridge, 0, 814, 8, card, true);
+        strip("crystalMine", crystalMine, 0, 872, 8, card, true);
+        strip("snowboundInn", snowboundInn, 0, 930, 8, card, true);
       });
       return { sheets, layout };
     },
@@ -634,7 +1189,7 @@ try {
         "targa",
         "-",
       ],
-      { input: Buffer.from(pixels, "base64"), maxBuffer: 4 * 1024 * 1024 },
+      { input: Buffer.from(pixels, "base64"), maxBuffer: 8 * 1024 * 1024 },
     );
     tga[17] = 8;
     writeFileSync(`Media/${name}.tga`, tga.subarray(0, 18 + 1024 * height * 4));

@@ -5,6 +5,14 @@ ns.AwayStories = AwayStories
 
 local BUSY = 5
 local CARDS = 2
+local LEVEL_LEADS = { "moonfall", "harvestHill", "lanternQuay", "frostwatch", "trail" }
+local LEVEL_CARDS = { "glowcapGrove", "amberBridge", "crystalMine", "snowboundInn", "forest" }
+
+local function nextScene(rotation, key, choices)
+  local index = math.floor(tonumber(rotation[key]) or 0) % #choices + 1
+  rotation[key] = index
+  return choices[index]
+end
 
 local function characterNews(news, member, character)
   local name = member.displayName
@@ -19,7 +27,7 @@ local function characterNews(news, member, character)
     local levelDetail = character.new and "Level " .. character.level or detail
     if character.label then levelDetail = character.label .. " · " .. levelDetail end
     news[#news + 1] = {
-      kind = character.new and "newCharacter" or "ding", scene = "forest", name = name, detail = detail,
+      kind = character.new and "newCharacter" or "ding", name = name, detail = detail,
       displayName = member.displayName, levelDetail = levelDetail,
       levelsGained = character.from and character.level - character.from or 0,
       text = name .. " · " .. detail, action = character.cheer, memberId = member.memberId,
@@ -102,7 +110,7 @@ local function collect(summary)
   return news
 end
 
-local function leadStory(news)
+local function leadStory(news, rotation)
   local first, gain
   for _, item in ipairs(news) do
     if item.kind == "maxLevel" and #news > BUSY then return item end
@@ -114,12 +122,12 @@ local function leadStory(news)
   if gain.kind == "newCharacter" then
     gain.scene, gain.label = "meadow", "NEW CHARACTER"
   else
-    gain.scene, gain.label = "trail", "LEVEL UP"
+    gain.scene, gain.label = nextScene(rotation, "lead", LEVEL_LEADS), "LEVEL UP"
   end
   return gain
 end
 
-local function arrange(summary, roster, goals)
+local function arrange(summary, roster, goals, rotation)
   local news = collect(summary)
   local stories = { total = #news, cards = {}, rows = {} }
   if not summary.camp then
@@ -127,24 +135,30 @@ local function arrange(summary, roster, goals)
     return stories
   end
 
-  stories.lead = leadStory(news)
+  stories.lead = leadStory(news, rotation)
   if #news == 1 then
     if news[1].reaction then stories.backdrop = summary.camp.season == "winter" and "winter" or "quiet" end
     if news[1].kind == "death" then stories.backdrop = "rain" end
   end
+  local illustrated = {}
   for _, item in ipairs(news) do
     if item ~= stories.lead then
-      local card = #news <= BUSY and item.scene and not item.title and #stories.cards < CARDS
-      local list = card and stories.cards or stories.rows
-      list[#list + 1] = item
+      local room = #news <= BUSY and not item.title and #stories.cards < CARDS
+      if room and item.levelsGained ~= nil then item.scene = nextScene(rotation, "card", LEVEL_CARDS) end
+      if room and item.scene and not illustrated[item.scene] then
+        illustrated[item.scene] = true
+        stories.cards[#stories.cards + 1] = item
+      else
+        stories.rows[#stories.rows + 1] = item
+      end
     end
   end
   dressStories(stories, roster, goals)
   return stories
 end
 
-function AwayStories.build(summary, roster, goals)
-  local stories = arrange(summary, roster, goals)
+function AwayStories.build(summary, roster, goals, rotation)
+  local stories = arrange(summary, roster, goals, rotation)
   stories.pageSize = 4
   local extra = #stories.rows - stories.pageSize
   for i = stories.pageSize + 1, #stories.rows do

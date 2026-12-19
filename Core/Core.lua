@@ -759,7 +759,9 @@ local function sendAway(self, summary)
     summary.camp, summary.intro = ns.Camp.away(roster,
       self.session.feed:since(now - ns.Camp.RECENT), now, summary, ns.Camp.shown(sceneOf(self), LANTERNS))
   end
-  summary.stories = ns.AwayStories.build(summary, roster, self.session.goals)
+  local slot = self.session.slot
+  slot.awayArt = type(slot.awayArt) == "table" and slot.awayArt or {}
+  summary.stories = ns.AwayStories.build(summary, roster, self.session.goals, slot.awayArt)
   summary.date = ns.Text.dateRange(summary.earliest or now, now, self.utcOffset)
   self.listener("awaySummary", summary)
   self.listener("changed")

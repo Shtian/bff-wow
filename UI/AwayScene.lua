@@ -23,10 +23,9 @@ end
 
 local function animate(scene)
   local sheet = scene.sheet
-  local index = scene.tick % sheet.frames
+  local index = scene.tick % #sheet.frames
   if sheet.sequence then index = sheet.sequence[scene.tick % #sheet.sequence + 1] end
-  local x = sheet.x + index * sheet.w
-  scene.art:SetTexCoord(x / 1024, (x + sheet.w) / 1024, sheet.y / sheet.height, (sheet.y + sheet.h) / sheet.height)
+  scene.art:SetTexCoord(unpack(sheet.frames[index + 1]))
   local actor = scene.actor
   if not actor.look then return end
   local pose = actor.slot.pose
