@@ -24,6 +24,7 @@ end
 function Feed.new(db, ledger, now, maxLevel, initialLogin, itemLink, itemLook)
   db.feed = db.feed or {}
   db.feedJoins = db.feedJoins or {}
+  db.removedAlts = db.removedAlts or {}
   return setmetatable({
     db = db,
     ledger = ledger,
@@ -59,8 +60,21 @@ local function newEntry(kind, record, own, text, character)
   }
 end
 
+function Feed:altRemoved(id, guid)
+  local removed = self.db.removedAlts
+  removed[id] = removed[id] or {}
+  removed[id][guid] = true
+  return {}
+end
+
 local function characterEntries(self, record, was, character, own, list)
   if not was then
+    local removed = self.db.removedAlts[record.id]
+    if removed and removed[character.guid] then
+      removed[character.guid] = nil
+      if not next(removed) then self.db.removedAlts[record.id] = nil end
+      return
+    end
     local owner = own and "You have" or memberName(self, record) .. " has"
     local entry = newEntry("newCharacter", record, own,
       ("%s a new Character: %s (%s)"):format(owner, character.name, className(character.classFilename)),
@@ -248,6 +262,9 @@ function Feed:recordChanged(before, after)
   elseif before.left then
     list[1] = crewEntry(self, "joined", after)
   else
+    for guid in pairs(before.characters) do
+      if not after.characters[guid] then self:altRemoved(after.id, guid) end
+    end
     for guid, character in pairs(after.characters) do
       characterEntries(self, after, before.characters[guid], character, false, list)
     end
@@ -299,6 +316,7 @@ function Feed:goalsReached(reached)
 end
 
 function Feed:dropMember(id)
+  self.db.removedAlts[id] = nil
   local log = self.db.feed
   for i = #log, 1, -1 do
     if log[i].memberId == id then table.remove(log, i) end

@@ -163,6 +163,9 @@ local OWN_CHANGES = {
   rareKill = { movesGoals = true, petCue = "star" },
   unlistedRareKill = { movesGoals = true },
   look = {},
+  altRemoved = {
+    entries = function(self, change) return self.feed:altRemoved(self.ledger:memberId(), change.guid) end,
+  },
   main = {},
   displayName = {},
   spare = {},

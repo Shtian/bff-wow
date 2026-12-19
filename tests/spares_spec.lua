@@ -218,6 +218,28 @@ describe("Spares", function()
   end)
 
   describe("Claims", function()
+    it("protects a claimed Alt until Give and retains the recipient after removal", function()
+      local net, clients = crew({ "Ann", "Bob" })
+      local a, b = clients[1], clients[2]
+      local id = post(net, a)
+      b.character = playing("Jaina")
+      b:play()
+      local guid = b.character.guid
+      b.character = playing("Bob")
+      b:play()
+      assert.is_true(b.core:canRemoveAlt(b.memberId, guid))
+      assert.is_true(b.core:claimSpare(a.memberId, id, guid))
+      assert.same({ nil, "altClaim" }, { b.core:removeAlt(b.memberId, guid) })
+      net:run(5)
+      assert.equal("Bob claimed it for Jaina", yourRow(a, id).state)
+      assert.is_true(a.core:giveSpare(id))
+      net:run(5)
+      assert.is_true(b.core:removeAlt(b.memberId, guid))
+      net:run(5)
+      a:reload()
+      assert.equal("Given to Bob (Jaina)", yourRow(a, id).state)
+    end)
+
     it("go into the claimer's record for the Character logged in, or another", function()
       local net, clients = crew({ "Ann", "Bob" })
       local a, b = clients[1], clients[2]
