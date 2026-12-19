@@ -40,10 +40,23 @@ local expanded = {}
 
 local classColor = Skin.classColor
 
+StaticPopupDialogs.BFF_REMOVE_ALT = {
+  text = "Remove %s from this Crew's Roster for everyone? Playing this character again adds them back.",
+  button1 = "Remove",
+  button2 = CANCEL,
+  OnAccept = function(_, alt)
+    local ok, reason = core:removeAlt(alt.memberId, alt.guid)
+    if not ok then ns.say(ns.MESSAGES[reason]) end
+  end,
+  timeout = 0,
+  whileDead = true,
+  hideOnEscape = true,
+}
+
 StaticPopupDialogs.BFF_REMOVE_MEMBER = {
-  text = "Remove %s? Only you stop seeing them; the rest of the Crew still does.",
-  button1 = YES,
-  button2 = NO,
+  text = "Hide %s and all their characters just for you? They stay in the Crew and everyone else can still see them.",
+  button1 = "Hide",
+  button2 = CANCEL,
   OnAccept = function(_, memberId) core:removeMember(memberId) end,
   timeout = 0,
   whileDead = true,
@@ -71,12 +84,22 @@ local function showMenu(owner)
     if row.own then
       local setMain = root:CreateButton("Set as Main", function() core:setMain(character.guid) end)
       setMain:SetEnabled(not character.main)
+      if not character.main and not character.playing then
+        local ok, reason = core:canRemoveAlt(row.memberId, character.guid)
+        local remove = root:CreateButton("Remove Alt...", function()
+          StaticPopup_Show("BFF_REMOVE_ALT", character.fullName, nil, { memberId = row.memberId, guid = character.guid })
+        end)
+        if not ok then
+          remove:SetEnabled(false)
+          remove:SetTooltip(function(tooltip) tooltip:AddLine(ns.MESSAGES[reason], 1, 1, 1, true) end)
+        end
+      end
     else
       root:CreateButton("Whisper", function() ns.Actions.whisper(character.fullName) end):SetEnabled(character.playing)
       root:CreateButton("Invite", function() ns.Actions.invite(character.fullName) end):SetEnabled(character.playing)
       local name = row.displayName or character.name
       root:CreateButton(("When does %s play?"):format(name), function() ns.Panel.showPlayTimes(row.memberId) end)
-      root:CreateButton(("Remove %s..."):format(name), function()
+      root:CreateButton(("Hide %s..."):format(name), function()
         StaticPopup_Show("BFF_REMOVE_MEMBER", name, nil, row.memberId)
       end)
     end
@@ -344,9 +367,9 @@ end
 
 local function showRemovedMenu(owner)
   MenuUtil.CreateContextMenu(owner, function(_, root)
-    root:CreateTitle("Removed Members")
+    root:CreateTitle("Hidden Members")
     for _, member in ipairs(core:removed()) do
-      root:CreateButton("Re-add " .. (member.displayName or "a Member without a name"), function()
+      root:CreateButton("Unhide " .. (member.displayName or "a Member without a name"), function()
         core:readdMember(member.memberId)
       end)
     end
@@ -401,7 +424,7 @@ end
 local function drawFooter(crew, counts)
   if not footer then createFooter() end
   local removed = #core:removed()
-  footer.removed.text:SetText(removed > 0 and ("Removed: %d"):format(removed) or "")
+  footer.removed.text:SetText(removed > 0 and ("Hidden Members: %d"):format(removed) or "")
   footer.removed:SetWidth(footer.removed.text:GetStringWidth())
   footer.removed:SetShown(removed > 0)
   footer.hidden:ClearAllPoints()
@@ -410,7 +433,7 @@ local function drawFooter(crew, counts)
   else
     footer.hidden:SetPoint("BOTTOMRIGHT", -INSET, CODE_LINE)
   end
-  footer.hidden:SetText(counts.hidden > 0 and ("Hidden: %d (unseen %dd)"):format(counts.hidden,
+  footer.hidden:SetText(counts.hidden > 0 and ("Inactive: %d (unseen %dd)"):format(counts.hidden,
     ns.Core.HIDE_AFTER_DAYS) or "")
 
   footer.code.crewCode = crew.code

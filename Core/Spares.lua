@@ -20,9 +20,24 @@ Spares.linkText = Rules.linkText
 
 Spares.NO_LINK = Rules.NO_LINK
 
+local function knownName(record, guid)
+  local character = record and record.characters and record.characters[guid]
+  return character and character.name
+end
+
+local function characterName(record, guid)
+  return knownName(record, guid) or "?"
+end
+
+local function newsCharacter(self, news)
+  local record = news.kind == "given" and self.ledger:own() or self.ledger:record(news.memberId)
+  return knownName(record, news.guid)
+end
+
 function Spares.new(deps)
   local db = deps.db
   db.spareNews = db.spareNews or {}
+  db.givenNames = db.givenNames or {}
   db.spareWinners = db.spareWinners or {}
   local self = setmetatable({
     db = db,
@@ -37,17 +52,18 @@ function Spares.new(deps)
     -- WoW: the vendor buyback list survives a /reload, not a logout.
     loginCheckDue = deps.initialLogin == true,
   }, Spares)
+  for _, spare in ipairs(Rules.inRecord(self.ledger:own())) do
+    if spare.to and not db.givenNames[spare.id] then
+      db.givenNames[spare.id] = knownName(self.ledger:record(spare.to), spare.guid)
+    end
+  end
+  for _, news in ipairs(db.spareNews) do news.character = news.character or newsCharacter(self, news) end
   self.ledger:pruneWith(function(record, now) self:prune(record, now) end)
   return self
 end
 
 local function memberName(self, record)
   return ns.Roster.memberName(record, self.now())
-end
-
-local function characterName(record, guid)
-  local character = record and record.characters and record.characters[guid]
-  return character and character.name or "?"
 end
 
 local function shown(self, record)
@@ -135,6 +151,13 @@ local function openCount(self)
   return count
 end
 
+function Spares:hasOpenClaim(guid)
+  for _, claim in ipairs(Rules.claimsIn(self.ledger:own())) do
+    if claim.guid == guid and openSpare(self, claim.owner, claim.id) then return true end
+  end
+  return false
+end
+
 local function claimCount(self)
   local count = 0
   for _, claim in ipairs(Rules.claimsIn(self.ledger:own())) do
@@ -157,7 +180,15 @@ local function forgetItems(self)
 end
 
 function Spares:prune(record, now)
-  if record.spares then Rules.prune(record.spares, now) end
+  if record.spares then
+    local count = #record.spares
+    Rules.prune(record.spares, now)
+    if #record.spares < count then
+      local names = {}
+      for _, spare in ipairs(Rules.inRecord(record)) do names[spare.id] = self.db.givenNames[spare.id] end
+      self.db.givenNames = names
+    end
+  end
   if record.claims then
     Rules.pruneClaims(record.claims, now, function(owner, id) return openSpare(self, owner, id) ~= nil end)
   end
@@ -211,6 +242,7 @@ local function yourRow(self, spare)
   local given = spare.to and who(self, spare.to, spare.guid)
   local state
   if given then
+    given.character = self.db.givenNames[id] or given.character
     state = ("Given to %s (%s)"):format(given.name, given.character)
     winner = nil
   elseif winner then
@@ -304,6 +336,7 @@ end
 
 local function addNews(self, news)
   news.time = self.now()
+  news.character = newsCharacter(self, news)
   local list = self.db.spareNews
   list[#list + 1] = news
   return news
@@ -392,6 +425,7 @@ function Spares:give(id, expected)
     if index then record.spares[index].r, record.spares[index].c = winner.memberId, winner.guid end
     return index ~= nil
   end)
+  self.db.givenNames[id] = knownName(self.ledger:record(winner.memberId), winner.guid)
   self.feed:ownGave({ id = id, item = spare.item, to = winner.memberId, guid = winner.guid })
   check(self, true)
   return true
@@ -478,10 +512,10 @@ function Spares:describe(news)
   local record = self.ledger:record(news.memberId)
   if news.kind == "claimed" then
     text = ("%s claimed %s for %s"):format(memberName(self, record),
-      Rules.linkText(self.itemLink, news.item), characterName(record, news.guid))
+      Rules.linkText(self.itemLink, news.item), news.character or newsCharacter(self, news) or "?")
   else
     text = ("%s sent you %s. Check %s's mailbox."):format(memberName(self, record),
-      Rules.linkText(self.itemLink, news.item), characterName(self.ledger:own(), news.guid))
+      Rules.linkText(self.itemLink, news.item), news.character or newsCharacter(self, news) or "?")
   end
   return { kind = news.kind, text = text, time = news.time, opens = "spares" }
 end
@@ -526,6 +560,7 @@ function Spares:clear()
     return false
   end)
   self.db.spareItems = nil
+  self.db.givenNames = {}
   self.db.spareNews = {}
   self.db.spareWinners = {}
 end
