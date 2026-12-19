@@ -14,7 +14,11 @@ local SUBTEXT_GAP = 1
 local SMALL_BUTTON = 20
 local MORE_ROW_TOP = 8
 local BAND_BOTTOM = 12
-local CARD_WIDTH = 224
+local CARD_INSET = 12
+local CARD_GAP = 10
+local CARD_SPAN = WIDTH - 2 * CARD_INSET
+local CARD_WIDTH = (CARD_SPAN - CARD_GAP) / 2
+local ART_HEIGHT = 104
 local HERO_HEIGHT = 164
 local REACT = 28
 local frame
@@ -145,16 +149,13 @@ end
 local function card(index)
   if cards[index] then return cards[index] end
   local tile = CreateFrame("Frame", nil, frame)
-  tile:SetWidth(CARD_WIDTH)
   Skin.fill(tile, Skin.RAISED)
   Skin.border(tile, Skin.BORDER)
   tile.scene = ns.AwayScene.new(tile)
-  tile.scene:SetSize(CARD_WIDTH - 2, 104)
+  tile.scene:SetSize(CARD_WIDTH - 2, ART_HEIGHT)
   tile.scene:SetPoint("TOPLEFT", 1, -1)
   tile.reply = Skin.reactionButton(tile, REACT, react)
-  tile.reply:SetPoint("TOPRIGHT", -7, -113)
   tile.text = Skin.label(tile, "body")
-  tile.text:SetPoint("TOPLEFT", 8, -112)
   tile.text:SetWordWrap(true)
   cards[index] = tile
   return tile
@@ -163,22 +164,35 @@ end
 local function drawCards(items, y)
   Skin.hideFrom(cards, #items + 1)
   if #items == 0 then return y end
-  local height = 150
+  local wide = #items == 1
+  local width = wide and CARD_SPAN or CARD_WIDTH
+  local height = wide and ART_HEIGHT + 2 or 150
   for i, item in ipairs(items) do
     local tile = card(i)
     tile:ClearAllPoints()
-    local x = #items == 1 and (WIDTH - CARD_WIDTH) / 2 or 12 + (i - 1) * 234
+    tile:SetWidth(width)
+    local x = CARD_INSET + (i - 1) * (CARD_WIDTH + CARD_GAP)
     tile:SetPoint("TOPLEFT", x, y - 10)
     tile.scene:Draw(item.scene, item)
     local used = drawReply(tile.reply, item.action, tile.scene)
-    tile.text:SetWidth(CARD_WIDTH - 16 - used)
+    tile.text:ClearAllPoints()
+    tile.reply:ClearAllPoints()
+    if wide then
+      tile.text:SetPoint("LEFT", CARD_WIDTH + 12, 0)
+      tile.text:SetWidth(width - CARD_WIDTH - 20 - used)
+      tile.reply:SetPoint("RIGHT", -7, 0)
+    else
+      tile.text:SetPoint("TOPLEFT", 8, -ART_HEIGHT - 8)
+      tile.text:SetWidth(width - 16 - used)
+      tile.reply:SetPoint("TOPRIGHT", -7, -ART_HEIGHT - 9)
+    end
     local text = item.text
     if item.name then
       local color = { Skin.classColor(item.figure and item.figure.classFilename) }
       text = Skin.hex(color) .. item.name .. "|r\n" .. Skin.hex(Skin.MUTED) .. item.detail .. "|r"
     end
     tile.text:SetText(text)
-    height = math.max(height, 120 + tile.text:GetStringHeight())
+    height = math.max(height, (wide and 0 or ART_HEIGHT) + 16 + tile.text:GetStringHeight())
     tile:Show()
   end
   for i = 1, #items do cards[i]:SetHeight(height) end
