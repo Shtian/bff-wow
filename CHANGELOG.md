@@ -83,6 +83,15 @@
 
 
 
+
+## 2.37.0
+<sub>2026-12-19</sub>
+
+- *(minor)*
+  Right-click one of your Alts in the Roster and choose Remove Alt to remove it for everyone in this Crew. Playing that Alt again adds it back.
+- *(patch)*
+  Renamed Remove to Hide and clarified that the player stays in the Crew. Click Hidden Members at the bottom of the Roster to unhide them.
+
 ## 2.36.0
 <sub>2026-12-18</sub>
 
