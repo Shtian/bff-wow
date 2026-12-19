@@ -802,6 +802,8 @@ function Frame:CreateAnimationGroup()
   return group
 end
 
+Texture.CreateAnimationGroup = Frame.CreateAnimationGroup
+
 function Frame:GetPropagateKeyboardInput() return false end
 function Frame:SetHyperlinksEnabled() end
 

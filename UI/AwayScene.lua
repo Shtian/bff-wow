@@ -5,24 +5,12 @@ ns.AwayScene = AwayScene
 
 local ART = "Interface\\AddOns\\BFF\\Media\\AwayScenes"
 local Sheet = ns.CampSheet
-local FIGURE = {
-  harbour = { x = 155, y = 66, size = 3, pose = "stand" },
-  dungeon = { x = 155, y = 67, size = 3, pose = "stand" },
-  summit = { x = 163, y = 61, size = 4, pose = "stand", pet = true },
-  meadow = { x = 161, y = 69, size = 4, pose = "stand", pet = true },
-  quiet = { x = 140, y = 69, size = 3, pose = "seated" },
-  winter = { x = 140, y = 69, size = 3, pose = "seated" },
-  forest = { x = 61, y = 48, size = 3, pose = "stand", pet = true },
-  lake = { x = 41, y = 43, size = 3, pose = "seated" },
-  forge = { x = 59, y = 49, size = 3, pose = "raise" },
-}
 local COMPANION = { x = 179, y = 66, size = 3, pose = "seated" }
 
 local function place(scene, actor, look, slot)
   actor:Hide()
   actor.look = nil
-  if not slot then return end
-  look = look or {}
+  if not slot or not look then return end
   actor.look = { race = look.race, sex = look.sex, hat = look.hat, pet = slot.pet and look.pet }
   actor.class, actor.slot = look.classFilename, slot
   actor:SetTarget(slot.size)
@@ -36,13 +24,13 @@ end
 local function animate(scene)
   local sheet = scene.sheet
   local index = scene.tick % sheet.frames
-  if scene.name == "forge" then index = scene.tick % 7 == 5 and 1 or 0 end
+  if sheet.sequence then index = sheet.sequence[scene.tick % #sheet.sequence + 1] end
   local x = sheet.x + index * sheet.w
   scene.art:SetTexCoord(x / 1024, (x + sheet.w) / 1024, sheet.y / 512, (sheet.y + sheet.h) / 512)
   local actor = scene.actor
   if not actor.look then return end
   local pose = actor.slot.pose
-  if scene.name == "forge" and index == 1 then pose = "strike" end
+  if sheet.secondPose and index == 1 then pose = sheet.secondPose end
   if scene.wave and scene.tick < scene.wave then pose = scene.tick % 2 == 0 and "wave1" or "wave2" end
   if scene.hop and scene.tick < scene.hop then pose = "hop" end
   if pose ~= actor.body then actor:SetClass(actor.class, actor.look, pose) end
@@ -76,7 +64,7 @@ function AwayScene.new(parent)
     self.sheet = ns.AwaySheet[name]
     self.elapsed, self.tick, self.hop, self.wave = 0, 0, nil, nil
     self.flower:SetShown(name == "rain" and item.action and (item.action.reacted or item.action.flower) or false)
-    place(self, self.actor, item.figure, FIGURE[name])
+    place(self, self.actor, item.figure, self.sheet.actor)
     place(self, self.companion, item.companion, item.companion and COMPANION)
     animate(self)
     self:Show()

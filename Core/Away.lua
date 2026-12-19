@@ -3,6 +3,9 @@ local _, ns = ...
 local AwayStories = {}
 ns.AwayStories = AwayStories
 
+local BUSY = 5
+local CARDS = 2
+
 local function characterNews(news, member, character)
   local name = member.displayName
   if character.label then name = name .. " (" .. character.label .. ")" end
@@ -27,10 +30,10 @@ local function characterNews(news, member, character)
   end
 end
 
-local function figures(stories, rows, goals)
+local function dressStories(stories, roster, goals)
   local lead = stories.lead
   local cast = {}
-  for _, row in ipairs(rows) do
+  for _, row in ipairs(roster) do
     local figure = { classFilename = row.classFilename, hat = row.hat, race = row.race, sex = row.sex, pet = row.pet }
     cast[row.memberId] = figure
     if lead and lead.kind == "goal" and goals:clearedWith(lead.title, row.memberId) then
@@ -40,36 +43,37 @@ local function figures(stories, rows, goals)
   end
   if lead and lead.memberId then lead.figure = cast[lead.memberId] end
   for _, card in ipairs(stories.cards) do card.figure = cast[card.memberId] end
-  for _, row in ipairs(stories.rows) do row.figure = cast[row.memberId] end
+  if stories.backdrop then stories.rows[1].figure = cast[stories.rows[1].memberId] end
 end
 
 local function memberNews(news, members)
   for _, member in ipairs(members) do
-    for _, tag in ipairs(member.tags) do
-      local kind = (tag.text == "joined" or tag.text == "left") and tag.text or "legacyPoints"
-      local text = member.displayName .. " " .. tag.text
-      if kind == "joined" or kind == "left" then text = text .. " the Crew" end
-      local item = { text = text, kind = kind, memberId = member.memberId }
-      if kind == "joined" then
-        item.scene, item.label, item.title, item.action = "meadow", "NEW MEMBER", text, member.welcome
+    for _, entry in ipairs(member.highlights) do
+      if entry.kind == "joined" then
+        news[#news + 1] = {
+          kind = entry.kind, memberId = member.memberId, scene = "meadow", label = "NEW MEMBER",
+          title = entry.text, text = entry.text, action = member.welcome,
+        }
+      elseif entry.kind == "left" then
+        news[#news + 1] = { kind = entry.kind, text = entry.text }
       end
-      news[#news + 1] = item
+    end
+    if member.legacyPoints then
+      news[#news + 1] = { kind = "legacyPoints", text = member.displayName .. " reached " .. member.legacyPoints }
     end
     for _, character in ipairs(member.characters) do characterNews(news, member, character) end
   end
 end
 
-function AwayStories.build(summary, rows, goals)
-  local news, stories = {}, { cards = {}, rows = {} }
+local function collect(summary)
+  local news = {}
   for _, goal in ipairs(summary.goals) do
     local item = { kind = "goal", text = goal.text }
-    if summary.camp and goal.instance and not stories.lead then
+    if goal.instance then
       item.title, item.detail, item.label = goal.instance, "Your Crew's first clear", "CREW TROPHY"
       item.scene = goal.instance == "The Deadmines" and "harbour" or "dungeon"
-      stories.lead = item
-    else
-      news[#news + 1] = item
     end
+    news[#news + 1] = item
   end
   for _, catch in ipairs(summary.catches) do
     news[#news + 1] = {
@@ -89,22 +93,52 @@ function AwayStories.build(summary, rows, goals)
   end
   memberNews(news, summary.members)
   for _, notice in ipairs(summary.noticed) do
-    news[#news + 1] = { text = notice.text, kind = notice.reaction, memberId = notice.memberId }
+    news[#news + 1] = { text = notice.text, reaction = notice.reaction, memberId = notice.memberId }
   end
-  if summary.camp and #news == 1 and not stories.lead then
-    if #summary.noticed == 1 then stories.backdrop = summary.camp.season == "winter" and "winter" or "quiet" end
+  return news
+end
+
+local function leadStory(news)
+  local first
+  for _, item in ipairs(news) do
+    if item.kind == "maxLevel" and #news > BUSY then return item end
+    if item.title and not first then first = item end
+  end
+  return first
+end
+
+local function arrange(summary, roster, goals)
+  local news = collect(summary)
+  local stories = { total = #news, cards = {}, rows = {} }
+  if not summary.camp then
+    stories.rows = news
+    return stories
+  end
+
+  stories.lead = leadStory(news)
+  if #news == 1 then
+    if news[1].reaction then stories.backdrop = summary.camp.season == "winter" and "winter" or "quiet" end
     if news[1].kind == "death" then stories.backdrop = "rain" end
   end
-  stories.total = #news + (stories.lead and 1 or 0)
   for _, item in ipairs(news) do
-    if summary.camp and item.title and not stories.lead then
-      stories.lead = item
-    else
-      local card = summary.camp and stories.total <= 5 and item.scene and not item.title and #stories.cards < 2
+    if item ~= stories.lead then
+      local card = #news <= BUSY and item.scene and not item.title and #stories.cards < CARDS
       local list = card and stories.cards or stories.rows
       list[#list + 1] = item
     end
   end
-  if rows then figures(stories, rows, goals) end
+  dressStories(stories, roster, goals)
+  return stories
+end
+
+function AwayStories.build(summary, roster, goals)
+  local stories = arrange(summary, roster, goals)
+  stories.pageSize = 4
+  local extra = #stories.rows - stories.pageSize
+  for i = stories.pageSize + 1, #stories.rows do
+    local kind = stories.rows[i].kind
+    if kind == "claimed" or kind == "given" or kind == "catches" then stories.paged = true end
+  end
+  if extra > 0 and not stories.paged then stories.more = extra .. " more in Feed" end
   return stories
 end

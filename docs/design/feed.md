@@ -87,12 +87,12 @@ Entries that arrive while settling go into the summary and print no chat line.
 
 ### How it looks
 
-The window shows the login date and the updates that reached this client. Core builds the illustrated summary in `Core/Away.lua` from the same grouped Feed entries, Spares, Catches and Reactions. A Character's missed levels form one update from the lowest previous level to the highest new one. Its deaths form another, with their own Respects. The count includes each displayed update once, including notices that have no Feed entry.
+The window dates the news from the earliest missed entry or notice to login. A summary without a timestamp uses the login date. Core builds the illustrated summary in `Core/Away.lua` from the same grouped Feed entries, Spares, Catches and Reactions. A Character's missed levels form one update from the lowest previous level to the highest new one. Its deaths form another, with their own Respects. The count includes each displayed update once, including notices that have no Feed entry.
 
-- With the Camp on, a first Clear leads. The Deadmines has a harbour and other instances share a cave. Up to two visible Members credited for that instance appear in the picture. Without a Clear, the first join or max level in Member order gets the wide scene. Welcome makes the new Member wave.
+- With the Camp on, a first Clear leads unless someone reached max level in a summary of more than five updates. In that case the summit leads. The Deadmines has a harbour and other instances share a cave. Up to two visible Members credited for that instance appear in the picture. Without a Clear, the first join or max level in Member order gets the wide scene. Welcome makes the new Member wave.
 - A lone Reaction gets a night by the fire, with snow in winter. A death on its own gets a rainy clearing. Respects puts a flower on the Grave. Other summaries keep the usual Camp when there is no lead.
 - For up to five updates, two smaller scenes can show rare finds, Blacksmithing, a Spare sent to you, new Characters or level gains. Further updates use compact rows. With the Camp off, all updates use rows.
-- Rows page four at a time so notices such as Claims remain accessible. Previous and Next keep the illustrations visible. Reactions use the original keys. Open Feed, Dismiss and What's new retain their usual actions.
+- The window shows four compact rows and counts any further updates in the Feed. When a Claim, a Spare sent to you or a count of new Catch types would fall outside the four rows, Previous and Next keep those notices accessible inside the popup. Reactions use the original keys. Open Feed, Dismiss and What's new retain their usual actions.
 
 Run `node scripts/away-art.mjs` from the repository root after changing the artwork. It uses Playwright's Chromium and ffmpeg to build `Media/AwayScenes.tga` and `UI/AwaySheet.lua`. The client draws the figures and flowers on top. The artwork adds no messages to the Crew channel.
 

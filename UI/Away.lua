@@ -16,7 +16,6 @@ local MORE_ROW_TOP = 8
 local BAND_BOTTOM = 12
 local CARD_WIDTH = 224
 local HERO_HEIGHT = 164
-local ROW_LIMIT = 4
 local frame
 local updateLines = {}
 local rows, cards = {}, {}
@@ -126,10 +125,10 @@ local function create()
   dismiss:SetPoint("RIGHT", frame.open, "LEFT", -8, 0)
   frame.count = Skin.label(frame, "small", Skin.MUTED)
   frame.count:SetPoint("LEFT", frame, "BOTTOMLEFT", INSET, INSET + 12)
-  frame.back = Skin.button(frame, "Previous", function() drawPage(frame.first - ROW_LIMIT) end)
+  frame.back = Skin.button(frame, "Previous", function() drawPage(frame.first - frame.stories.pageSize) end)
   frame.back:SetSize(64, 22)
   frame.back:SetPoint("LEFT", frame.count, "RIGHT", 10, 0)
-  frame.next = Skin.button(frame, "Next", function() drawPage(frame.first + ROW_LIMIT) end)
+  frame.next = Skin.button(frame, "Next", function() drawPage(frame.first + frame.stories.pageSize) end)
   frame.next:SetSize(48, 22)
   frame.next:SetPoint("LEFT", frame.back, "RIGHT", 6, 0)
 end
@@ -230,7 +229,7 @@ function drawPage(first)
   local stories = frame.stories
   local list, y = stories.rows, frame.top
   frame.first = first
-  local last = math.min(#list, first + ROW_LIMIT - 1)
+  local last = math.min(#list, first + stories.pageSize - 1)
   for i = first, last do
     local item, line = list[i], row(i - first + 1)
     line:ClearAllPoints()
@@ -238,17 +237,16 @@ function drawPage(first)
     local used = drawReply(line.reply, item.action, stories.backdrop and frame.hero or nil)
     line.text:SetWidth(WIDTH - 2 * INSET - 32 - used)
     line.text:SetText(item.text)
-    if REPLY[item.kind] then line.icon:SetGlyph(item.kind) else line.icon:SetKind(item.kind, item.icon) end
+    if item.reaction then line.icon:SetGlyph(item.reaction) else line.icon:SetKind(item.kind, item.icon) end
     local height = math.max(40, line.text:GetStringHeight() + 12)
     line:SetHeight(height)
     line:Show()
     y = y - height
   end
   Skin.hideFrom(rows, last - first + 2)
-  local paged = #list > ROW_LIMIT
-  frame.count:SetText(stories.total > 1 and stories.total .. " updates" or "")
-  frame.back:SetShown(paged)
-  frame.next:SetShown(paged)
+  frame.count:SetText(stories.more or (stories.total > 1 and stories.total .. " updates" or ""))
+  frame.back:SetShown(stories.paged == true)
+  frame.next:SetShown(stories.paged == true)
   frame.back:SetEnabled(first > 1)
   frame.next:SetEnabled(last < #list)
   local height = -y + 52

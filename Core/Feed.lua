@@ -566,7 +566,10 @@ local function memberBlock(self, id, entries)
       forCharacter.time = math.max(forCharacter.time, entry.time)
     end
   end
-  if points then block.tags[#block.tags + 1] = { text = ("%d Legacy Points"):format(points), highlight = false } end
+  if points then
+    block.legacyPoints = ("%d Legacy Points"):format(points)
+    block.tags[#block.tags + 1] = { text = block.legacyPoints, highlight = false }
+  end
 
   local mainGuid = main and main.guid
   table.sort(characters, function(a, b)
@@ -617,8 +620,11 @@ end
 
 function Feed:takeSummary(spares, newTypesLine)
   spares = spares or {}
+  local earliest = self.now()
+  for _, notice in ipairs(spares) do earliest = math.min(earliest, notice.time) end
   local byMember, ids, goals, gives, professions, catches, count = {}, {}, {}, {}, {}, {}, 0
   for _, entry in ipairs(self.db.feed) do
+    if not entry.seen then earliest = math.min(earliest, entry.time) end
     if not entry.seen and ns.Professions.KINDS[entry.kind] then
       entry.seen = true
       count = count + 1
@@ -637,9 +643,7 @@ function Feed:takeSummary(spares, newTypesLine)
     elseif not entry.seen and entry.kind == "goal" then
       entry.seen = true
       count = count + 1
-      local dungeon = entry.track == "clears" and ns.Dungeons.DUNGEONS[entry.rung]
-      if dungeon and ns.Clears.text(dungeon.name) ~= entry.text then dungeon = nil end
-      table.insert(goals, 1, { text = entry.text, time = entry.time, instance = dungeon and dungeon.name or nil })
+      table.insert(goals, 1, { text = entry.text, time = entry.time, instance = ns.Goals.clearName(entry) })
     elseif not entry.seen and entry.kind == "gave" then
       entry.seen = true
       count = count + 1
@@ -661,6 +665,7 @@ function Feed:takeSummary(spares, newTypesLine)
     table.insert(catches, 1, { kind = "catches", text = newTypesLine })
   end
   local noticed = takeNoticed(self)
+  for _, notice in ipairs(noticed) do earliest = math.min(earliest, notice.time) end
   if count == 0 and #noticed == 0 and #spares == 0 then return nil end
   for _, give in ipairs(gives) do spares[#spares + 1] = give end
 
@@ -672,6 +677,7 @@ function Feed:takeSummary(spares, newTypesLine)
   end)
   return {
     members = members, goals = goals, spares = spares, professions = professions, catches = catches, count = count,
+    earliest = earliest,
     noticed = noticed,
     intro = count == 1 and "1 thing happened while you were away."
       or ("%d things happened while you were away."):format(count),

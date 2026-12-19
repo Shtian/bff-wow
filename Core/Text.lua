@@ -58,6 +58,15 @@ function Text.shortDate(time, utcOffset)
   return ("%d %s"):format(day, MONTHS[month]:sub(1, 3))
 end
 
+function Text.dateRange(first, last, utcOffset)
+  local date = Text.shortDate(last, utcOffset)
+  local startMonth, startDay = Text.monthDay(first, utcOffset)
+  local endMonth, endDay = Text.monthDay(last, utcOffset)
+  if startMonth ~= endMonth then return Text.shortDate(first, utcOffset) .. " – " .. date end
+  if startDay == endDay then return date end
+  return startDay .. "–" .. date
+end
+
 function Text.grouped(count)
   return (tostring(count):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
 end

@@ -517,12 +517,15 @@ try {
       g = canvas.getContext("2d");
       g.imageSmoothingEnabled = false;
       const layout = [];
-      function strip(name, draw, x, y, count, small = false) {
+      function figure(x, y, size, pose, pet = false) {
+        return `{ x = ${x}, y = ${y}, size = ${size}, pose = "${pose}"${pet ? ", pet = true" : ""} }`;
+      }
+      function strip(name, draw, x, y, count, actor, small = false) {
         W = small ? 120 : 240;
         H = small ? 56 : 82;
-        layout.push(
-          "  " + name + " = { x = " + x + ", y = " + y + ", w = " + W + ", h = " + H + ", frames = " + count + " },",
-        );
+        const slot = actor ? ", actor = " + actor : "";
+        const strike = draw === forge ? ", sequence = { 0, 0, 0, 0, 0, 1, 0 }, secondPose = \"strike\"" : "";
+        layout.push(`  ${name} = { x = ${x}, y = ${y}, w = ${W}, h = ${H}, frames = ${count}${slot}${strike} },`);
         for (t = 0; t < count; t++) {
           seed = 963;
           g.save();
@@ -534,14 +537,18 @@ try {
           g.restore();
         }
       }
-      strip("harbour", harbour, 0, 0, 4);
-      strip("quiet", () => camp(false), 0, 84, 4);
-      strip("winter", () => camp(true), 0, 168, 4);
+      const byFire = figure(140, 69, 3, "seated");
+      strip("harbour", harbour, 0, 0, 4, figure(155, 66, 3, "stand"));
+      strip("quiet", () => camp(false), 0, 84, 4, byFire);
+      strip("winter", () => camp(true), 0, 168, 4, byFire);
       strip("rain", rain, 0, 252, 4);
-      strip("meadow", meadow, 0, 336, 1);
-      strip("dungeon", dungeon, 240, 336, 1);
-      strip("summit", summit, 480, 336, 2);
-      for (const [i, draw] of [forest, lake, forge, mail].entries()) strip(draw.name, draw, i * 240, 420, 2, true);
+      strip("meadow", meadow, 0, 336, 1, figure(161, 69, 4, "stand", true));
+      strip("dungeon", dungeon, 240, 336, 1, figure(155, 67, 3, "stand"));
+      strip("summit", summit, 480, 336, 2, figure(163, 61, 4, "stand", true));
+      strip("forest", forest, 0, 420, 2, figure(61, 48, 3, "stand", true), true);
+      strip("lake", lake, 240, 420, 2, figure(41, 43, 3, "seated"), true);
+      strip("forge", forge, 480, 420, 2, figure(59, 49, 3, "raise"), true);
+      strip("mail", mail, 720, 420, 2, null, true);
       return { pixels: canvas.toDataURL().split(",")[1], layout };
     },
     { atlas, png },

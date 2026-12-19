@@ -533,6 +533,11 @@ local function partyNames(self, members)
   return names
 end
 
+function Goals.clearName(entry)
+  local dungeon = entry.track == "clears" and ns.Dungeons.DUNGEONS[entry.rung]
+  if dungeon and Clears.text(dungeon.name) == entry.text then return dungeon.name end
+end
+
 function Goals:clearedWith(name, memberId)
   local clear = self.db.goals.clears[name]
   return clear and clear.members[memberId] == true
