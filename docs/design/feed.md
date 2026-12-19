@@ -87,14 +87,14 @@ Entries that arrive while settling go into the summary and print no chat line.
 
 ### How it looks
 
-A small frame in the panel's style (#7), laid out as a scoreboard:
+The window shows the login date and the updates that reached this client. Core builds the illustrated summary in `Core/Away.lua` from the same grouped Feed entries, Spares, Catches and Reactions. A Character's missed levels form one update from the lowest previous level to the highest new one. Its deaths form another, with their own Respects. The count includes each displayed update once, including notices that have no Feed entry.
 
-- Members ordered by most recent activity, and a row per Character with unseen events: the Main's first, then the rest by latest activity. The Member's name and class icon sit on their first row, with the Character's name under it when it differs ("Alt Jaina").
-- Columns for the **level** now, **levels gained** and **deaths**. Under the level, a bar from 0 to max level shows the jump: grey for where they started, green for what they gained, and a star beside the level when it reached max level. A new Character shows its level and "new" in green instead of levels gained. The level range goes from the lowest "before" to the highest "after" across that Character's unseen entries.
-- Joined shows in gold beside the Member's name, and left and the newest Legacy Points total ("3 Legacy Points") in grey; a Member with nothing else gets just that row.
-- Profession news (picked up, milestones, maxed) isn't on the scoreboard: it has a **Professions** section above it, a line each with the profession's icon and a Cheer (`docs/design/professions.md`).
-- Rare finds and the count of new types have a **Catches** section after Professions: "4 new types caught (Tor 3, Mira 1)", then a line per rare find missed with its item's icon and a Cheer (`docs/design/catches.md`). Everyday catches make no entries, so the count has its own record of what you've been told (`db.catchTypesTold`). It alone is enough for the popup to show.
-- **Open Feed** and **Dismiss** buttons.
+- With the Camp on, a first Clear leads. The Deadmines has a harbour and other instances share a cave. Up to two visible Members credited for that instance appear in the picture. Without a Clear, the first join or max level in Member order gets the wide scene. Welcome makes the new Member wave.
+- A lone Reaction gets a night by the fire, with snow in winter. A death on its own gets a rainy clearing. Respects puts a flower on the Grave. Other summaries keep the usual Camp when there is no lead.
+- For up to five updates, two smaller scenes can show rare finds, Blacksmithing, a Spare sent to you, new Characters or level gains. Further updates use compact rows. With the Camp off, all updates use rows.
+- Rows page four at a time so notices such as Claims remain accessible. Previous and Next keep the illustrations visible. Reactions use the original keys. Open Feed, Dismiss and What's new retain their usual actions.
+
+Run `node scripts/away-art.mjs` from the repository root after changing the artwork. It uses Playwright's Chromium and ffmpeg to build `Media/AwayScenes.tga` and `UI/AwaySheet.lua`. The client draws the figures and flowers on top. The artwork adds no messages to the Crew channel.
 
 The summary is marked as seen once Core has fired it.
 

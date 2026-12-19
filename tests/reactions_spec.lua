@@ -102,6 +102,8 @@ describe("Reactions", function()
     relog(net, a)
     local summary = events(a, "awaySummary")[1]
     assert.same({ "Bob cheered your ding to 24" }, noticed(summary))
+    assert.equal("winter", summary.stories.backdrop)
+    assert.equal("Bob cheered your ding to 24", summary.stories.rows[1].text)
     assert.same({}, summary.members)
     assert.same({ "Bob" }, reactors(a, "You dinged 24"))
     assert.equal(0, a.core:unseen())

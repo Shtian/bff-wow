@@ -483,7 +483,7 @@ local TAGS = { joined = true, left = true }
 local function button(self, entry)
   local key = entry and Reactions.keyOf(entry)
   if not key then return nil end
-  return { key = key, reacted = hasReacted(self, entry) }
+  return { key = key, reacted = hasReacted(self, entry), flower = entry.kind == "death" and #reactorIds(self, entry) > 0 or nil }
 end
 
 local function cheerRank(entry)
@@ -603,7 +603,7 @@ local function takeNoticed(self)
       for i, id in ipairs(reactorIds(self, entry)) do names[i] = reactorName(self, id) end
       lines[#lines + 1] = {
         text = Reactions.text(names, phrase(self, entry)),
-        reaction = Reactions.forKind(entry.kind),
+        reaction = Reactions.forKind(entry.kind), memberId = unseen[1].by,
         time = time,
       }
     end
@@ -631,12 +631,15 @@ function Feed:takeSummary(spares, newTypesLine)
       count = count + 1
       table.insert(catches, 1, {
         kind = entry.kind, text = textOf(self, entry), time = entry.time, icon = lookOf(self, entry).icon,
+        who = entry.who, fish = entry.fish, memberId = entry.memberId,
         cheer = button(self, entry),
       })
     elseif not entry.seen and entry.kind == "goal" then
       entry.seen = true
       count = count + 1
-      table.insert(goals, 1, { text = entry.text, time = entry.time })
+      local dungeon = entry.track == "clears" and ns.Dungeons.DUNGEONS[entry.rung]
+      if dungeon and ns.Clears.text(dungeon.name) ~= entry.text then dungeon = nil end
+      table.insert(goals, 1, { text = entry.text, time = entry.time, instance = dungeon and dungeon.name or nil })
     elseif not entry.seen and entry.kind == "gave" then
       entry.seen = true
       count = count + 1

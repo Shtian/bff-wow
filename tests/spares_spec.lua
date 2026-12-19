@@ -480,6 +480,7 @@ describe("Spares", function()
       local texts = {}
       for i, line in ipairs(events(b, "awaySummary")[1].spares) do texts[i] = line.text end
       assert.same({ "Ann sent you [Cruel Barb]. Check Bob's mailbox." }, texts)
+      assert.equal("mail", events(b, "awaySummary")[1].stories.cards[1].scene)
     end)
 
     for _, chat in ipairs({ true, false }) do

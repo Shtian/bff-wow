@@ -84,7 +84,7 @@ Part B of #280. Local animations only: never a Reaction, never sent or saved, ne
 
 ## While you were away
 
-`awaySummary` gains `camp`: the same shape at `Core.CAMP_LAYOUT.awayColumns`, without the tent, plus each actor's `gained` (its Main's, as the scoreboard words it: "+3" or "new") and `highlight` (it reached max level). Actors whose Main gained nothing have no `gained`. With the setting on, `intro` reads "The fire kept burning. 7 things happened in camp." The scoreboard under the Camp stays as it is. The popup widens from 400 to 440 for it.
+`awaySummary` gains `camp`: the same shape at `Core.CAMP_LAYOUT.awayColumns`, without the tent, plus each actor's `gained` (its Main's, as the scoreboard words it: "+3" or "new") and `highlight` (it reached max level). Actors whose Main gained nothing have no `gained`. With the setting on, `intro` reads "The fire kept burning. 7 things happened in camp." The 482-wide popup uses this band when no illustrated scene leads. See [While you were away](feed.md#how-it-looks) for the scenes and reactions.
 
 ## Setting and wording
 

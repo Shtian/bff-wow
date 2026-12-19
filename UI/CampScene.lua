@@ -295,6 +295,8 @@ local function headPlace(race, sex, body, row, mirrored)
   return head.sprite, mirrored and LAYOUT.seated - head.x - s[3] or head.x, bottom, bottom + s[4]
 end
 
+local WAVE_CLOTH = { wave1 = "waveCloth1", wave2 = "waveCloth2" }
+
 function CampScene.figure(parent)
   local frame = CreateFrame("Frame", nil, parent)
   frame.target = CampScene.FIGURE_TARGET
@@ -307,15 +309,16 @@ function CampScene.figure(parent)
   frame.pet = texture(frame, "ARTWORK", 0)
   function frame:Layout()
     local unit = CampScene.artUnit(self, self.target)
-    local s = Sheet.sprites.seated
+    local body = self.body or "seated"
+    local s = Sheet.sprites[body]
     local figure = self.figure or {}
     local hat, hatX, hatBottom, hatTop = hatPlace(figure.hat, 0)
-    local head, headX, headBottom, headTop = headPlace(figure.race, figure.sex, "seated", 0)
+    local head, headX, headBottom, headTop = headPlace(figure.race, figure.sex, body, 0)
     local pet = figure.pet and Sheet.pets[figure.pet]
     local left = pet and LAYOUT.pet + LAYOUT.petGap or 0
     self:SetSize((left + s[3]) * unit, math.max(s[4], hatTop or 0, headTop or 0) * unit)
-    setSprite(self.cloth, "seatedCloth", unit)
-    setSprite(self.skin, skinOf("seated", figure.race), unit)
+    setSprite(self.cloth, WAVE_CLOTH[body] or body .. "Cloth", unit)
+    setSprite(self.skin, skinOf(body, figure.race), unit)
     self.cloth:SetPoint("BOTTOMLEFT", left * unit, 0)
     self.skin:SetPoint("BOTTOMLEFT", left * unit, 0)
     if head then
@@ -343,7 +346,8 @@ function CampScene.figure(parent)
   function frame:SetTarget(target)
     self.target = target
   end
-  function frame:SetClass(classFilename, figure)
+  function frame:SetClass(classFilename, figure, body)
+    self.body = body
     self.figure = figure
     self:Layout()
     tint(self.cloth, classFilename)

@@ -753,11 +753,14 @@ local function emptySummary(self)
 end
 
 local function sendAway(self, summary)
+  local now, rows = self.now()
   if self:setting("camp") then
-    local now = self.now()
-    summary.camp, summary.intro = ns.Camp.away(shownRows(self, now),
+    rows = shownRows(self, now)
+    summary.camp, summary.intro = ns.Camp.away(rows,
       self.session.feed:since(now - ns.Camp.RECENT), now, summary, ns.Camp.shown(sceneOf(self), LANTERNS))
   end
+  summary.stories = ns.AwayStories.build(summary, rows, self.session.goals)
+  summary.date = ns.Text.shortDate(now, self.utcOffset)
   self.listener("awaySummary", summary)
   self.listener("changed")
 end

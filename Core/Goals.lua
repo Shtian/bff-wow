@@ -533,6 +533,11 @@ local function partyNames(self, members)
   return names
 end
 
+function Goals:clearedWith(name, memberId)
+  local clear = self.db.goals.clears[name]
+  return clear and clear.members[memberId] == true
+end
+
 local function clearTrophies(self)
   local list = {}
   for name, saved in pairs(self.db.goals.clears) do

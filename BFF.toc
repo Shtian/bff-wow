@@ -34,6 +34,7 @@ Core/Reactions.lua
 Core/SpareRules.lua
 Core/Spares.lua
 Core/Feed.lua
+Core/Away.lua
 Core/Roster.lua
 Core/Quests.lua
 Core/Dungeons.lua
@@ -91,6 +92,8 @@ UI/SettingsTab.lua
 UI/Panel.lua
 UI/Minimap.lua
 UI/MapPins.lua
+UI/AwaySheet.lua
+UI/AwayScene.lua
 UI/Away.lua
 UI/ToastQueue.lua
 UI/Toasts.lua
