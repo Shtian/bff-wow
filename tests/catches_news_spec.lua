@@ -559,10 +559,23 @@ describe("While you were away, for Catches", function()
     assert.equal(1, #summary.catches)
   end)
 
+  it("illustrates the lake once and keeps both rare finds available to Cheer", function()
+    local summary, bob = away(function(net, ana) send(net, ana, AHI, TASTYFISH) end)
+    local stories = summary.stories
+    assert.equal(1, #stories.cards)
+    assert.equal("lake", stories.cards[1].scene)
+    assert.is_true(bob.core:react(stories.cards[1].action.key))
+    assert.equal("rareFind", stories.rows[2].kind)
+    assert.is_true(bob.core:react(stories.rows[2].action.key))
+  end)
+
   it("lists a rare find under the count when it's a counted type", function()
     local summary = away(function(net, ana) send(net, ana, AHI, SMALLFISH) end)
     assert.equal("2 new types caught (Ana 2)", summary.catches[1].text)
     assert.equal("Ana caught Feralas Ahi", summary.catches[2].text)
+    assert.equal("lake", summary.stories.cards[1].scene)
+    assert.equal("Ana", summary.stories.cards[1].name)
+    assert.equal("2 new types caught (Ana 2)", summary.stories.rows[1].text)
   end)
 
   it("shows nothing on joining, whatever the Crew has", function()

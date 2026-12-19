@@ -4,88 +4,90 @@ local Away = {}
 ns.Away = Away
 
 local Skin = ns.Skin
-
-local WIDTH = 400
-local CAMP_WIDTH = 440
+local WIDTH = 482
 local INSET = 14
-local INTRO_TOP = 16
-local INTRO = 30
-local HEADINGS = 18
-local BUTTON = 24
-local FOOTER_GAP = 18
+local SECTION_TOP = 12
+local NOTICED_TITLE = 16
 local CHANGE_TOP = 2
 local SUBTEXT_TOP = 4
 local SUBTEXT_GAP = 1
-local ICON = 14
-local ROW = 26
-local SECTION_TOP = 12
-local NOTICED_TITLE = 16
-local NOTICED_LINE = 20
-local NOTICED_GAP = 4
-local REACT = 18
-local REACT_GAP = 4
-local REACT_COLUMN = 2 * REACT + REACT_GAP + 8
 local SMALL_BUTTON = 20
 local MORE_ROW_TOP = 8
 local BAND_BOTTOM = 12
-local TALL_ROW = 38
-local LEVEL_X = 136
-local BAR = 90
-local DEATHS_RIGHT = REACT_COLUMN
-local GAINED_RIGHT = DEATHS_RIGHT + 30
-local NAME_WIDTH = LEVEL_X - 8
-local GAINED = Skin.ONLINE
-local STAR = "|T" .. Skin.FEED_ICONS.maxLevel .. ":12|t"
-local SKULL = "|T" .. Skin.FEED_ICONS.death .. ":12|t"
-local GOAL = Skin.iconGlyph(Skin.FEED_PICTURES.goal, 14)
-
+local CARD_INSET = 12
+local CARD_GAP = 10
+local CARD_SPAN = WIDTH - 2 * CARD_INSET
+local CARD_WIDTH = (CARD_SPAN - CARD_GAP) / 2
+local ART_HEIGHT = 104
+local HERO_HEIGHT = 164
+local HERO_TEXT_WIDTH = 232
+local REACT = 28
+local REPLY_SPACE = REACT + 8
 local frame
-local rows = {}
-local lines = {}
-local goalLines = {}
-local spareLines = {}
-local professionLines = {}
-local catchLines = {}
 local updateLines = {}
+local rows, cards = {}, {}
+local drawPage
 
-local hex = Skin.hex
-
-local function classHex(classFilename)
-  local color = classFilename and RAID_CLASS_COLORS[classFilename]
-  if color then return hex({ color.r, color.g, color.b }) end
-  return hex(Skin.TEXT)
+local function react(button)
+  if button.done then return end
+  local ok, reason = ns.core:react(button.action.key)
+  if not ok and reason ~= "reacted" then return end
+  button.action.reacted = true
+  button:SetReaction(button.reaction, true)
+  if button.scene then button.scene:Respond(button.reaction) end
+  if ok and button.reaction == "cheer" then
+    local id = button.action.key.memberId
+    if frame.camp:IsShown() then frame.camp:Hop(id) end
+    ns.Panel.cheered(id)
+  end
 end
 
-local function heading(text, x)
-  local label = Skin.label(frame, "label", Skin.DIM)
-  label:SetText(text)
-  label.x = x
-  if x < 0 then label:SetJustifyH("RIGHT") end
-  frame.headings[#frame.headings + 1] = label
-  return label
+local function drawReply(button, action, scene)
+  button:SetShown(action ~= nil)
+  button.scene, button.action = scene, action
+  if not action then return 0 end
+  local kind = ns.Reactions.forKind(action.key.kind)
+  button:SetReaction(kind, action.reacted)
+  return REPLY_SPACE
+end
+
+local function newHero()
+  local hero = ns.AwayScene.new(frame)
+  hero:SetSize(WIDTH - 2, HERO_HEIGHT)
+  hero:SetPoint("TOPLEFT", 1, -Skin.HEADER_HEIGHT)
+  hero.wash = Skin.fill(hero, { 1, 1, 1 }, "BORDER")
+  hero.wash:ClearAllPoints()
+  hero.wash:SetPoint("TOPLEFT")
+  hero.wash:SetSize(314, HERO_HEIGHT)
+  Skin.gradient(hero.wash, "HORIZONTAL", Skin.WINDOW, Skin.alpha(Skin.WINDOW, 0))
+  hero.icon = Skin.feedPicture(hero, 22, 1.5)
+  hero.label = Skin.label(hero, "section", Skin.GOLD)
+  hero.label:SetPoint("LEFT", hero.icon, "RIGHT", 7, 0)
+  hero.title = Skin.label(hero, "story", Skin.WARM)
+  hero.title:SetPoint("TOPLEFT", hero.icon, "BOTTOMLEFT", 0, -6)
+  hero.title:SetWidth(HERO_TEXT_WIDTH)
+  hero.title:SetWordWrap(true)
+  hero.title:SetMaxLines(3)
+  hero.detail = Skin.label(hero, "body")
+  hero.detail:SetPoint("TOPLEFT", hero.title, "BOTTOMLEFT", 0, -6)
+  hero.detail:SetWidth(HERO_TEXT_WIDTH)
+  hero.detail:SetWordWrap(true)
+  hero.reply = Skin.reactionButton(hero, REACT, react)
+  hero.reply:SetPoint("LEFT", hero.label, "RIGHT", 8, 0)
+  return hero
 end
 
 local function create()
   frame = Skin.window("BFFAway", WIDTH, "While you were away")
-  frame:SetPoint("CENTER", 0, 120)
+  frame:SetPoint("CENTER", 0, 48)
   frame.camp = ns.CampScene.new(frame, { gains = true })
   frame.camp:SetPoint("TOPLEFT", 1, -Skin.HEADER_HEIGHT)
   frame.camp:SetPoint("TOPRIGHT", -1, -Skin.HEADER_HEIGHT)
   Skin.edge(frame.camp, "BOTTOM", Skin.LINE, "OVERLAY")
-
-  frame.noticed = Skin.label(frame, "label", Skin.DIM)
-  frame.noticed:SetText("YOUR CREW NOTICED")
-  frame.goals = Skin.label(frame, "label", Skin.DIM)
-  frame.goals:SetText("CREW GOALS")
-  frame.spares = Skin.label(frame, "label", Skin.DIM)
-  frame.spares:SetText("SPARES")
-  frame.professions = Skin.label(frame, "label", Skin.DIM)
-  frame.professions:SetText("PROFESSIONS")
-  frame.catches = Skin.label(frame, "label", Skin.DIM)
-  frame.catches:SetText("CATCHES")
+  frame.hero = newHero()
   frame.updateBand = Skin.fill(frame, Skin.RAISED, "BACKGROUND", 2)
   frame.updateBand.edge = frame:CreateTexture(nil, "BORDER")
-  frame.updateBand.edge:SetColorTexture(Skin.LINE[1], Skin.LINE[2], Skin.LINE[3], Skin.LINE[4] or 1)
+  frame.updateBand.edge:SetColorTexture(unpack(Skin.LINE))
   frame.updateBand.edge:SetHeight(1)
   frame.updateBand.edge:SetPoint("TOPLEFT", frame.updateBand, "BOTTOMLEFT")
   frame.updateBand.edge:SetPoint("TOPRIGHT", frame.updateBand, "BOTTOMRIGHT")
@@ -97,12 +99,6 @@ local function create()
   end)
   frame.whatsNew.label:SetFontObject(Skin.fonts.small)
   frame.whatsNew:SetSize(frame.whatsNew.label:GetStringWidth() + 16, SMALL_BUTTON)
-  frame.intro = Skin.label(frame, "heading", Skin.TEXT)
-
-  frame.headings = {}
-  heading("LEVEL", INSET + LEVEL_X)
-  heading("GAINED", -INSET - GAINED_RIGHT)
-  heading(SKULL, -INSET - DEATHS_RIGHT)
 
   frame.open = Skin.button(frame, "Open Feed", function()
     frame:Hide()
@@ -111,225 +107,165 @@ local function create()
   frame.open:SetPoint("BOTTOMRIGHT", -INSET, INSET)
   local dismiss = Skin.button(frame, "Dismiss", function() frame:Hide() end)
   dismiss:SetPoint("RIGHT", frame.open, "LEFT", -8, 0)
+  frame.count = Skin.label(frame, "small", Skin.MUTED)
+  frame.count:SetPoint("LEFT", frame, "BOTTOMLEFT", INSET, INSET + 12)
+  frame.back = Skin.button(frame, "Previous", function() drawPage(frame.first - frame.stories.pageSize) end)
+  frame.back:SetSize(64, 22)
+  frame.back:SetPoint("LEFT", frame.count, "RIGHT", 10, 0)
+  frame.next = Skin.button(frame, "Next", function() drawPage(frame.first + frame.stories.pageSize) end)
+  frame.next:SetSize(48, 22)
+  frame.next:SetPoint("LEFT", frame.back, "RIGHT", 6, 0)
 end
 
-local function react(button)
-  if not button.key or button.done then return end
-  local ok, reason = ns.core:react(button.key)
-  button:SetReaction(button.reaction, ok or reason == "reacted")
-  if ok and button.reaction == "cheer" then
-    frame.camp:Hop(button.key.memberId)
-    ns.Panel.cheered(button.key.memberId)
-  end
-end
-
-local function drawButton(button, reaction, data)
-  button:SetShown(data ~= nil)
-  if not data then return end
-  button.key = data.key
-  button:SetReaction(reaction, data.reacted)
-end
-
-local function row(index)
-  local item = rows[index]
-  if item then return item end
-  item = CreateFrame("Frame", nil, frame)
-  item.edge = Skin.edge(item, "TOP", Skin.LINE)
-  item.icon = item:CreateTexture(nil, "ARTWORK")
-  item.icon:SetSize(ICON, ICON)
-  item.member = Skin.label(item, "text")
-  item.member:SetPoint("LEFT", item.icon, "RIGHT", 6, 0)
-  item.member:SetWidth(NAME_WIDTH - ICON - 6)
-  item.member:SetWordWrap(false)
-  item.character = Skin.label(item, "small", Skin.MUTED)
-  item.character:SetWidth(NAME_WIDTH)
-  item.character:SetWordWrap(false)
-  item.level = Skin.label(item, "text")
-  item.track = Skin.fill(item, Skin.TRACK, "ARTWORK")
-  item.track:ClearAllPoints()
-  item.track:SetSize(BAR, 4)
-  item.before = Skin.fill(item, Skin.BAR, "ARTWORK", 1)
-  item.before:ClearAllPoints()
-  item.gain = Skin.fill(item, GAINED, "ARTWORK", 1)
-  item.gain:ClearAllPoints()
-  item.gained = Skin.label(item, "text")
-  item.gained:SetJustifyH("RIGHT")
-  item.gained:SetPoint("RIGHT", -GAINED_RIGHT, 0)
-  item.deaths = Skin.label(item, "text", Skin.DIM)
-  item.deaths:SetJustifyH("RIGHT")
-  item.deaths:SetPoint("RIGHT", -DEATHS_RIGHT, 0)
-  item.respects = Skin.reactionButton(item, REACT, react)
-  item.respects:SetPoint("RIGHT", 0, 0)
-  item.cheer = Skin.reactionButton(item, REACT, react)
-  item.cheer:SetPoint("RIGHT", item.respects, "LEFT", -REACT_GAP, 0)
-  item.welcome = Skin.reactionButton(item, REACT, react)
-  rows[index] = item
-  return item
-end
-
-local function drawLevel(item, character, maxLevel)
-  local shown = character.level ~= nil
-  item.track:SetShown(shown)
-  item.before:Hide()
-  item.gain:Hide()
-  item.level:ClearAllPoints()
-  if not shown then
-    item.level:SetText(character.deaths and hex(Skin.DIM) .. "-|r" or "")
-    item.level:SetPoint("LEFT", LEVEL_X, 0)
-    return
-  end
-
-  item.level:SetText(character.maxLevel and character.level .. " " .. STAR or tostring(character.level))
-  item.level:SetPoint("BOTTOMLEFT", item, "LEFT", LEVEL_X, -1)
-  item.track:SetPoint("TOPLEFT", item, "LEFT", LEVEL_X, -3)
-
-  local scale = BAR / math.max(maxLevel, character.level)
-  local from = character.from or 0
-  if from > 0 then
-    item.before:SetPoint("TOPLEFT", item.track)
-    item.before:SetSize(from * scale, 4)
-    item.before:Show()
-  end
-  item.gain:SetColorTexture(GAINED[1], GAINED[2], GAINED[3])
-  item.gain:SetPoint("TOPLEFT", item.track, "TOPLEFT", from * scale, 0)
-  item.gain:SetSize(math.max(2, (character.level - from) * scale), 4)
-  item.gain:Show()
-end
-
-local function drawRow(item, member, character, first, maxLevel)
-  item.edge:SetShown(first)
-  item.icon:SetShown(first and member.classFilename ~= nil)
-  item.member:SetShown(first)
-  if first then
-    item.icon:SetAtlas("classicon-" .. (member.classFilename or ""):lower())
-    local tags = {}
-    for i, tag in ipairs(member.tags) do
-      tags[i] = hex(tag.highlight and Skin.GOLD or Skin.MUTED) .. tag.text .. "|r"
+local function drawHero(summary)
+  local stories, hero = summary.stories, frame.hero
+  local lead = stories.lead
+  local name = lead and lead.scene or stories.backdrop
+  if name then
+    frame.camp:Draw(nil)
+    hero:Draw(name, lead or stories.rows[1])
+    hero.wash:SetShown(lead ~= nil)
+    hero.icon:SetShown(lead ~= nil)
+    hero.title:SetText(lead and lead.title or "")
+    hero.detail:SetText(lead and lead.detail or "")
+    hero.label:SetText(lead and lead.label or "")
+    drawReply(hero.reply, lead and lead.action, hero)
+    if lead then
+      hero.icon:SetKind(lead.kind)
+      local height = 28 + hero.title:GetStringHeight() + (lead.detail and 6 + hero.detail:GetStringHeight() or 0)
+      hero.icon:ClearAllPoints()
+      hero.icon:SetPoint("TOPLEFT", 18, -(HERO_HEIGHT - height) / 2)
     end
-    local text = classHex(member.classFilename) .. member.displayName .. "|r"
-    if #tags > 0 then text = text .. "  " .. table.concat(tags, ", ") end
-    item.member:SetText(text)
+    return HERO_HEIGHT
   end
-  drawButton(item.welcome, "welcome", first and member.welcome or nil)
-  if first and member.welcome then
-    item.welcome:ClearAllPoints()
-    local width = math.min(item.member:GetStringWidth(), item.member:GetWidth())
-    item.welcome:SetPoint("LEFT", item.member, "LEFT", width + 6, 0)
+  hero:Hide()
+  local height = 0
+  local camp = summary.camp
+  if camp then
+    local _, measured = frame.camp:Measure(WIDTH - 2, ns.CampScene.BAND_ROWS)
+    frame.camp:SetHeight(measured)
+    height = measured
   end
-  drawButton(item.cheer, "cheer", character and character.cheer)
-  drawButton(item.respects, "respects", character and character.respects)
-
-  local name = character and character.label
-  item.character:SetText(name or "")
-  item.character:SetShown(name ~= nil)
-
-  local height = (first and name) and TALL_ROW or ROW
-  item:SetHeight(height)
-  item.icon:ClearAllPoints()
-  item.character:ClearAllPoints()
-  if first and name then
-    item.icon:SetPoint("TOPLEFT", 0, -6)
-    item.character:SetPoint("TOPLEFT", item.member, "BOTTOMLEFT", 0, -2)
-  else
-    item.icon:SetPoint("LEFT", 0, 0)
-    item.character:SetPoint("LEFT", 0, 0)
-  end
-
-  drawLevel(item, character or {}, maxLevel)
-  local gained = character and character.gained
-  item.gained:SetText(gained and hex(GAINED) .. gained .. "|r" or "")
-  item.deaths:SetText(character and character.deaths or "")
-  item:Show()
+  frame.camp:Draw(camp)
   return height
 end
 
-local function line(pool, index)
-  local item = pool[index]
-  if item then return item end
-  item = Skin.label(frame, "text")
-  item:SetWordWrap(false)
-  pool[index] = item
-  return item
+local function card(index)
+  if cards[index] then return cards[index] end
+  local tile = CreateFrame("Frame", nil, frame)
+  Skin.fill(tile, Skin.RAISED)
+  Skin.border(tile, Skin.BORDER)
+  tile.scene = ns.AwayScene.new(tile)
+  tile.scene:SetSize(CARD_WIDTH - 2, ART_HEIGHT)
+  tile.scene:SetPoint("TOPLEFT", 1, -1)
+  tile.reply = Skin.reactionButton(tile, REACT, react)
+  tile.text = Skin.label(tile, "body")
+  tile.text:SetWordWrap(true)
+  cards[index] = tile
+  return tile
 end
 
-local function drawSection(title, texts, pool, y)
-  title:SetShown(#texts > 0)
-  for i = #texts + 1, #pool do pool[i]:Hide() end
-  if #texts == 0 then return y end
-  y = y - SECTION_TOP
-  title:SetPoint("TOPLEFT", INSET, y)
-  y = y - NOTICED_TITLE
-  for i, text in ipairs(texts) do
-    local item = line(pool, i)
-    item:ClearAllPoints()
-    item:SetPoint("TOPLEFT", INSET, y)
-    item:SetPoint("RIGHT", -INSET, 0)
-    item:SetText(text)
-    item:Show()
-    y = y - NOTICED_LINE
+local function drawCards(items, y)
+  Skin.hideFrom(cards, #items + 1)
+  if #items == 0 then return y end
+  local wide = #items == 1
+  local width = wide and CARD_SPAN or CARD_WIDTH
+  local height = wide and ART_HEIGHT + 2 or 150
+  for i, item in ipairs(items) do
+    local tile = card(i)
+    tile:ClearAllPoints()
+    tile:SetWidth(width)
+    local x = CARD_INSET + (i - 1) * (CARD_WIDTH + CARD_GAP)
+    tile:SetPoint("TOPLEFT", x, y - 10)
+    tile.scene:Draw(item.scene, item)
+    local used = drawReply(tile.reply, item.action, tile.scene)
+    tile.text:ClearAllPoints()
+    tile.reply:ClearAllPoints()
+    if wide then
+      tile.text:SetPoint("LEFT", CARD_WIDTH + 12, 0)
+      tile.text:SetWidth(width - CARD_WIDTH - 20 - used)
+      tile.reply:SetPoint("RIGHT", -7, 0)
+    else
+      tile.text:SetPoint("TOPLEFT", 8, -ART_HEIGHT - 8)
+      tile.text:SetWidth(width - 16 - used)
+      tile.reply:SetPoint("TOPRIGHT", -7, -ART_HEIGHT - 9)
+    end
+    local text = item.text
+    if item.name then
+      local color = { Skin.classColor(item.figure and item.figure.classFilename) }
+      text = Skin.hex(color) .. item.name .. "|r\n" .. Skin.hex(Skin.MUTED) .. item.detail .. "|r"
+    end
+    tile.text:SetText(text)
+    height = math.max(height, (wide and 0 or ART_HEIGHT) + 16 + tile.text:GetStringHeight())
+    tile:Show()
   end
-  return y - NOTICED_GAP
+  for i = 1, #items do cards[i]:SetHeight(height) end
+  return y - height - 20
 end
 
-local function drawNoticed(noticed, y)
-  local texts = {}
-  for i, notice in ipairs(noticed) do
-    texts[i] = Skin.reactionGlyph(notice.reaction, 14) .. "  " .. notice.text
+local function row(index)
+  if rows[index] then return rows[index] end
+  local line = CreateFrame("Frame", nil, frame)
+  line:SetWidth(WIDTH - 2 * INSET)
+  Skin.edge(line, "TOP", Skin.LINE)
+  line.icon = Skin.feedPicture(line, 24, 1.5)
+  line.icon:SetPoint("LEFT")
+  line.text = Skin.label(line, "body")
+  line.text:SetPoint("LEFT", 32, 0)
+  line.text:SetWordWrap(true)
+  line.reply = Skin.reactionButton(line, REACT, react)
+  line.reply:SetPoint("RIGHT")
+  rows[index] = line
+  return line
+end
+
+local function rowText(label, item)
+  local used = item.action and REPLY_SPACE or 0
+  label:SetWidth(WIDTH - 2 * INSET - 32 - used)
+  label:SetText(item.text)
+  return math.max(40, label:GetStringHeight() + 12)
+end
+
+local function tallestPage(stories)
+  local label = row(1).text
+  local tallest, height = 0, 0
+  for i, item in ipairs(stories.rows) do
+    if (i - 1) % stories.pageSize == 0 then height = 0 end
+    height = height + rowText(label, item)
+    tallest = math.max(tallest, height)
   end
-  return drawSection(frame.noticed, texts, lines, y)
+  return tallest
 end
 
-local function drawGoals(goals, y)
-  local texts = {}
-  for i, goal in ipairs(goals) do
-    texts[i] = GOAL .. "  " .. Skin.hex(Skin.GOLD) .. goal.text .. "|r"
+function drawPage(first)
+  local stories = frame.stories
+  local list, y = stories.rows, frame.top
+  frame.first = first
+  local last = math.min(#list, first + stories.pageSize - 1)
+  for i = first, last do
+    local item, line = list[i], row(i - first + 1)
+    line:ClearAllPoints()
+    line:SetPoint("TOPLEFT", INSET, y)
+    drawReply(line.reply, item.action, stories.backdrop and frame.hero or nil)
+    local height = rowText(line.text, item)
+    if item.reaction then line.icon:SetGlyph(item.reaction) else line.icon:SetKind(item.kind, item.icon) end
+    line:SetHeight(height)
+    line:Show()
+    y = y - height
   end
-  return drawSection(frame.goals, texts, goalLines, y)
+  Skin.hideFrom(rows, last - first + 2)
+  frame.count:SetText(stories.more or (stories.total > 1 and stories.total .. " updates" or ""))
+  frame.back:SetShown(stories.paged == true)
+  frame.next:SetShown(stories.paged == true)
+  frame.back:SetEnabled(first > 1)
+  frame.next:SetEnabled(last < #list)
+  return frame.top - y
 end
 
-local function drawSpares(notices, y)
-  local texts = {}
-  for i, notice in ipairs(notices) do
-    texts[i] = "|T" .. Skin.FEED_ICONS[notice.kind] .. ":14|t  " .. notice.text
-  end
-  return drawSection(frame.spares, texts, spareLines, y)
-end
-
-local function cheerLine(pool, index)
-  local item = pool[index]
-  if item then return item end
-  item = CreateFrame("Frame", nil, frame)
-  item:SetHeight(NOTICED_LINE)
-  item.text = Skin.label(item, "text")
-  item.text:SetWordWrap(false)
-  item.text:SetPoint("LEFT", 0, 0)
-  item.text:SetPoint("RIGHT", -(REACT + 8), 0)
-  item.cheer = Skin.reactionButton(item, REACT, react)
-  item.cheer:SetPoint("RIGHT", 0, 0)
-  pool[index] = item
-  return item
-end
-
-local function drawCheerLines(title, news, pool, y)
-  title:SetShown(#news > 0)
-  for i = #news + 1, #pool do pool[i]:Hide() end
-  if #news == 0 then return y end
-  y = y - SECTION_TOP
-  title:SetPoint("TOPLEFT", INSET, y)
-  y = y - NOTICED_TITLE
-  for i, item in ipairs(news) do
-    local entry = cheerLine(pool, i)
-    entry:ClearAllPoints()
-    entry:SetPoint("TOPLEFT", INSET, y)
-    entry:SetPoint("TOPRIGHT", -INSET, y)
-    local text = item.highlight and hex(Skin.GOLD) .. item.text .. "|r" or item.text
-    local icon = item.icon or Skin.FEED_PICTURES[item.kind]
-    entry.text:SetText(Skin.iconGlyph(icon, 14) .. "  " .. text)
-    drawButton(entry.cheer, "cheer", item.cheer)
-    entry:Show()
-    y = y - NOTICED_LINE
-  end
-  return y - NOTICED_GAP
+local function sizeWindow(rowsHeight)
+  local height = rowsHeight - frame.top + 52
+  frame:SetHeight(height)
+  frame:SetScale(math.min(1, (UIParent:GetHeight() - 24) / height, (UIParent:GetWidth() - 24) / WIDTH))
 end
 
 local function updateLine(index)
@@ -412,71 +348,32 @@ local function drawUpdate(update, y, updateOnly)
   return y
 end
 
-local function onlyUpdate(summary)
-  if not summary.update or #summary.members > 0 then return false end
-  for _, key in ipairs({ "noticed", "goals", "spares", "professions", "catches" }) do
-    if #(summary[key] or {}) > 0 then return false end
-  end
-  return true
-end
-
 function Away.campReaction(reaction)
-  if frame and frame:IsShown() then frame.camp:React(reaction) end
+  if not frame or not frame:IsShown() then return end
+  if frame.camp:IsShown() then frame.camp:React(reaction) end
+  local hero = frame.hero
+  if hero:IsShown() and hero.sheet.flower and hero.item.action
+    and reaction.grave == ns.Reactions.id(hero.item.action.key) then
+    hero:Respond("respects")
+  end
 end
 
 function Away.petCue(kind)
-  if frame and frame:IsShown() then frame.camp:PetCue(kind) end
+  if frame and frame:IsShown() and frame.camp:IsShown() then frame.camp:PetCue(kind) end
 end
 
 function Away.show(summary)
   if not frame then create() end
-  local top = -Skin.HEADER_HEIGHT
-  frame:SetWidth(summary.camp and CAMP_WIDTH or WIDTH)
-  if summary.camp then
-    local _, height = frame.camp:Measure(CAMP_WIDTH - 2, ns.CampScene.BAND_ROWS)
-    frame.camp:SetHeight(height)
-    top = top - height
-  end
-  frame.camp:Draw(summary.camp)
-  local updateOnly = onlyUpdate(summary)
-  local y = drawUpdate(summary.update, top, updateOnly)
+  frame:SetScale(1)
+  frame.stories = summary.stories
+  frame.headerRight:SetText(summary.date)
+  local updateOnly = summary.update and summary.stories.total == 0
+  local y = drawUpdate(summary.update, -Skin.HEADER_HEIGHT - drawHero(summary), updateOnly)
   frame.opens = updateOnly and "whatsnew" or "feed"
   frame.open:SetText(updateOnly and "What's new" or "Open Feed")
-  y = drawNoticed(summary.noticed or {}, y)
-  y = drawGoals(summary.goals or {}, y)
-  y = drawSpares(summary.spares or {}, y)
-  y = drawCheerLines(frame.professions, summary.professions or {}, professionLines, y)
-  y = drawCheerLines(frame.catches, summary.catches or {}, catchLines, y)
-
-  local scoreboard = #summary.members > 0
-  frame.intro:SetShown(scoreboard)
-  for _, label in ipairs(frame.headings) do label:SetShown(scoreboard) end
-  if scoreboard then
-    frame.intro:SetText(summary.intro)
-    frame.intro:ClearAllPoints()
-    frame.intro:SetPoint("TOPLEFT", INSET, y - INTRO_TOP)
-    for _, label in ipairs(frame.headings) do
-      label:ClearAllPoints()
-      label:SetPoint(label.x < 0 and "TOPRIGHT" or "TOPLEFT", label.x, y - INTRO_TOP - INTRO)
-    end
-    y = y - INTRO_TOP - INTRO - HEADINGS
-  end
-
-  local maxLevel = summary.maxLevel
-  local index = 0
-  for _, member in ipairs(summary.members) do
-    local characters = member.characters
-    for i = 1, math.max(#characters, 1) do
-      index = index + 1
-      local item = row(index)
-      item:ClearAllPoints()
-      item:SetPoint("TOPLEFT", INSET, y)
-      item:SetPoint("TOPRIGHT", -INSET, y)
-      y = y - drawRow(item, member, characters[i], i == 1, maxLevel)
-    end
-  end
-  for i = index + 1, #rows do rows[i]:Hide() end
-
-  frame:SetHeight(-y + FOOTER_GAP + BUTTON + INSET)
+  frame.top = drawCards(summary.stories.cards, y)
+  local pageHeight = frame.stories.paged and tallestPage(frame.stories)
+  local firstHeight = drawPage(1)
+  sizeWindow(pageHeight or firstHeight)
   frame:Show()
 end

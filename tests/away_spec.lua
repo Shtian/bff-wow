@@ -72,6 +72,181 @@ local function relog(net, client)
 end
 
 describe("While you were away", function()
+  it("dates the summary from the earliest missed entry through login", function()
+    local net, clients = crew({ "Ann", "Bob", "Cid" })
+    local a, b = unpack(clients)
+    b:logout()
+    net:run(5)
+    a:play({ level = 12 })
+    net:run(5)
+    a:logout()
+    net:step(net.clock + 2 * 86400)
+    relog(net, b)
+    assert.equal("1–3 Jan", summaries(b)[1].date)
+  end)
+
+  it("shows both years for news over New Year", function()
+    local net, clients = crew({ "Ann", "Bob", "Cid" })
+    local a, b = unpack(clients)
+    net:step(net.clock + 364 * 86400)
+    b:logout()
+    net:run(5)
+    a:play({ level = 12 })
+    net:run(5)
+    a:logout()
+    net:step(net.clock + 2 * 86400)
+    relog(net, b)
+    assert.equal("31 Dec 1970 – 2 Jan 1971", summaries(b)[1].date)
+  end)
+
+  it("lets you pay Respects beside the Grave, or directly from the text with Camp off", function()
+    local net, clients = crew({ "Ann", "Bob", "Cid" })
+    local a, b, c = unpack(clients)
+    c.core:setSetting("camp", false)
+    b:logout()
+    c:logout()
+    net:run(4)
+    a:play({ deaths = 1 })
+    relog(net, b)
+    relog(net, c)
+    local stories = summaries(b)[1].stories
+    assert.equal("rain", stories.backdrop)
+    assert.is_nil(summaries(c)[1].stories.backdrop)
+    assert.is_true(b.core:react(stories.rows[1].action.key))
+    assert.is_true(c.core:react(summaries(c)[1].stories.rows[1].action.key))
+  end)
+
+  it("rotates the featured level gain across logins, skipping text-only summaries", function()
+    local net, clients = crew({ "Ann", "Bob" })
+    local a, b = unpack(clients)
+    local scenes = {}
+    for level = 11, 17 do
+      b.core:setSetting("camp", level ~= 12)
+      b:logout()
+      net:run(5)
+      a:play({ level = level })
+      relog(net, b)
+      local stories = summaries(b)[1].stories
+      if level == 12 then
+        assert.is_nil(stories.lead)
+      else
+        scenes[#scenes + 1] = stories.lead.scene
+      end
+    end
+    assert.same({ "moonfall", "harvestHill", "lanternQuay", "frostwatch", "trail", "moonfall" }, scenes)
+  end)
+
+  it("gives two level cards different pictures and advances once per shown card", function()
+    local net, clients = crew({ "Ann", "Bob", "Cid", "Dee" })
+    local a, b, c, d = unpack(clients)
+    local scenes = {}
+    for level = 11, 13 do
+      d:logout()
+      net:run(5)
+      a:play({ level = level })
+      b:play({ level = level })
+      c:play({ level = level })
+      relog(net, d)
+      local stories = summaries(d)[1].stories
+      assert.equal(2, #stories.cards)
+      for _, card in ipairs(stories.cards) do
+        scenes[#scenes + 1] = card.scene
+        assert.is_true(d.core:react(card.action.key))
+      end
+    end
+    assert.same({ "glowcapGrove", "amberBridge", "crystalMine", "snowboundInn", "forest", "glowcapGrove" }, scenes)
+  end)
+
+  it("keeps each rotation in place while another kind of story takes its spot", function()
+    local net, clients = crew({ "Ann", "Bob", "Cid", "Dee" })
+    local a, b, c, d = unpack(clients)
+    d:logout()
+    net:run(5)
+    a:play({ level = 11, deaths = 1 })
+    b:play({ level = 11, deaths = 1 })
+    c:play({ level = 11, deaths = 1 })
+    relog(net, d)
+    local busy = summaries(d)[1].stories
+    assert.equal("moonfall", busy.lead.scene)
+    assert.same({}, busy.cards)
+
+    d:logout()
+    net:run(5)
+    a:play({ level = 12 })
+    a.core:encounterEnded({ encounterId = 2747, success = true, instanceType = "party", party = {} })
+    net:run(5)
+    relog(net, d)
+    local clear = summaries(d)[1].stories
+    assert.equal("harbour", clear.lead.scene)
+    assert.equal("glowcapGrove", clear.cards[1].scene)
+
+    d:logout()
+    net:run(5)
+    b:play({ level = 13 })
+    c:play({ level = 12 })
+    relog(net, d)
+    local levelsOnly = summaries(d)[1].stories
+    assert.equal("harvestHill", levelsOnly.lead.scene)
+    assert.equal("amberBridge", levelsOnly.cards[1].scene)
+  end)
+
+  it("features the biggest level gain on a busy day without a milestone", function()
+    local net, clients = crew({ "Ann", "Bob", "Cid", "Dee" }, { Cid = 42 })
+    local a, b, c, d = unpack(clients)
+    d:logout()
+    net:run(3)
+    a:play({ level = 13, deaths = 1 })
+    net:run(5)
+    b:play({ level = 11, deaths = 1 })
+    c:play({ level = 44, deaths = 1 })
+    net:run(5)
+    relog(net, d)
+    local stories = summaries(d)[1].stories
+    assert.is_not_nil(stories.lead)
+    assert.equal("LEVEL UP", stories.lead.label)
+    assert.equal("Ann", stories.lead.title)
+    assert.equal("Level 10 to 13", stories.lead.detail)
+    assert.equal(6, stories.total)
+    assert.equal(5, #stories.rows)
+    assert.equal("1 more in Feed", stories.more)
+    assert.is_true(d.core:react(stories.lead.action.key))
+  end)
+
+  it("keeps every update after a busy weekend with max level at the top and no small scenes", function()
+    local net, clients = crew({ "Ann", "Bob", "Cid", "Dee" }, { Ann = 58 })
+    local a, b, c, d = unpack(clients)
+    d:logout()
+    net:run(3)
+    a:play({ level = 60, deaths = 1 })
+    a.core:encounterEnded({ encounterId = 2760, success = true, instanceType = "party", party = {} })
+    b:play({ level = 11, deaths = 1 })
+    c:play({ level = 12, deaths = 1 })
+    net:run(5)
+    relog(net, d)
+    local stories = summaries(d)[1].stories
+    assert.equal("Ann reached 60", stories.lead.title)
+    assert.equal("summit", stories.lead.scene)
+    assert.same({}, stories.cards)
+    assert.equal(6, #stories.rows)
+    assert.equal(7, stories.total)
+    assert.equal("2 more in Feed", stories.more)
+    assert.is_true(d.core:react(stories.lead.action.key))
+  end)
+
+  it("leads with the first Clear and keeps a level gain alongside it", function()
+    local net, clients = crew({ "Ann", "Bob" })
+    local a, b = clients[1], clients[2]
+    b:logout()
+    a:play({ level = 11 })
+    a.core:encounterEnded({ encounterId = 2747, success = true, instanceType = "party", party = {} })
+    net:run(5)
+    relog(net, b)
+    local stories = summaries(b)[1].stories
+    assert.equal("The Deadmines", stories.lead.title)
+    assert.equal("harbour", stories.lead.scene)
+    assert.equal("Ann", stories.cards[1].name)
+  end)
+
   it("condenses missed dings and deaths per Character, once, with no chat lines", function()
     local net, clients = crew({ "Ann", "Bob", "Cid" }, { Ann = 22 })
     local a, c = clients[1], clients[3]
@@ -90,6 +265,13 @@ describe("While you were away", function()
     assert.equal(1, #all)
     local summary = all[1]
     assert.equal(2, summary.count)
+    local stories = summary.stories
+    assert.equal("LEVEL UP", stories.lead.label)
+    assert.equal("Level 22 to 24", stories.lead.detail)
+    assert.same({}, stories.cards)
+    assert.equal("Ann died twice", stories.rows[1].text)
+    assert.is_true(c.core:react(stories.lead.action.key))
+    assert.is_true(c.core:react(stories.rows[1].action.key))
     assert.equal(1, #summary.members)
     local ann = summary.members[1]
     assert.equal(a.memberId, ann.memberId)
@@ -255,6 +437,34 @@ describe("While you were away", function()
     }, rows(members[4]))
     assert.same({ { kind = "maxLevel", text = "Ann reached max level!" } }, members[4].highlights)
     assert.equal(4, summaries(d)[1].count)
+    local stories = summaries(d)[1].stories
+    assert.equal(4, stories.total)
+    assert.equal("Eve joined the Crew", stories.lead.title)
+    assert.is_true(d.core:react(stories.lead.action.key))
+  end)
+
+  it("introduces a new Alt in the meadow and leaves a plain row with Camp off", function()
+    local net, clients = crew({ "Ann", "Bob", "Cid" })
+    local a, b, c = unpack(clients)
+    c.core:setSetting("camp", false)
+    b:logout()
+    c:logout()
+    net:run(5)
+    a.character = playing("Jaina", 5)
+    a:play()
+    net:run(5)
+    relog(net, b)
+    relog(net, c)
+    local stories = summaries(b)[1].stories
+    assert.is_not_nil(stories.lead)
+    assert.equal("meadow", stories.lead.scene)
+    assert.equal("Ann", stories.lead.title)
+    assert.equal("NEW CHARACTER", stories.lead.label)
+    assert.equal("Alt Jaina · Level 5", stories.lead.detail)
+    assert.is_true(b.core:react(stories.lead.action.key))
+    local plain = summaries(c)[1].stories
+    assert.is_nil(plain.lead)
+    assert.equal("Ann (Alt Jaina) · New Character at level 5", plain.rows[1].text)
   end)
 
   it("names Alts and new Characters, with the Main first", function()
@@ -344,7 +554,7 @@ describe("While you were away", function()
     assert.equal("Cid welcomed you", events(eve, "reaction")[1].text)
   end)
 
-  it("words the scoreboard: Character labels and levels gained", function()
+  it("labels Characters and shows levels gained", function()
     local net, clients = crew({ "Ann", "Bob" }, { Ann = 18 })
     local a, b = clients[1], clients[2]
     local thrall = a.character.guid
@@ -366,7 +576,7 @@ describe("While you were away", function()
 
     relog(net, b)
     local summary = summaries(b)[1]
-    assert.equal("The fire kept burning. 3 things happened in camp.", summary.intro)
+    assert.equal(3, summary.stories.total)
     assert.equal(60, summary.maxLevel)
     local labels, gained = {}, {}
     for i, character in ipairs(summary.members[1].characters) do
@@ -377,7 +587,7 @@ describe("While you were away", function()
     assert.same({ "+2", "+2", "new" }, gained)
   end)
 
-  it("names a Main named unlike the Member, and says one thing in the singular", function()
+  it("names a Main named unlike the Member", function()
     local net, clients = crew({ "Ann", "Bob" })
     local a, b = clients[1], clients[2]
     a.core:setDisplayName("Annie")
@@ -389,7 +599,7 @@ describe("While you were away", function()
 
     relog(net, b)
     local summary = summaries(b)[1]
-    assert.equal("The fire kept burning. 1 thing happened in camp.", summary.intro)
+    assert.equal("Annie (Ann) died", summary.stories.rows[1].text)
     local character = summary.members[1].characters[1]
     assert.equal("Ann", character.label)
     assert.is_nil(character.gained)

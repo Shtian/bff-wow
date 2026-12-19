@@ -751,10 +751,7 @@ function Camp.away(rows, entries, now, summary, shown)
       actor.highlight = main.maxLevel or nil
     end
   end
-  local count = summary.count
-  local intro = count == 1 and "The fire kept burning. 1 thing happened in camp."
-    or ("The fire kept burning. %d things happened in camp."):format(count)
-  return view, intro
+  return view
 end
 
 function Camp.walkIn(view, memberId, alone)

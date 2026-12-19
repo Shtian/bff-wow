@@ -62,6 +62,21 @@ local function events(client, name)
 end
 
 describe("Profession Feed entries", function()
+  it("puts a Blacksmithing milestone at the forge with its Cheer", function()
+    local net, clients = crew({ "Ann", "Bob" }, { profession(164, "Blacksmithing", 149, 150) })
+    local a, b = unpack(clients)
+    b:logout()
+    net:run(3)
+    a:play({ professions = { profession(164, "Blacksmithing", 150, 150) } })
+    net:run(4)
+    b.events = {}
+    b:login()
+    net:run(40)
+    local card = events(b, "awaySummary")[1].stories.cards[1]
+    assert.equal("forge", card.scene)
+    assert.is_true(b.core:react(card.action.key))
+  end)
+
   it("bring no news when a new Character takes a deleted Character's name", function()
     local net, clients = crew({ "Ann", "Bob" })
     local a, b = clients[1], clients[2]

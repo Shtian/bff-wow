@@ -501,7 +501,7 @@ local TAGS = { joined = true, left = true }
 local function button(self, entry)
   local key = entry and Reactions.keyOf(entry)
   if not key then return nil end
-  return { key = key, reacted = hasReacted(self, entry) }
+  return { key = key, reacted = hasReacted(self, entry), flower = entry.kind == "death" and #reactorIds(self, entry) > 0 or nil }
 end
 
 local function cheerRank(entry)
@@ -584,7 +584,10 @@ local function memberBlock(self, id, entries)
       forCharacter.time = math.max(forCharacter.time, entry.time)
     end
   end
-  if points then block.tags[#block.tags + 1] = { text = ("%d Legacy Points"):format(points), highlight = false } end
+  if points then
+    block.legacyPoints = ("%d Legacy Points"):format(points)
+    block.tags[#block.tags + 1] = { text = block.legacyPoints, highlight = false }
+  end
 
   local mainGuid = main and main.guid
   table.sort(characters, function(a, b)
@@ -607,7 +610,7 @@ local function memberBlock(self, id, entries)
   return block
 end
 
-local function takeNoticed(self)
+local function takeNoticed(self, earliest)
   local lines = {}
   for _, entry in ipairs(self.db.feed) do
     local unseen = unseenReactions(self, entry)
@@ -616,12 +619,13 @@ local function takeNoticed(self)
       for _, reaction in ipairs(unseen) do
         reaction.seen = true
         time = math.max(time, reaction.time)
+        earliest = math.min(earliest, reaction.time)
       end
       local names = {}
       for i, id in ipairs(reactorIds(self, entry)) do names[i] = reactorName(self, id) end
       lines[#lines + 1] = {
         text = Reactions.text(names, phrase(self, entry)),
-        reaction = Reactions.forKind(entry.kind),
+        reaction = Reactions.forKind(entry.kind), memberId = unseen[1].by,
         time = time,
       }
     end
@@ -630,13 +634,16 @@ local function takeNoticed(self)
     if a.time ~= b.time then return a.time > b.time end
     return a.text < b.text
   end)
-  return lines
+  return lines, earliest
 end
 
 function Feed:takeSummary(spares, newTypesLine)
   spares = spares or {}
+  local earliest = self.now()
+  for _, notice in ipairs(spares) do earliest = math.min(earliest, notice.time) end
   local byMember, ids, goals, gives, professions, catches, count = {}, {}, {}, {}, {}, {}, 0
   for _, entry in ipairs(self.db.feed) do
+    if not entry.seen then earliest = math.min(earliest, entry.time) end
     if not entry.seen and ns.Professions.KINDS[entry.kind] then
       entry.seen = true
       count = count + 1
@@ -649,12 +656,13 @@ function Feed:takeSummary(spares, newTypesLine)
       count = count + 1
       table.insert(catches, 1, {
         kind = entry.kind, text = textOf(self, entry), time = entry.time, icon = lookOf(self, entry).icon,
+        who = entry.who, fish = entry.fish, memberId = entry.memberId,
         cheer = button(self, entry),
       })
     elseif not entry.seen and entry.kind == "goal" then
       entry.seen = true
       count = count + 1
-      table.insert(goals, 1, { text = entry.text, time = entry.time })
+      table.insert(goals, 1, { text = entry.text, time = entry.time, instance = ns.Goals.clearName(entry) })
     elseif not entry.seen and entry.kind == "gave" then
       entry.seen = true
       count = count + 1
@@ -675,7 +683,8 @@ function Feed:takeSummary(spares, newTypesLine)
     count = count + 1
     table.insert(catches, 1, { kind = "catches", text = newTypesLine })
   end
-  local noticed = takeNoticed(self)
+  local noticed
+  noticed, earliest = takeNoticed(self, earliest)
   if count == 0 and #noticed == 0 and #spares == 0 then return nil end
   for _, give in ipairs(gives) do spares[#spares + 1] = give end
 
@@ -687,9 +696,8 @@ function Feed:takeSummary(spares, newTypesLine)
   end)
   return {
     members = members, goals = goals, spares = spares, professions = professions, catches = catches, count = count,
+    earliest = earliest,
     noticed = noticed,
-    intro = count == 1 and "1 thing happened while you were away."
-      or ("%d things happened while you were away."):format(count),
     maxLevel = self.maxLevel,
   }
 end

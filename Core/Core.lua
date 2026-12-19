@@ -753,11 +753,16 @@ local function emptySummary(self)
 end
 
 local function sendAway(self, summary)
+  local now, roster = self.now()
   if self:setting("camp") then
-    local now = self.now()
-    summary.camp, summary.intro = ns.Camp.away(shownRows(self, now),
+    roster = shownRows(self, now)
+    summary.camp = ns.Camp.away(roster,
       self.session.feed:since(now - ns.Camp.RECENT), now, summary, ns.Camp.shown(sceneOf(self), LANTERNS))
   end
+  local slot = self.session.slot
+  slot.awayArt = type(slot.awayArt) == "table" and slot.awayArt or {}
+  summary.stories = ns.AwayStories.build(summary, roster, self.session.goals, slot.awayArt)
+  summary.date = ns.Text.dateRange(summary.earliest or now, now, self.utcOffset)
   self.listener("awaySummary", summary)
   self.listener("changed")
 end

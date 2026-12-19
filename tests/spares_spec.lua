@@ -472,6 +472,24 @@ describe("Spares", function()
       assert.same({ "Ann gave Bob [Cruel Barb]" }, feedTexts(c, "gave"))
     end)
 
+    it("keeps Claims in the popup even when more than four arrive together", function()
+      local net, clients = crew({ "Ann", "Bob" })
+      local a, b = unpack(clients)
+      local ids = {}
+      for i = 1, 5 do ids[i] = post(net, a) end
+      a:logout()
+      net:run(5)
+      for _, id in ipairs(ids) do assert(b.core:claimSpare(a.memberId, id)) end
+      net:run(5)
+      a.events = {}
+      a:login()
+      net:run(40)
+      local stories = events(a, "awaySummary")[1].stories
+      assert.equal(5, #stories.rows)
+      assert.is_nil(stories.more)
+      assert.is_true(stories.paged)
+    end)
+
     it("reaches While you were away for the winner, and the Claim for the owner", function()
       local net, clients = crew({ "Ann", "Bob" })
       local a, b = clients[1], clients[2]
@@ -502,6 +520,7 @@ describe("Spares", function()
       local texts = {}
       for i, line in ipairs(events(b, "awaySummary")[1].spares) do texts[i] = line.text end
       assert.same({ "Ann sent you [Cruel Barb]. Check Bob's mailbox." }, texts)
+      assert.equal("mail", events(b, "awaySummary")[1].stories.cards[1].scene)
     end)
 
     for _, chat in ipairs({ true, false }) do

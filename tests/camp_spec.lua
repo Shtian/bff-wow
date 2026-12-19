@@ -358,7 +358,6 @@ describe("The Camp", function()
       a:login()
       net:run(40)
       local summary = summaryOf(a)
-      assert.equal(("The fire kept burning. %d things happened in camp."):format(summary.count), summary.intro)
       local camp = summary.camp
       assert.equal(ns.Core.CAMP_LAYOUT.awayColumns, camp.columns)
       assert.is_nil(camp.tent)
@@ -396,7 +395,7 @@ describe("The Camp", function()
       assert.equal("CREW", a:rowFor(c).section)
     end)
 
-    it("off leaves the summary as today's", function()
+    it("off keeps the news in plain rows", function()
       local net, clients = crew({ "Ann", "Bob" })
       local a, b = clients[1], clients[2]
       a.core:setSetting("camp", false)
@@ -412,7 +411,7 @@ describe("The Camp", function()
         if event[1] == "awaySummary" then summary = event[2] end
       end
       assert.is_nil(summary.camp)
-      assert.equal("1 thing happened while you were away.", summary.intro)
+      assert.equal("Bob · Level 10 to 11", summary.stories.rows[1].text)
     end)
 
     it("puts the Member's figure on a toast about them only while on", function()
