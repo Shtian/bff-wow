@@ -103,7 +103,7 @@ An entry you can react to shows its Reaction glyph and who reacted ("🎉 Bob, C
 
 ### While you were away
 
-Each scoreboard row gets a button per Reaction that applies to it: a Cheer for the row's ding, max level or new Character (keyed to the highest level), and Respects for its deaths (keyed to the highest death total). A Welcome sits next to the gold "joined" tag. Buttons you've already used show as done.
+The featured illustration, cards and compact rows use the same Reaction glyph button as the Feed and toasts. Hover for its name. A click plays the animation and leaves the glyph in colour. A Cheer on a level gain uses the highest level reached, and Respects uses the highest death total. Cheering a featured Character makes the figure hop, welcoming a new Member makes them wave and paying Respects in the rainy clearing leaves a flower.
 
 ### Toasts
 

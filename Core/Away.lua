@@ -16,8 +16,12 @@ local function characterNews(news, member, character)
   elseif character.level then
     local detail = character.from and ("Level %d to %d"):format(character.from, character.level)
       or "New Character at level " .. character.level
+    local levelDetail = character.new and "Level " .. character.level or detail
+    if character.label then levelDetail = character.label .. " · " .. levelDetail end
     news[#news + 1] = {
       kind = character.new and "newCharacter" or "ding", scene = "forest", name = name, detail = detail,
+      displayName = member.displayName, levelDetail = levelDetail,
+      levelsGained = character.from and character.level - character.from or 0,
       text = name .. " · " .. detail, action = character.cheer, memberId = member.memberId,
     }
   end
@@ -99,12 +103,20 @@ local function collect(summary)
 end
 
 local function leadStory(news)
-  local first
+  local first, gain
   for _, item in ipairs(news) do
     if item.kind == "maxLevel" and #news > BUSY then return item end
     if item.title and not first then first = item end
+    if item.levelsGained and (not gain or item.levelsGained > gain.levelsGained) then gain = item end
   end
-  return first
+  if first or not gain then return first end
+  gain.title, gain.detail = gain.displayName, gain.levelDetail
+  if gain.kind == "newCharacter" then
+    gain.scene, gain.label = "meadow", "NEW CHARACTER"
+  else
+    gain.scene, gain.label = "trail", "LEVEL UP"
+  end
+  return gain
 end
 
 local function arrange(summary, roster, goals)

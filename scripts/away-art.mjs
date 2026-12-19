@@ -22,7 +22,7 @@ const png = execFileSync("ffmpeg", [
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
-  const { pixels, layout } = await page.evaluate(
+  const { sheets, layout } = await page.evaluate(
     async ({ atlas, png }) => {
       const img = new Image();
       img.src = "data:image/png;base64," + png;
@@ -254,6 +254,55 @@ try {
           let x = R(W),
             y = 75 + R(9);
           rect(x, y, 3 + R(7), 1, "#fe905238");
+        }
+      }
+      function trail() {
+        grad(0, 52, ["#242446", "#795178", "#f28b69", "#ffdb84"]);
+        glow(186, 32, 48, "#ffad56c0");
+        disc(186, 32, 12, "#fff2b3");
+        clouds(21, 33, "#ffe0a93d");
+        ridge(39, 9, "#ae636b", "#fa9a69");
+        ridge(45, 7, "#744962", "#cf775d");
+        for (let x = 0; x < W; x += 3) pine(x, 54, 6 + R(11), "#493a55");
+        for (const x of [0, 12, 20, 41, 74, 93, 115, 128, 136, 213, 219, 234, 240]) {
+          pine(x, 60, 26 + R(39), "#222439", "#443345");
+        }
+        ridge(55, 5, "#2c343c", "#916044");
+        flecks(120, 56, 26, ["#976242", "#283540", "#58503d"]);
+        for (let j = 0; j < 33; j++) {
+          const x = 174 + 12 * Math.cos(j / 5) - j * 0.48;
+          const w = 2 + j * 0.88;
+          rect(x - w, 50 + j, 2 * w, 1, j < 9 ? "#f3ae63" : j < 19 ? "#c67949" : "#814544");
+          rect(x - w + R(2 * w), 50 + j, 1 + R(4), 1, "#ffe68b75");
+        }
+        for (const x of [0, 21, 61, 95, 109, 225, 238]) pine(x, 80, 66 + R(39), "#151827", "#302334");
+        for (let i = 0; i < 95; i++) {
+          const x = R(W);
+          if (x > 127 && x < 191) continue;
+          const y = 61 + R(22);
+          line(x, y, x - 1, y - R(5), "#797337");
+          if (i % 3 === 0) dot(x - 1, y - 4, i % 2 ? "#ffbf59" : "#f39a85");
+        }
+        rect(202, 33, 4, 36, "#351e2c");
+        rect(202, 33, 1, 35, "#a65d3e");
+        for (let i = 0; i < 9; i++) {
+          const tip = 4 - Math.abs(4 - i);
+          rect(192, 36 + i, 23 + tip, 1, i === 0 ? "#ffb854" : i < 7 ? "#884034" : "#351e2c");
+        }
+        line(199, 39, 210, 39, "#f6c77b");
+        line(208, 37, 210, 39, "#f6c77b");
+        line(208, 41, 210, 39, "#f6c77b");
+        lamp(196, 49);
+        glow(162, 54, 28, "#ffcf604f");
+        for (let i = 0; i < 24; i++) {
+          const x = 120 + R(94),
+            y = 29 + R(42);
+          const a = (i + t) * Math.PI / 2;
+          dot(x + Math.sin(a), y + Math.cos(a), i % 3 ? "#ffdc72" : "#ff9f4d");
+        }
+        for (const [x, y, offset] of [[144, 38, 0], [162, 21, 1], [178, 45, 2]]) {
+          const phase = (t + offset) % 4;
+          star(x, y, "#fff1a3", [1, 2, 1, 0][phase]);
         }
       }
       function forest() {
@@ -513,19 +562,25 @@ try {
       }
       const canvas = document.createElement("canvas");
       canvas.width = 1024;
-      canvas.height = 512;
       g = canvas.getContext("2d");
-      g.imageSmoothingEnabled = false;
       const layout = [];
+      const sheets = [];
+      function sheet(name, height, draw) {
+        canvas.height = height;
+        g.imageSmoothingEnabled = false;
+        draw(strip.bind(null, name));
+        sheets.push({ name, pixels: canvas.toDataURL().split(",")[1], height });
+      }
       function figure(x, y, size, pose, pet = false) {
         return `{ x = ${x}, y = ${y}, size = ${size}, pose = "${pose}"${pet ? ", pet = true" : ""} }`;
       }
-      function strip(name, draw, x, y, count, actor, small = false) {
+      function strip(file, name, draw, x, y, count, actor, small = false) {
         W = small ? 120 : 240;
         H = small ? 56 : 82;
         const slot = actor ? ", actor = " + actor : "";
         const strike = draw === forge ? ", sequence = { 0, 0, 0, 0, 0, 1, 0 }, secondPose = \"strike\"" : "";
-        layout.push(`  ${name} = { x = ${x}, y = ${y}, w = ${W}, h = ${H}, frames = ${count}${slot}${strike} },`);
+        const source = `file = "${file}", height = ${canvas.height}`;
+        layout.push(`  ${name} = { ${source}, x = ${x}, y = ${y}, w = ${W}, h = ${H}, frames = ${count}${slot}${strike} },`);
         for (t = 0; t < count; t++) {
           seed = 963;
           g.save();
@@ -537,46 +592,53 @@ try {
           g.restore();
         }
       }
-      const byFire = figure(140, 69, 3, "seated");
-      strip("harbour", harbour, 0, 0, 4, figure(155, 66, 3, "stand"));
-      strip("quiet", () => camp(false), 0, 84, 4, byFire);
-      strip("winter", () => camp(true), 0, 168, 4, byFire);
-      strip("rain", rain, 0, 252, 4);
-      strip("meadow", meadow, 0, 336, 1, figure(161, 69, 4, "stand", true));
-      strip("dungeon", dungeon, 240, 336, 1, figure(155, 67, 3, "stand"));
-      strip("summit", summit, 480, 336, 2, figure(163, 61, 4, "stand", true));
-      strip("forest", forest, 0, 420, 2, figure(61, 48, 3, "stand", true), true);
-      strip("lake", lake, 240, 420, 2, figure(41, 43, 3, "seated"), true);
-      strip("forge", forge, 480, 420, 2, figure(59, 49, 3, "raise"), true);
-      strip("mail", mail, 720, 420, 2, null, true);
-      return { pixels: canvas.toDataURL().split(",")[1], layout };
+      sheet("AwayScenes", 512, (strip) => {
+        const byFire = figure(140, 69, 3, "seated");
+        strip("harbour", harbour, 0, 0, 4, figure(155, 66, 3, "stand"));
+        strip("quiet", () => camp(false), 0, 84, 4, byFire);
+        strip("winter", () => camp(true), 0, 168, 4, byFire);
+        strip("rain", rain, 0, 252, 4);
+        strip("meadow", meadow, 0, 336, 1, figure(161, 69, 4, "stand", true));
+        strip("dungeon", dungeon, 240, 336, 1, figure(155, 67, 3, "stand"));
+        strip("summit", summit, 480, 336, 2, figure(163, 61, 4, "stand", true));
+        strip("forest", forest, 0, 420, 2, figure(61, 48, 3, "stand", true), true);
+        strip("lake", lake, 240, 420, 2, figure(41, 43, 3, "seated"), true);
+        strip("forge", forge, 480, 420, 2, figure(59, 49, 3, "raise"), true);
+        strip("mail", mail, 720, 420, 2, null, true);
+      });
+      sheet("AwayTrail", 128, (strip) => {
+        strip("trail", trail, 0, 0, 4, figure(162, 67, 4, "stand", true));
+      });
+      return { sheets, layout };
     },
     { atlas, png },
   );
   // Match the bottom-left origin, uncompressed BGRA and 8 alpha bits of CampSprites.
-  const tga = execFileSync(
-    "ffmpeg",
-    [
-      "-loglevel",
-      "error",
-      "-i",
-      "-",
-      "-vf",
-      "vflip",
-      "-pix_fmt",
-      "bgra",
-      "-rle",
-      "0",
-      "-f",
-      "image2pipe",
-      "-vcodec",
-      "targa",
-      "-",
-    ],
-    { input: Buffer.from(pixels, "base64"), maxBuffer: 4 * 1024 * 1024 },
-  );
-  tga[17] = 8;
-  writeFileSync("Media/AwayScenes.tga", tga.subarray(0, 18 + 1024 * 512 * 4));
+  for (const { name, pixels, height } of sheets) {
+    const tga = execFileSync(
+      "ffmpeg",
+      [
+        "-loglevel",
+        "error",
+        "-i",
+        "-",
+        "-vf",
+        "vflip",
+        "-pix_fmt",
+        "bgra",
+        "-rle",
+        "0",
+        "-f",
+        "image2pipe",
+        "-vcodec",
+        "targa",
+        "-",
+      ],
+      { input: Buffer.from(pixels, "base64"), maxBuffer: 4 * 1024 * 1024 },
+    );
+    tga[17] = 8;
+    writeFileSync(`Media/${name}.tga`, tga.subarray(0, 18 + 1024 * height * 4));
+  }
   writeFileSync("UI/AwaySheet.lua", ["local _, ns = ...", "", "ns.AwaySheet = {", ...layout, "}", ""].join("\n"));
 } finally {
   await browser.close();

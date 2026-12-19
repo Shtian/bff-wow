@@ -3,7 +3,7 @@ local _, ns = ...
 local AwayScene = {}
 ns.AwayScene = AwayScene
 
-local ART = "Interface\\AddOns\\BFF\\Media\\AwayScenes"
+local MEDIA = "Interface\\AddOns\\BFF\\Media\\"
 local Sheet = ns.CampSheet
 local COMPANION = { x = 179, y = 66, size = 3, pose = "seated" }
 
@@ -26,7 +26,7 @@ local function animate(scene)
   local index = scene.tick % sheet.frames
   if sheet.sequence then index = sheet.sequence[scene.tick % #sheet.sequence + 1] end
   local x = sheet.x + index * sheet.w
-  scene.art:SetTexCoord(x / 1024, (x + sheet.w) / 1024, sheet.y / 512, (sheet.y + sheet.h) / 512)
+  scene.art:SetTexCoord(x / 1024, (x + sheet.w) / 1024, sheet.y / sheet.height, (sheet.y + sheet.h) / sheet.height)
   local actor = scene.actor
   if not actor.look then return end
   local pose = actor.slot.pose
@@ -48,7 +48,6 @@ function AwayScene.new(parent)
   local scene = CreateFrame("Frame", nil, parent)
   scene.art = scene:CreateTexture(nil, "BACKGROUND")
   scene.art:SetAllPoints()
-  scene.art:SetTexture(ART, "CLAMP", "CLAMP", "NEAREST")
   scene.actor = ns.CampScene.figure(scene)
   scene.companion = ns.CampScene.figure(scene)
   scene.flower = scene:CreateTexture(nil, "ARTWORK")
@@ -62,6 +61,7 @@ function AwayScene.new(parent)
   function scene:Draw(name, item)
     self.item, self.name = item, name
     self.sheet = ns.AwaySheet[name]
+    self.art:SetTexture(MEDIA .. self.sheet.file, "CLAMP", "CLAMP", "NEAREST")
     self.elapsed, self.tick, self.hop, self.wave = 0, 0, nil, nil
     self.flower:SetShown(name == "rain" and item.action and (item.action.reacted or item.action.flower) or false)
     place(self, self.actor, item.figure, self.sheet.actor)

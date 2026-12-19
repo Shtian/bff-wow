@@ -2,6 +2,6 @@
 bff: minor
 ---
 
-While you were away now illustrates your Crew’s news with scenes from Camp.
+While you were away now illustrates your Crew’s news.
 
-See a first dungeon clear, welcome a new Member or leave a flower when you pay Respects. On busy days, open the Feed for more news.
+See who gained the most levels on the sunset trail, meet a new Character in the meadow or celebrate a first dungeon clear. React with the same icons as in the Feed and toasts, and watch a flower bloom when you pay Respects.

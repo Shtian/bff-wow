@@ -16,21 +16,11 @@ local MORE_ROW_TOP = 8
 local BAND_BOTTOM = 12
 local CARD_WIDTH = 224
 local HERO_HEIGHT = 164
+local REACT = 28
 local frame
 local updateLines = {}
 local rows, cards = {}, {}
 local drawPage
-
-local REPLY = {
-  cheer = { "Cheer", "Cheered" },
-  welcome = { "Welcome", "Welcomed" },
-  respects = { "Pay Respects", "Respects paid" },
-}
-
-local function caption(button)
-  button.label:SetText(REPLY[button.reaction][button.done and 2 or 1])
-  Skin.color(button.label, button.done and Skin.MUTED or Skin.GOLD)
-end
 
 local function react(button)
   if button.done then return end
@@ -38,7 +28,6 @@ local function react(button)
   if not ok and reason ~= "reacted" then return end
   button.action.reacted = true
   button:SetReaction(button.reaction, true)
-  caption(button)
   if button.scene then button.scene:Respond(button.reaction) end
   if ok and button.reaction == "cheer" then
     local id = button.action.key.memberId
@@ -47,25 +36,12 @@ local function react(button)
   end
 end
 
-local function reply(parent)
-  local button = Skin.reactionButton(parent, 26, react)
-  Skin.fill(button, Skin.LIT_PLATE_FROM)
-  Skin.border(button, Skin.LIT_PLATE_EDGE)
-  button.glyph:ClearAllPoints()
-  button.glyph:SetPoint("LEFT", 4, 0)
-  button.label = Skin.label(button, "text")
-  button.label:SetPoint("LEFT", 34, 0)
-  return button
-end
-
 local function drawReply(button, action, scene)
   button:SetShown(action ~= nil)
   button.scene, button.action = scene, action
   if not action then return 0 end
   local kind = ns.Reactions.forKind(action.key.kind)
   button:SetReaction(kind, action.reacted)
-  caption(button)
-  button:SetWidth(kind == "cheer" and 84 or 114)
   return button:GetWidth() + 8
 end
 
@@ -88,8 +64,8 @@ local function newHero()
   hero.title:SetMaxLines(3)
   hero.detail = Skin.label(hero, "body")
   hero.detail:SetPoint("TOPLEFT", hero.title, "BOTTOMLEFT", 0, -6)
-  hero.reply = reply(hero)
-  hero.reply:SetPoint("TOPLEFT", hero.title, "BOTTOMLEFT", 0, -12)
+  hero.reply = Skin.reactionButton(hero, REACT, react)
+  hero.reply:SetPoint("LEFT", hero.label, "RIGHT", 8, 0)
   return hero
 end
 
@@ -148,7 +124,7 @@ local function drawHero(summary)
     drawReply(hero.reply, lead and lead.action, hero)
     if lead then
       hero.icon:SetKind(lead.kind)
-      local height = 28 + hero.title:GetStringHeight() + (lead.action and 38 or 24)
+      local height = 28 + hero.title:GetStringHeight() + (lead.detail and 6 + hero.detail:GetStringHeight() or 0)
       hero.icon:ClearAllPoints()
       hero.icon:SetPoint("TOPLEFT", 18, -(HERO_HEIGHT - height) / 2)
     end
@@ -175,8 +151,8 @@ local function card(index)
   tile.scene = ns.AwayScene.new(tile)
   tile.scene:SetSize(CARD_WIDTH - 2, 104)
   tile.scene:SetPoint("TOPLEFT", 1, -1)
-  tile.reply = reply(tile)
-  tile.reply:SetPoint("TOPRIGHT", -7, -114)
+  tile.reply = Skin.reactionButton(tile, REACT, react)
+  tile.reply:SetPoint("TOPRIGHT", -7, -113)
   tile.text = Skin.label(tile, "body")
   tile.text:SetPoint("TOPLEFT", 8, -112)
   tile.text:SetWordWrap(true)
@@ -219,7 +195,7 @@ local function row(index)
   line.text = Skin.label(line, "body")
   line.text:SetPoint("LEFT", 32, 0)
   line.text:SetWordWrap(true)
-  line.reply = reply(line)
+  line.reply = Skin.reactionButton(line, REACT, react)
   line.reply:SetPoint("RIGHT")
   rows[index] = line
   return line
