@@ -149,6 +149,74 @@ describe("Roster", function()
     end)
   end)
 
+  describe("removing your own Alt", function()
+    local function announcements(client)
+      local count = 0
+      for _, day in ipairs(client.core:feed().days) do
+        for _, entry in ipairs(day.entries) do
+          if entry.kind == "newCharacter" and entry.guid == "Player-0-Annalt" then count = count + 1 end
+        end
+      end
+      return count
+    end
+
+    it("rejects an Alt on another install, even when also held locally", function()
+      local view = viewing()
+      local core = view.core
+      local id = core:rows()[1].memberId
+      local guid = "Player-0-Annalt"
+      view.receive("away0000", { view.played("Ann", 8, DAY), view.played("Annalt", 4, DAY) })
+      assert.same({ nil, "otherInstall" }, { core:canRemoveAlt(id, guid) })
+      core:updateOwn(character("Annalt", 5))
+      core:updateOwn(character("Ann", 10))
+      assert.same({ nil, "otherInstall" }, { core:removeAlt(id, guid) })
+    end)
+
+    it("syncs removal with the Crew and adds the Alt back when played again", function()
+      local net, clients = crew({ "Ann", "Bob" })
+      local a, b = clients[1], clients[2]
+      a:logout()
+      switchTo(a, "Annalt", 4)
+      a:login()
+      net:run(5)
+      a:logout()
+      switchTo(a, "Ann", 10)
+      a:login()
+      net:run(5)
+      assert.same({ "Annalt" }, altNames(b:rowFor(a)))
+      assert.equal(1, announcements(a))
+      assert.equal(1, announcements(b))
+
+      local memberId = a.core:rows()[1].memberId
+      assert.is_nil(a.core:removeAlt("oldCrew", "Player-0-Annalt"))
+      assert.is_true(a.core:removeAlt(memberId, "Player-0-Annalt"))
+      assert.same({}, altNames(a.core:rows()[1]))
+      net:run(5)
+      assert.same({}, altNames(b:rowFor(a)))
+      assert.is_true(b:rowFor(a).main)
+
+      a:logout()
+      switchTo(a, "Annalt", 4)
+      a:login()
+      net:run(5)
+      assert.equal("Annalt", b:rowFor(a).name)
+      assert.same({ "Ann" }, altNames(b:rowFor(a)))
+      assert.equal(1, announcements(a))
+      assert.equal(1, announcements(b))
+    end)
+
+    it("protects the Main, the current Alt and other Members' Characters", function()
+      local _, clients = crew({ "Ann", "Bob" })
+      local a = clients[1]
+      switchTo(a, "Annalt", 4)
+      local memberId = a.core:rows()[1].memberId
+      assert.is_nil(a.core:removeAlt(memberId, "Player-0-Ann"))
+      assert.is_nil(a.core:removeAlt(memberId, "Player-0-Annalt"))
+      assert.is_nil(a.core:removeAlt(memberId, "Player-0-Bob"))
+      assert.same({ "Ann" }, altNames(a.core:rows()[1]))
+    end)
+  end)
+
   describe("online", function()
     it("shows the row with an online dot, and Last seen from the owner's clock", function()
       local net, clients = crew({ "Ann", "Bob" })

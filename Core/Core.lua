@@ -2017,6 +2017,28 @@ function Core:setMain(guid)
   return true
 end
 
+function Core:canRemoveAlt(memberId, guid)
+  local ledger = self.session.ledger
+  if memberId ~= ledger:memberId() then return nil, "unknownMember" end
+  local own = ledger:own()
+  for id, record in ledger:records() do
+    if id ~= memberId and not record.left and record.characters[guid] then return nil, "otherInstall" end
+  end
+  if not (own and own.characters[guid]) then return nil, "unknownCharacter" end
+  if guid == ledger:playing() then return nil, "playingCharacter" end
+  if guid == own.main then return nil, "mainCharacter" end
+  if self.session.spares:hasOpenClaim(guid) then return nil, "altClaim" end
+  return true
+end
+
+function Core:removeAlt(memberId, guid)
+  local ok, reason = self:canRemoveAlt(memberId, guid)
+  if not ok then return nil, reason end
+  self.session.ledger:keepCharacters(function(other) return other ~= guid end)
+  self.session:ownChanged("altRemoved", "now", { guid = guid })
+  return true
+end
+
 function Core:removeMember(id)
   if not self.session:removeMember(id) then return nil, "unknownMember" end
   self.where:forget(id)
