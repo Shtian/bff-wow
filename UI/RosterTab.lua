@@ -42,8 +42,8 @@ local classColor = Skin.classColor
 
 StaticPopupDialogs.BFF_REMOVE_ALT = {
   text = "Remove %s from this Crew's Roster for everyone? Playing this character again adds them back.",
-  button1 = YES,
-  button2 = NO,
+  button1 = "Remove",
+  button2 = CANCEL,
   OnAccept = function(_, alt)
     local ok, reason = core:removeAlt(alt.memberId, alt.guid)
     if not ok then ns.say(ns.MESSAGES[reason]) end
