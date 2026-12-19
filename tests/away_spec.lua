@@ -85,6 +85,20 @@ describe("While you were away", function()
     assert.equal("1–3 Jan", summaries(b)[1].date)
   end)
 
+  it("shows both years for news over New Year", function()
+    local net, clients = crew({ "Ann", "Bob", "Cid" })
+    local a, b = unpack(clients)
+    net:step(net.clock + 364 * 86400)
+    b:logout()
+    net:run(5)
+    a:play({ level = 12 })
+    net:run(5)
+    a:logout()
+    net:step(net.clock + 2 * 86400)
+    relog(net, b)
+    assert.equal("31 Dec 1970 – 2 Jan 1971", summaries(b)[1].date)
+  end)
+
   it("lets you pay Respects beside the Grave, or directly from the text with Camp off", function()
     local net, clients = crew({ "Ann", "Bob", "Cid" })
     local a, b, c = unpack(clients)
@@ -540,7 +554,7 @@ describe("While you were away", function()
     assert.equal("Cid welcomed you", events(eve, "reaction")[1].text)
   end)
 
-  it("words the scoreboard: Character labels and levels gained", function()
+  it("labels Characters and shows levels gained", function()
     local net, clients = crew({ "Ann", "Bob" }, { Ann = 18 })
     local a, b = clients[1], clients[2]
     local thrall = a.character.guid
@@ -562,7 +576,7 @@ describe("While you were away", function()
 
     relog(net, b)
     local summary = summaries(b)[1]
-    assert.equal("The fire kept burning. 3 things happened in camp.", summary.intro)
+    assert.equal(3, summary.stories.total)
     assert.equal(60, summary.maxLevel)
     local labels, gained = {}, {}
     for i, character in ipairs(summary.members[1].characters) do
@@ -573,7 +587,7 @@ describe("While you were away", function()
     assert.same({ "+2", "+2", "new" }, gained)
   end)
 
-  it("names a Main named unlike the Member, and says one thing in the singular", function()
+  it("names a Main named unlike the Member", function()
     local net, clients = crew({ "Ann", "Bob" })
     local a, b = clients[1], clients[2]
     a.core:setDisplayName("Annie")
@@ -585,7 +599,7 @@ describe("While you were away", function()
 
     relog(net, b)
     local summary = summaries(b)[1]
-    assert.equal("The fire kept burning. 1 thing happened in camp.", summary.intro)
+    assert.equal("Annie (Ann) died", summary.stories.rows[1].text)
     local character = summary.members[1].characters[1]
     assert.equal("Ann", character.label)
     assert.is_nil(character.gained)

@@ -83,6 +83,25 @@ local function ownReactions(client)
 end
 
 describe("Reactions", function()
+  it("dates a grouped notice from its first unseen Cheer", function()
+    local net, clients = crew({ "Ann", "Bob", "Cid" }, { Ann = 23 })
+    local a, b, c = unpack(clients)
+    a:play({ level = 24 })
+    net:run(3)
+    a:logout()
+    net:run(5)
+    assert.is_true(react(b, "Ann dinged 24"))
+    net:run(5)
+    net:step(net.clock + 2 * 86400)
+    assert.is_true(react(c, "Ann dinged 24"))
+    net:run(5)
+
+    relog(net, a)
+    local summary = events(a, "awaySummary")[1]
+    assert.same({ "Bob and Cid cheered your ding to 24" }, noticed(summary))
+    assert.equal("1–3 Jan", summary.date)
+  end)
+
   it("tell the owner at their next login, and show on everyone's entry", function()
     local net, clients = crew({ "Ann", "Bob", "Cid" }, { Ann = 23 })
     local a, b, c = clients[1], clients[2], clients[3]

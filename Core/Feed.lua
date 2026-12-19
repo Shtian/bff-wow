@@ -592,7 +592,7 @@ local function memberBlock(self, id, entries)
   return block
 end
 
-local function takeNoticed(self)
+local function takeNoticed(self, earliest)
   local lines = {}
   for _, entry in ipairs(self.db.feed) do
     local unseen = unseenReactions(self, entry)
@@ -601,6 +601,7 @@ local function takeNoticed(self)
       for _, reaction in ipairs(unseen) do
         reaction.seen = true
         time = math.max(time, reaction.time)
+        earliest = math.min(earliest, reaction.time)
       end
       local names = {}
       for i, id in ipairs(reactorIds(self, entry)) do names[i] = reactorName(self, id) end
@@ -615,7 +616,7 @@ local function takeNoticed(self)
     if a.time ~= b.time then return a.time > b.time end
     return a.text < b.text
   end)
-  return lines
+  return lines, earliest
 end
 
 function Feed:takeSummary(spares, newTypesLine)
@@ -664,8 +665,8 @@ function Feed:takeSummary(spares, newTypesLine)
     count = count + 1
     table.insert(catches, 1, { kind = "catches", text = newTypesLine })
   end
-  local noticed = takeNoticed(self)
-  for _, notice in ipairs(noticed) do earliest = math.min(earliest, notice.time) end
+  local noticed
+  noticed, earliest = takeNoticed(self, earliest)
   if count == 0 and #noticed == 0 and #spares == 0 then return nil end
   for _, give in ipairs(gives) do spares[#spares + 1] = give end
 
@@ -679,8 +680,6 @@ function Feed:takeSummary(spares, newTypesLine)
     members = members, goals = goals, spares = spares, professions = professions, catches = catches, count = count,
     earliest = earliest,
     noticed = noticed,
-    intro = count == 1 and "1 thing happened while you were away."
-      or ("%d things happened while you were away."):format(count),
     maxLevel = self.maxLevel,
   }
 end

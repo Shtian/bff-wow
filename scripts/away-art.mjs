@@ -1110,15 +1110,24 @@ try {
         sheets.push({ name, pixels: canvas.toDataURL().split(",")[1], height });
       }
       function figure(x, y, size, pose, pet = false) {
-        return `{ x = ${x}, y = ${y}, size = ${size}, pose = "${pose}"${pet ? ", pet = true" : ""} }`;
+        return { x, y, size, pose, pet };
       }
-      function strip(file, name, draw, x, y, count, actor, small = false) {
+      function strip(file, name, draw, x, y, count, { actor, companion, flower, small } = {}) {
         W = small ? 120 : 240;
         H = small ? 56 : 82;
         const columns = Math.floor((canvas.width - x) / W);
-        const slot = actor ? ", actor = " + actor : "";
+        // A 111 × 52 crop fills the card at the same 2× scale as the wide illustration.
+        const w = small ? 111 : W, h = small ? 52 : H;
+        const dx = Math.floor((W - w) / 2), dy = Math.floor((H - h) / 2);
+        function slot(key, point) {
+          if (!point) return "";
+          const { x, y, size, pose, pet } = point;
+          const body = pose ? `, size = ${size}, pose = "${pose}"${pet ? ", pet = true" : ""}` : "";
+          return `, ${key} = { x = ${x - dx}, y = ${y - dy}${body} }`;
+        }
+        const slots = slot("actor", actor) + slot("companion", companion) + slot("flower", flower);
         const strike = draw === forge ? ", sequence = { 0, 0, 0, 0, 0, 1, 0 }, secondPose = \"strike\"" : "";
-        layout.push(`  ${name} = { file = "${file}", w = ${W}, h = ${H}${slot}${strike}, frames = {`);
+        layout.push(`  ${name} = { file = "${file}", w = ${w}, h = ${h}${slots}${strike}, frames = {`);
         for (t = 0; t < count; t++) {
           seed = 963;
           g.save();
@@ -1126,7 +1135,10 @@ try {
           const left = x + (t % columns) * W;
           const top = y + Math.floor(t / columns) * (H + 2);
           if (!columns || left + W > canvas.width || top + H > canvas.height) throw new Error(name + " exceeds " + file);
-          const uv = [left / canvas.width, (left + W) / canvas.width, top / canvas.height, (top + H) / canvas.height];
+          const uv = [
+            (left + dx) / canvas.width, (left + dx + w) / canvas.width,
+            (top + dy) / canvas.height, (top + dy + h) / canvas.height,
+          ];
           layout.push(`    { ${uv.join(", ")} },`);
           g.translate(left, top);
           g.beginPath();
@@ -1139,30 +1151,31 @@ try {
       }
       sheet("AwayScenes", 512, (strip) => {
         const byFire = figure(140, 69, 3, "seated");
-        strip("harbour", harbour, 0, 0, 4, figure(155, 66, 3, "stand"));
-        strip("quiet", () => camp(false), 0, 84, 4, byFire);
-        strip("winter", () => camp(true), 0, 168, 4, byFire);
-        strip("rain", rain, 0, 252, 4);
-        strip("meadow", meadow, 0, 336, 1, figure(161, 69, 4, "stand", true));
-        strip("dungeon", dungeon, 240, 336, 1, figure(155, 67, 3, "stand"));
-        strip("summit", summit, 480, 336, 2, figure(163, 61, 4, "stand", true));
-        strip("forest", forest, 0, 420, 2, figure(61, 48, 3, "stand", true), true);
-        strip("lake", lake, 240, 420, 2, figure(41, 43, 3, "seated"), true);
-        strip("forge", forge, 480, 420, 2, figure(59, 49, 3, "raise"), true);
-        strip("mail", mail, 720, 420, 2, null, true);
+        const companion = figure(179, 66, 3, "seated");
+        strip("harbour", harbour, 0, 0, 4, { actor: figure(155, 66, 3, "stand"), companion });
+        strip("quiet", () => camp(false), 0, 84, 4, { actor: byFire });
+        strip("winter", () => camp(true), 0, 168, 4, { actor: byFire });
+        strip("rain", rain, 0, 252, 4, { flower: { x: 137, y: 69 } });
+        strip("meadow", meadow, 0, 336, 1, { actor: figure(161, 69, 4, "stand", true) });
+        strip("dungeon", dungeon, 240, 336, 1, { actor: figure(155, 67, 3, "stand"), companion });
+        strip("summit", summit, 480, 336, 2, { actor: figure(163, 61, 4, "stand", true) });
+        strip("forest", forest, 0, 420, 2, { actor: figure(61, 48, 3, "stand", true), small: true });
+        strip("lake", lake, 240, 420, 2, { actor: figure(41, 43, 3, "seated"), small: true });
+        strip("forge", forge, 480, 420, 2, { actor: figure(59, 49, 3, "raise"), small: true });
+        strip("mail", mail, 720, 420, 2, { small: true });
       });
       sheet("AwayTrail", 1024, (strip) => {
         const lead = figure(162, 67, 4, "stand", true);
         const card = figure(61, 48, 3, "stand", true);
-        strip("trail", trail, 0, 0, 4, lead);
-        strip("moonfall", moonfall, 0, 84, 8, lead);
-        strip("harvestHill", harvestHill, 0, 252, 8, lead);
-        strip("lanternQuay", lanternQuay, 0, 420, 8, lead);
-        strip("frostwatch", frostwatch, 0, 588, 8, lead);
-        strip("glowcapGrove", glowcapGrove, 0, 756, 8, card, true);
-        strip("amberBridge", amberBridge, 0, 814, 8, card, true);
-        strip("crystalMine", crystalMine, 0, 872, 8, card, true);
-        strip("snowboundInn", snowboundInn, 0, 930, 8, card, true);
+        strip("trail", trail, 0, 0, 4, { actor: lead });
+        strip("moonfall", moonfall, 0, 84, 8, { actor: lead });
+        strip("harvestHill", harvestHill, 0, 252, 8, { actor: lead });
+        strip("lanternQuay", lanternQuay, 0, 420, 8, { actor: lead });
+        strip("frostwatch", frostwatch, 0, 588, 8, { actor: lead });
+        strip("glowcapGrove", glowcapGrove, 0, 756, 8, { actor: card, small: true });
+        strip("amberBridge", amberBridge, 0, 814, 8, { actor: card, small: true });
+        strip("crystalMine", crystalMine, 0, 872, 8, { actor: card, small: true });
+        strip("snowboundInn", snowboundInn, 0, 930, 8, { actor: card, small: true });
       });
       return { sheets, layout };
     },

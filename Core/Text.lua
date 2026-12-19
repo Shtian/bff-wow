@@ -38,7 +38,8 @@ local function localDate(time, utcOffset)
   local mp = math.floor((5 * doy + 2) / 153)
   local day = doy - math.floor((153 * mp + 2) / 5) + 1
   local month = mp < 10 and mp + 3 or mp - 9
-  return weekday, day, month
+  local year = era * 400 + yoe + (month <= 2 and 1 or 0)
+  return weekday, day, month, year
 end
 
 function Text.dayTitle(daysAgo, time, utcOffset)
@@ -53,16 +54,23 @@ function Text.monthDay(time, utcOffset)
   return month, day
 end
 
-function Text.shortDate(time, utcOffset)
-  local _, day, month = localDate(time, utcOffset)
+local function shortDate(day, month)
   return ("%d %s"):format(day, MONTHS[month]:sub(1, 3))
 end
 
+function Text.shortDate(time, utcOffset)
+  local _, day, month = localDate(time, utcOffset)
+  return shortDate(day, month)
+end
+
 function Text.dateRange(first, last, utcOffset)
-  local date = Text.shortDate(last, utcOffset)
-  local startMonth, startDay = Text.monthDay(first, utcOffset)
-  local endMonth, endDay = Text.monthDay(last, utcOffset)
-  if startMonth ~= endMonth then return Text.shortDate(first, utcOffset) .. " – " .. date end
+  local _, startDay, startMonth, startYear = localDate(first, utcOffset)
+  local _, endDay, endMonth, endYear = localDate(last, utcOffset)
+  local date = shortDate(endDay, endMonth)
+  if startYear ~= endYear then
+    return ("%s %d – %s %d"):format(shortDate(startDay, startMonth), startYear, date, endYear)
+  end
+  if startMonth ~= endMonth then return shortDate(startDay, startMonth) .. " – " .. date end
   if startDay == endDay then return date end
   return startDay .. "–" .. date
 end

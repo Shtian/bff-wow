@@ -756,7 +756,7 @@ local function sendAway(self, summary)
   local now, roster = self.now()
   if self:setting("camp") then
     roster = shownRows(self, now)
-    summary.camp, summary.intro = ns.Camp.away(roster,
+    summary.camp = ns.Camp.away(roster,
       self.session.feed:since(now - ns.Camp.RECENT), now, summary, ns.Camp.shown(sceneOf(self), LANTERNS))
   end
   local slot = self.session.slot

@@ -20,7 +20,9 @@ local CARD_SPAN = WIDTH - 2 * CARD_INSET
 local CARD_WIDTH = (CARD_SPAN - CARD_GAP) / 2
 local ART_HEIGHT = 104
 local HERO_HEIGHT = 164
+local HERO_TEXT_WIDTH = 232
 local REACT = 28
+local REPLY_SPACE = REACT + 8
 local frame
 local updateLines = {}
 local rows, cards = {}, {}
@@ -46,7 +48,7 @@ local function drawReply(button, action, scene)
   if not action then return 0 end
   local kind = ns.Reactions.forKind(action.key.kind)
   button:SetReaction(kind, action.reacted)
-  return button:GetWidth() + 8
+  return REPLY_SPACE
 end
 
 local function newHero()
@@ -63,11 +65,13 @@ local function newHero()
   hero.label:SetPoint("LEFT", hero.icon, "RIGHT", 7, 0)
   hero.title = Skin.label(hero, "story", Skin.WARM)
   hero.title:SetPoint("TOPLEFT", hero.icon, "BOTTOMLEFT", 0, -6)
-  hero.title:SetWidth(232)
+  hero.title:SetWidth(HERO_TEXT_WIDTH)
   hero.title:SetWordWrap(true)
   hero.title:SetMaxLines(3)
   hero.detail = Skin.label(hero, "body")
   hero.detail:SetPoint("TOPLEFT", hero.title, "BOTTOMLEFT", 0, -6)
+  hero.detail:SetWidth(HERO_TEXT_WIDTH)
+  hero.detail:SetWordWrap(true)
   hero.reply = Skin.reactionButton(hero, REACT, react)
   hero.reply:SetPoint("LEFT", hero.label, "RIGHT", 8, 0)
   return hero
@@ -215,6 +219,24 @@ local function row(index)
   return line
 end
 
+local function rowText(label, item)
+  local used = item.action and REPLY_SPACE or 0
+  label:SetWidth(WIDTH - 2 * INSET - 32 - used)
+  label:SetText(item.text)
+  return math.max(40, label:GetStringHeight() + 12)
+end
+
+local function tallestPage(stories)
+  local label = row(1).text
+  local tallest, height = 0, 0
+  for i, item in ipairs(stories.rows) do
+    if (i - 1) % stories.pageSize == 0 then height = 0 end
+    height = height + rowText(label, item)
+    tallest = math.max(tallest, height)
+  end
+  return tallest
+end
+
 function drawPage(first)
   local stories = frame.stories
   local list, y = stories.rows, frame.top
@@ -224,11 +246,9 @@ function drawPage(first)
     local item, line = list[i], row(i - first + 1)
     line:ClearAllPoints()
     line:SetPoint("TOPLEFT", INSET, y)
-    local used = drawReply(line.reply, item.action, stories.backdrop and frame.hero or nil)
-    line.text:SetWidth(WIDTH - 2 * INSET - 32 - used)
-    line.text:SetText(item.text)
+    drawReply(line.reply, item.action, stories.backdrop and frame.hero or nil)
+    local height = rowText(line.text, item)
     if item.reaction then line.icon:SetGlyph(item.reaction) else line.icon:SetKind(item.kind, item.icon) end
-    local height = math.max(40, line.text:GetStringHeight() + 12)
     line:SetHeight(height)
     line:Show()
     y = y - height
@@ -239,7 +259,11 @@ function drawPage(first)
   frame.next:SetShown(stories.paged == true)
   frame.back:SetEnabled(first > 1)
   frame.next:SetEnabled(last < #list)
-  local height = -y + 52
+  return frame.top - y
+end
+
+local function sizeWindow(rowsHeight)
+  local height = rowsHeight - frame.top + 52
   frame:SetHeight(height)
   frame:SetScale(math.min(1, (UIParent:GetHeight() - 24) / height, (UIParent:GetWidth() - 24) / WIDTH))
 end
@@ -328,7 +352,7 @@ function Away.campReaction(reaction)
   if not frame or not frame:IsShown() then return end
   if frame.camp:IsShown() then frame.camp:React(reaction) end
   local hero = frame.hero
-  if hero:IsShown() and hero.name == "rain" and hero.item.action
+  if hero:IsShown() and hero.sheet.flower and hero.item.action
     and reaction.grave == ns.Reactions.id(hero.item.action.key) then
     hero:Respond("respects")
   end
@@ -348,6 +372,8 @@ function Away.show(summary)
   frame.opens = updateOnly and "whatsnew" or "feed"
   frame.open:SetText(updateOnly and "What's new" or "Open Feed")
   frame.top = drawCards(summary.stories.cards, y)
-  drawPage(1)
+  local pageHeight = frame.stories.paged and tallestPage(frame.stories)
+  local firstHeight = drawPage(1)
+  sizeWindow(pageHeight or firstHeight)
   frame:Show()
 end

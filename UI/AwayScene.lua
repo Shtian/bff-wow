@@ -5,7 +5,10 @@ ns.AwayScene = AwayScene
 
 local MEDIA = "Interface\\AddOns\\BFF\\Media\\"
 local Sheet = ns.CampSheet
-local COMPANION = { x = 179, y = 66, size = 3, pose = "seated" }
+
+local function position(scene, slot)
+  return slot.x * scene:GetWidth() / scene.sheet.w, -slot.y * scene:GetHeight() / scene.sheet.h
+end
 
 local function place(scene, actor, look, slot)
   actor:Hide()
@@ -16,8 +19,8 @@ local function place(scene, actor, look, slot)
   actor:SetTarget(slot.size)
   actor:ClearAllPoints()
   local unit = ns.CampScene.artUnit(actor, slot.size)
-  actor:SetPoint("BOTTOMRIGHT", scene, "TOPLEFT", slot.x * scene:GetWidth() / scene.sheet.w + 6 * unit,
-    -slot.y * scene:GetHeight() / scene.sheet.h)
+  local x, y = position(scene, slot)
+  actor:SetPoint("BOTTOMRIGHT", scene, "TOPLEFT", x + 6 * unit, y)
   actor:SetClass(actor.class, actor.look, slot.pose)
 end
 
@@ -55,22 +58,26 @@ function AwayScene.new(parent)
   scene.flower:SetTexCoord(flower[1] / Sheet.width, (flower[1] + flower[3]) / Sheet.width,
     flower[2] / Sheet.height, (flower[2] + flower[4]) / Sheet.height)
   scene.flower:SetSize(18, 24)
-  scene.flower:SetPoint("BOTTOM", scene, "TOPLEFT", 274, -138)
 
   function scene:Draw(name, item)
-    self.item, self.name = item, name
+    self.item = item
     self.sheet = ns.AwaySheet[name]
     self.art:SetTexture(MEDIA .. self.sheet.file, "CLAMP", "CLAMP", "NEAREST")
     self.elapsed, self.tick, self.hop, self.wave = 0, 0, nil, nil
-    self.flower:SetShown(name == "rain" and item.action and (item.action.reacted or item.action.flower) or false)
+    local slot = self.sheet.flower
+    if slot then
+      self.flower:ClearAllPoints()
+      self.flower:SetPoint("BOTTOM", self, "TOPLEFT", position(self, slot))
+    end
+    self.flower:SetShown(slot and item.action and (item.action.reacted or item.action.flower) or false)
     place(self, self.actor, item.figure, self.sheet.actor)
-    place(self, self.companion, item.companion, item.companion and COMPANION)
+    place(self, self.companion, item.companion, self.sheet.companion)
     animate(self)
     self:Show()
   end
 
   function scene:Respond(kind)
-    if kind == "respects" and self.name == "rain" then self.flower:Show() end
+    if kind == "respects" and self.sheet.flower then self.flower:Show() end
     if kind == "welcome" then self.wave = self.tick + 6 end
     if kind == "cheer" then self.hop = self.tick + 2 end
     animate(self)

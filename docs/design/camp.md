@@ -84,7 +84,7 @@ Part B of #280. Local animations only: never a Reaction, never sent or saved, ne
 
 ## While you were away
 
-`awaySummary` gains `camp`: the same shape at `Core.CAMP_LAYOUT.awayColumns`, without the tent, plus each actor's `gained` (its Main's, as the scoreboard words it: "+3" or "new") and `highlight` (it reached max level). Actors whose Main gained nothing have no `gained`. With the setting on, `intro` reads "The fire kept burning. 7 things happened in camp." The 482-wide popup uses this band when no illustrated scene leads. See [While you were away](feed.md#how-it-looks) for the scenes and reactions.
+`awaySummary` gains `camp`: the same shape at `Core.CAMP_LAYOUT.awayColumns`, without the tent, plus each actor's `gained` (its Main's gain, such as "+3" or "new") and `highlight` (it reached max level). Actors whose Main gained nothing have no `gained`. The 482-wide popup uses this band when no illustrated scene leads. See [While you were away](feed.md#how-it-looks) for the scenes and reactions.
 
 ## Setting and wording
 
@@ -96,7 +96,7 @@ One on/off setting, `camp`, "Show the Camp", on by default, in Notifications and
 | Roster row (`rows()[i].status`) | "by the fire", "asleep · 7m ago" | "online", "7m ago" |
 | Roster sections (`rows()[i].section`), sorted Online first | BY THE FIRE, ASLEEP IN CAMP | CREW |
 | Roster sections, other sorts | CREW | CREW |
-| Popup intro | "The fire kept burning. 7 things happened in camp." | "7 things happened while you were away." |
+| While you were away | Illustrations or the Camp above the news | Compact rows |
 | Toast (`feedEntry`'s `figure`) | the Member's shown class | nil |
 
 Alt lines keep plain Last seen. Feed day titles stay TODAY and YESTERDAY, Feed reactor lines and the solid timeline stay, and the Roster keeps its Sort control and online dot.
