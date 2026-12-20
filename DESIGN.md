@@ -335,7 +335,7 @@ Quiet and flat. Components are faint fills and hairlines, so the content and the
 - **Disabled:** primary or secondary, the secondary plate with Dusk Dim text and no hover. Never faded gold, which reads as a second primary.
 - **Hover:** a 6% additive cream wash. The primary edge brightens to full gold.
 - **Pressed:** darken the plate and move the label down 1px.
-- **Dialogs:** use the standard window header and close button with a 14px inset. Escape dismisses. Enter saves a nonblank Crew name.
+- **Dialogs:** use the standard window header and close button with a 14px inset. Escape dismisses. Enter accepts only a nonblank text field. In combat, standard window Escape handling applies.
 - **Close:** a 22px square with a desaturated grey X and a 5% hover wash.
 - **Header button:** the same 22px square holding a small flat glyph drawn from rectangles, Smoke Muted (Ash Text on hover), with a one-line tooltip. Only the panel's header has them: Report a bug and Get in touch, left of the close button.
 

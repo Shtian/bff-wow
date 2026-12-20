@@ -95,6 +95,7 @@ local function spareGone(gone)
         gone.link or "Your Spare", winner and winner.character or "?"),
       accept = "Sent it",
       cancel = "Ask me later",
+      queue = true,
       alt = "Got rid of it",
       onAccept = function()
         local ok, reason = ns.core:giveSpare(gone.id, winner and winner.memberId)
@@ -136,7 +137,7 @@ local function onCoreEvent(event, arg, more)
   elseif event == "moved" then
     ns.MapPins.refresh()
   elseif event == "crewChanged" then
-    ns.Dialog.clear()
+    ns.Dialog.crewChanged()
     if not sandbox then ns.ChannelLink.setCrew(ns.core:channel()) end
     aimCrewChat()
     ns.Panel.refresh()

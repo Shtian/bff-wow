@@ -669,7 +669,6 @@ function Skin.button(parent, text, onClick, primary)
     self.primary = on
     look(self)
   end
-  function button:SetText(value) self.label:SetText(value) end
   return button
 end
 

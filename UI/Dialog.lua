@@ -3,7 +3,7 @@ local Skin = ns.Skin
 local Dialog = {}
 ns.Dialog = Dialog
 
-local frame, active
+local frame, active, crewId
 local pending = {}
 local WIDTH, INSET = 366, 14
 
@@ -28,10 +28,34 @@ local function nextPrompt()
   if not active and #pending > 0 then Dialog.show(table.remove(pending, 1)) end
 end
 
+local function currentCrewId()
+  local current = ns.core:crews().current
+  return current and current.id
+end
+
+local function keyboard(f, event)
+  if event == "PLAYER_REGEN_DISABLED" then
+    f:SetPropagateKeyboardInput(true)
+    f:EnableKeyboard(false)
+  elseif not InCombatLockdown() then
+    f:SetPropagateKeyboardInput(true)
+    f:EnableKeyboard(f:IsShown())
+  end
+end
+
 local function build()
   local f = Skin.window("BFFDialog", WIDTH, "")
   f:SetFrameStrata("FULLSCREEN_DIALOG")
   f:SetPoint("CENTER")
+  f:RegisterEvent("PLAYER_REGEN_DISABLED")
+  f:RegisterEvent("PLAYER_REGEN_ENABLED")
+  f:SetScript("OnEvent", keyboard)
+  f:SetScript("OnShow", keyboard)
+  f:SetScript("OnKeyDown", function(self, key)
+    if InCombatLockdown() then return end
+    self:SetPropagateKeyboardInput(key ~= "ESCAPE")
+    if key == "ESCAPE" then self:Hide() end
+  end)
   f.body = Skin.label(f, "text", Skin.TEXT)
   f.body:SetPoint("TOPLEFT", INSET, -Skin.HEADER_HEIGHT - INSET)
   f.body:SetWidth(WIDTH - 2 * INSET)
@@ -57,10 +81,12 @@ local function build()
 end
 
 function Dialog.show(prompt)
-  if active then
+  if active and prompt.queue then
     pending[#pending + 1] = prompt
     return
   end
+  if active and active.queue then table.insert(pending, 1, active) end
+  crewId = currentCrewId()
   frame = frame or build()
   active = prompt
   frame.title:SetText(prompt.title)
@@ -83,7 +109,9 @@ function Dialog.show(prompt)
   end
 end
 
-function Dialog.clear()
+function Dialog.crewChanged()
+  if not active and #pending == 0 then return end
+  if crewId == currentCrewId() then return end
   pending = {}
   if frame then frame:Hide() end
 end
