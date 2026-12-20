@@ -906,7 +906,6 @@ function ChannelLink.send(message, to, progress, kind)
     if trace then trace(("  not sent: link down (%s)"):format(downReason())) end
     return
   end
-  if ChannelLink.onSend then ChannelLink.onSend(message, to) end
   local names = presence:targets(to)
   if trace and #names == 0 then
     if to then

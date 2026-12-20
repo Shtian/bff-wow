@@ -1,0 +1,94 @@
+local load = require("tests.load")
+local wow = require("tests.wow_stubs")
+
+local function noop() end
+
+local function boot(account, character, login)
+  local ns, game = load(), wow()
+  local env = game.env
+  env.BFF_DB, env.BFF_CharacterDB = account, character
+  env.GetServerTime = function() return 1800000000 + game.time end
+  env.GetMaxLevelForPlayerExpansion = function() return 80 end
+  env.time, env.date, env.print = os.time, os.date, noop
+  env.C_AddOns = { GetAddOnMetadata = noop }
+  env.StaticPopupDialogs, env.SlashCmdList = {}, {}
+  env.C_Map = { GetMapInfo = noop, GetBestMapForUnit = noop }
+  env.C_UI = { Reload = function() game.reload = true end }
+  ns.Ruleset = { read = function() return { guid = "Player-1-Me", realmName = "Test", faction = "Alliance" } end }
+  ns.Bags, ns.Skin = {}, { HEADER_HEIGHT = 30 }
+  ns.Snapshot = {
+    start = function(core)
+      core:updateOwn({ guid = "Player-1-Me", name = "Me", level = 25, classFilename = "MAGE",
+        xp = 0, maxXp = 1000, zone = "Westfall", deaths = 0 })
+    end,
+    party = function() return {} end,
+    doing = function() return {} end,
+  }
+  for _, name in ipairs({ "Panel", "PocketCamp", "CrewMenu", "Minimap", "MapPins", "Away", "Toasts" }) do
+    ns[name] = setmetatable({}, { __index = function() return noop end })
+  end
+  game.load("Game/SyncLog.lua", ns)
+  game.load("Game/ChannelLink.lua", ns)
+  game.load("Game/CrewChatChannel.lua", ns)
+  game.load("Dev/Sim.lua", ns)
+  ns.Console.open = function() game.opened = true end
+  game.load("BFF.lua", ns)
+  game.fire("PLAYER_ENTERING_WORLD", login, not login)
+  game.advance(8)
+  return ns, game
+end
+
+describe("In-game simulator", function()
+  it("starts from a real Crew and rebuilds after reload without touching that Crew or either channel", function()
+    local account, character = {}, {}
+    local ns, game = boot(account, character, true)
+    local code = assert(ns.core:startCrew("Me")).code
+    local net = ns.FakeNet.new({ clock = game.env.GetServerTime() })
+    net:attach(ns.core)
+    net:add("Anna"):login():join(code)
+    net:run(5)
+    assert.equals(2, #ns.core:rows())
+    game.env.SlashCmdList.BFF("sim")
+    assert.is_true(game.reload)
+    game.fire("PLAYER_LOGOUT")
+    local saved = character.syncLog
+    local original = ns.Codec.encode(account)
+    for _ = 1, 2 do
+      ns, game = boot(account, character, false)
+      assert.is_true(game.opened)
+      assert.equals(4, #ns.Sim.members())
+      assert.equals(5, #ns.core:rows())
+      assert.is_true(ns.Sim.act(1, "ding"))
+      assert(ns.core:setCrewChat("TestChat", ""))
+      game.advance(5)
+      assert.equals(original, ns.Codec.encode(account))
+      game.fire("PLAYER_LOGOUT")
+      assert.equals(saved, character.syncLog)
+      assert.is_nil(game.onComm)
+      assert.is_nil(game.joins)
+      assert.same({}, game.whispers)
+    end
+    game.env.SlashCmdList.BFF("sim stop")
+    assert.is_true(game.reload)
+    ns, game = boot(account, character, false)
+    assert.is_false(ns.Sim.isRunning())
+    assert.equals(code, ns.core:crew().code)
+    assert.equals(2, #ns.core:rows())
+    assert.is_function(game.onComm)
+  end)
+
+  it("can start a crowd without a Crew and returns to normal on a new login", function()
+    local account, character = {}, {}
+    local ns, game = boot(account, character, true)
+    assert.is_nil(ns.core:crew())
+    game.env.SlashCmdList.BFF("sim crowd")
+    assert.is_true(game.reload)
+    ns, game = boot(account, character, false)
+    assert.is_true(game.opened)
+    assert.equals(12, #ns.Sim.members())
+    assert.equals(13, #ns.core:rows())
+    ns = boot(account, character, true)
+    assert.is_nil(ns.core:crew())
+    assert.is_false(ns.Sim.isRunning())
+  end)
+end)
