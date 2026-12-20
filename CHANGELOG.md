@@ -85,6 +85,12 @@
 
 
 
+
+## 2.38.1
+<sub>2026-12-20</sub>
+
+- *(patch)* While you were away now shows your Character by the fire when a BFF update is your only news.
+
 ## 2.38.0
 <sub>2026-12-19</sub>
 
