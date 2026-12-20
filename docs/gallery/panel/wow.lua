@@ -883,6 +883,7 @@ function Button:Click(button) runScript(self, "OnClick", button or "LeftButton",
 function Button:RegisterForClicks() end
 function Button:RegisterForDrag() end
 function Button:SetButtonState() end
+function Button:SetPushedTextOffset() end
 function Button:GetButtonState() return "NORMAL" end
 function Button:LockHighlight() end
 function Button:UnlockHighlight() end

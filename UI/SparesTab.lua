@@ -29,19 +29,6 @@ local core
 local page
 local view
 
-StaticPopupDialogs.BFF_GIVE_SPARE = {
-  text = "Give %s to %s? Do this once you've mailed it: BFF only tells the Crew.",
-  button1 = YES,
-  button2 = NO,
-  OnAccept = function(_, data)
-    local ok, reason = core:giveSpare(data.id, data.winner)
-    if not ok then ns.say(ns.MESSAGES[reason]) end
-  end,
-  timeout = 0,
-  whileDead = true,
-  hideOnEscape = true,
-}
-
 local function place(line, y)
   line:ClearAllPoints()
   line:SetPoint("TOPLEFT", view.content, "TOPLEFT", 0, y)
@@ -136,9 +123,18 @@ local function onPrimary(button, mouse)
   local data = row.data
   if not data then return end
   if row.yours then
-    StaticPopup_Show("BFF_GIVE_SPARE", data.link or "it",
-      data.winner and ("%s (%s)"):format(data.winner.name, data.winner.character) or "?",
-      { id = data.id, winner = data.winner and data.winner.memberId })
+    local winner = data.winner
+    local who = winner and ("%s (%s)"):format(winner.name, winner.character) or "?"
+    ns.Dialog.show({
+      title = "Give Spare",
+      text = ("Give %s to %s? Do this once you've mailed it: BFF only tells the Crew."):format(data.link or "it", who),
+      accept = "Give",
+      primary = true,
+      onAccept = function()
+        local ok, reason = core:giveSpare(data.id, winner and winner.memberId)
+        if not ok then ns.say(ns.MESSAGES[reason]) end
+      end,
+    })
   elseif mouse == "RightButton" then
     showClaimMenu(button, data)
   else

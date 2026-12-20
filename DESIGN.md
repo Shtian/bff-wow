@@ -119,8 +119,9 @@ spacing:
   section-top: "12px"
 components:
   button-primary:
-    backgroundColor: "{colors.ember-gold}"
-    textColor: "{colors.on-gold}"
+    backgroundColor: "#26242d"
+    borderColor: "rgba(255,209,74,0.8)"
+    textColor: "{colors.firelight-cream}"
     typography: "{typography.text}"
     rounded: "{rounded.none}"
     height: "24px"
@@ -328,11 +329,13 @@ Quiet and flat. Components are faint fills and hairlines, so the content and the
 
 ### Buttons
 - **Shape:** square, 96×24 by default.
-- **Primary:** Ember Gold fill with near-black text (on-gold). One per window at most.
+- **Primary:** Raised Plate mixed with 5% Ash Text, Firelight Cream text and a 1px Ember Gold edge at 80%. Reserve it for one clear affirmative action. Keep destructive actions and answers to factual questions neutral.
 - **Secondary:** a 6% white fill with a 1px 10% white border, Ash Text.
 - **Small:** the secondary plate at 20px high with Small text, for buttons inside rows and headings and for pickers that open a menu (Sort, Show, Withdraw). Window actions stay 24px.
 - **Disabled:** primary or secondary, the secondary plate with Dusk Dim text and no hover. Never faded gold, which reads as a second primary.
-- **Hover:** an additive white wash: 18% on primary, 6% on secondary.
+- **Hover:** a 6% additive cream wash. The primary edge brightens to full gold.
+- **Pressed:** darken the plate and move the label down 1px.
+- **Dialogs:** use the standard window header and close button with a 14px inset. Escape dismisses. Enter accepts only a nonblank text field. In combat, standard window Escape handling applies.
 - **Close:** a 22px square with a desaturated grey X and a 5% hover wash.
 - **Header button:** the same 22px square holding a small flat glyph drawn from rectangles, Smoke Muted (Ash Text on hover), with a one-line tooltip. Only the panel's header has them: Report a bug and Get in touch, left of the close button.
 

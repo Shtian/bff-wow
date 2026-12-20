@@ -17,7 +17,6 @@ stds.wow = {
     "SLASH_BFF1",
     "SLASH_BFFDEV1",
     "SlashCmdList",
-    "StaticPopupDialogs",
   },
   read_globals = {
     "Ambiguate",
@@ -121,7 +120,6 @@ stds.wow = {
     "RemoveChatWindowChannel",
     "AddChatWindowChannel",
     "ChatFrame1",
-    "StaticPopup_Show",
     "SOUNDKIT",
     "time",
     "UIParent",

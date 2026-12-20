@@ -413,19 +413,16 @@ local function createTroubleshooting()
   return { heading = sectionHeading("Troubleshooting"), rows = { findRow, reportRow } }
 end
 
-StaticPopupDialogs.BFF_CREW_CHAT = {
-  text = "%s\n\n%s",
-  button1 = YES,
-  button2 = NO,
-  OnAccept = function(_, change) change.apply() end,
-  timeout = 0,
-  whileDead = true,
-  hideOnEscape = true,
-}
-
-local function confirmCrewChat(question, apply)
+local function confirmCrewChat(question, apply, clearing)
   local chat = core:crewChat()
-  if chat then StaticPopup_Show("BFF_CREW_CHAT", question, chat.confirm, { apply = apply }) end
+  if not chat then return end
+  ns.Dialog.show({
+    title = "Crew Chat",
+    text = question .. "\n\n" .. chat.confirm,
+    accept = clearing and "Clear" or "Confirm",
+    primary = not clearing,
+    onAccept = apply,
+  })
 end
 
 local function crewChatFailed(reason)
@@ -467,7 +464,7 @@ local function editCrewChat()
 end
 
 local function clearCrewChat()
-  confirmCrewChat("Clear the Crew chat?", function() core:clearCrewChat() end)
+  confirmCrewChat("Clear the Crew chat?", function() core:clearCrewChat() end, true)
 end
 
 local function chatField(form, label, maxLetters)
