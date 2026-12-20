@@ -11,7 +11,7 @@ local function boot(account, character, login)
   env.GetMaxLevelForPlayerExpansion = function() return 80 end
   env.time, env.date, env.print = os.time, os.date, noop
   env.C_AddOns = { GetAddOnMetadata = noop }
-  env.StaticPopupDialogs, env.SlashCmdList = {}, {}
+  env.SlashCmdList = {}
   env.C_Map = { GetMapInfo = noop, GetBestMapForUnit = noop }
   env.C_UI = { Reload = function() game.reload = true end }
   ns.Ruleset = { read = function() return { guid = "Player-1-Me", realmName = "Test", faction = "Alliance" } end }
@@ -32,6 +32,7 @@ local function boot(account, character, login)
   game.load("Game/CrewChatChannel.lua", ns)
   game.load("Dev/Sim.lua", ns)
   ns.Console.open = function() game.opened = true end
+  game.load("UI/Dialog.lua", ns)
   game.load("BFF.lua", ns)
   game.fire("PLAYER_ENTERING_WORLD", login, not login)
   game.advance(8)

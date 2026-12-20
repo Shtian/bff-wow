@@ -66,6 +66,7 @@ Game/ChannelLink.lua
 Game/CrewChatChannel.lua
 
 UI/Skin.lua
+UI/Dialog.lua
 UI/CampSheet.lua
 UI/ReactionMotion.lua
 UI/CampCave.lua
