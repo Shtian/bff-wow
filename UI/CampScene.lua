@@ -362,11 +362,15 @@ local function setSpriteBottom(t, name, unit, rows)
   t:Show()
 end
 
-local function setChoiceSprite(frame, name)
+function CampScene.fitUnit(frame, limit)
   local pixel = Skin.screenPixel(frame)
-  local columns = Sheet.sprites[name][3]
-  local fit = math.max(1, math.floor(frame:GetParent():GetWidth() / columns / pixel)) * pixel
-  setSprite(frame.art, name, math.min(CampScene.artUnit(frame, CampScene.FIGURE_TARGET), fit))
+  return math.max(1, math.floor(limit / pixel)) * pixel
+end
+
+local function setChoiceSprite(frame, name)
+  local sprite = Sheet.sprites[name]
+  local limit = frame:GetParent():GetWidth() / math.max(sprite[3], sprite[4], LAYOUT.seated)
+  setSprite(frame.art, name, CampScene.fitUnit(frame, limit))
 end
 
 function CampScene.hat(parent)

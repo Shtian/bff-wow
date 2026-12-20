@@ -20,7 +20,7 @@ local CONTROL_GAP = 16
 local HELP_GAP = 4
 local SMALL_BUTTON = 20
 local NAME_BOX = 160
-local LOOK_MAX_WIDTH = 552
+local LOOK_MAX_WIDTH = 585
 local LOOK_INSET = 4
 local LOOK_MIN_CELL = 28
 local LOOK_PREVIEW_COLUMNS = 5
@@ -262,21 +262,26 @@ local function nameFocusLost(box)
   if ok then showName() else nameRow.error:SetText(ns.MESSAGES[reason]) end
 end
 
-local function previewKey(grid, key, label)
+local function previewChoice(grid, key, label)
   local item = grid.hovered
   grid.name:SetText(item and item.label or label)
   return item and item.key or key
 end
 
 local function previewLook(look)
-  local hat = previewKey(lookRow.hats, look.hat, look.hatLabel)
-  local pet = previewKey(lookRow.pets, look.pet, look.petLabel)
+  local hat = previewChoice(lookRow.hats, look.hat, look.hatLabel)
+  local pet = previewChoice(lookRow.pets, look.pet, look.petLabel)
   local own = lookRow.own
   if own and own.classFilename then
     lookRow.preview:SetClass(own.classFilename, { hat = hat, pet = pet, race = own.race, sex = own.sex })
   else
     lookRow.preview:Hide()
   end
+end
+
+local function hoverChoice(grid, item)
+  grid.hovered = item
+  previewLook(core:look())
 end
 
 local function lookGrid(control, title, items, makeArt, choose)
@@ -302,14 +307,8 @@ local function lookGrid(control, title, items, makeArt, choose)
     end
     cell.key = item.key
     cell:SetScript("OnClick", function() choose(item.key) end)
-    cell:SetScript("OnEnter", function()
-      grid.hovered = item
-      previewLook(core:look())
-    end)
-    cell:SetScript("OnLeave", function()
-      grid.hovered = nil
-      previewLook(core:look())
-    end)
+    cell:SetScript("OnEnter", function() hoverChoice(grid, item) end)
+    cell:SetScript("OnLeave", function() hoverChoice(grid, nil) end)
     grid.cells[i] = cell
   end
   return grid
@@ -347,9 +346,8 @@ local function sizeLook(row, width)
   local height = row.hats:GetHeight() + row.pets:GetHeight() + 2 * LOOK_NAME_HEIGHT + LOOK_SECTION_GAP
   row.control:SetSize(room, height)
   local stageWidth = room - row.hats:GetWidth()
-  local pixel = Skin.screenPixel(row.preview)
   local target = math.min(stageWidth / LOOK_ART_WIDTH, (height - LOOK_NAME_HEIGHT) / LOOK_ART_HEIGHT)
-  local unit = math.max(1, math.floor(target / pixel)) * pixel
+  local unit = ns.CampScene.fitUnit(row.preview, target)
   row.label:SetPoint("TOP", row.control, "TOPLEFT", stageWidth / 2, -2)
   row.preview:SetTarget(unit)
   row.preview:SetPoint("BOTTOM", row.control, "LEFT", stageWidth / 2, -LOOK_NAME_HEIGHT / 2 - LOOK_FEET * unit)
