@@ -190,15 +190,10 @@ local SMOKE_SEAT = { after = WALK_FOR, every = 0.5, puff = 3, row = 4 }
 local PET_CUE_FOR = { hop = HOP_FOR, fish = 4, star = 4 }
 local PET_MARK = { x = 3, row = 1 }
 
-local function screenPixel(frame)
-  local factor = PixelUtil and PixelUtil.GetPixelToUIUnitFactor and PixelUtil.GetPixelToUIUnitFactor() or 1
-  return factor / frame:GetEffectiveScale()
-end
-
 -- WoW: a size that isn't a whole number of screen pixels draws some art
 -- pixels a screen pixel wider than others.
 function CampScene.artUnit(frame, target)
-  local onePixel = screenPixel(frame)
+  local onePixel = Skin.screenPixel(frame)
   local pixels = math.max(1, math.floor(target / onePixel + 0.5))
   return pixels * onePixel
 end
@@ -367,6 +362,13 @@ local function setSpriteBottom(t, name, unit, rows)
   t:Show()
 end
 
+local function setChoiceSprite(frame, name)
+  local pixel = Skin.screenPixel(frame)
+  local columns = Sheet.sprites[name][3]
+  local fit = math.max(1, math.floor(frame:GetParent():GetWidth() / columns / pixel)) * pixel
+  setSprite(frame.art, name, math.min(CampScene.artUnit(frame, CampScene.FIGURE_TARGET), fit))
+end
+
 function CampScene.hat(parent)
   local frame = CreateFrame("Frame", nil, parent)
   frame.art = texture(frame, "ARTWORK", 0)
@@ -374,7 +376,7 @@ function CampScene.hat(parent)
   function frame:SetHat(name)
     local hat = Sheet.hats[name]
     if not hat then return self.art:Hide() end
-    setSprite(self.art, hat.sprite, CampScene.artUnit(self, CampScene.FIGURE_TARGET))
+    setChoiceSprite(self, hat.sprite)
   end
   return frame
 end
@@ -386,7 +388,7 @@ function CampScene.pet(parent)
   function frame:SetPet(name)
     local pet = Sheet.pets[name]
     if not pet then return self.art:Hide() end
-    setSprite(self.art, pet.awake, CampScene.artUnit(self, CampScene.FIGURE_TARGET))
+    setChoiceSprite(self, pet.awake)
   end
   return frame
 end
@@ -501,7 +503,7 @@ local function drawNameTag(scene, tag, centre, row, columns)
 end
 
 local function fontPixel(scene)
-  local onePixel = screenPixel(scene.band)
+  local onePixel = Skin.screenPixel(scene.band)
   local perArtPixel = math.floor(scene.unit / onePixel + 0.5)
   return math.max(1, math.floor(perArtPixel / 2 + 0.5)) * onePixel, onePixel
 end
