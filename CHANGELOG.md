@@ -86,6 +86,19 @@
 
 
 
+
+## 2.39.0
+<sub>2026-12-20</sub>
+
+- *(minor)*
+  Try on hats and preview pets in Settings.
+
+  Hover over a choice to see it on your larger Camp figure. Click to keep it, or move away to return to your saved look.
+- *(patch)* Internal: Isolated the development simulator from live Crews and rebuilt its console so test Crews restart on UI reload.
+- *(patch)* A gold outline marks the main action on BFF buttons.
+- *(patch)* Crew, Roster and Spare decisions now open in BFF’s own dialogs.
+- *(patch)* Use Reset name when renaming a Crew to restore its automatic name.
+
 ## 2.38.1
 <sub>2026-12-20</sub>
 
