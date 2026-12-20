@@ -44,11 +44,11 @@ local ENTRIES = {
     form("<command>", "more about one command", "more about one"),
   } },
   { name = "sim", group = "dev", forms = {
-    form("", "add simulated Members, to try BFF alone", "simulated Members, to try BFF alone"),
-    form("crowd", "add 12 simulated Members instead of 4, for a big Crew"),
+    form("", "reload into a local test Crew with 4 simulated Members", "reload into a local test Crew"),
+    form("crowd", "reload with 12 simulated Members"),
     form("ding", "a simulated Member dings"),
     form("fish", "a simulated Member catches something"),
-    form("stop", "log the simulated Members out"),
+    form("stop", "reload back into your normal Crew"),
   } },
 }
 

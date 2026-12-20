@@ -127,8 +127,10 @@ local function spareGone(gone)
   end
 end
 
+local sandbox
+
 local function aimCrewChat()
-  ns.CrewChatChannel.setTarget(ns.core:crewChatJoin())
+  if not sandbox then ns.CrewChatChannel.setTarget(ns.core:crewChatJoin()) end
 end
 
 local function onCoreEvent(event, arg, more)
@@ -146,14 +148,14 @@ local function onCoreEvent(event, arg, more)
     if arg == "crewChat" then aimCrewChat() end
   elseif event == "crewChatChanged" then
     aimCrewChat()
-    ns.CrewChatChannel.leave(arg)
+    if not sandbox then ns.CrewChatChannel.leave(arg) end
     ns.Panel.refresh()
   elseif event == "crewChatNews" then
     say(arg)
   elseif event == "moved" then
     ns.MapPins.refresh()
   elseif event == "crewChanged" then
-    ns.ChannelLink.setCrew(ns.core:channel())
+    if not sandbox then ns.ChannelLink.setCrew(ns.core:channel()) end
     aimCrewChat()
     ns.Panel.refresh()
     ns.PocketCamp.refresh()
@@ -221,14 +223,20 @@ local function start(isInitialLogin)
   BFF_DB = BFF_DB or {}
   local ruleset = ns.Ruleset.read()
   BFF_CharacterDB = ns.CharacterFile.claim(BFF_CharacterDB, ruleset.guid)
-  syncLog:restore(BFF_CharacterDB.syncLog,
-    ("-- earlier sessions above · this one began %s --"):format(date("%Y-%m-%d %H:%M:%S")))
+  sandbox = ns.Sim and ns.Sim.prepare(isInitialLogin)
+  local db, link = BFF_DB, ns.ChannelLink
+  if sandbox then
+    db, link = sandbox.db, sandbox.link
+  else
+    syncLog:restore(BFF_CharacterDB.syncLog,
+      ("-- earlier sessions above · this one began %s --"):format(date("%Y-%m-%d %H:%M:%S")))
+  end
   ns.core = ns.Core.new({
-    db = BFF_DB,
+    db = db,
     ruleset = ruleset,
     now = GetServerTime,
     random = math.random,
-    link = ns.ChannelLink,
+    link = link,
     listener = onCoreEvent,
     initialLogin = isInitialLogin,
     maxLevel = GetMaxLevelForPlayerExpansion(),
@@ -246,12 +254,14 @@ local function start(isInitialLogin)
     changelog = ns.CHANGELOG_TEXT,
   })
   ns.core:setTrace(traceLine)
-  ns.ChannelLink.setTrace(traceLine)
-  ns.ChannelLink.whenYouTypeInCrewChannel(ns.CrewChatChannel.pointToCrewChat)
-  ns.ChannelLink.start(ns.core, isInitialLogin)
-  ns.ChannelLink.setCrew(ns.core:channel())
-  ns.CrewChatChannel.start(ns.core, traceLine, BFF_CharacterDB)
-  aimCrewChat()
+  if not sandbox then
+    ns.ChannelLink.setTrace(traceLine)
+    ns.ChannelLink.whenYouTypeInCrewChannel(ns.CrewChatChannel.pointToCrewChat)
+    ns.ChannelLink.start(ns.core, isInitialLogin)
+    ns.ChannelLink.setCrew(ns.core:channel())
+    ns.CrewChatChannel.start(ns.core, traceLine, BFF_CharacterDB)
+    aimCrewChat()
+  end
   ns.Panel.start(ns.core)
   ns.CrewMenu.start(ns.core)
   ns.PocketCamp.start(ns.core)
@@ -259,6 +269,7 @@ local function start(isInitialLogin)
   ns.MapPins.start(ns.core)
   ns.Toasts.start(ns.core)
   ns.Snapshot.start(ns.core)
+  if sandbox then sandbox.start(ns.core) end
   C_Timer.NewTicker(1, function()
     ns.core:doing(ns.Snapshot.doing())
     ns.core:tick()
@@ -298,7 +309,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
   if event == "PLAYER_ENTERING_WORLD" and not ns.core then
     start((...))
   elseif event == "PLAYER_LOGOUT" then
-    if ns.core then BFF_CharacterDB.syncLog = syncLog:save() end
+    if ns.core and not sandbox then BFF_CharacterDB.syncLog = syncLog:save() end
   elseif event == "GET_ITEM_INFO_RECEIVED" or event == "CHANNEL_UI_UPDATE" then
     if ns.core then refreshPanelSoon() end
   elseif event == "QUEST_DATA_LOAD_RESULT" then
@@ -451,8 +462,7 @@ end
 
 function commands.sim(rest)
   if rest == "stop" then
-    ns.Sim.stop()
-    say("simulated Members logged out.")
+    if sandbox then ns.Sim.stop() else say("/bff sim isn't running.") end
   elseif rest == "ding" then
     local name = ns.Sim.ding()
     say(name and name .. " dinged." or "/bff sim isn't running.")
@@ -460,14 +470,7 @@ function commands.sim(rest)
     local name, itemId = ns.Sim.fish()
     say(name and ("%s caught item %d. See /bff catches."):format(name, itemId) or "/bff sim isn't running.")
   else
-    local ok, reason = ns.Sim.start(ns.core, rest == "crowd")
-    if ok then
-      say("simulated Members joined. /bff sim ding, /bff sim fish, /bff sim stop.")
-    elseif reason == "running" then
-      say("/bff sim is already running.")
-    else
-      say("/bff sim needs a Crew no one else is in yet: /bff leave, then /bff start.")
-    end
+    ns.Sim.enter(rest == "crowd")
   end
 end
 

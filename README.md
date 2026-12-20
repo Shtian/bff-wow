@@ -80,6 +80,12 @@ scripts/check.sh    # luacheck, then busted; CI runs the same
 
 Design notes: [`docs/design/code-structure.md`](docs/design/code-structure.md) and the rest of `docs/design/`. [`docs/design/architecture.html`](docs/design/architecture.html) is the original draft, kept for history.
 
+### Testing in game
+
+In a development checkout on Retail or Forever, open `/bffdev` and choose **Start sim (4)** or **Start crowd (12)**. The UI reloads into a temporary local Crew. You can also start directly with `/bff sim` or `/bff sim crowd`. You can stay in your usual Crew. Its saved records and channels are separate from the simulator.
+
+Use **BFF panel** to see the feature you're testing, select a Member to trigger actions, or open **Event log** to inspect messages. Each `/reload` starts a fresh test Crew with the same group size and selection. Closing the console leaves the simulator running. **Exit sim** or `/bff sim stop` reloads back into normal play. A fresh login also ends the simulation.
+
 ### Gallery images
 
 The CurseForge gallery and the banner above are rendered from in-game screenshots with `npm run gallery`. See [`docs/gallery/README.md`](docs/gallery/README.md).

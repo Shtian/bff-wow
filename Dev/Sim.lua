@@ -292,11 +292,28 @@ local function tellGroup()
   yourCore:group(party)
 end
 
-function Sim.start(core, crowd)
-  if net then return nil, "running" end
-  local crew = core:crew()
-  if not crew or crew.leaving or not crew.alone then return nil, "notAlone" end
+local sandbox
+local selected = 1
 
+function Sim.enter(crowd)
+  BFF_CharacterDB.devSim = { crowd = crowd }
+  C_UI.Reload()
+end
+
+function Sim.stop()
+  BFF_CharacterDB.devSim = nil
+  C_UI.Reload()
+end
+
+local function disconnect()
+  ticker:Cancel()
+  net, ticker, members = nil, nil, nil
+  tellGroup()
+  yourCore = nil
+end
+
+local function populate(core)
+  local crew = core:startCrew(ns.defaultDisplayName()) or assert(core:startCrew("Tester"))
   local now = GetServerTime()
   local own = core:rows()[1]
   local yourLevel = own and own.level or 10
@@ -312,14 +329,15 @@ function Sim.start(core, crowd)
     local current = core:crew()
     return current ~= nil and current.code == code
   end
-  ns.ChannelLink.onSend = function(message, to)
-    if inSimCrew() then net:broadcast(you, message, to) end
+  sandbox.link.send = function(message, to, progress, kind)
+    if net and inSimCrew() then net:broadcast(you, message, to, progress, kind) end
   end
+  core:up()
   members = {}
   local current = members
   local specs = {}
   for _, spec in ipairs(MEMBERS) do specs[#specs + 1] = spec end
-  if crowd then
+  if sandbox.options.crowd then
     for _, spec in ipairs(CROWD) do specs[#specs + 1] = spec end
   end
   for i, spec in ipairs(specs) do
@@ -348,12 +366,29 @@ function Sim.start(core, crowd)
     if simba.core then simba:play({ level = net.maxLevel, xp = 0 }) end
   end)
   ticker = C_Timer.NewTicker(1, function()
-    if not inSimCrew() then return Sim.stop(true) end
+    if not inSimCrew() then return disconnect() end
     net:step(GetServerTime())
     tellGroup()
   end)
   ns.Console.open(core)
-  return true
+end
+
+function Sim.prepare(isInitialLogin)
+  if isInitialLogin then BFF_CharacterDB.devSim = nil end
+  local options = BFF_CharacterDB.devSim
+  if not options then return end
+  selected = options.selected or 1
+  sandbox = {
+    db = {}, options = options, start = populate,
+    link = {
+      send = function() end,
+      search = function(_, done)
+        C_Timer.After(0, function() done(nil, "empty") end)
+        return true
+      end,
+    },
+  }
+  return sandbox
 end
 
 function Sim.ding()
@@ -668,23 +703,6 @@ function Sim.rare(core)
   return client.character.name, rare.name
 end
 
-function Sim.stop(abandoned)
-  if not net then return end
-  if abandoned then
-    net.queue = {}
-  else
-    for _, client in ipairs(members) do
-      if client.core then client:logout() end
-    end
-    net:step(GetServerTime())
-  end
-  ticker:Cancel()
-  ns.ChannelLink.onSend = nil
-  net, ticker, members = nil, nil, nil
-  tellGroup()
-  yourCore = nil
-end
-
 local function isSimulated(record)
   local any = false
   for _, held in pairs(record.characters or {}) do
@@ -717,11 +735,9 @@ ns.Console = Console
 
 local Skin = ns.Skin
 
-local WIDTH = 1090
+local WIDTH = 500
 local HEIGHT = 510
 local INSET = 12
-local ROW_HEIGHT = 28
-local BUTTON_WIDTH = 50
 local MAX_LINES = 5000
 
 local SENT = "ffd14a"
@@ -732,41 +748,16 @@ local DIM = "8c8a99"
 local TRACE = "e0a070"
 
 local ACTION_GROUPS = {
-  { "Character", { { "ding", "Ding" }, { "xp", "XP" }, { "die", "Die" }, { "zone", "Zone" }, { "alt", "Alt" },
-    { "max", "Max" }, { "skill", "Skill" }, { "fish", "Fish" }, { "quest", "Quest" } } },
-  { "Status", { { "doing", "Doing" }, { "form", "Form" }, { "inside", "Inst" }, { "group", "Group" } } },
-  { "Crew", { { "react", "React" }, { "cheer", "Cheer" }, { "respects", "Resp" }, { "welcome", "Welc" },
-    { "offer", "Offer" }, { "claim", "Claim" } } },
+  { "Character", { { "ding", "Ding" }, { "xp", "Gain XP" }, { "max", "Max level" },
+    { "die", "Die" }, { "zone", "Change zone" }, { "alt", "Switch Alt" },
+    { "skill", "Skill" }, { "fish", "Fish" }, { "quest", "Turn in quest" } } },
+  { "Status", { { "doing", "Doing" }, { "form", "Form" }, { "inside", "Instance" }, { "group", "Group" } }, 2 },
+  { "Reactions and Spares", { { "cheer", "Cheer" }, { "respects", "Respects" }, { "welcome", "Welcome" },
+    { "react", "React to me" }, { "offer", "Offer Spare" }, { "claim", "Claim mine" } } },
 }
-
-local ACTION_ROW = 26
-local MEMBER_LABEL_WIDTH = 70
-local GROUP_LABEL_WIDTH = 64
-local GROUP_GAP = 12
-local BUTTON_GAP = 4
-
-local function layoutActions()
-  local placed, x, row = {}, MEMBER_LABEL_WIDTH, 0
-  for _, group in ipairs(ACTION_GROUPS) do
-    local width = GROUP_LABEL_WIDTH + #group[2] * (BUTTON_WIDTH + BUTTON_GAP)
-    if x > MEMBER_LABEL_WIDTH then
-      if x + GROUP_GAP + width > WIDTH - 2 * INSET then
-        x, row = MEMBER_LABEL_WIDTH, row + 1
-      else
-        x = x + GROUP_GAP
-      end
-    end
-    placed[#placed + 1] = { name = group[1], buttons = group[2], x = x, row = row }
-    x = x + width
-  end
-  return placed, row + 1
-end
-
-local ACTION_LAYOUT, ACTION_ROWS = layoutActions()
 
 local frame
 local watched
-local selected = 1
 local showChanged = false
 
 local function color(hex, text)
@@ -785,7 +776,7 @@ ns.traceSink = function(stamp, text)
 end
 
 local function nameOf(id)
-  if id == watched.ledger:memberId() then return "you" end
+  if id == watched.session.ledger:memberId() then return "you" end
   for _, client in ipairs(members or {}) do
     if client.memberId == id then return client.name end
   end
@@ -846,6 +837,8 @@ local function watch(core)
 
   local link = core.link
   core.link = {
+    search = link.search,
+    inChannel = link.inChannel,
     send = function(message, to, progress, kind)
       log(color(SENT, "-> sent  ") .. (describe(message)) .. (to and (" to " .. to) or ""))
       return link.send(message, to, progress, kind)
@@ -880,182 +873,154 @@ local function watch(core)
   end
 end
 
-local function refreshMembers()
-  local list = Sim.members()
-  local running = Sim.isRunning()
-  frame.headerRight:SetText(running and "sim running" or "sim off")
-  frame.start:SetEnabled(not running)
-  frame.start:SetAlpha(running and 0.4 or 1)
-  frame.stop:SetEnabled(running)
-  frame.stop:SetAlpha(running and 1 or 0.4)
-  frame.away:SetEnabled(running)
-  frame.away:SetAlpha(running and 1 or 0.4)
-  frame.empty:SetShown(not running)
-  for i, row in ipairs(frame.rows) do
-    local member = list[i]
-    row:SetShown(member ~= nil)
-    if member then
-      local c = member.character
-      local state = member.online and color("70e370", "online") or color(DIM, "offline")
-      if member.grouped then state = state .. color("8fb6ff", "  in your group") end
-      row.label:SetText(("%s  %s\n%s L%d %s, %d xp, %d deaths"):format(
-        member.name, state, c.name, c.level, c.zone, c.xp, c.deaths or 0))
-      row.online:SetText(member.online and "Log out" or "Log in")
-      row.selected:SetShown(i == selected)
-    end
-  end
-  local member = list[selected]
-  frame.actions:SetShown(member ~= nil)
-  if member then
-    frame.actionsLabel:SetText(member.name .. ":")
-    for _, button in ipairs(frame.actionButtons) do
-      button:SetEnabled(member.online)
-      button:SetAlpha(member.online and 1 or 0.4)
-    end
-  end
+local function label(parent, text, x, y, font, tint)
+  local line = Skin.label(parent, font or "small", tint or Skin.MUTED)
+  line:SetPoint("TOPLEFT", x, -y)
+  line:SetText(text)
+  return line
 end
 
-local function act(i, action)
-  if Sim.act(i, action) then
-    local member = Sim.members()[i]
-    log(color(DIM, ("sim  %s: %s"):format(member.name, action)))
+local function button(parent, text, x, y, width, click, primary)
+  local control = Skin.button(parent, text, click, primary)
+  control:SetWidth(width)
+  control:SetPoint("TOPLEFT", x, -y)
+  return control
+end
+
+local function page(top)
+  local pane = CreateFrame("Frame", nil, frame)
+  pane:SetPoint("TOPLEFT", INSET, -top)
+  pane:SetPoint("BOTTOMRIGHT", -INSET, INSET)
+  return pane
+end
+
+local function refreshMembers()
+  if not sandbox then return end
+  local list = Sim.members()
+  local member = list[selected]
+  frame.controls:SetShown(member ~= nil and not frame.history:IsShown())
+  frame.disconnected:SetShown(not member and not frame.history:IsShown())
+  if not frame.controls:IsShown() then return end
+  for i, row in ipairs(frame.rows) do
+    local other = list[i]
+    row.selected:SetShown(i == selected)
+    row.level:SetText((other.grouped and color(EVENT, "G  ") or "") .. other.character.level)
+    Skin.color(row.name, other.online and Skin.TEXT or Skin.DIM)
+    row.dot:SetColorTexture(unpack(other.online and Skin.ONLINE or Skin.OFFLINE))
+  end
+  local c = member.character
+  local state = member.online and color(RECEIVED, "Online") or color(DIM, "Offline")
+  frame.who:SetText(member.name .. "   " .. state .. (member.grouped and color(EVENT, "   In group") or ""))
+  frame.detail:SetText(("%s  ·  Level %d  ·  %s\n%d XP  ·  %d deaths"):format(c.name, c.level, c.zone, c.xp, c.deaths or 0))
+  frame.online:SetText(member.online and "Log out" or "Log in")
+  for _, control in ipairs(frame.actionButtons) do control:SetEnabled(member.online) end
+end
+
+local function feedback(text)
+  frame.feedback:SetText(text)
+  log(color(DIM, "sim  " .. text))
+end
+
+local function act(action, title)
+  if Sim.act(selected, action) then
+    local member = Sim.members()[selected]
+    feedback(member.name .. "  ·  " .. title)
   end
   refreshMembers()
 end
 
-local function actionBar()
-  local bar = CreateFrame("Frame", nil, frame)
-  bar:SetHeight(ACTION_ROWS * ACTION_ROW)
-  bar:SetPoint("TOPLEFT", INSET, -(Skin.HEADER_HEIGHT + 44))
-  bar:SetPoint("RIGHT", -INSET, 0)
-  local middle = -ACTION_ROW / 2 + 2
-  frame.actionsLabel = Skin.label(bar, "small", Skin.GOLD)
-  frame.actionsLabel:SetPoint("LEFT", bar, "TOPLEFT", 0, middle)
-  frame.actionsLabel:SetWidth(MEMBER_LABEL_WIDTH)
-  frame.actionButtons = {}
-  for _, group in ipairs(ACTION_LAYOUT) do
-    local top = -group.row * ACTION_ROW
-    local name = Skin.label(bar, "small", Skin.MUTED)
-    name:SetPoint("LEFT", bar, "TOPLEFT", group.x + BUTTON_GAP, top + middle)
-    name:SetText(group.name)
-    for i, spec in ipairs(group.buttons) do
-      local action = spec[1]
-      local button = Skin.button(bar, spec[2], function() act(selected, action) end)
-      button:SetSize(BUTTON_WIDTH, 22)
-      button:SetPoint("TOPLEFT", group.x + GROUP_LABEL_WIDTH + (i - 1) * (BUTTON_WIDTH + BUTTON_GAP), top)
-      frame.actionButtons[#frame.actionButtons + 1] = button
-    end
-  end
-  return bar
-end
-
-local LIST_TOP = Skin.HEADER_HEIGHT + 44 + ACTION_ROWS * ACTION_ROW + 4
-
-local function memberRow(i)
-  local row = CreateFrame("Button", nil, frame)
-  row:SetHeight(ROW_HEIGHT)
-  row:SetPoint("TOPLEFT", INSET, -(LIST_TOP + (i - 1) * (ROW_HEIGHT + 4)))
-  row:SetPoint("RIGHT", -INSET, 0)
+local function memberRow(parent, i, member)
+  local row = CreateFrame("Button", nil, parent)
+  row:SetSize(132, 26)
+  row:SetPoint("TOPLEFT", 0, -68 - (i - 1) * 27)
   row.selected = Skin.fill(row, Skin.LIT_FROM)
-  local hover = Skin.fill(row, Skin.HOVER, "HIGHLIGHT")
-  hover:SetBlendMode("ADD")
+  Skin.fill(row, Skin.HOVER, "HIGHLIGHT")
+  row.dot = row:CreateTexture(nil, "ARTWORK")
+  row.dot:SetSize(6, 6)
+  row.dot:SetPoint("LEFT", 7, 0)
+  row.name = Skin.label(row, "text")
+  row.name:SetPoint("LEFT", 20, 0)
+  row.name:SetText(member.name)
+  row.level = Skin.label(row, "small", Skin.MUTED)
+  row.level:SetPoint("RIGHT", -6, 0)
   row:SetScript("OnClick", function()
     selected = i
+    sandbox.options.selected = i
     refreshMembers()
   end)
-  row.online = Skin.button(row, "Log out", function() act(i, "online") end)
-  row.online:SetSize(64, 22)
-  row.online:SetPoint("RIGHT", -4, 0)
-  row.label = Skin.label(row, "small", Skin.TEXT)
-  row.label:SetPoint("TOPLEFT", 6, 0)
-  row.label:SetPoint("BOTTOMLEFT", 6, 0)
-  row.label:SetPoint("RIGHT", row.online, "LEFT", -8, 0)
   return row
 end
 
-local function create()
-  frame = Skin.window("BFFDevConsole", WIDTH, "BFF dev console")
-  frame:SetHeight(HEIGHT)
-  frame:SetPoint("CENTER", 200, 0)
-
-  local top = -(Skin.HEADER_HEIGHT + 10)
-  frame.start = Skin.button(frame, "Start sim", function()
-    local ok, reason = Sim.start(watched)
-    if not ok then
-      log(color(DIM, reason == "notAlone"
-        and "the sim needs a Crew no one else is in yet: /bff leave, then /bff start"
-        or "the sim is already running"))
-    end
-    refreshMembers()
-  end, true)
-  frame.start:SetPoint("TOPLEFT", INSET, top)
-  frame.stop = Skin.button(frame, "Stop sim", function()
-    Sim.stop()
-    refreshMembers()
-  end)
-  frame.stop:SetPoint("LEFT", frame.start, "RIGHT", 6, 0)
-  local clear = Skin.button(frame, "Clear log", function() frame.log:Clear() end)
-  clear:SetPoint("LEFT", frame.stop, "RIGHT", 6, 0)
-  frame.away = Skin.button(frame, "Away", function()
-    if not Sim.away(watched) then return end
-    log(color(DIM, watched:isAwayPopupOn()
-      and "sim  you were away: the popup shows once sync settles (about 10 s)"
-      or "sim  you were away, but the popup is off in Settings"))
-  end)
-  frame.away:SetPoint("LEFT", clear, "RIGHT", 6, 0)
-  frame.goal = Skin.button(frame, "Goal", function()
+local function crewEvent(action)
+  if action == "away" then
+    Sim.away(watched)
+    feedback(watched:isAwayPopupOn() and "Away summary in about 10 seconds." or "Away popup is off in Settings.")
+  elseif action == "goal" then
     local rung, reason = Sim.goal(watched)
-    if rung then
-      log(color(DIM, ("sim  the Crew dies its way to %d deaths"):format(rung)))
-    elseif reason == "nobodyOnline" then
-      log(color(DIM, "sim  log a simulated Member in first"))
-    end
-  end)
-  frame.goal:SetPoint("LEFT", frame.away, "RIGHT", 6, 0)
-  frame.dungeon = Skin.button(frame, "Dungeon", function()
-    local name, reason = Sim.clear(watched)
-    if name then
-      log(color(DIM, ("sim  the simulated Members online clear %s"):format(name)))
-    elseif reason == "nobodyOnline" then
-      log(color(DIM, "sim  log a simulated Member in first"))
-    elseif reason == "allCleared" then
-      log(color(DIM, "sim  the Crew has cleared every dungeon"))
-    end
-  end)
-  frame.dungeon:SetPoint("LEFT", frame.goal, "RIGHT", 6, 0)
-  frame.rare = Skin.button(frame, "Rare", function()
+    if rung then feedback(("Crew goal reached at %d deaths."):format(rung))
+    elseif reason then feedback("Log in a Member first.")
+    else feedback("No more death goals.") end
+  elseif action == "rare" then
     local name, rare = Sim.rare(watched)
-    if name then
-      log(color(DIM, ("sim  %s slays %s"):format(name, rare)))
-    elseif rare == "nobodyOnline" then
-      log(color(DIM, "sim  log a simulated Member in first"))
-    elseif rare == "allSlain" then
-      log(color(DIM, "sim  the Crew has slain every Rare"))
+    if name then feedback(name .. " slays " .. rare .. ".")
+    else feedback(rare == "allSlain" and "All Rares slain." or "Log in a Member first.") end
+  else
+    local name, reason = Sim.clear(watched, action)
+    if name then feedback("Cleared " .. name .. ".")
+    else feedback(reason == "allCleared" and "All " .. action .. "s cleared." or "Log in a Member first.") end
+  end
+  refreshMembers()
+end
+
+local function controls()
+  local pane = page(77)
+  frame.controls = pane
+  for i, title in ipairs({ "Away", "Goal", "Dungeon", "Raid", "Rare" }) do
+    button(pane, title, (i - 1) * 96, 0, 92, function() crewEvent(title:lower()) end)
+  end
+  label(pane, "Members", 5, 46, "heading", Skin.GOLD)
+  frame.rows = {}
+  for i, member in ipairs(Sim.members()) do frame.rows[i] = memberRow(pane, i, member) end
+
+  local left = 148
+  frame.who = label(pane, "", left, 44, "heading", Skin.GOLD)
+  frame.detail = label(pane, "", left, 63)
+  frame.online = button(pane, "", 398, 42, 78, function(self) act("online", self.label:GetText()) end)
+  frame.actionButtons = {}
+  local y = 103
+  for _, group in ipairs(ACTION_GROUPS) do
+    label(pane, group[1], left, y, "section", Skin.MUTED)
+    y = y + 17
+    local cols = group[3] or 3
+    local stride = (WIDTH - 2 * INSET - left + 5) / cols
+    for i, spec in ipairs(group[2]) do
+      local x = left + (i - 1) % cols * stride
+      local top = y + math.floor((i - 1) / cols) * 29
+      local control = button(pane, spec[2], x, top, stride - 5, function() act(spec[1], spec[2]) end)
+      frame.actionButtons[#frame.actionButtons + 1] = control
     end
-  end)
-  frame.rare:SetPoint("LEFT", frame.dungeon, "RIGHT", 6, 0)
-  local changed = Skin.checkbox(frame, "Log every \"changed\"", function(self)
+    y = y + math.ceil(#group[2] / cols) * 29 + 9
+  end
+  frame.feedback = label(pane, "Reload to reset this Crew. Exit sim to return to live play.", 0, 404)
+  frame.disconnected = label(frame, "You changed Crews. Reload to restart the sim, or exit to return to live play.", INSET, 96)
+end
+
+local function history(top)
+  local pane = page(top)
+  frame.history = pane
+  local changed = Skin.checkbox(pane, "Log every change", function(self)
     showChanged = self:GetChecked()
   end)
-  changed:SetPoint("LEFT", frame.rare, "RIGHT", 12, 0)
-  frame.trace = Skin.checkbox(frame, "Sync trace", function(self)
+  changed:SetPoint("TOPLEFT", 0, -5)
+  frame.trace = Skin.checkbox(pane, "Sync trace", function(self)
     ns.setSyncTrace(self:GetChecked())
     log(color(DIM, ns.isSyncTraceOn() and "sync trace on" or "sync trace off"))
   end)
-  frame.trace:SetPoint("LEFT", changed.label, "RIGHT", 12, 0)
-
-  frame.empty = Skin.label(frame, "small", Skin.MUTED)
-  frame.empty:SetPoint("TOPLEFT", INSET, top - 38)
-  frame.empty:SetText("The sim is off. The log still shows real traffic on your Crew's channel.")
-
-  frame.actions = actionBar()
-  frame.rows = {}
-  for i = 1, #MEMBERS do frame.rows[i] = memberRow(i) end
-
-  local logTop = LIST_TOP + #MEMBERS * (ROW_HEIGHT + 4) + 8
-  local plate = CreateFrame("Frame", nil, frame)
-  plate:SetPoint("TOPLEFT", INSET, -logTop)
-  plate:SetPoint("BOTTOMRIGHT", -INSET, INSET)
+  frame.trace:SetPoint("LEFT", changed.label, "RIGHT", 18, 0)
+  button(pane, "Clear log", 388, 0, 88, function() frame.log:Clear() end)
+  local plate = CreateFrame("Frame", nil, pane)
+  plate:SetPoint("TOPLEFT", 0, -32)
+  plate:SetPoint("BOTTOMRIGHT")
   Skin.fill(plate, { 0, 0, 0, 0.35 })
   Skin.border(plate, Skin.BORDER)
 
@@ -1071,6 +1036,46 @@ local function create()
     if delta > 0 then self:ScrollUp() else self:ScrollDown() end
   end)
   frame.log = messages
+end
+
+local function create()
+  frame = Skin.window("BFFDevConsole", WIDTH, "BFF dev")
+  frame:SetHeight(HEIGHT)
+  local place = BFF_CharacterDB.devConsole
+  if place then
+    frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", place.x, place.y)
+  else
+    frame:SetPoint("RIGHT", -20, 0)
+  end
+  frame:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    BFF_CharacterDB.devConsole = { x = self:GetLeft(), y = self:GetTop() }
+  end)
+
+  if sandbox then
+    frame.headerRight:SetText(color(RECEIVED, "Local only") .. ("   ·   %d simulated Members"):format(#members))
+    controls()
+    history(77)
+    frame.history:Hide()
+    button(frame, "BFF panel", 12, 41, 104, ns.Panel.toggle)
+    button(frame, "Event log", 122, 41, 104, function(self)
+      frame.history:SetShown(not frame.history:IsShown())
+      self:SetText(frame.history:IsShown() and "Controls" or "Event log")
+      refreshMembers()
+    end)
+    button(frame, sandbox.options.crowd and "Reload with 4" or "Reload with 12", 256, 41, 122, function()
+      Sim.enter(not sandbox.options.crowd)
+    end)
+    button(frame, "Exit sim", 384, 41, 104, Sim.stop)
+  else
+    frame.headerRight:SetText("Live  ·  Simulator off")
+    label(frame, "Test in a local Crew", INSET, 46, "heading", Skin.GOLD)
+    label(frame, "Starting reloads the UI. Your live Crew stays separate and receives no test data.", INSET, 66)
+    button(frame, "Start sim (4)", INSET, 91, 142, function() Sim.enter(false) end, true)
+    button(frame, "Start crowd (12)", 162, 91, 142, function() Sim.enter(true) end)
+    label(frame, "Live event log", INSET, 141, "heading", Skin.GOLD)
+    history(164)
+  end
 
   local elapsedSince = 0
   frame:SetScript("OnUpdate", function(_, elapsed)

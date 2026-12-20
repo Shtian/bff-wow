@@ -63,11 +63,8 @@ end
 
 Wow.fire("ADDON_LOADED", "BFF")
 Wow.fire("PLAYER_LOGIN")
-Wow.fire("PLAYER_ENTERING_WORLD", true, false)
-Wow.advance(3)
-SlashCmdList.BFF("start")
-Wow.advance(12)
-SlashCmdList.BFF("sim")
+_G.BFF_CharacterDB = { devSim = {} }
+Wow.fire("PLAYER_ENTERING_WORLD", false, true)
 Wow.advance(2 * 60)
 
 local Sim = ns.Sim
