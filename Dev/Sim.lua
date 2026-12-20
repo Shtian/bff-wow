@@ -1261,18 +1261,18 @@ local SAMPLE_UPDATES = {
   more = {
     title = "BFF UPDATED TO 2.16.1",
     lines = { "More of Forever's new dungeons now count as Clears." },
-    more = "and 2 more changes",
+    more = "2 more changes",
   },
   long = {
     title = "BFF UPDATED TO 2.16.1",
     lines = { "Clearing any of Forever's new dungeons now counts as a Crew trophy: Excavation Site, City of Dalaran,"
       .. " The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold and Shaper's Terrace." },
-    more = "and 4 more changes",
+    more = "4 more changes",
   },
   major = {
     title = "BFF UPDATED TO 3.0.0",
     lines = { "BFF now talks to your Crew in a new way.", "Make sure the whole Crew updates too" },
-    more = "and 1 more change",
+    more = "1 more change",
   },
 }
 

@@ -272,7 +272,7 @@ describe("What's new", function()
   end)
 
   describe("in While you were away", function()
-    local function crewAfterUpdate(seen)
+    local function crewAfterUpdate(seen, bobLevel)
       local ann = client(net, "Ann", "v2.3.0"):login()
       local bob = client(net, "Bob", "v2.3.0"):login()
       bob:join(ann:join())
@@ -281,6 +281,10 @@ describe("What's new", function()
       ann:login()
       net:run(60)
       ann:logout()
+      if bobLevel then
+        bob:play({ level = bobLevel })
+        net:run(5)
+      end
       ann.db.changesSeen = seen
       ann.events = {}
       ann:login()
@@ -292,8 +296,51 @@ describe("What's new", function()
       local ann = crewAfterUpdate("2.1.0")
       local summaries = events(ann, "awaySummary")
       assert.are.equal(1, #summaries)
+      local stories = summaries[1].stories
+      assert.equal(0, stories.total)
+      assert.equal("MAGE", stories.updateScene.figure.classFilename)
       assert.are.same({ title = "BFF UPDATED TO 2.3.0",
-        lines = { "The panel is lit by the Camp's fire" }, more = "and 2 more changes" }, summaries[1].update)
+        lines = { "The panel is lit by the Camp's fire" }, more = "2 more changes" }, summaries[1].update)
+    end)
+
+    it("shows snow by the fire only in winter", function()
+      local ann = crewAfterUpdate("2.1.0")
+      local function scene(season)
+        assert.is_true(ann.core:forceSeason(season))
+        ann.events = {}
+        ann.core:previewAwayUpdate({ title = "BFF UPDATED TO 2.3.0", lines = { "New Camp" } })
+        return events(ann, "awaySummary")[1].stories.updateScene.scene
+      end
+      assert.equal("winter", scene("winter"))
+      assert.equal("quiet", scene("midsummer"))
+    end)
+
+    it("keeps a level gain in the lead when BFF also updated", function()
+      local ann = crewAfterUpdate("2.1.0", 15)
+      local summary = events(ann, "awaySummary")[1]
+      assert.equal("BFF UPDATED TO 2.3.0", summary.update.title)
+      assert.is_nil(summary.stories.updateScene)
+      assert.equal("ding", summary.stories.lead.kind)
+      assert.equal("Bob", summary.stories.lead.title)
+      assert.equal("Level 10 to 15", summary.stories.lead.detail)
+    end)
+
+    it("leaves the fire unoccupied when only a friend's roster row is available", function()
+      local ann = crewAfterUpdate("2.1.0")
+      local summary = events(ann, "awaySummary")[1]
+      local stories = ns.AwayStories.build(summary, { { memberId = "Bob", classFilename = "MAGE" } }, nil, {})
+      assert.is_not_nil(stories.updateScene)
+      assert.is_nil(stories.updateScene.figure)
+    end)
+
+    it("keeps an update text-only with Camp off", function()
+      local ann = crewAfterUpdate("2.1.0")
+      ann.core:setSetting("camp", false)
+      ann.events = {}
+      ann.core:previewAwayUpdate({ title = "BFF UPDATED TO 2.3.0", lines = { "New Camp" } })
+      local summary = events(ann, "awaySummary")[1]
+      assert.is_nil(summary.stories.updateScene)
+      assert.equal("New Camp", summary.update.lines[1])
     end)
 
     it("says so when the update holds a major release", function()

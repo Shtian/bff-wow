@@ -60,6 +60,12 @@ local function newHero()
   hero.wash:SetPoint("TOPLEFT")
   hero.wash:SetSize(314, HERO_HEIGHT)
   Skin.gradient(hero.wash, "HORIZONTAL", Skin.WINDOW, Skin.alpha(Skin.WINDOW, 0))
+  hero.release = Skin.label(hero, "section", Skin.GOLD)
+  hero.release:SetPoint("TOPLEFT", 18, 0)
+  hero.notes = Skin.label(hero, "body", Skin.WARM)
+  hero.notes:SetPoint("TOPLEFT", hero.release, "BOTTOMLEFT", 0, -8)
+  hero.notes:SetWidth(198)
+  hero.notes:SetWordWrap(true)
   hero.icon = Skin.feedPicture(hero, 22, 1.5)
   hero.label = Skin.label(hero, "section", Skin.GOLD)
   hero.label:SetPoint("LEFT", hero.icon, "RIGHT", 7, 0)
@@ -117,14 +123,28 @@ local function create()
   frame.next:SetPoint("LEFT", frame.back, "RIGHT", 6, 0)
 end
 
+local function drawRelease(hero, update)
+  hero.release:SetText(update.title)
+  hero.notes:SetText(table.concat(update.lines, "\n\n"))
+  local height = hero.release:GetStringHeight() + 8 + hero.notes:GetStringHeight()
+  if height > HERO_HEIGHT - 48 or hero.release:GetStringWidth() > hero.notes:GetWidth() then return false end
+  hero.release:ClearAllPoints()
+  hero.release:SetPoint("TOPLEFT", 18, -(HERO_HEIGHT - height) / 2)
+  return true
+end
+
 local function drawHero(summary)
   local stories, hero = summary.stories, frame.hero
   local lead = stories.lead
-  local name = lead and lead.scene or stories.backdrop
+  local release = stories.updateScene
+  local name = release and release.scene or lead and lead.scene or stories.backdrop
   if name then
     frame.camp:Draw(nil)
-    hero:Draw(name, lead or stories.rows[1])
-    hero.wash:SetShown(lead ~= nil)
+    hero:Draw(name, release or lead or stories.rows[1])
+    local fits = release and drawRelease(hero, summary.update) or false
+    hero.release:SetShown(fits)
+    hero.notes:SetShown(fits)
+    hero.wash:SetShown(fits or lead ~= nil)
     hero.icon:SetShown(lead ~= nil)
     hero.title:SetText(lead and lead.title or "")
     hero.detail:SetText(lead and lead.detail or "")
@@ -136,7 +156,7 @@ local function drawHero(summary)
       hero.icon:ClearAllPoints()
       hero.icon:SetPoint("TOPLEFT", 18, -(HERO_HEIGHT - height) / 2)
     end
-    return HERO_HEIGHT
+    return HERO_HEIGHT, fits
   end
   hero:Hide()
   local height = 0
@@ -306,7 +326,7 @@ end
 
 local function drawMore(more, y, withButton)
   frame.more:SetShown(more ~= nil)
-  frame.more:SetText(more or "")
+  frame.more:SetText(more and "and " .. more or "")
   frame.more:ClearAllPoints()
   frame.whatsNew:ClearAllPoints()
   if not withButton then
@@ -368,12 +388,16 @@ function Away.show(summary)
   frame.stories = summary.stories
   frame.headerRight:SetText(summary.date)
   local updateOnly = summary.update and summary.stories.total == 0
-  local y = drawUpdate(summary.update, -Skin.HEADER_HEIGHT - drawHero(summary), updateOnly)
+  local height, illustratedUpdate = drawHero(summary)
+  local update = summary.update
+  if illustratedUpdate then update = nil end
+  local y = drawUpdate(update, -Skin.HEADER_HEIGHT - height, updateOnly)
   frame.opens = updateOnly and "whatsnew" or "feed"
   frame.open:SetText(updateOnly and "What's new" or "Open Feed")
   frame.top = drawCards(summary.stories.cards, y)
   local pageHeight = frame.stories.paged and tallestPage(frame.stories)
   local firstHeight = drawPage(1)
+  if illustratedUpdate then frame.count:SetText(summary.update.more or "") end
   sizeWindow(pageHeight or firstHeight)
   frame:Show()
 end

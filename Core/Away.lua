@@ -48,6 +48,7 @@ local function dressStories(stories, roster, goals)
   for _, row in ipairs(roster) do
     local figure = { classFilename = row.classFilename, hat = row.hat, race = row.race, sex = row.sex, pet = row.pet }
     cast[row.memberId] = figure
+    if stories.updateScene and row.own then stories.updateScene.figure = figure end
     if lead and lead.kind == "goal" and goals:clearedWith(lead.title, row.memberId) then
       if not lead.figure then lead.figure = figure
       elseif not lead.companion then lead.companion = figure end
@@ -135,9 +136,11 @@ local function arrange(summary, roster, goals, rotation)
     return stories
   end
 
+  local fireside = summary.camp.season == "winter" and "winter" or "quiet"
+  if #news == 0 and summary.update then stories.updateScene = { scene = fireside } end
   stories.lead = leadStory(news, rotation)
   if #news == 1 then
-    if news[1].reaction then stories.backdrop = summary.camp.season == "winter" and "winter" or "quiet" end
+    if news[1].reaction then stories.backdrop = fireside end
     if news[1].kind == "death" then stories.backdrop = "rain" end
   end
   local illustrated = {}
