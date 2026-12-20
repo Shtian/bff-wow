@@ -17,7 +17,7 @@ A **Settings** view inside the BFF panel, drawn by `UI/SettingsTab.lua` in the p
 | Section | Setting | Default | From |
 |---|---|---|---|
 | **You** | Display name (2–16 characters) | Character name at setup | #10 |
-| | Look has separate Head and Pet grids with a labelled None option and an outline around each selection. The preview moves under the Look label in narrow windows. | none | #241, #242 |
+| | Look shows a large preview beside the Head and Pet grids. Both grids include None. Hovering tries a choice on your figure. Clicking saves it and moves the outline to that choice. | none | #241, #242 |
 | | Crew code, read-only, text selected for copying | | #10 |
 | **Sharing** | Appear offline (Pause sharing) | off | #8 |
 | | Leave Crew button (asks to confirm) | | #10 |
