@@ -162,7 +162,7 @@ function WhatsNew:takeAwayLine()
   return {
     title = "BFF UPDATED TO " .. self.version,
     lines = lines,
-    more = more > 0 and "and " .. plural(more, "more change") or nil,
+    more = more > 0 and plural(more, "more change") or nil,
   }
 end
 
