@@ -857,6 +857,10 @@ function ChannelLink.search(channels, done, keepSearching)
   return true
 end
 
+function ChannelLink.peerList()
+  return presence:peerList()
+end
+
 function ChannelLink.inChannel(name)
   return presence:has(name)
 end

@@ -263,6 +263,38 @@ describe("Roster", function()
       assert.same({ "Jaina" }, altNames(row))
       assert.equal("2d ago", row.alts[1].lastSeenText)
     end)
+
+    it("tells /bff report each other Member's presence, channel names and where their record came from", function()
+      local net, clients, ns = crew({ "Ann", "Bob" })
+      local a, b = clients[1], clients[2]
+      local zed = character("Zed", 5, { lastName = "Stone", lastPlayed = net:now() - 30 })
+      local otherZed = character("Zed", 9, { guid = "Player-0-Zed2", lastPlayed = net:now() - 30 })
+      b.core:received(ns.Codec.encode({ type = "DATA", from = a.memberId, records = {
+        { id = "zed00000", version = net:now() - 30, characters = { [zed.guid] = zed } },
+        { id = "zed00001", version = net:now() + 2, characters = { [otherZed.guid] = otherZed } },
+      } }))
+
+      local report = b.core:presenceReport({ "ann", "zed", "nobody" })
+      local members = report.members
+      assert.equal(3, #members)
+      local ann, stranger = members[1], members[2]
+      assert.equal(0, members[3].recordAge)
+      assert.same({
+        ann = { { id = a.memberId, name = "Ann" } },
+        zed = { { id = "zed00000", name = "Zed" }, { id = "zed00001", name = "Zed" } },
+        nobody = {},
+      }, report.matches)
+      assert.same({ "Ann", a.memberId, "online", true, { "ann" }, true },
+        { ann.name, ann.id, ann.state, ann.inChannel, ann.channelNames, ann.heardAgo < 60 })
+      assert.same({
+        id = "zed00000", name = "Zed", state = "offline", inChannel = false,
+        channelNames = { "zed", "zed stone" }, recordAge = 30, via = "Ann",
+      }, stranger)
+
+      a:lockdown(true)
+      net:run(13 * 60)
+      assert.equal("quiet", b.core:presenceReport({}).members[1].state)
+    end)
   end)
 
   describe("can play with you", function()
@@ -655,6 +687,29 @@ describe("Roster", function()
       assert.equal("Catalt", rows[1].name)
       assert.same({ "Cat" }, altNames(rows[1]))
       assert.equal("Bob", rows[2].name)
+    end)
+
+    it("gives /bff report each record's own presence and the one row's verdict they're shown under", function()
+      local view = viewing()
+      view.receive("home0000", { view.played("Cat", 10, 2 * DAY) }, nil, "home0000")
+      view.receive("away0000", { view.played("Cat", 8, DAY) })
+      view.receive("bbbb0000", { view.played("Bob", 12, DAY) })
+      local rows = view.others()
+      assert.same({ { "away0000", true }, { "bbbb0000", false } },
+        { { rows[1].memberId, rows[1].online }, { rows[2].memberId, rows[2].online } })
+
+      local byId = {}
+      for _, member in ipairs(view.core:presenceReport({}).members) do byId[member.id] = member end
+      assert.same({ "online", "offline" }, { byId.home0000.state, byId.away0000.state })
+      assert.same({ id = "away0000", state = "online" }, byId.home0000.shownAs)
+      assert.same({ id = "away0000", state = "online" }, byId.away0000.shownAs)
+      assert.is_nil(byId.bbbb0000.shownAs)
+
+      view.receive("old00000", { view.played("Dot", 5, 35 * DAY) })
+      view.receive("old00001", { view.played("Dot", 5, 32 * DAY) })
+      for _, member in ipairs(view.core:presenceReport({}).members) do byId[member.id] = member end
+      assert.is_nil(byId.old00000.shownAs)
+      assert.is_nil(byId.old00001.shownAs)
     end)
 
     it("counts a Member on two installs once, and their Characters hidden once", function()

@@ -849,6 +849,13 @@ describe("The channel link", function()
     assert.same({ up = false, reason = "lockdown", peers = 2, instance = "party", lockdown = true, slowestMessage = 0 }, link.state())
   end)
 
+  it("lists its peers for /bff report, each by the key Ledger matches a Character's channel name to", function()
+    local _, link = linked()
+    local list = link.peerList()
+    assert.same({ { "Bob", "bob", "member list" }, { "Cat-Realm", "cat", "member list" } },
+      { { list[1].name, list[1].key, list[1].found }, { list[2].name, list[2].key, list[2].found } })
+  end)
+
   it("keeps the slowest message to a peer this session, even when the trace is off", function()
     local game, link = linked()
     local long = "1|" .. ("x"):rep(600)
