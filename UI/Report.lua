@@ -74,7 +74,7 @@ local function lastWhisper(heardAgo, never)
 end
 
 local function membersText(matches)
-  if not matches or #matches == 0 then return "none" end
+  if #matches == 0 then return "none" end
   local labels = {}
   for i, member in ipairs(matches) do labels[i] = ("%s (%s)"):format(member.name, member.id) end
   return table.concat(labels, ", ")
@@ -95,6 +95,7 @@ end
 local function memberLine(member)
   local written = ("record written %s ago"):format(ago(member.recordAge))
   if member.via then written = written .. " via " .. member.via end
+  local shown = member.shownAs and ("Roster row %s: %s"):format(member.shownAs.id, member.shownAs.state)
   return "  " .. table.concat({
     ("%s (%s)"):format(member.name, member.id),
     member.state,
@@ -102,6 +103,7 @@ local function memberLine(member)
     "in the channel: " .. yesNo(member.inChannel),
     "names: " .. table.concat(member.channelNames, ", "),
     written,
+    shown,
   }, " · ")
 end
 

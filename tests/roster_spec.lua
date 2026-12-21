@@ -689,6 +689,23 @@ describe("Roster", function()
       assert.equal("Bob", rows[2].name)
     end)
 
+    it("gives /bff report each record's own presence and the one row's verdict they're shown under", function()
+      local view = viewing()
+      view.receive("home0000", { view.played("Cat", 10, 2 * DAY) }, nil, "home0000")
+      view.receive("away0000", { view.played("Cat", 8, DAY) })
+      view.receive("bbbb0000", { view.played("Bob", 12, DAY) })
+      local rows = view.others()
+      assert.same({ { "away0000", true }, { "bbbb0000", false } },
+        { { rows[1].memberId, rows[1].online }, { rows[2].memberId, rows[2].online } })
+
+      local byId = {}
+      for _, member in ipairs(view.core:presenceReport({}).members) do byId[member.id] = member end
+      assert.same({ "online", "offline" }, { byId.home0000.state, byId.away0000.state })
+      assert.same({ id = "away0000", state = "online" }, byId.home0000.shownAs)
+      assert.same({ id = "away0000", state = "online" }, byId.away0000.shownAs)
+      assert.is_nil(byId.bbbb0000.shownAs)
+    end)
+
     it("counts a Member on two installs once, and their Characters hidden once", function()
       local view = viewing()
       view.receive("home0000", { view.played("Cat", 10, DAY), view.played("Catold", 2, 40 * DAY) })

@@ -152,7 +152,8 @@ describe("/bff report", function()
         { id = "ann00000", name = "Ann", state = "online", heardAgo = 3, inChannel = true,
           channelNames = { "ann", "ann smith" }, recordAge = 75 },
         { id = "bob00000", name = "Bob", state = "offline", inChannel = false,
-          channelNames = { "bob", "bob stone" }, recordAge = 3 * 60 * 60 + 5, via = "Ann" },
+          channelNames = { "bob", "bob stone" }, recordAge = 3 * 60 * 60 + 5, via = "Ann",
+          shownAs = { id = "bob00001", state = "online" } },
       },
     }
     local text = report(options)
@@ -167,6 +168,7 @@ describe("/bff report", function()
     local bob = line("Bob")
     assert.truthy(bob:find("bob00000", 1, true) and bob:find("offline", 1, true) and bob:find("3 h", 1, true))
     assert.truthy(bob:find("bob, bob stone", 1, true) and bob:find("via Ann", 1, true))
+    assert.truthy(bob:find("bob00001: online", 1, true))
     assert.falsy(line("Ann %(ann00000%)"):find("via", 1, true))
   end)
 end)
