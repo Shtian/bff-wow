@@ -339,13 +339,12 @@ local function stateOf(heard)
   return STATE_OF[heard] or "offline"
 end
 
-local function rosterVerdicts(ledger, now)
+local function rosterVerdicts(ledger, now, online)
   local own = ledger:own()
-  local online = Roster.online(ledger, now)
   local ownRecords, others = membersOf(shownRecords(ledger, own), own)
   local verdicts = {}
   local function fold(memberRecords, state)
-    if #memberRecords < 2 then return end
+    if #memberRecords < 2 or #visibleCharacters(foldedRecord(memberRecords), now) == 0 then return end
     for _, record in ipairs(memberRecords) do verdicts[record.id] = { id = memberRecords[1].id, state = state } end
   end
   if ownRecords then fold(ownRecords, "you") end
@@ -355,14 +354,15 @@ end
 
 function Roster.presenceReport(ledger, now, peerKeys)
   local members, own = {}, ledger:memberId()
-  local verdicts = rosterVerdicts(ledger, now)
+  local online = Roster.online(ledger, now)
+  local verdicts = rosterVerdicts(ledger, now, online)
   for id, record in ledger:records() do
     if id ~= own then
       local heard = ledger:lastHeard(id)
       members[#members + 1] = {
         id = id,
         name = Roster.memberName(record, now),
-        state = record.left and "left" or stateOf(presence(ledger, id, record, now)),
+        state = record.left and "left" or stateOf(online[id]),
         shownAs = verdicts[id],
         heardAgo = heard and now - heard,
         inChannel = ledger:inChannel(id),

@@ -704,6 +704,12 @@ describe("Roster", function()
       assert.same({ id = "away0000", state = "online" }, byId.home0000.shownAs)
       assert.same({ id = "away0000", state = "online" }, byId.away0000.shownAs)
       assert.is_nil(byId.bbbb0000.shownAs)
+
+      view.receive("old00000", { view.played("Dot", 5, 35 * DAY) })
+      view.receive("old00001", { view.played("Dot", 5, 32 * DAY) })
+      for _, member in ipairs(view.core:presenceReport({}).members) do byId[member.id] = member end
+      assert.is_nil(byId.old00000.shownAs)
+      assert.is_nil(byId.old00001.shownAs)
     end)
 
     it("counts a Member on two installs once, and their Characters hidden once", function()
