@@ -263,6 +263,29 @@ describe("Roster", function()
       assert.same({ "Jaina" }, altNames(row))
       assert.equal("2d ago", row.alts[1].lastSeenText)
     end)
+
+    it("tells /bff report each other Member's presence, channel names and where their record came from", function()
+      local net, clients, ns = crew({ "Ann", "Bob" })
+      local a, b = clients[1], clients[2]
+      local zed = character("Zed", 5, { lastName = "Stone", lastPlayed = net:now() - 30 })
+      b.core:received(ns.Codec.encode({ type = "DATA", from = a.memberId, records = {
+        { id = "zed00000", version = net:now() - 30, characters = { [zed.guid] = zed } },
+      } }))
+
+      local members = b.core:presenceReport()
+      assert.equal(2, #members)
+      local ann, stranger = members[1], members[2]
+      assert.same({ "Ann", a.memberId, "online", true, { "ann" }, true },
+        { ann.name, ann.id, ann.state, ann.inChannel, ann.channelNames, ann.heardAgo < 60 })
+      assert.same({
+        id = "zed00000", name = "Zed", state = "offline", inChannel = false,
+        channelNames = { "zed", "zed stone" }, recordAge = 30, via = "Ann",
+      }, stranger)
+
+      a:lockdown(true)
+      net:run(13 * 60)
+      assert.equal("quiet", b.core:presenceReport()[1].state)
+    end)
   end)
 
   describe("can play with you", function()

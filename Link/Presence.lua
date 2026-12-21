@@ -35,6 +35,8 @@ function Presence.new(deps)
       askList = deps.askList or nothing,
     },
     peers = {},
+    found = {},
+    heardAt = {},
     strangers = {},
     missed = {},
     -- WoW: a chat filter can run before or after the event handler.
@@ -57,6 +59,7 @@ end
 local function clear(self, why)
   if next(self.peers) then self.trace(("peers cleared (%s)"):format(why)) end
   self.peers, self.strangers, self.missed, self.failedAt = {}, {}, {}, {}
+  self.found, self.heardAt = {}, {}
   self.unanswered, self.silent = {}, {}
   self.isReady = false
   self.waitingSince = nil
@@ -88,6 +91,7 @@ local function add(self, name, why)
   local key = self.key(name)
   if self.peers[key] then return false end
   self.peers[key] = name
+  self.found[key] = why
   self.missed[key] = nil
   self.trace(("peer added: %s (%s)"):format(name, why))
   deliverHeld(self, key)
@@ -99,6 +103,7 @@ local function remove(self, name, why)
   local key = self.key(name)
   if self.peers[key] then self.trace(("peer removed: %s (%s)"):format(self.peers[key], why)) end
   self.peers[key] = nil
+  self.found[key], self.heardAt[key] = nil, nil
   self.unanswered[key], self.silent[key] = nil, nil
 end
 
@@ -142,6 +147,7 @@ function Presence:heard(name, message)
   local key = self.key(name)
   if reportedMissing(self, key) then add(self, name, "whispered again") end
   if self.peers[key] then
+    self.heardAt[key] = self.now()
     self.unanswered[key] = nil
     if self.silent[key] then
       self.silent[key] = nil
@@ -238,6 +244,30 @@ function Presence:peer(name)
   return self.peers[self.key(name)]
 end
 
+local function sortedKeys(peers)
+  local keys = {}
+  for key in pairs(peers) do keys[#keys + 1] = key end
+  table.sort(keys)
+  return keys
+end
+
+function Presence:peerList()
+  local now, list = self.now(), {}
+  for _, key in ipairs(sortedKeys(self.peers)) do
+    local silentFor = self.silent[key]
+    list[#list + 1] = {
+      name = self.peers[key],
+      key = key,
+      found = self.found[key],
+      heardAgo = self.heardAt[key] and now - self.heardAt[key],
+      unanswered = self.unanswered[key],
+      silentFor = silentFor,
+      retryIn = silentFor and math.max(0, RETRY - silentFor),
+    }
+  end
+  return list
+end
+
 function Presence:count()
   local count = 0
   for _ in pairs(self.peers) do count = count + 1 end
@@ -270,10 +300,7 @@ function Presence:hidesNotFound(name)
 end
 
 local function peerKeys(self)
-  local keys = {}
-  for key in pairs(self.peers) do keys[#keys + 1] = key end
-  table.sort(keys)
-  return table.concat(keys, ", ")
+  return table.concat(sortedKeys(self.peers), ", ")
 end
 
 -- WoW: the leave notice can come after "No player named ...", or never.

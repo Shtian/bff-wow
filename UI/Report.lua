@@ -62,6 +62,64 @@ local function addNoCrewLines(lines, ruleset)
   if not shown then lines[#lines + 1] = "No-Crew card: none" end
 end
 
+local function ago(seconds)
+  if seconds < 120 then return ("%d s"):format(seconds) end
+  if seconds < 2 * 60 * 60 then return ("%d min"):format(math.floor(seconds / 60)) end
+  if seconds < 2 * 24 * 60 * 60 then return ("%d h"):format(math.floor(seconds / 3600)) end
+  return ("%d d"):format(math.floor(seconds / 86400))
+end
+
+local function lastWhisper(heardAgo, never)
+  return heardAgo and ("last whisper %s ago"):format(ago(heardAgo)) or never
+end
+
+local function memberAnswering(members, key)
+  for _, member in ipairs(members) do
+    for _, name in ipairs(member.channelNames) do
+      if name == key then return ("%s (%s)"):format(member.name, member.id) end
+    end
+  end
+  return "none"
+end
+
+local function peerLine(peer, members)
+  local parts = { peer.name, "found by " .. tostring(peer.found), lastWhisper(peer.heardAgo, "no whisper yet") }
+  if peer.unanswered then parts[#parts + 1] = ("unanswered for %d s"):format(peer.unanswered) end
+  if peer.silentFor then
+    parts[#parts + 1] = ("silent for %d s, retry in %d s"):format(peer.silentFor, peer.retryIn)
+  end
+  parts[#parts + 1] = "Member: " .. memberAnswering(members, peer.key)
+  return "  " .. table.concat(parts, " · ")
+end
+
+local function memberLine(member)
+  local written = ("record written %s ago"):format(ago(member.recordAge))
+  if member.via then written = written .. " via " .. member.via end
+  return "  " .. table.concat({
+    ("%s (%s)"):format(member.name, member.id),
+    member.state,
+    lastWhisper(member.heardAgo, "no whisper since login"),
+    "in the channel: " .. yesNo(member.inChannel),
+    "names: " .. table.concat(member.channelNames, ", "),
+    written,
+  }, " · ")
+end
+
+local function addListLines(lines, title, list, line)
+  if #list == 0 then
+    lines[#lines + 1] = title .. ": none"
+    return
+  end
+  lines[#lines + 1] = ("%s (%d):"):format(title, #list)
+  for _, item in ipairs(list) do lines[#lines + 1] = line(item) end
+end
+
+local function addPresenceLines(lines)
+  local members = ns.core:presenceReport()
+  addListLines(lines, "Peers in the channel", ns.ChannelLink.peerList(), function(peer) return peerLine(peer, members) end)
+  addListLines(lines, "Other Members", members, memberLine)
+end
+
 function Report.text()
   local gameVersion, build, _, interface = GetBuildInfo()
   local forever = WOW_PROJECT_CAMELOT ~= nil and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
@@ -89,9 +147,10 @@ function Report.text()
     channelGeneration(crew),
     ("In an instance: %s · chat messaging lockdown: %s"):format(
       link.instance or "no", yesNo(link.lockdown)),
-    "",
-    ("Sync log, oldest first (%d lines):"):format(#log),
   }) do lines[#lines + 1] = line end
+  addPresenceLines(lines)
+  lines[#lines + 1] = ""
+  lines[#lines + 1] = ("Sync log, oldest first (%d lines):"):format(#log)
   for _, line in ipairs(log) do lines[#lines + 1] = line end
   return table.concat(lines, "\n")
 end

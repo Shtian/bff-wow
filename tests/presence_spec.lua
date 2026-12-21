@@ -514,4 +514,32 @@ describe("Presence", function()
       assert.same({}, presence:targets())
     end)
   end)
+
+  describe("peerList()", function()
+    it("lists each peer by name with how it was found, its last whisper and whether it's silent", function()
+      local world, presence = withPeers()
+      presence:joined("Dan")
+      presence:listening(true)
+      world.advance(10)
+      presence:heard("Cat-Realm", "digest")
+      world.advance(5)
+      presence:whispered("Bob")
+      world.advance(200)
+      presence:heard("Cat-Realm", "digest")
+      world.advance(20)
+      assert.same({
+        { name = "Bob", key = "bob", found = "member list", unanswered = 220, silentFor = 40, retryIn = 260 },
+        { name = "Cat-Realm", key = "cat", found = "member list", heardAgo = 20 },
+        { name = "Dan", key = "dan", found = "joined the channel" },
+      }, presence:peerList())
+    end)
+
+    it("says a silent peer's retry is due once 5 minutes have passed", function()
+      local world, presence = withPeers()
+      presence:listening(true)
+      presence:whispered("Bob")
+      world.advance(180 + 300)
+      assert.equal(0, presence:peerList()[1].retryIn)
+    end)
+  end)
 end)

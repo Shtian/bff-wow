@@ -117,6 +117,40 @@ function Roster.online(ledger, now)
   return online
 end
 
+local STATE_OF = { heard = "online", quiet = "quiet" }
+
+local function memberNameOf(ledger, id, now)
+  local record = id and ledger:record(id)
+  if not record then return id end
+  return Roster.memberName(record, now)
+end
+
+local function byNameThenId(a, b)
+  if a.name ~= b.name then return a.name < b.name end
+  return a.id < b.id
+end
+
+function Roster.presenceReport(ledger, now)
+  local members, own = {}, ledger:memberId()
+  for id, record in ledger:records() do
+    if id ~= own then
+      local heard = ledger:lastHeard(id)
+      members[#members + 1] = {
+        id = id,
+        name = Roster.memberName(record, now),
+        state = record.left and "left" or STATE_OF[presence(ledger, id, record, now)] or "offline",
+        heardAgo = heard and now - heard,
+        inChannel = ledger:inChannel(id),
+        channelNames = ledger:channelNamesOf(id),
+        recordAge = now - record.version,
+        via = memberNameOf(ledger, ledger:via(id), now),
+      }
+    end
+  end
+  table.sort(members, byNameThenId)
+  return members
+end
+
 function Roster.changeWatch()
   return { version = {}, presence = {}, count = 0 }
 end

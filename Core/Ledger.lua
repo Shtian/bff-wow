@@ -575,6 +575,22 @@ function Ledger:inChannel(id)
   return false
 end
 
+function Ledger:channelNamesOf(id)
+  local record, seen, names = self.db.records[id], {}, {}
+  if not record then return names end
+  for _, character in pairs(record.characters) do
+    for _, name in ipairs({ channelNames(character) }) do
+      local lower = name:lower()
+      if not seen[lower] then
+        seen[lower] = true
+        names[#names + 1] = lower
+      end
+    end
+  end
+  table.sort(names)
+  return names
+end
+
 function Ledger:wentAway(name)
   local any = false
   for id, record in pairs(self.db.records) do
