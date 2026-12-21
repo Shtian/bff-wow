@@ -73,22 +73,22 @@ local function lastWhisper(heardAgo, never)
   return heardAgo and ("last whisper %s ago"):format(ago(heardAgo)) or never
 end
 
-local function memberAnswering(members, key)
-  for _, member in ipairs(members) do
-    for _, name in ipairs(member.channelNames) do
-      if name == key then return ("%s (%s)"):format(member.name, member.id) end
-    end
-  end
-  return "none"
+local function membersText(matches)
+  if not matches or #matches == 0 then return "none" end
+  local labels = {}
+  for i, member in ipairs(matches) do labels[i] = ("%s (%s)"):format(member.name, member.id) end
+  return table.concat(labels, ", ")
 end
 
-local function peerLine(peer, members)
-  local parts = { peer.name, "found by " .. tostring(peer.found), lastWhisper(peer.heardAgo, "no whisper yet") }
+local function peerLine(peer, matches)
+  local parts = {
+    ("%s (key %s)"):format(peer.name, peer.key),
+    "found by " .. tostring(peer.found),
+    lastWhisper(peer.heardAgo, "no whisper yet"),
+  }
   if peer.unanswered then parts[#parts + 1] = ("unanswered for %d s"):format(peer.unanswered) end
-  if peer.silentFor then
-    parts[#parts + 1] = ("silent for %d s, retry in %d s"):format(peer.silentFor, peer.retryIn)
-  end
-  parts[#parts + 1] = "Member: " .. memberAnswering(members, peer.key)
+  if peer.silent then parts[#parts + 1] = ("silent, retry in %d s"):format(peer.retryIn) end
+  parts[#parts + 1] = "Member: " .. membersText(matches[peer.key])
   return "  " .. table.concat(parts, " · ")
 end
 
@@ -98,7 +98,7 @@ local function memberLine(member)
   return "  " .. table.concat({
     ("%s (%s)"):format(member.name, member.id),
     member.state,
-    lastWhisper(member.heardAgo, "no whisper since login"),
+    lastWhisper(member.heardAgo, "no whisper since login or since they last left"),
     "in the channel: " .. yesNo(member.inChannel),
     "names: " .. table.concat(member.channelNames, ", "),
     written,
@@ -115,9 +115,12 @@ local function addListLines(lines, title, list, line)
 end
 
 local function addPresenceLines(lines)
-  local members = ns.core:presenceReport()
-  addListLines(lines, "Peers in the channel", ns.ChannelLink.peerList(), function(peer) return peerLine(peer, members) end)
-  addListLines(lines, "Other Members", members, memberLine)
+  local peers = ns.ChannelLink.peerList()
+  local keys = {}
+  for i, peer in ipairs(peers) do keys[i] = peer.key end
+  local report = ns.core:presenceReport(keys)
+  addListLines(lines, "Peers in the channel", peers, function(peer) return peerLine(peer, report.matches) end)
+  addListLines(lines, "Other Members", report.members, memberLine)
 end
 
 function Report.text()

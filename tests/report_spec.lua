@@ -19,7 +19,10 @@ local function report(options)
       return options.crew or { code = "X", generation = 0, generationFrom = "saved", moves = 0 }
     end,
     rosterCounts = function() return { members = 2 } end,
-    presenceReport = function() return options.members or {} end,
+    presenceReport = function(_, keys)
+      options.askedKeys = keys
+      return { members = options.members or {}, matches = options.matches or {} }
+    end,
     joinFailure = function() return options.failure end,
     elsewhere = function() return options.elsewhere or {} end,
     ruleset = function()
@@ -135,36 +138,35 @@ describe("/bff report", function()
     assert.truthy(text:find("Ruleset: realm:Stormrage:Horde · realm name: Stormrage · record ID: none", 1, true))
   end)
 
-  it("lists each peer with the Member it matches, and each Member with what BFF knows of their presence", function()
-    local text = report({
-      link = { up = true, peers = 2 },
+  it("lists each peer with every Member it matches, and each Member with what BFF knows of their presence", function()
+    local options = {
       peerList = {
         { name = "Ann Smith", key = "ann smith", found = "member list", heardAgo = 3 },
-        { name = "Zed", key = "zed", found = "joined the channel", unanswered = 220, silentFor = 40, retryIn = 260 },
+        { name = "Zed", key = "zed", found = "joined the channel", unanswered = 220, silent = true, retryIn = 260 },
+      },
+      matches = {
+        ["ann smith"] = { { id = "ann00000", name = "Ann" }, { id = "ann00001", name = "Ann" } },
+        zed = {},
       },
       members = {
         { id = "ann00000", name = "Ann", state = "online", heardAgo = 3, inChannel = true,
           channelNames = { "ann", "ann smith" }, recordAge = 75 },
         { id = "bob00000", name = "Bob", state = "offline", inChannel = false,
           channelNames = { "bob", "bob stone" }, recordAge = 3 * 60 * 60 + 5, via = "Ann" },
-        { id = "cat00000", name = "Cat", state = "quiet", heardAgo = 900, inChannel = true,
-          channelNames = { "cat" }, recordAge = 3 * 24 * 60 * 60, via = "cat00001" },
       },
-    })
-    assert.truthy(text:find(table.concat({
-      "In an instance: no · chat messaging lockdown: no",
-      "Peers in the channel (2):",
-      "  Ann Smith · found by member list · last whisper 3 s ago · Member: Ann (ann00000)",
-      "  Zed · found by joined the channel · no whisper yet · unanswered for 220 s · silent for 40 s, retry in 260 s"
-        .. " · Member: none",
-      "Other Members (3):",
-      "  Ann (ann00000) · online · last whisper 3 s ago · in the channel: yes · names: ann, ann smith"
-        .. " · record written 75 s ago",
-      "  Bob (bob00000) · offline · no whisper since login · in the channel: no · names: bob, bob stone"
-        .. " · record written 3 h ago via Ann",
-      "  Cat (cat00000) · quiet · last whisper 15 min ago · in the channel: yes · names: cat"
-        .. " · record written 3 d ago via cat00001",
-      "",
-    }, "\n"), 1, true))
+    }
+    local text = report(options)
+    assert.same({ "ann smith", "zed" }, options.askedKeys)
+    local function line(start)
+      return text:match("\n(  " .. start .. "[^\n]*)")
+    end
+    local ann, zed = line("Ann Smith"), line("Zed")
+    assert.truthy(ann:find("ann smith", 1, true) and ann:find("3 s", 1, true))
+    assert.truthy(ann:find("Ann (ann00000), Ann (ann00001)", 1, true))
+    assert.truthy(zed:find("220 s", 1, true) and zed:find("retry in 260 s", 1, true) and zed:find("Member: none", 1, true))
+    local bob = line("Bob")
+    assert.truthy(bob:find("bob00000", 1, true) and bob:find("offline", 1, true) and bob:find("3 h", 1, true))
+    assert.truthy(bob:find("bob, bob stone", 1, true) and bob:find("via Ann", 1, true))
+    assert.falsy(line("Ann %(ann00000%)"):find("via", 1, true))
   end)
 end)

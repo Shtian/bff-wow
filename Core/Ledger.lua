@@ -575,9 +575,8 @@ function Ledger:inChannel(id)
   return false
 end
 
-function Ledger:channelNamesOf(id)
-  local record, seen, names = self.db.records[id], {}, {}
-  if not record then return names end
+function Ledger.channelNamesOf(record)
+  local seen, names = {}, {}
   for _, character in pairs(record.characters) do
     for _, name in ipairs({ channelNames(character) }) do
       local lower = name:lower()

@@ -268,13 +268,22 @@ describe("Roster", function()
       local net, clients, ns = crew({ "Ann", "Bob" })
       local a, b = clients[1], clients[2]
       local zed = character("Zed", 5, { lastName = "Stone", lastPlayed = net:now() - 30 })
+      local otherZed = character("Zed", 9, { guid = "Player-0-Zed2", lastPlayed = net:now() - 30 })
       b.core:received(ns.Codec.encode({ type = "DATA", from = a.memberId, records = {
         { id = "zed00000", version = net:now() - 30, characters = { [zed.guid] = zed } },
+        { id = "zed00001", version = net:now() + 2, characters = { [otherZed.guid] = otherZed } },
       } }))
 
-      local members = b.core:presenceReport()
-      assert.equal(2, #members)
+      local report = b.core:presenceReport({ "ann", "zed", "nobody" })
+      local members = report.members
+      assert.equal(3, #members)
       local ann, stranger = members[1], members[2]
+      assert.equal(0, members[3].recordAge)
+      assert.same({
+        ann = { { id = a.memberId, name = "Ann" } },
+        zed = { { id = "zed00000", name = "Zed" }, { id = "zed00001", name = "Zed" } },
+        nobody = {},
+      }, report.matches)
       assert.same({ "Ann", a.memberId, "online", true, { "ann" }, true },
         { ann.name, ann.id, ann.state, ann.inChannel, ann.channelNames, ann.heardAgo < 60 })
       assert.same({
@@ -284,7 +293,7 @@ describe("Roster", function()
 
       a:lockdown(true)
       net:run(13 * 60)
-      assert.equal("quiet", b.core:presenceReport()[1].state)
+      assert.equal("quiet", b.core:presenceReport({}).members[1].state)
     end)
   end)
 

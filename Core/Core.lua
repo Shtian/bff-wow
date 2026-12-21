@@ -704,8 +704,8 @@ function Core:rosterCounts()
   return counts
 end
 
-function Core:presenceReport()
-  return ns.Roster.presenceReport(self.session.ledger, self.now())
+function Core:presenceReport(peerKeys)
+  return ns.Roster.presenceReport(self.session.ledger, self.now(), peerKeys)
 end
 
 local function onlineChanged(self)

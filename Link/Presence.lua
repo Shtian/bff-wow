@@ -82,6 +82,7 @@ local function deliverHeld(self, key)
   local waiting = self.strangers[key]
   self.strangers[key] = nil
   if not waiting then return end
+  self.heardAt[key] = waiting.lastAt
   self.trace(("  delivering %d held whispers from %s"):format(#waiting.messages, self.peers[key]))
   for _, message in ipairs(waiting.messages) do self.on.deliver(message, waiting.name) end
 end
@@ -163,6 +164,7 @@ function Presence:heard(name, message)
     self.trace(("holding whispers from %s: not in the member list yet"):format(name))
     self.on.askList()
   end
+  waiting.lastAt = self.now()
   if #waiting.messages < STRANGER_MAX then
     waiting.messages[#waiting.messages + 1] = message
   else
@@ -254,15 +256,15 @@ end
 function Presence:peerList()
   local now, list = self.now(), {}
   for _, key in ipairs(sortedKeys(self.peers)) do
-    local silentFor = self.silent[key]
+    local since = self.silent[key]
     list[#list + 1] = {
       name = self.peers[key],
       key = key,
       found = self.found[key],
       heardAgo = self.heardAt[key] and now - self.heardAt[key],
       unanswered = self.unanswered[key],
-      silentFor = silentFor,
-      retryIn = silentFor and math.max(0, RETRY - silentFor),
+      silent = since ~= nil or nil,
+      retryIn = since and math.max(0, RETRY - since),
     }
   end
   return list

@@ -130,7 +130,17 @@ local function byNameThenId(a, b)
   return a.id < b.id
 end
 
-function Roster.presenceReport(ledger, now)
+local function answering(members, key)
+  local matches = {}
+  for _, member in ipairs(members) do
+    for _, name in ipairs(member.channelNames) do
+      if name == key then matches[#matches + 1] = { id = member.id, name = member.name } end
+    end
+  end
+  return matches
+end
+
+function Roster.presenceReport(ledger, now, peerKeys)
   local members, own = {}, ledger:memberId()
   for id, record in ledger:records() do
     if id ~= own then
@@ -141,14 +151,16 @@ function Roster.presenceReport(ledger, now)
         state = record.left and "left" or STATE_OF[presence(ledger, id, record, now)] or "offline",
         heardAgo = heard and now - heard,
         inChannel = ledger:inChannel(id),
-        channelNames = ledger:channelNamesOf(id),
-        recordAge = now - record.version,
+        channelNames = ns.Ledger.channelNamesOf(record),
+        recordAge = math.max(0, now - record.version),
         via = memberNameOf(ledger, ledger:via(id), now),
       }
     end
   end
   table.sort(members, byNameThenId)
-  return members
+  local matches = {}
+  for _, key in ipairs(peerKeys) do matches[key] = answering(members, key) end
+  return { members = members, matches = matches }
 end
 
 function Roster.changeWatch()
