@@ -2127,6 +2127,11 @@ local SEARCH_FAILED = {
   lockdown = "searchLockdown",
 }
 
+local function searchFailure(crew, why)
+  if why == "empty" and (crew.generation or 0) > 0 then return "crewMayBeBehind" end
+  return SEARCH_FAILED[why]
+end
+
 local function searchStillWanted(self, crew, quiet)
   return self.session.slot.crew == crew and not crew.leaving and (not quiet or crew.unheard)
 end
@@ -2137,7 +2142,8 @@ function Core:searched(crew, found, why, quiet)
   if found and ledger:needsKnownName() and not ledger:anyMemberNamed(found.names) then found, why = nil, "strangers" end
   if quiet and (why == "cancelled" or why == "lockdown") then self.session:unheardSearch(false) end
   if not found then
-    if SEARCH_FAILED[why] and not quiet then self.listener("notice", SEARCH_FAILED[why]) end
+    local notice = searchFailure(crew, why)
+    if notice and not quiet then self.listener("notice", notice) end
     return
   end
   if not self.session:moveUpTo(found.generation, "found the Crew there") then return end
