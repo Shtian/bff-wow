@@ -2,6 +2,6 @@
 bff: patch
 ---
 
-Find them tells you when a friend should press it instead.
+Find them suggests when a friend could try it instead.
 
-If BFF finds no one in its next channels, your friends may be behind on an earlier one. BFF now suggests asking a friend to press Find them while you're both online.
+Your friends may be behind on an earlier channel, where your own search can't reach them. If your Crew has changed channels before and BFF finds no one, it now suggests asking a friend to press Find them while you're both online.
