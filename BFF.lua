@@ -22,6 +22,8 @@ local MESSAGES = {
   searchingAhead = "Looking for your Crew in BFF's next channels...",
   crewFound = "Found your Crew in another channel, and moved there.",
   crewNotFound = "No one from your Crew is in BFF's next channels. Try again while a friend you can't see is online.",
+  crewMayBeBehind = "No one from your Crew is in BFF's next channels. They may be in an earlier one: "
+    .. "while you're both online, ask a friend to press Find them in Settings.",
   searchStrangers = "BFF's next channel has players in it, but none from your Crew. BFF stayed where it was.",
   searchBroken = "The game won't let BFF into its next channels for your Crew. Try again later.",
   searchNoAnswer = "The game didn't answer when BFF looked for your Crew. Try again in a moment.",

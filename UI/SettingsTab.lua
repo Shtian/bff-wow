@@ -429,8 +429,9 @@ local extras = { paused = createLeave }
 
 local FIND_HELP = {
   "Sometimes the game breaks BFF's hidden channel, and your Crew moves on to a new one. "
-    .. "If you were offline then, you can end up behind on the old one.",
-  "Press Find them while a friend you can't see is online. Only the one left behind needs to press it.",
+    .. "Anyone offline then can end up behind on the old one.",
+  "Press Find them while a friend you can't see is online. If it finds no one, ask that friend to press it too: "
+    .. "it only finds friends who are ahead of you.",
 }
 local REPORT_HELP = {
   "Opens a report to copy into a CurseForge comment or Discord. It's the same as /bff report.",

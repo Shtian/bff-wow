@@ -330,6 +330,15 @@ describe("Channel generations", function()
       assert.equal(0, countEvents(deps, "notice"))
     end)
 
+    it("suggest a friend searches when the channels after a later generation are empty", function()
+      local ns, core, deps = searchingCore(answering(nil, "empty"))
+      receive(ns, core, "bob", { record("bob", 2000, { generation = 1 }) })
+      assert.is_true(core:searchAhead())
+      assert.equal(1, core:crew().generation)
+      assert.equal(1, countEvents(deps, "notice", "crewMayBeBehind"))
+      assert.equal(0, countEvents(deps, "notice", "crewNotFound"))
+    end)
+
     it("stop Find them and ignore a late result while leaving the Crew", function()
       local finish, keepSearching
       local _, core, deps = searchingCore(function(_, done, wanted)
