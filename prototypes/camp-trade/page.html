@@ -1,0 +1,131 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Question: what should "at a vendor" and "at the auction house" look like once they
+     move? Built by prototypes/camp-trade/build.mjs from the addon's own CampScene. ?variant=Today|A|1|2|3 -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Camp vendor and auction</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:#14121b; color:#e8e6e3; font:15px/1.45 system-ui,sans-serif; padding:20px 16px 96px; }
+  main { max-width:1240px; margin:auto; }
+  h1 { font-size:18px; margin:0; } h2 { font-size:15px; margin:32px 0 8px; }
+  p { margin:4px 0 0; color:#b9b6c6; max-width:75ch; }
+  canvas { flex:none; image-rendering:pixelated; display:block; max-width:100%; }
+  #stage { margin-top:16px; background:#26301f; border-radius:6px; display:flex; justify-content:center; padding:32px 0 16px; }
+  #stage.day { background:#5d7a45; } #stage.winter { background:#46505e; }
+  #facts { font-size:13px; }
+  .options { display:flex; flex-wrap:wrap; gap:8px 20px; margin-top:16px; }
+  .options div { display:flex; gap:4px; }
+  button { font:inherit; font-size:14px; color:inherit; background:#24222e; border:1px solid #45424f; border-radius:5px; padding:6px 12px; cursor:pointer; }
+  button:hover { background:#32303e; } button[aria-pressed=true] { background:#ffd14a; border-color:#ffd14a; color:#1a1400; }
+  button:focus-visible { outline:2px solid #7fc4ee; outline-offset:2px; }
+  #all { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:12px; }
+  figure { margin:0; } figure canvas { width:100%; background:#26301f; border-radius:6px; }
+  figcaption { font-size:13px; margin-top:4px; color:#b9b6c6; }
+  #bar { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:6px; background:#f4f1e8; color:#17151d; padding:6px; border-radius:8px; box-shadow:0 4px 18px #0009; white-space:nowrap; }
+  #bar button { background:#17151d; color:#f4f1e8; } #bar b { min-width:170px; text-align:center; font-size:14px; }
+</style></head><body><main>
+<h1 id="name"></h1><p id="blurb"></p>
+<div id="stage"><canvas id="main"></canvas></div><p id="facts"></p>
+<div class="options" id="options"></div>
+<h2>Close up</h2><div id="all"></div>
+</main>
+<nav id="bar"><button id="prev" aria-label="Previous variant">←</button><b id="label"></b><button id="next" aria-label="Next variant">→</button></nav>
+<script>
+/*DATA*/
+// ?strip=vendor-B&count=36 lays every tick side by side.
+const VARIANTS = {
+  Today: ["Today", "The bag and the gold sit still at their feet."],
+  A: ["Round 1, coins", "The one you found weak: coins stack up, glint and jump into the lap."],
+  1: ["Gavel", "Swings a gavel onto a block: going once, going twice, sold. The third bang sends a coin into the lap."],
+  2: ["Bidding paddle", "Raises a paddle twice for the lot on the crate, wins it and pulls it into the lap. Three lots take turns."],
+  3: ["Small board", "Reads down three listings, points at one and takes it. The list moves up."],
+};
+const KEYS = ["Today", "A", "1", "2", "3"], TICKS = 72, q = new URLSearchParams(location.search);
+const state = { variant: KEYS.includes(q.get("variant")) ? q.get("variant") : "1", look: q.get("look") || "night", swap: q.get("swap") === "1", zoom: +q.get("zoom") || 4 };
+let tick = +q.get("tick") || 0, paused = q.has("tick");
+const images = {}, $ = (id) => document.getElementById(id);
+const sceneFor = (variant, swap = state.swap) => DATA.scenes.find((s) => s.variant === variant && s.look === state.look && s.swap === swap);
+const cache = new Map();
+function compose(s, t) {
+  const key = [s.variant, s.look, s.swap, t].join();
+  if (cache.has(key)) return cache.get(key);
+  const c = new OffscreenCanvas(s.columns, s.rows), ctx = c.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  for (const id of s.frames[t]) {
+    const x = DATA.textures[id], img = images[x.file];
+    if (!img || x.x == null) continue;
+    const [l, r, top, b] = x.tc && x.tc.length ? x.tc : [0, 1, 0, 1], w = Math.round(x.w), h = Math.round(x.h);
+    if (w < 1 || h < 1) continue;
+    const sx = Math.min(l, r) * img.width, sy = Math.min(top, b) * img.height, sw = Math.abs(r - l) * img.width, sh = Math.abs(b - top) * img.height;
+    const part = new OffscreenCanvas(w, h), p = part.getContext("2d");
+    p.imageSmoothingEnabled = false;
+    p.save(); p.translate(r < l ? w : 0, b < top ? h : 0); p.scale(r < l ? -1 : 1, b < top ? -1 : 1);
+    p.drawImage(img, sx, sy, sw, sh, 0, 0, w, h); p.restore();
+    if (x.vc && x.vc.length) {
+      const d = p.getImageData(0, 0, w, h);
+      for (let i = 0; i < d.data.length; i += 4) for (let k = 0; k < 3; k++) d.data[i + k] *= x.vc[k];
+      p.putImageData(d, 0, 0);
+    }
+    ctx.globalAlpha = x.a ?? 1;
+    ctx.globalCompositeOperation = x.blend === "ADD" ? "lighter" : "source-over";
+    ctx.drawImage(part, Math.round(x.x), s.rows - Math.round(x.y) - h);
+  }
+  cache.set(key, c);
+  return c;
+}
+function paint(canvas, s, zoom, from = 0, width = s.columns) {
+  if (canvas.width !== width * zoom) { canvas.width = width * zoom; canvas.height = s.rows * zoom; }
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(compose(s, tick), from, 0, width, s.rows, 0, 0, canvas.width, canvas.height);
+}
+function closeUp(canvas, v, pose, zoom) {
+  const s = sceneFor(v, pose === "auction"), you = s.actors.find((x) => x.name === "You");
+  paint(canvas, s, zoom, Math.max(0, Math.floor(s.columns / 2) + you.x - 6), 38);
+}
+function strip() {
+  document.body.innerHTML = ""; document.body.style.cssText = "padding:4px;display:flex;flex-wrap:wrap;gap:3px";
+  const [pose, v] = q.get("strip").split("-");
+  for (tick = 0; tick < (+q.get("count") || 36); tick++) { const c = document.createElement("canvas"); closeUp(c, v, pose, 3); document.body.append(c); }
+}
+const tiles = [];
+for (const [pose, v] of [["vendor", "A"], ...KEYS.map((v) => ["auction", v])]) {
+  const f = document.createElement("figure"), c = document.createElement("canvas"), t = document.createElement("figcaption");
+  t.textContent = `${pose === "vendor" ? "Vendor" : "Auction"}: ${v === "Today" ? "today" : pose === "vendor" ? "A, your pick" : v + ", " + VARIANTS[v][0].toLowerCase()}`;
+  f.append(c, t); $("all").append(f); tiles.push({ c, v, pose });
+}
+function draw() {
+  paint($("main"), sceneFor(state.variant), state.zoom);
+  for (const { c, v, pose } of tiles) {
+    closeUp(c, v, pose, 6);
+  }
+}
+function option(label, key, value) {
+  const b = document.createElement("button");
+  b.textContent = label; b.setAttribute("aria-pressed", state[key] === value);
+  b.onclick = () => { state[key] = value; sync(); };
+  return b;
+}
+function sync() {
+  const [name, blurb] = VARIANTS[state.variant], s = sceneFor(state.variant), title = state.variant === "Today" ? name : `${state.variant}: ${name}`;
+  $("name").textContent = $("label").textContent = title; $("blurb").textContent = blurb; $("stage").className = state.look;
+  $("facts").textContent = `Room kept clear toward the fire: vendor ${s.reach.vendor.fore}, auction ${s.reach.auction.fore} columns (skinning keeps 11). ` +
+    `Camp width here: ${s.columns} columns${s.more ? ", " + s.more : ""}. ` + s.actors.map((a) => `${a.name}: ${a.pose === "seated" ? "by the fire" : a.pose}`).join(", ") + ".";
+  const groups = [[option("Night", "look", "night"), option("Day", "look", "day"), option("Winter", "look", "winter")],
+    [option("3x", "zoom", 3), option("4x", "zoom", 4), option("6x", "zoom", 6)], [option("Swap who's where", "swap", !state.swap)]];
+  groups[2][0].setAttribute("aria-pressed", state.swap);
+  const play = document.createElement("button"), step = document.createElement("button");
+  play.textContent = paused ? "Play" : "Pause"; play.onclick = () => { paused = !paused; sync(); };
+  step.textContent = "Step"; step.onclick = () => { paused = true; tick = (tick + 1) % TICKS; sync(); };
+  groups.push([play, step]);
+  $("options").replaceChildren(...groups.map((g) => { const d = document.createElement("div"); d.append(...g); return d; }));
+  if (!q.has("tick")) try { history.replaceState(null, "", "?" + new URLSearchParams({ variant: state.variant, look: state.look, swap: state.swap ? 1 : 0, zoom: state.zoom })); } catch {}
+  draw();
+}
+function cycle(by) { state.variant = KEYS[(KEYS.indexOf(state.variant) + by + KEYS.length) % KEYS.length]; sync(); }
+$("prev").onclick = () => cycle(-1); $("next").onclick = () => cycle(1);
+addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") cycle(-1); if (e.key === "ArrowRight") cycle(1); });
+Promise.all(Object.entries(IMAGES).map(async ([k, src]) => { const i = new Image(); i.src = src; await i.decode(); images[k] = i; }))
+  .then(() => { if (q.has("strip")) return strip(); sync(); setInterval(() => { if (!paused) { tick = (tick + 1) % TICKS; draw(); } }, 1000 / 6); document.body.dataset.ready = 1; });
+</script></body></html>
