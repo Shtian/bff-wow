@@ -89,6 +89,19 @@
 
 
 
+
+## 2.40.0
+<sub>2026-12-24</sub>
+
+- *(minor)*
+  Friends at a vendor or the auction house now move in the Pocket Camp.
+
+  At a vendor they toss junk into a bag that gulps it down and pops out a coin. At the auction house they raise a bidding paddle and win a sword, a gem or a shield.
+- *(patch)*
+  Find them suggests when a friend could try it instead.
+
+  Your friends may be behind on an earlier channel, where your own search can't reach them. If your Crew has changed channels before and BFF finds no one, it now suggests asking a friend to press Find them while you're both online.
+
 ## 2.39.2
 <sub>2026-12-21</sub>
 
