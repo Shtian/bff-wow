@@ -9,14 +9,14 @@ end
 local SLOTS = { "back", "node", "held", "fleck", "find" }
 local POSES = {
   "mining", "herbalism", "skinning", "alchemy", "blacksmithing", "enchanting", "engineering", "leatherworking",
-  "tailoring", "cooking", "firstAid",
+  "tailoring", "cooking", "firstAid", "vendor", "auction",
 }
 
-describe("The Camp's profession art", function()
-  it("animates every profession but fishing", function()
+describe("The Camp's profession and trading art", function()
+  it("animates every profession but fishing, a vendor and the auction house", function()
     local Sheet, poses = sheet(), {}
     for pose in pairs(Sheet.working) do poses[#poses + 1] = pose end
-    local named = {}
+    local named = { "vendor", "auction" }
     for _, profession in ipairs(load().Professions.ALL) do named[#named + 1] = profession.work end
     table.sort(poses)
     table.sort(named)

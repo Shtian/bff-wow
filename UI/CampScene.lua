@@ -108,8 +108,8 @@ local POSE = {
   fighting = { standing = true, tool = { "blade", 6, 12 } },
   crafting = { standing = true, tool = { "hammer", 5, 11 }, front = { "anvil", 5, -1, true } },
   fishing = { tool = { "rod", 7, 0, true }, pond = true },
-  vendor = { front = { "bag", 7, -2, true } },
-  auction = { front = { "coins", 8, -2, true } },
+  vendor = { standing = false },
+  auction = { standing = false },
   resting = { back = { "innSign", -1, -1, true } },
   afk = { away = true },
   flying = { lift = 9, back = { "griffin", -4, -7, true }, beat = wingbeat("griffin", -6, -3, -6),
@@ -129,7 +129,7 @@ local function topOf(frames, slot)
   return top
 end
 for pose, frames in pairs(Sheet.working) do
-  POSE[pose] = { standing = true }
+  POSE[pose] = POSE[pose] or { standing = true }
   HELD_TOP[frames] = topOf(frames, "held")
 end
 for _, frames in pairs(Sheet.fighting) do

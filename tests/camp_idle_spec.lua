@@ -339,6 +339,15 @@ describe("Seated figures around the fire", function()
     assert.equal(11, near(snap().rims, 9, 2))
   end)
 
+  it("keeps a figure at a vendor on the log, still rimmed", function()
+    view.actors[1].pose = "vendor"
+    band:Draw(view)
+    step(402)
+    assert.equal(11, near(snap().rims, 9, 2))
+    view.actors[1].pose = "seated"
+    band:Draw(view)
+  end)
+
   local function facing(pattern)
     local turned = {}
     for _, t in ipairs(textures) do
