@@ -9,14 +9,14 @@ end
 local SLOTS = { "back", "node", "held", "fleck", "find" }
 local POSES = {
   "mining", "herbalism", "skinning", "alchemy", "blacksmithing", "enchanting", "engineering", "leatherworking",
-  "tailoring", "cooking", "firstAid",
+  "tailoring", "cooking", "firstAid", "vendor", "auction",
 }
 
-describe("The Camp's profession art", function()
-  it("animates every profession but fishing", function()
+describe("The Camp's profession and trading art", function()
+  it("animates every profession but fishing, a vendor and the auction house", function()
     local Sheet, poses = sheet(), {}
     for pose in pairs(Sheet.working) do poses[#poses + 1] = pose end
-    local named = {}
+    local named = { "vendor", "auction" }
     for _, profession in ipairs(load().Professions.ALL) do named[#named + 1] = profession.work end
     table.sort(poses)
     table.sort(named)
@@ -43,6 +43,23 @@ describe("The Camp's profession art", function()
     local Sheet, layout = sheet(), load().Core.CAMP_LAYOUT
     for _, pose in ipairs(POSES) do
       assert.same(Sheet.working[pose].reach, layout.working[pose], pose)
+    end
+  end)
+
+  it("keeps what a trader handles under ALT, over the head or the raised paddle", function()
+    local Sheet = sheet()
+    local head = 4 + Sheet.sprites.seated[4]
+    for _, pose in ipairs({ "vendor", "auction" }) do
+      local held, highest = 0, 0
+      for _, frame in ipairs(Sheet.working[pose]) do
+        for _, slot in ipairs(SLOTS) do
+          local part = frame[slot]
+          local top = part and part[3] + Sheet.sprites[part[1]][4] or 0
+          highest = math.max(highest, top)
+          if slot == "held" then held = math.max(held, top) end
+        end
+      end
+      assert.is_true(highest <= math.max(head + 1, held), pose)
     end
   end)
 end)

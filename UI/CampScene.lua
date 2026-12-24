@@ -108,8 +108,8 @@ local POSE = {
   fighting = { standing = true, tool = { "blade", 6, 12 } },
   crafting = { standing = true, tool = { "hammer", 5, 11 }, front = { "anvil", 5, -1, true } },
   fishing = { tool = { "rod", 7, 0, true }, pond = true },
-  vendor = { front = { "bag", 7, -2, true } },
-  auction = { front = { "coins", 8, -2, true } },
+  vendor = { standing = false },
+  auction = { standing = false },
   resting = { back = { "innSign", -1, -1, true } },
   afk = { away = true },
   flying = { lift = 9, back = { "griffin", -4, -7, true }, beat = wingbeat("griffin", -6, -3, -6),
@@ -129,7 +129,7 @@ local function topOf(frames, slot)
   return top
 end
 for pose, frames in pairs(Sheet.working) do
-  POSE[pose] = { standing = true }
+  POSE[pose] = POSE[pose] or { standing = true }
   HELD_TOP[frames] = topOf(frames, "held")
 end
 for _, frames in pairs(Sheet.fighting) do
@@ -1174,7 +1174,7 @@ local function drawActor(scene, parts, actor, f)
     parts.back:SetAlpha(1)
     local body = bodyFor(work, hop, standing, pose.body)
     if dead then body = "skeleton" end
-    local mirrored = turnedToFire(actor, work and not hop, hop or not standing, dead)
+    local mirrored = turnedToFire(actor, work and standing and not hop, hop or not standing, dead)
     local cheering = playing(scene, "ding", actor.memberId) or playing(scene, "maxLevel", actor.memberId)
     local idle = not dead and not standing and not hop and not cheering and body == "seated"
     local bob = idle and Fireside.bobs(actor, f) or 0
@@ -1204,7 +1204,7 @@ local function drawActor(scene, parts, actor, f)
     else
       headTop = drawHeadAndHat(scene, parts, actor, x, headRow(row, body) - bob, body, mirrored)
       if headTop then headTop = headTop + bob end
-      if not standing and (body == "seated" or body == "hop") then Fireside.rimDraw(scene, parts, actor, x, row, body, bob, mirrored) end
+      if not standing then Fireside.rimDraw(scene, parts, actor, x, row, body, bob, mirrored) end
       if idle and Fireside.blinks(actor, f) then Fireside.lids(scene, parts, actor, x, row, bob) end
     end
     for _, z in ipairs(parts.sleep) do z:Hide() end

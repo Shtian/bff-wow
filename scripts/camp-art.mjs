@@ -797,12 +797,64 @@ function firstAid(t) {
   return frame;
 }
 
+// Trading (vendor A and auction 2 of prototypes/camp-trade.html, on the
+// prototype/camp-trade branch), drawn and framed as the professions are,
+// but on the seat. At a vendor, junk hops from the lap into a coin bag at
+// the feet, the bag gulps and a coin spins up out of it and twinkles. At
+// the auction house, a paddle goes up twice for the lot on a crate, which
+// flashes and arcs into the lap. Everything stays under where ALT sits over
+// the head, or over the raised paddle. SIT_RAISED raises the arm on the lit
+// side, which a seated figure turns to the fire.
+const SIT_RAISED = [
+  SIT[0], SIT[1], ".KK111223K..", "KSK2hHhh3K..", "K1KSKSSKsK..", "K1KpSSSspK..", ".K1K2332K...", ".K112YG23K..",
+  "..K1244233K.", "..KHBYBBBsK.", ...SIT.slice(10),
+];
+const BAG = ["..A.A..", "...a...", "..AAA..", ".AAAAA.", "AAAGAAa", "AAGGGAa", "AAAGAAa", ".AAAAa."];
+const BAG_GULP = [".A...A.", "..aaa..", ".AAAAA.", "AAAGAAa", "AAGGGAa", "AAAGAAa", "AAAAAAa"];
+const JUNK = [["..W", ".Z.", "A.."], [".N.", "EXE", "XXX"], ["MM.", "MM.", "MMM"]];
+const COIN_SPIN = [["GY", "OG"], ["Y", "O"]];
+const SELL_FOR = 12;
+const SELLING = { node: named("coinBag"), junk: named("junk"), coin: named("coin"), twinkle: named("coinTwinkle") };
+function vendor(t) {
+  const p = t % SELL_FOR, gulp = p === 5 || p === 6;
+  const frame = { body: "seated", node: SELLING.node(layer().art(gulp ? BAG_GULP : BAG, 8, 3).outline()) };
+  if (p < 5) frame.find = SELLING.junk(layer().art(JUNK[Math.floor(t / SELL_FOR) % JUNK.length], ...arc(p, [8, 8], [10, 10], 5, 5)).outline());
+  else if (p >= 6 && p < 10) frame.find = SELLING.coin(layer().art(COIN_SPIN[p % 2], 11, 9 + (p - 6) * 2).outline());
+  else if (p >= 10) frame.find = SELLING.twinkle(twinkle(11, 16, p));
+  return frame;
+}
+const LOTS = [
+  ["..W..", "..F..", "..F..", "..F..", ".GGG.", "..a.."],
+  ["..I..", ".IWI.", "IVIVI", ".VIV.", "..V.."],
+  [".GGG.", "GRRRG", "GRYRG", "GRRRG", ".GRG.", "..G.."],
+];
+const LOT_CRATE = ["AAAAA", "aAaAa", "AAAAA"];
+const PADDLE = ["NNN", "NEN", "NNN", ".a.", ".a."];
+const BID_FOR = 24;
+const BIDDING = { lot: named("lot"), twinkle: named("lotTwinkle") };
+function auction(t) {
+  const p = t % BID_FOR, lot = LOTS[Math.floor(t / BID_FOR) % LOTS.length];
+  const bid = (p >= 3 && p < 6) || (p >= 8 && p < 12);
+  const frame = {
+    body: bid ? "sitRaise" : "seated",
+    back: ["lotCrate", layer().art(LOT_CRATE, 11, 3).outline()],
+    held: ["paddle", layer().art(PADDLE, ...(bid ? [9, 14] : [7, 5])).outline()],
+  };
+  if (p < 14) frame.node = BIDDING.lot(layer().art(lot, 11, p === 0 ? 8 : 7).outline());
+  if (p === 3 || p === 8) frame.fleck = ["bidSparks", layer().set(7, 18, "Y").set(6, 16, "W").set(13, 18, "Y").set(14, 16, "W")];
+  if (p === 12 || p === 13) frame.find = ["lotFlash", star(13, 14, "W", "Y")];
+  else if (p >= 14 && p < 20) frame.find = BIDDING.lot(layer().art(lot, ...arc(p - 14, [11, 7], [4, 6], 7, 6)).outline());
+  else if (p >= 20 && p < 23) frame.find = BIDDING.twinkle(twinkle(6, 9, p));
+  return frame;
+}
+
 const WORK_SLOTS = ["back", "node", "held", "fleck", "find"];
 const WORK_POSES = {
   mining: [mining, SWING.length * FIND_EVERY], herbalism: [herbalism, PER_FLOWER * 3 + 6], skinning: [skinning, CUT.length],
   alchemy: [alchemy, BREW_FOR * BREWS.length], blacksmithing: [blacksmithing, SMITH_SWING.length * HEAT.length],
   enchanting: [enchanting, ENCHANT_FOR], engineering: [engineering, TINKER_FOR], leatherworking: [leatherworking, SCRAPE_FOR],
   tailoring: [tailoring, SPOKES.length], cooking: [cooking, STIR.length * 2 * 3], firstAid: [firstAid, BANDAGE_FOR],
+  vendor: [vendor, SELL_FOR * JUNK.length], auction: [auction, BID_FOR * LOTS.length],
 };
 // Every tick of each animation as a frame: its body, how the body moves
 // (dx, lift and alpha, set only when a draw says so) and each slot's
@@ -1340,10 +1392,6 @@ const FIGHT = frameTables(FIGHTS, FIGHT_SLOTS, FIGHT_PAL, (cls, slot, l) => {
 
 // An anvil at a crafter's feet.
 const ANVIL = outlined(["ZZZZZZZZZ", "TZZZZZZZt", ".TTTTTtt.", "...TTt...", "..TTTTt..", ".TTTTTTt."]);
-// At a seated figure's feet: a vendor's coin bag and the auction house's
-// stacked gold.
-const BAG = outlined(["..A.A..", "...a...", "..AAA..", ".AAAAA.", "AAAGAAa", "AAGGGAa", "AAAGAAa", ".AAAAa."]);
-const COINS = outlined([".GYYG.", "GYWWYG", "OGYYGO", "GOGGOG", "OGYYGO", "GOGGOG", "OGYYGO", ".OGGO."]);
 // The Pocket Camp's crate by the fire, there while Spare notices wait
 // unseen: a wooden crate, its lid lifted on something gold. Outlined.
 const CRATE = outlined([".GYG..", "AAAAAA", "aAaaAa", "aAaaAa", "AAAAAA"]);
@@ -1879,7 +1927,7 @@ const RACE_SEXES = { m: "M", f: "F" };
 // hop's own, and the sleeper's, whose face takes the race's skin.
 const RACE_BODIES = {
   seated: SIT, hop: HOP, asleep: BED[0], asleep2: BED[1], crouch: CROUCH, stand: STAND, raise: STAND_RAISED,
-  strike: STAND_STRIKE, jump: STAND_JUMP, hold: HOLD, walk1: WALK[0], walk2: WALK[1], wave1: WAVE[0], wave2: WAVE[1],
+  strike: STAND_STRIKE, jump: STAND_JUMP, sitRaise: SIT_RAISED, hold: HOLD, walk1: WALK[0], walk2: WALK[1], wave1: WAVE[0], wave2: WAVE[1],
 };
 const raceSkin = (rows, look) => paint(rows, { ...PAL, S: look.pal.S, s: look.pal.s, p: look.pal.p });
 // The head over a body's top rows. Where the body moved an arm next to
@@ -1921,7 +1969,7 @@ function raceHead(body, look, head) {
   for (const [x, y, color] of changed) grid[y - top][x - left] = color;
   return { grid, x: left, bottom: body.length - top - grid.length };
 }
-const RACE_HEAD_BODIES = { seated: SIT, hop: HOP, hold: HOLD };
+const RACE_HEAD_BODIES = { seated: SIT, hop: HOP, hold: HOLD, sitRaise: SIT_RAISED };
 const RACES = Object.entries(RACE_LOOKS).map(([key, look]) => {
   const sexes = look.m ? Object.keys(RACE_SEXES) : [null];
   const heads = sexes.map((sex) => {
@@ -2011,14 +2059,14 @@ function faceLid(px, label) {
   return color;
 }
 function buildFirelight() {
-  const rim = { seated: {}, hop: {} };
+  const rim = { seated: {}, hop: {}, sitRaise: {} };
   const lids = {};
-  const bodies = [["seated", SIT, true], ["hop", HOP, false]];
-  for (const [bodyName, rows, withBob] of bodies) {
+  const bodies = [["seated", SIT, true, true], ["hop", HOP, false, true], ["sitRaise", SIT_RAISED, false, false]];
+  for (const [bodyName, rows, withBob, symmetric] of bodies) {
     const table = rim[bodyName];
     const plain = raceFigure(rows, RACE_LOOKS.human, null);
     table.default = { rest: rimPoints(plain) };
-    assertRimMirrors(plain, table.default.rest, `${bodyName} default rest`);
+    if (symmetric) assertRimMirrors(plain, table.default.rest, `${bodyName} default rest`);
     if (withBob) {
       const bobbed = bobComposite(rows, RACE_LOOKS.human, null);
       table.default.bob = rimPoints(bobbed);
@@ -2031,7 +2079,7 @@ function buildFirelight() {
         const name = sex ? `${key}_${sex}` : key;
         const posed = raceFigure(rows, look, head);
         table[name] = { rest: rimPoints(posed) };
-        assertRimMirrors(posed, table[name].rest, `${bodyName} ${name} rest`);
+        if (symmetric) assertRimMirrors(posed, table[name].rest, `${bodyName} ${name} rest`);
         if (withBob) {
           const bobbed = bobComposite(rows, look, head);
           table[name].bob = rimPoints(bobbed);
@@ -2421,7 +2469,7 @@ const SPRITES = [
   ["flare1", paint(FLARE[0], FLARE_PAL)], ["flare2", paint(FLARE[1], FLARE_PAL)],
   ["flare3", paint(FLARE[2], FLARE_PAL)],
   ["blade", skin(BLADE)], ["hammer", skin(HAMMER)], ["anvil", skin(ANVIL)],
-  ["bag", skin(BAG)], ["coins", skin(COINS)], ["innSign", skin(INN_SIGN)], ["quest", skin(QUEST)], ["crate", skin(CRATE)], ["trophyCup", skin(TROPHY_CUP)], ["cupSparkle1", skin(CUP_SPARKLE[0])], ["cupSparkle2", skin(CUP_SPARKLE[1])],
+  ["innSign", skin(INN_SIGN)], ["quest", skin(QUEST)], ["crate", skin(CRATE)], ["trophyCup", skin(TROPHY_CUP)], ["cupSparkle1", skin(CUP_SPARKLE[0])], ["cupSparkle2", skin(CUP_SPARKLE[1])],
   ["griffin", skin(GRIFFIN)], ["griffinWing", skin(GRIFFIN_WING)], ["griffinWingUp", skin(GRIFFIN_WING_UP)],
   ["windRider", paint(WIND_RIDER, WIND_RIDER_PAL)], ["windRiderWing", paint(WIND_RIDER_WING, WIND_RIDER_PAL)],
   ["griffinWingHigh", skin(GRIFFIN_WING_HIGH)], ["griffinWingDown", skin(GRIFFIN_WING_DOWN)],
@@ -2462,6 +2510,7 @@ const SPRITES = [
   ["standCloth", cloth(STAND, CLOTH)], ["stand", skin(STAND)],
   ["raiseCloth", cloth(STAND_RAISED, CLOTH)], ["raise", skin(STAND_RAISED)],
   ["strikeCloth", cloth(STAND_STRIKE, CLOTH)], ["strike", skin(STAND_STRIKE)],
+  ["sitRaiseCloth", cloth(SIT_RAISED, CLOTH)], ["sitRaise", skin(SIT_RAISED)],
   ["jumpCloth", cloth(STAND_JUMP, CLOTH)], ["jump", skin(STAND_JUMP)],
   ...WORK.sprites,
   ...FIGHT.sprites,
