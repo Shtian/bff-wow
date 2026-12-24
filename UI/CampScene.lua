@@ -1204,7 +1204,7 @@ local function drawActor(scene, parts, actor, f)
     else
       headTop = drawHeadAndHat(scene, parts, actor, x, headRow(row, body) - bob, body, mirrored)
       if headTop then headTop = headTop + bob end
-      if not standing and Sheet.rim[body] then Fireside.rimDraw(scene, parts, actor, x, row, body, bob, mirrored) end
+      if not standing then Fireside.rimDraw(scene, parts, actor, x, row, body, bob, mirrored) end
       if idle and Fireside.blinks(actor, f) then Fireside.lids(scene, parts, actor, x, row, bob) end
     end
     for _, z in ipairs(parts.sleep) do z:Hide() end
