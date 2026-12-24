@@ -339,15 +339,6 @@ describe("Seated figures around the fire", function()
     assert.equal(11, near(snap().rims, 9, 2))
   end)
 
-  it("keeps a figure at a vendor on the log, still rimmed", function()
-    view.actors[1].pose = "vendor"
-    band:Draw(view)
-    step(402)
-    assert.equal(11, near(snap().rims, 9, 2))
-    view.actors[1].pose = "seated"
-    band:Draw(view)
-  end)
-
   local function facing(pattern)
     local turned = {}
     for _, t in ipairs(textures) do
@@ -390,6 +381,24 @@ describe("Seated figures around the fire", function()
       step(f)
       assert.same({ false, true }, facing("^%a+Cloth"), f)
       assert.same({ false, true }, facing("^pick"), f)
+    end
+  end)
+
+  it("keeps a trader on the log with the lit edge to the fire on both sides, bidding too", function()
+    for _, pose in ipairs({ "vendor", "auction" }) do
+      workingPair(pose)
+      local leftX, rightX = place(-21, 0), place(9, 0)
+      local half = 6 * band:Unit()
+      for f = 700, 771 do
+        step(f)
+        local shot, lit = snap(), { left = 0, right = 0 }
+        for _, rim in ipairs(shot.rims) do
+          if rim.x >= leftX + half and rim.x < leftX + 2 * half then lit.left = lit.left + 1 end
+          if rim.x >= rightX and rim.x < rightX + half then lit.right = lit.right + 1 end
+        end
+        assert.is_true(lit.left >= 10, pose .. " " .. f)
+        assert.is_true(lit.right >= 10, pose .. " " .. f)
+      end
     end
   end)
 

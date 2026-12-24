@@ -45,6 +45,23 @@ describe("The Camp's profession and trading art", function()
       assert.same(Sheet.working[pose].reach, layout.working[pose], pose)
     end
   end)
+
+  it("keeps what a trader handles under ALT, over the head or the raised paddle", function()
+    local Sheet = sheet()
+    local head = 4 + Sheet.sprites.seated[4]
+    for _, pose in ipairs({ "vendor", "auction" }) do
+      local held, highest = 0, 0
+      for _, frame in ipairs(Sheet.working[pose]) do
+        for _, slot in ipairs(SLOTS) do
+          local part = frame[slot]
+          local top = part and part[3] + Sheet.sprites[part[1]][4] or 0
+          highest = math.max(highest, top)
+          if slot == "held" then held = math.max(held, top) end
+        end
+      end
+      assert.is_true(highest <= math.max(head + 1, held), pose)
+    end
+  end)
 end)
 
 describe("The Camp's fight art", function()

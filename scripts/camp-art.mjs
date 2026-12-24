@@ -801,10 +801,14 @@ function firstAid(t) {
 // prototype/camp-trade branch), drawn and framed as the professions are,
 // but on the seat. At a vendor, junk hops from the lap into a coin bag at
 // the feet, the bag gulps and a coin spins up out of it and twinkles. At
-// the auction house, a paddle goes up twice (SIT_RAISED, the seated figure
-// with the smith's raised arm) for the lot on a crate, which flashes and
-// arcs into the lap.
-const SIT_RAISED = [...STAND_RAISED.slice(0, 10), ...SIT.slice(10)];
+// the auction house, a paddle goes up twice for the lot on a crate, which
+// flashes and arcs into the lap. Everything stays under where ALT sits over
+// the head, or over the raised paddle. SIT_RAISED raises the arm on the lit
+// side, which a seated figure turns to the fire.
+const SIT_RAISED = [
+  SIT[0], SIT[1], ".KK111223K..", "KSK2hHhh3K..", "K1KSKSSKsK..", "K1KpSSSspK..", ".K1K2332K...", ".K112YG23K..",
+  "..K1244233K.", "..KHBYBBBsK.", ...SIT.slice(10),
+];
 const BAG = ["..A.A..", "...a...", "..AAA..", ".AAAAA.", "AAAGAAa", "AAGGGAa", "AAAGAAa", ".AAAAa."];
 const BAG_GULP = [".A...A.", "..aaa..", ".AAAAA.", "AAAGAAa", "AAGGGAa", "AAAGAAa", "AAAAAAa"];
 const JUNK = [["..W", ".Z.", "A.."], [".N.", "EXE", "XXX"], ["MM.", "MM.", "MMM"]];
@@ -815,8 +819,8 @@ function vendor(t) {
   const p = t % SELL_FOR, gulp = p === 5 || p === 6;
   const frame = { body: "seated", node: SELLING.node(layer().art(gulp ? BAG_GULP : BAG, 8, 3).outline()) };
   if (p < 5) frame.find = SELLING.junk(layer().art(JUNK[Math.floor(t / SELL_FOR) % JUNK.length], ...arc(p, [8, 8], [10, 10], 5, 5)).outline());
-  else if (p >= 6 && p < 10) frame.find = SELLING.coin(layer().art(COIN_SPIN[p % 2], 11, 11 + (p - 6) * 2).outline());
-  else if (p >= 10) frame.find = SELLING.twinkle(twinkle(11, 18, p));
+  else if (p >= 6 && p < 10) frame.find = SELLING.coin(layer().art(COIN_SPIN[p % 2], 11, 9 + (p - 6) * 2).outline());
+  else if (p >= 10) frame.find = SELLING.twinkle(twinkle(11, 16, p));
   return frame;
 }
 const LOTS = [
@@ -837,9 +841,9 @@ function auction(t) {
     held: ["paddle", layer().art(PADDLE, ...(bid ? [9, 14] : [7, 5])).outline()],
   };
   if (p < 14) frame.node = BIDDING.lot(layer().art(lot, 11, p === 0 ? 8 : 7).outline());
-  if (p === 3 || p === 8) frame.fleck = ["bidSparks", layer().set(7, 18, "Y").set(10, 21, "W").set(13, 18, "Y")];
+  if (p === 3 || p === 8) frame.fleck = ["bidSparks", layer().set(7, 18, "Y").set(6, 16, "W").set(13, 18, "Y").set(14, 16, "W")];
   if (p === 12 || p === 13) frame.find = ["lotFlash", star(13, 14, "W", "Y")];
-  else if (p >= 14 && p < 20) frame.find = BIDDING.lot(layer().art(lot, ...arc(p - 14, [11, 7], [4, 6], 9, 6)).outline());
+  else if (p >= 14 && p < 20) frame.find = BIDDING.lot(layer().art(lot, ...arc(p - 14, [11, 7], [4, 6], 7, 6)).outline());
   else if (p >= 20 && p < 23) frame.find = BIDDING.twinkle(twinkle(6, 9, p));
   return frame;
 }
@@ -1965,7 +1969,7 @@ function raceHead(body, look, head) {
   for (const [x, y, color] of changed) grid[y - top][x - left] = color;
   return { grid, x: left, bottom: body.length - top - grid.length };
 }
-const RACE_HEAD_BODIES = { seated: SIT, hop: HOP, hold: HOLD };
+const RACE_HEAD_BODIES = { seated: SIT, hop: HOP, hold: HOLD, sitRaise: SIT_RAISED };
 const RACES = Object.entries(RACE_LOOKS).map(([key, look]) => {
   const sexes = look.m ? Object.keys(RACE_SEXES) : [null];
   const heads = sexes.map((sex) => {
@@ -2055,14 +2059,14 @@ function faceLid(px, label) {
   return color;
 }
 function buildFirelight() {
-  const rim = { seated: {}, hop: {} };
+  const rim = { seated: {}, hop: {}, sitRaise: {} };
   const lids = {};
-  const bodies = [["seated", SIT, true], ["hop", HOP, false]];
-  for (const [bodyName, rows, withBob] of bodies) {
+  const bodies = [["seated", SIT, true, true], ["hop", HOP, false, true], ["sitRaise", SIT_RAISED, false, false]];
+  for (const [bodyName, rows, withBob, symmetric] of bodies) {
     const table = rim[bodyName];
     const plain = raceFigure(rows, RACE_LOOKS.human, null);
     table.default = { rest: rimPoints(plain) };
-    assertRimMirrors(plain, table.default.rest, `${bodyName} default rest`);
+    if (symmetric) assertRimMirrors(plain, table.default.rest, `${bodyName} default rest`);
     if (withBob) {
       const bobbed = bobComposite(rows, RACE_LOOKS.human, null);
       table.default.bob = rimPoints(bobbed);
@@ -2075,7 +2079,7 @@ function buildFirelight() {
         const name = sex ? `${key}_${sex}` : key;
         const posed = raceFigure(rows, look, head);
         table[name] = { rest: rimPoints(posed) };
-        assertRimMirrors(posed, table[name].rest, `${bodyName} ${name} rest`);
+        if (symmetric) assertRimMirrors(posed, table[name].rest, `${bodyName} ${name} rest`);
         if (withBob) {
           const bobbed = bobComposite(rows, look, head);
           table[name].bob = rimPoints(bobbed);
