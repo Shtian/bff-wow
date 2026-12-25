@@ -353,7 +353,7 @@ local function populate(core)
     client.characters = {}
     playHistory(client, i, spec, yourLevel, now)
     fishHistory(client, i, now)
-    client:join(crew.code)
+    client:join(crew.code, true)
     local yours = core.session.ledger:own()
     client:quests(questLog(i, yourLevel, yours and yours.quests, core.questCounts))
     if i % 2 == 1 then client.core:setQuestTogether(client.questLog.quests[1].id, true) end

@@ -52,7 +52,12 @@ function CrewSession.new(host, id, slot, initialLogin, reloaded)
   self.gossip = host.Gossip.new(self.ledger, host.now, host.random, host.send, host.beforeOwn)
   if host.compact and self.gossip.published then self.compact = ns.Compact.new(self.ledger, self.gossip) end
   local loadedVersion = slot.crew and not reloaded and self.ledger:loadedFromDisk()
-  if loadedVersion and self.gossip.listenFirst then self.gossip:listenFirst(loadedVersion) end
+  if slot.crew and self.ledger:isNewId() then
+    self:holdNewId()
+  elseif loadedVersion and self.gossip.listenFirst then
+    self.gossip:listenFirst(loadedVersion)
+  end
+  self.gossip.caughtUp = function() return self:recogniseYou(true) end
   self.gossip:setPaused(host.paused(slot))
   if host.whisper then
     self.splitCrew = ns.SplitCrew.new(self.ledger, host.now, function(names)
@@ -62,6 +67,16 @@ function CrewSession.new(host, id, slot, initialLogin, reloaded)
   self.playTimes = ns.PlayTimes.new(slot, host.now)
   if initialLogin or type(slot.channelMoves) ~= "table" then slot.channelMoves = { count = 0 } end
   return self
+end
+
+function CrewSession:holdNewId()
+  if not self.gossip.holdNewId then return end
+  self.ledger:holdNewId()
+  self.gossip:holdNewId()
+end
+
+function CrewSession:heardFriend()
+  if self.gossip.heardFriend then self.gossip:heardFriend() end
 end
 
 function CrewSession:leaving()
@@ -358,7 +373,7 @@ local function noteWalkIn(self, records)
   for _, record in ipairs(records) do
     local id = type(record) == "table" and record.id
     local known = id and id ~= self.ledger:memberId() and self.ledger:record(id)
-    if known and not known.left then
+    if known and not known.left and not self.ledger:isYou(known) then
       self.slot.crew.walkIn = id
       return
     end
@@ -369,6 +384,7 @@ local function takeInOwnCopy(self, copy, from)
   local outcome, before, renumbered = self.ledger:takeIn(copy)
   self.host.traceData(from, copy, outcome ~= nil)
   if outcome == "left" then self.leftElsewhere = true end
+  if outcome == "moved" and not self.gossip.listening then self:recogniseYou() end
   if outcome ~= "merged" then return outcome ~= nil end
   local own = self.ledger:own()
   self.spares:ownTakenIn(renumbered)
@@ -380,8 +396,45 @@ local function takeInOwnCopy(self, copy, from)
   return true
 end
 
+function CrewSession:recogniseYou(caughtUp)
+  if self:leaving() then return end
+  if self.ledger:leftWhereYouMoved() then
+    self.leftElsewhere = true
+    return "left"
+  end
+  local other = self.ledger:otherYou()
+  while other do
+    local folded = self.ledger:foldIn(other)
+    self.host.trace(("%s is you too, now one Member as %s"):format(other.id, folded.stays))
+    self.feed:becameOneMember(folded)
+    self.goals:becameOneMember(folded)
+    self.spares:ownTakenIn(folded.renumbered)
+    self.playTimes:addElsewhere(folded.copy.playTimes)
+    self.pocket:forget(folded.copy.id)
+    if self.compact then self.compact:reset() end
+    self.gossip:becameOneMember(folded, caughtUp)
+    self:moveUpTo(self.ledger:own().generation or 0, "your other computer")
+    self.host.becameOneMember(folded)
+    other = self.ledger:otherYou()
+  end
+end
+
+local function mergeYourOtherRecord(self, record, from)
+  local kept = self.ledger:mergeYours(record, from)
+  self.host.traceData(from, record, kept)
+  if not kept then return false end
+  self.slot.crew.unheard = nil
+  self.feed:dataMerged()
+  self.goals:dataMerged()
+  if not self.gossip.listening then self:recogniseYou() end
+  return true
+end
+
 local function mergeRecord(self, record, from)
   if type(record) == "table" and record.id == self.ledger:memberId() then return takeInOwnCopy(self, record, from) end
+  if self.slot.crew and self.gossip.becameOneMember and self.ledger:isYou(record) then
+    return mergeYourOtherRecord(self, record, from)
+  end
   local kept, before = self.ledger:merge(record, from)
   self.host.traceData(from, record, kept)
   if not kept then return false end

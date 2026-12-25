@@ -16,7 +16,14 @@ describe("A Member on a newer BFF", function()
 
   local function crew(you, ...)
     local code = you:join()
-    for _, friend in ipairs({ ... }) do friend:join(code) end
+    local friends = { ... }
+    you:logout()
+    for i = #friends, 1, -1 do
+      friends[i]:join(code)
+      net:run(1)
+    end
+    net:run(60)
+    you:login()
     net:run(60)
     return code
   end

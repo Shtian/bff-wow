@@ -477,6 +477,7 @@ local RECORD_SHAPE = {
   crewChat = isOptional(ns.CrewChat.valid),
   legacyPoints = isOptional(isCount),
   after = isOptional(isNumber),
+  now = isOptional(isText),
 }
 local CHARACTER_SHAPE = {
   guid = isText,
@@ -516,6 +517,7 @@ end
 
 function Ledger:merge(record, from)
   if not wellFormed(record) or record.id == self.db.memberId then return false end
+  if record.now == self.db.memberId then self.db.removed[record.id] = nil end
   local removed = self.db.removed[record.id]
   if removed then
     if record.version > self:version(record.id) then removed.version = record.version end
@@ -538,6 +540,7 @@ function Ledger:loadedFromDisk()
 end
 
 function Ledger:sent(version)
+  self.db.unsent = nil
   self.db.sentVersion = version
 end
 
@@ -552,6 +555,11 @@ function Ledger:takeIn(copy)
   local own = self:own()
   if not gap or not own then return nil end
   gap.after = copy.version
+  self.db.unsent = nil
+  if copy.left and copy.now then
+    self.db.movedTo = copy.now
+    return "moved"
+  end
   if copy.left then return "left" end
   copy.characters = copy.characters or {}
   local continues = type(copy.after) == "number" and copy.after >= gap.sent
@@ -561,6 +569,79 @@ function Ledger:takeIn(copy)
   settleMain(merged)
   bump(self, merged)
   return "merged", own, renumbered
+end
+
+function Ledger:holdNewId()
+  self.db.unsent = true
+end
+
+function Ledger:isNewId()
+  return self.db.unsent == true
+end
+
+function Ledger:isYou(record)
+  if type(record) ~= "table" or record.id == self.db.memberId or record.left then return false end
+  if record.id == self.db.movedTo then return true end
+  local own = ownCharacters(self)
+  for guid in pairs(tableOr(record.characters)) do
+    if own[guid] then return true end
+  end
+  return false
+end
+
+function Ledger:mergeYours(record, from)
+  if not wellFormed(record) then return false end
+  self.db.removed[record.id] = nil
+  return (self:merge(record, from))
+end
+
+function Ledger:otherYou()
+  local first
+  for _, record in pairs(self.db.records) do
+    if self:isYou(record) and (not first or ns.OwnCopies.joinedFirst(record, first)) then first = record end
+  end
+  return first
+end
+
+function Ledger:leftWhereYouMoved()
+  local seen = {}
+  while self.db.movedTo and not seen[self.db.movedTo] do
+    seen[self.db.movedTo] = true
+    local record = self.db.records[self.db.movedTo]
+    if not (record and record.left) then return false end
+    if not record.now then return true end
+    self.db.movedTo = record.now
+  end
+  return false
+end
+
+function Ledger:foldIn(other)
+  local own, now = self:own(), self.now()
+  local takesOver = other.id == self.db.movedTo or ns.OwnCopies.joinedFirst(other, own)
+  local stays, goes = own, other
+  if takesOver then stays, goes = other, own end
+  local merged, renumbered = ns.OwnCopies.fold(stays, goes, own)
+  local neverSent = takesOver and self.db.unsent
+  self.db.records[stays.id] = merged
+  self.db.records[goes.id] = not neverSent and {
+    id = goes.id, version = math.max(now, goes.version + 1), displayName = goes.displayName,
+    left = true, now = stays.id, characters = {},
+  } or nil
+  self.db.via[stays.id], self.db.via[goes.id] = nil, nil
+  self.db.heard[stays.id], self.db.heard[goes.id] = nil, nil
+  self.db.movedTo, self.db.unsent = nil, nil
+  if takesOver then
+    self.db.memberId = stays.id
+    self.db.sentVersion = stays.version
+    self.db.gaps = ns.OwnCopies.noteGap({}, stays.version, now, stays.version)
+    self.loaded = nil
+  end
+  settleMain(merged)
+  bump(self, merged)
+  return {
+    before = own, copy = other, renumbered = renumbered, tookOver = takesOver,
+    stays = stays.id, goes = goes.id, tombstone = self.db.records[goes.id],
+  }
 end
 
 function Ledger:heard(id)

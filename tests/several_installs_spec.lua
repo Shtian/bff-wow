@@ -241,6 +241,279 @@ describe("A Member on two computers", function()
   end)
 end)
 
+local function wipe(net, client)
+  client:logout()
+  client.db = {}
+  net:run(60)
+  client.events = {}
+  return client:login()
+end
+
+local function crewNews(client)
+  local lines = {}
+  for _, day in ipairs(client.core:feed().days) do
+    for _, entry in ipairs(day.entries) do
+      if entry.kind == "joined" or entry.kind == "left" or entry.kind == "newCharacter" then
+        lines[#lines + 1] = entry.text
+      end
+    end
+  end
+  return lines
+end
+
+local function rejoin(net, client, code, name)
+  assert(client.core:joinCrew(code, name or client.name))
+  client:relink()
+  net:run(SETTLED + 70)
+  client:noteMemberId()
+  return client
+end
+
+local function playAs(client, name, level)
+  client.character = { guid = "Player-0-" .. name, name = name, level = level, classFilename = "MAGE", zone = "Durotar", deaths = 0 }
+end
+
+describe("A Member whose BFF data is gone", function()
+  it("is the same Member again after joining with the code, without a line at friends", function()
+    local net, ann, others = crew(2)
+    local id, code = ann.memberId, ann.core:crew().code
+    slayRare(net, ann, 111)
+    local before = crewNews(others[1])
+    wipe(net, ann)
+    rejoin(net, ann, code)
+    assert.equal(id, ann.memberId)
+    assert.same({ 111 }, raresSent(net, ann))
+    assert.same(before, crewNews(others[1]))
+    assert.equal(3, #others[1].core:rows())
+    assert.equal(3, #ann.core:rows())
+    assert.is_true(others[1]:rowFor(ann).online)
+  end)
+
+  it("keeps the name typed when joining and the Main friends kept", function()
+    local net, ann, others = crew()
+    local code = ann.core:crew().code
+    ann:logout()
+    playAs(ann, "Annalt", 4)
+    login(net, ann)
+    assert.is_true(ann.core:setMain("Player-0-Ann"))
+    net:run(5)
+    wipe(net, ann)
+    rejoin(net, ann, code, "Annie")
+    local row = others[1]:rowFor(ann)
+    assert.equal("Annie", row.displayName)
+    assert.is_true(row.onAlt)
+  end)
+
+  it("is welcomed back once", function()
+    local net, ann = crew()
+    local code = ann.core:crew().code
+    wipe(net, ann)
+    rejoin(net, ann, code)
+    assert.equal(1, ann:count("notice", "welcomeBack"))
+    ann:logout()
+    login(net, ann)
+    assert.equal(1, ann:count("notice", "welcomeBack"))
+  end)
+
+  it("is recognised when the first friend logs in days after joining, across a /reload", function()
+    local net, ann, others = crew()
+    local id, code = ann.memberId, ann.core:crew().code
+    slayRare(net, ann, 111)
+    others[1]:logout()
+    wipe(net, ann)
+    rejoin(net, ann, code)
+    ann:reload()
+    net:run(60)
+    ann:logout()
+    net:run(60)
+    login(net, ann)
+    others[1]:login()
+    net:run(SETTLED + 70)
+    ann:noteMemberId()
+    assert.equal(id, ann.memberId)
+    assert.same({ 111 }, raresSent(net, ann))
+    assert.equal(2, #others[1].core:rows())
+  end)
+
+  it("is recognised by a friend on an older BFF", function()
+    local net, ann, others = crew(1, { gossip = legacyGossip() })
+    local id, code = ann.memberId, ann.core:crew().code
+    wipe(net, ann)
+    rejoin(net, ann, code)
+    assert.equal(id, ann.memberId)
+    assert.equal(2, #others[1].core:rows())
+  end)
+
+  it("joins as someone new after leaving the Crew", function()
+    local net, ann = crew()
+    local id, code = ann.memberId, ann.core:crew().code
+    ann.core:leaveCrew()
+    net:run(5)
+    wipe(net, ann)
+    rejoin(net, ann, code)
+    assert.are_not.equal(id, ann.memberId)
+    assert.equal(0, ann:count("notice", "welcomeBack"))
+  end)
+end)
+
+describe("Someone new", function()
+  it("joins with one line at friends and none about themselves twice", function()
+    local net, ann, others = crew()
+    local cat = net:add("Cat"):login()
+    cat:join(ann.core:crew().code)
+    net:run(SETTLED)
+    for _, friend in ipairs({ ann, others[1] }) do
+      local lines = 0
+      for _, text in ipairs(crewNews(friend)) do
+        if text == "Cat joined the Crew" then lines = lines + 1 end
+      end
+      assert.equal(1, lines)
+    end
+    assert.equal(0, cat:count("notice", "welcomeBack"))
+  end)
+end)
+
+describe("Two Member ids for one person", function()
+  local function duplicated()
+    local net, ann, others = crew()
+    local older, code = ann.memberId, ann.core:crew().code
+    slayRare(net, ann, 111)
+    local desktop = useOtherComputer(net, ann, {})
+    ann:login()
+    ann:join(code, true)
+    ann.core.session.recogniseYou = function() end
+    net:run(SETTLED)
+    local newer = ann.memberId
+    assert.is_nil(others[1].core.session.ledger:record(newer).left)
+    assert.is_nil(others[1].core.session.ledger:record(older).left)
+    assert.are_not.equal(older, newer)
+    return net, ann, others, { older = older, newer = newer, desktop = desktop, code = code }
+  end
+
+  it("become the older one at the next login of the newer", function()
+    local net, ann, others, ids = duplicated()
+    ann:logout()
+    net:run(60)
+    login(net, ann)
+    slayRare(net, ann, 222)
+    ann:noteMemberId()
+    assert.equal(ids.older, ann.memberId)
+    assert.same({ 111, 222 }, raresSent(net, ann))
+    local gone = others[1].core.session.ledger:record(ids.newer)
+    assert.is_true(gone.left)
+    assert.equal(ids.older, gone.now)
+    for _, text in ipairs(crewNews(others[1])) do assert.is_nil(text:find("left")) end
+  end)
+
+  it("become the older one at the next login of the older, and the other computer follows", function()
+    local net, ann, others, ids = duplicated()
+    local laptop = useOtherComputer(net, ann, ids.desktop)
+    login(net, ann)
+    slayRare(net, ann, 222)
+    ann:noteMemberId()
+    assert.equal(ids.older, ann.memberId)
+    assert.equal(ids.older, others[1].core.session.ledger:record(ids.newer).now)
+
+    useOtherComputer(net, ann, laptop)
+    login(net, ann)
+    slayRare(net, ann, 333)
+    ann:noteMemberId()
+    assert.equal(ids.older, ann.memberId)
+    assert.same({ 111, 222, 333 }, raresSent(net, ann))
+    assert.is_true(others[1].core.session.ledger:record(ids.newer).left)
+    assert.equal(2, #others[1].core:rows())
+  end)
+
+  it("become one even when you Removed your own duplicate", function()
+    local net, ann, _, ids = duplicated()
+    slayRare(net, ann, 222)
+    local laptop = useOtherComputer(net, ann, ids.desktop)
+    local slot = ann:slot()
+    slot.removed[ids.newer] = { displayName = "Ann", version = 5 }
+    slot.records[ids.newer] = nil
+    login(net, ann)
+    net:run(100)
+    ann:noteMemberId()
+    assert.equal(ids.older, ann.memberId)
+    assert.same({}, ann.core:removed())
+    assert.same({ 111, 222 }, raresSent(net, ann))
+    assert.is_table(laptop)
+  end)
+
+  it("bring no news of an Alt friends knew under the other id", function()
+    local net, ann, others, ids = duplicated()
+    ann:logout()
+    playAs(ann, "Annalt", 4)
+    ann:login()
+    ann.core.session.recogniseYou = function() end
+    net:run(SETTLED)
+    playAs(ann, "Ann", 10)
+    local before = crewNews(others[1])
+    useOtherComputer(net, ann, ids.desktop)
+    login(net, ann)
+    net:run(100)
+    assert.equal(1, #others[1]:rowFor({ memberId = ids.older }).alts)
+    assert.same(before, crewNews(others[1]))
+  end)
+
+  it("leave together: the computer that kept the old id follows", function()
+    local net, ann, others, ids = duplicated()
+    local laptop = useOtherComputer(net, ann, ids.desktop)
+    login(net, ann)
+    ann.core:leaveCrew()
+    net:run(5)
+    useOtherComputer(net, ann, laptop)
+    ann.events = {}
+    local before = crewNews(others[1])
+    login(net, ann)
+    assert.is_nil(ann.core:crew())
+    assert.equal(1, ann:count("notice", "leftCrewElsewhere"))
+    assert.same(before, crewNews(others[1]))
+  end)
+end)
+
+describe("OwnCopies.fold", function()
+  local OwnCopies = load().OwnCopies
+
+  local function pair()
+    return { id = "old", version = 50, joinedAt = 10, displayName = "Ann", characters = {}, main = "a", bff = "1" },
+      { id = "new", version = 90, joinedAt = 80, displayName = "Annie", characters = {}, main = "b", bff = "2" }
+  end
+
+  it("reaches the same id from either side and keeps this computer's name", function()
+    local old, new = pair()
+    assert.is_true(OwnCopies.joinedFirst(old, new))
+    assert.is_false(OwnCopies.joinedFirst(new, old))
+    old.joinedAt, new.joinedAt = nil, nil
+    assert.is_true(OwnCopies.joinedFirst(new, old))
+    local fromNew = OwnCopies.fold(old, new, new)
+    assert.same({ "old", "Annie", "a", "2", 50 }, { fromNew.id, fromNew.displayName, fromNew.main, fromNew.bff, fromNew.after })
+    local fromOld = OwnCopies.fold(old, new, old)
+    assert.same({ "old", "Ann", "a", "1" }, { fromOld.id, fromOld.displayName, fromOld.main, fromOld.bff })
+    assert.is_nil(fromOld.after)
+  end)
+
+  it("drops Claims on your own Spares and names one id in Clears", function()
+    local old, new = pair()
+    new.claims = { { m = "old", i = 1, c = "b", t = 5 }, { m = "bob", i = 2, c = "b", t = 6 } }
+    new.clears = { RFC = { t = 5, m = { "new", "bob", "old" } } }
+    local merged = OwnCopies.fold(old, new, new)
+    assert.equal(1, #merged.claims)
+    assert.equal("bob", merged.claims[1].m)
+    assert.same({ "old", "bob" }, merged.clears.RFC.m)
+  end)
+
+  it("renumbers only the Spares of the id that goes", function()
+    local old, new = pair()
+    old.spares, new.spares = { { i = 1, s = "100", l = 1, t = 5 } }, { { i = 1, s = "200", l = 1, t = 6 } }
+    local merged, renumbered = OwnCopies.fold(old, new, new)
+    assert.same({ [1] = 2 }, renumbered)
+    assert.same({ "100", "200" }, { merged.spares[1].s, merged.spares[2].s })
+    local _, none = OwnCopies.fold(old, new, old)
+    assert.same({}, none)
+  end)
+end)
+
 describe("A game crash", function()
   it("loses nothing a friend had already received", function()
     local net, ann = crew()

@@ -592,13 +592,19 @@ local function noteGone(self, before)
   end
 end
 
-function Client:join(code)
+local function skipHold(client)
+  client.core.session.ledger.db.unsent = nil
+  client.core.session.gossip.listening = nil
+end
+
+function Client:join(code, withoutHold)
   local before = self.core:channel()
   if code then
     assert(self.core:joinCrew(code, self.name))
   else
     code = assert(self.core:startCrew(self.name)).code
   end
+  if withoutHold then skipHold(self) end
   noteGone(self, before)
   self:noteMemberId()
   self.moved = nil

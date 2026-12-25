@@ -87,7 +87,7 @@ describe("In-game simulator", function()
     local code = assert(ns.core:startCrew("Me")).code
     local net = ns.FakeNet.new({ clock = game.env.GetServerTime() })
     net:attach(ns.core)
-    net:add("Anna"):login():join(code)
+    net:add("Anna"):login():join(code, true)
     net:run(5)
     assert.equals(2, #ns.core:rows())
     game.env.SlashCmdList.BFF("sim")

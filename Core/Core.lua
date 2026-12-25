@@ -216,6 +216,19 @@ end
 
 local announce, shareWhere, shareDoing, awaySummary, tellNewerBff, settingIn
 
+local function becameOneMember(self, folded)
+  for _, id in ipairs({ folded.stays, folded.goes }) do
+    self.where:forget(id)
+    self.doings:forget(id)
+  end
+  refreshMembers(self)
+  if folded.tookOver and not self.account.welcomedBack then
+    self.account.welcomedBack = true
+    self.listener("notice", "welcomeBack", { name = self.session.ledger:displayName() })
+  end
+  self.listener("changed")
+end
+
 local function crewHost(self)
   return {
     now = self.now,
@@ -251,6 +264,7 @@ local function crewHost(self)
       tellNewerBff(self)
     end,
     newerBff = function() tellNewerBff(self) end,
+    becameOneMember = function(folded) becameOneMember(self, folded) end,
     trace = function(line)
       if self.trace then self.trace(line) end
     end,
@@ -925,8 +939,11 @@ local function searchWhileUnheard(self)
   end
 end
 
+local followLeave
+
 function Core:tick()
   self.session:tick()
+  followLeave(self)
   checkOnline(self)
   searchWhileUnheard(self)
 end
@@ -1739,6 +1756,7 @@ local function enter(self, code, displayName, joining)
   self.session:sendOwnNow()
   local unheard = joining and (not left or left.unheard) or nil
   self.session.slot.crew = { code = code, joined = joining or nil, generation = generation, unheard = unheard }
+  if joining and not left then self.session:holdNewId() end
   if left then self:raiseGeneration(true) end
   if joining then self.session.feed:ownJoined() end
   self.listener("crewChanged")
@@ -2122,7 +2140,8 @@ local function finishLeaving(self, leftElsewhere)
   self.listener("notice", leftElsewhere and "leftCrewElsewhere" or "leftCrew", { crew = label })
 end
 
-local function followLeave(self)
+function followLeave(self)
+  if not self.session.leftElsewhere then return end
   self.session.ledger:writeOwn({ left = true })
   finishLeaving(self, true)
 end
@@ -2305,6 +2324,7 @@ function Core:received(message, from)
   end
 
   self.session.ledger:heard(decoded.from)
+  self.session:heardFriend()
   local changed = false
   if decoded.type == "WHERE" then
     local kept = not self.session.ledger:isRemoved(decoded.from) and self.where:heard(decoded.from, decoded)
@@ -2333,7 +2353,7 @@ function Core:received(message, from)
   elseif decoded.type == "DATA" and type(decoded.records) == "table" then
     confirmRuleset(self)
     changed = self.session:dataReceived(decoded.records, decoded.from, type(from) == "string")
-    if self.session.leftElsewhere then followLeave(self) end
+    followLeave(self)
   elseif self.trace then
     self.trace(("receive %s from %s · ignored (unknown)"):format(tostring(decoded.type), traceName(self, decoded.from)))
   end
