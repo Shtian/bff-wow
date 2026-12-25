@@ -14,10 +14,9 @@ local function copied(value)
   return result
 end
 
-local function newNet(options)
-  options = options or {}
+local function newNet()
   local ns = load()
-  return ns.FakeNet.new({ clock = options.clock or NOON, zones = ZONES, finalBosses = BOSSES }), ns
+  return ns.FakeNet.new({ clock = NOON, zones = ZONES, finalBosses = BOSSES }), ns
 end
 
 local function playing(name, extra)
@@ -29,14 +28,12 @@ local function playing(name, extra)
   return character
 end
 
-local function add(net, name, options)
-  options = options or {}
-  options.character = options.character or playing(name)
-  return net:add(name, options)
+local function add(net, name)
+  return net:add(name, { character = playing(name) })
 end
 
-local function crew(names, options)
-  local net, ns = newNet(options)
+local function crew(names)
+  local net, ns = newNet()
   local clients = {}
   for i, name in ipairs(names) do clients[i] = add(net, name):login() end
   local code = clients[1]:join()
@@ -385,6 +382,35 @@ describe("A Member who leaves", function()
 end)
 
 describe("Someone back under a new Member id", function()
+  for _, on in ipairs({ true, false }) do
+    it("still owns an Alt removed before they left, with the Diary " .. (on and "on" or "off") .. " as they left", function()
+      local net, clients, code = crew({ "Ann", "Bob" })
+      local ann, bob = clients[1], clients[2]
+      bob:move(at(WESTFALL)):play({ level = 12 })
+      net:run(5)
+      bob:logout()
+      bob.character = playing("Bobalt", { level = 13 })
+      bob:login()
+      net:run(40)
+      assert(bob.core:setMain("Player-1-Bobalt"))
+      assert(bob.core:removeAlt(bob.memberId, "Player-1-Bob"))
+      net:run(5)
+      ann.core:setSetting("diary", on)
+      bob.core:leaveCrew()
+      net:run(5)
+      ann.core:setSetting("diary", true)
+      bob:logout()
+      bob.db = {}
+      bob:login()
+      bob:join(code)
+      net:run(60)
+      assert.equal("1436:12", zonesOf(ann, "Player-1-Bob")[TODAY])
+      assert(ann.core:removeMember(bob.memberId))
+      assert.same({}, diary(ann).zones)
+      assert.same({}, diary(ann).former)
+    end)
+  end
+
   it("takes over the copy kept when they left, and Remove deletes their old Alts too", function()
     local net, clients, code = crew({ "Ann", "Bob" })
     local ann, bob = clients[1], clients[2]
@@ -412,6 +438,21 @@ describe("Someone back under a new Member id", function()
 end)
 
 describe("Removing a Member", function()
+  it("takes them out of the clears of a Member who left", function()
+    local net, clients = crew({ "Ann", "Bob", "Cat" })
+    local ann, bob, cat = clients[1], clients[2], clients[3]
+    clear({ ann, bob, cat }, 101)
+    net:run(5)
+    cat.core:leaveCrew()
+    net:run(5)
+    assert(ann.core:removeMember(bob.memberId))
+    local credited = diary(ann).left[cat.memberId].record.clears["The Deadmines"].m
+    table.sort(credited)
+    local expected = { ann.memberId, cat.memberId }
+    table.sort(expected)
+    assert.same(expected, credited)
+  end)
+
   it("deletes what the first run found of an Alt they had already removed", function()
     local net, clients = crew({ "Ann", "Bob" })
     local ann, bob = clients[1], clients[2]

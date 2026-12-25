@@ -213,15 +213,27 @@ local function sharesCharacter(guids, characters)
   return false
 end
 
+local function giveFormerCharacters(self, to, owners)
+  local former = peek(self, "former")
+  for guid in pairs(to.characters) do
+    if type(former[guid]) == "string" then owners[former[guid]] = true end
+  end
+  for guid, owner in pairs(former) do
+    if owners[owner] then former[guid] = to.id end
+  end
+end
+
 local function memberHere(self, before, record)
-  local characters, left = record.characters, peek(self, "left")
+  local characters, left, earlierIds = record.characters, peek(self, "left"), {}
   noteFormerCharacters(self, record.id, tableOr(tableOr(before).characters), characters)
   for id, kept in pairs(left) do
     if id == record.id or sharesCharacter(characters, charactersLeft(kept)) then
       noteFormerCharacters(self, record.id, charactersLeft(kept), characters)
       left[id] = nil
+      earlierIds[id] = true
     end
   end
+  giveFormerCharacters(self, record, earlierIds)
   local former = peek(self, "former")
   for guid in pairs(characters) do former[guid] = nil end
 end
@@ -282,16 +294,31 @@ local function forgetCopies(self, id, theirs)
   end
 end
 
+local function without(list, isGone)
+  local kept = {}
+  for _, key in ipairs(numberedKeys(list)) do
+    if not isGone(list[key]) then kept[#kept + 1] = list[key] end
+  end
+  return kept
+end
+
+local function forgetCredits(self, id)
+  local function isTheirs(memberId) return type(memberId) == "string" and self.ledger:resolve(memberId) == id end
+  for _, kept in pairs(peek(self, "left")) do
+    for _, clear in pairs(tableOr(tableOr(tableOr(kept).record).clears)) do
+      if type(tableOr(clear).m) == "table" then clear.m = without(clear.m, isTheirs) end
+    end
+  end
+end
+
 local function forget(self, guids)
   for guid in pairs(guids) do
     peek(self, "zones")[guid], peek(self, "milestones")[guid], peek(self, "former")[guid] = nil, nil, nil
   end
   for _, clear in pairs(peek(self, "clears")) do
-    local party, held = {}, tableOr(clear).p
-    for _, key in ipairs(numberedKeys(held)) do
-      if not guids[held[key]] then party[#party + 1] = held[key] end
+    if type(tableOr(clear).p) == "table" then
+      clear.p = without(clear.p, function(guid) return guids[guid] == true end)
     end
-    if held then clear.p = party end
   end
 end
 
@@ -302,6 +329,7 @@ function Diary:memberRemoved(id, record)
     if self.ledger:resolve(owner) == id then theirs[guid] = true end
   end
   forgetCopies(self, id, theirs)
+  forgetCredits(self, id)
   for guid in pairs(theirs) do
     if isHeld(self, guid) then theirs[guid] = nil end
   end

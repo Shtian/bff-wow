@@ -69,14 +69,14 @@ Nothing is sent, no record field is added, and there is no protocol bump. Friend
 
 In the Crew's slot, as `diary`. Each Crew's data stays apart, and deleting a left Crew deletes its Diary. Your own Characters are written into the Crew you are playing with, and into the blank slot before you join one. When BFF drops a slot (the blank one as you join a left Crew again, or a Crew you joined twice), its Diary is merged into the one that stays.
 
-**Size:** a day with 5 zones is about 53 bytes in the saved file, so a Character played every day is about 19 KB a year, plus a few KB for milestones and clears. Ten such Characters make about 200 KB a year. Nothing expires. At most 20 zones a day are kept per Character.
+**Size:** a day with 5 zones is about 53 bytes in the saved file, so a Character played every day is about 19 KB a year, plus a few KB for milestones and clears. Ten such Characters make about 200 KB a year. Nothing expires. No more than 20 zones a day are written per Character.
 
 ## Privacy and control
 
 - It holds only what friends already share with you, but it keeps it, so BFF says so: a **Keep a Diary** setting under Sharing, on by default, with the label "Keep a Diary: where you and your Crew went and what you did, day by day. Stays on this computer"
 - **Delete Diary** beside it asks to confirm, then deletes the Diary of every Crew.
 - Turning it off stops collecting and keeps what is there.
-- **Removing a Member** deletes their zones and milestones and takes them out of the clears, except a Character someone else still in the Crew also has (you, if you Removed your own duplicate). Re-adding them starts anew.
+- **Removing a Member** deletes their zones and milestones and takes them out of the clears, except a Character someone else still in the Crew also has (you, if you Removed your own duplicate). Re-adding them starts anew, from the spots in the record they share then.
 - **A Member who leaves** stays in the Diary, with their last record. The Roster, Camp and goals still stop showing them, as today.
 - **Appear offline** sends nothing, so friends write nothing until you resume. Then they get your latest spot, and what the Feed makes of the change.
 
