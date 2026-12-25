@@ -24,10 +24,11 @@ local function onMap(value)
   return type(value) == "number" and value >= 0 and value <= 1
 end
 
-function Where.new(now, locate)
+function Where.new(now, locate, stoodOn)
   return setmetatable({
     now = now,
     locate = locate,
+    stoodOn = stoodOn or function() end,
     outside = nil,
     sent = nil,
     sentAt = -math.huge,
@@ -66,6 +67,7 @@ function Where:tick(talking, others, guid, version)
   if now < self.nextCheck then return nil end
   self.nextCheck = now + CHECK
   local here = self:read()
+  if isSpot(here) and not here.instance then self.stoodOn(here.mapId) end
   if not (talking and others > 0 and type(guid) == "string" and isSpot(here)) or here.instance then return nil end
   if not moved(self.sent, here) then return nil end
   if now - self.sentAt < math.max(EVERY_MIN, EVERY_PER_MEMBER * others) then return nil end

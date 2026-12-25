@@ -107,6 +107,7 @@ local SETTINGS = {
   { key = "toastPosition", default = nil, other = { x = 400, y = 600 } },
   { key = "panelPlace", default = nil, other = { width = 600, height = 500, left = 100, top = 900 } },
   { key = "paused", default = false, other = true },
+  { key = "diary", default = true, other = false },
   { key = "crewChat", default = true, other = false },
   { key = "dungeonsOffline", default = true, other = false },
   { key = "dungeonsAlts", default = false, other = true },

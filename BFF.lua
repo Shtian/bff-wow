@@ -230,6 +230,7 @@ local function start(isInitialLogin)
     utcOffset = utcOffset(),
     daylight = ns.Snapshot.daylight,
     locate = ns.Snapshot.locate,
+    zoneOf = ns.Snapshot.zoneOf,
     lockdown = function() return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() end,
     itemLink = ns.Snapshot.itemLink,
     itemLook = ns.Skin.itemLook,

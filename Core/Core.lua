@@ -214,6 +214,14 @@ local function sendBeforeOwn(self)
   end
 end
 
+local function stoodOn(self, mapId)
+  if self.doings:state() == "flying" then return end
+  local ledger = self.session.ledger
+  local own, guid = ledger:own(), ledger:playing()
+  local character = own and guid and own.characters[guid]
+  if character then self.session.diary:zone(guid, self.now(), mapId, character.level) end
+end
+
 local announce, shareWhere, shareDoing, awaySummary, tellNewerBff, settingIn
 
 local function becameOneMember(self, folded)
@@ -239,6 +247,7 @@ local function crewHost(self)
     itemLink = self.itemLink,
     itemLook = self.itemLook,
     findItem = self.findItem,
+    zoneOf = self.zoneOf,
     doings = self.doings,
     Gossip = self.Gossip,
     compact = self.link.sendCompact ~= nil,
@@ -312,6 +321,7 @@ function Core.new(deps)
     questDone = type(deps.questDone) == "function" and deps.questDone or nil,
     findItem = type(deps.findItem) == "function" and deps.findItem or nil,
     locate = type(deps.locate) == "function" and deps.locate or nil,
+    zoneOf = type(deps.zoneOf) == "function" and deps.zoneOf or nil,
     lockdown = type(deps.lockdown) == "function" and deps.lockdown or function() return false end,
     Gossip = type(deps.gossip) == "table" and deps.gossip or ns.Gossip,
     linkUp = false,
@@ -320,7 +330,7 @@ function Core.new(deps)
     doings = ns.Doing.new(deps.now),
   }, Core)
   self.sessionStart = deps.now()
-  self.where = ns.Where.new(deps.now, self.locate)
+  self.where = ns.Where.new(deps.now, self.locate, function(mapId) stoodOn(self, mapId) end)
   self.facts = ns.Slots.facts(deps.ruleset)
   self.slots = ns.Slots.open(deps.db, self.facts, deps.random, deps.now)
   self.rulesetRepair = repairText(self.slots.repaired)
@@ -426,6 +436,14 @@ function Core:updateOwn(character)
   end
 end
 
+function Core:diary()
+  return self.session.diary:saved(), self.session.diary:counts()
+end
+
+function Core:deleteDiary()
+  self.slots:eachSaved(ns.Diary.erase)
+end
+
 function Core:legacyPoints(points)
   self.ownLegacyPoints = points
   local ledger = self.session.ledger
@@ -439,13 +457,13 @@ end
 local function partyMembers(self, party)
   local you = self.session.ledger:memberId()
   local found = { [you] = true }
-  local list = { you }
+  local list, guids = { you }, { self.session.ledger:playing() }
   local function owner(guid, name)
     for id, record in self.session.ledger:records() do
       if not record.left then
         for _, character in pairs(record.characters) do
-          if guid and character.guid == guid then return id end
-          if not guid and name and character.name:lower() == name:lower() then return id end
+          if guid and character.guid == guid then return id, guid end
+          if not guid and name and character.name:lower() == name:lower() then return id, character.guid end
         end
       end
     end
@@ -454,23 +472,27 @@ local function partyMembers(self, party)
     if type(unit) == "table" then
       local guid = type(unit.guid) == "string" and unit.guid or nil
       local name = type(unit.name) == "string" and unit.name or nil
-      local id = owner(guid, name) or (guid and name and owner(nil, name))
+      local id, playedGuid = owner(guid, name)
+      if not id and guid and name then id, playedGuid = owner(nil, name) end
       if id and not found[id] then
         found[id] = true
         list[#list + 1] = id
+        guids[#guids + 1] = playedGuid
       end
     end
   end
   table.sort(list)
-  return list
+  table.sort(guids)
+  return list, guids
 end
 
 function Core:encounterEnded(encounter)
   local name, reason = ns.Clears.cleared(encounter, self.finalBosses)
   if not name then return nil, reason end
   if not self.session.slot.crew then return nil, "noCrew" end
-  local members = partyMembers(self, encounter.party)
+  local members, guids = partyMembers(self, encounter.party)
   local now = self.now()
+  self.session.diary:clear(name, now, guids)
   if self.session.ledger:changeOwn(function(record) return ns.Clears.add(record, name, now, members) end) then
     self.session:ownChanged("clear", "now")
   end
@@ -1310,6 +1332,11 @@ local SETTINGS = {
     key = "paused", section = SHARING, kind = "toggle",
     label = "Appear offline: send nothing, so your Crew sees you as offline",
     saved = onFlag("paused"), inSlot = true,
+  },
+  {
+    key = "diary", section = SHARING, kind = "toggle",
+    label = "Keep a Diary: where you and your Crew went and what you did, day by day. Stays on this computer",
+    saved = offFlag("diaryOff"),
   },
   {
     key = "crewChat", section = CREW_CHAT, kind = "toggle",

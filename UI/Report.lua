@@ -125,6 +125,12 @@ local function addPresenceLines(lines)
   addListLines(lines, "Other Members", report.members, memberLine)
 end
 
+local function diaryLine()
+  local _, counts = ns.core:diary()
+  return ("Diary: %s · zones: %d · milestones: %d · clears: %d · Members who left: %d"):format(
+    ns.core:setting("diary") and "on" or "off", counts.zones, counts.milestones, counts.clears, counts.left)
+end
+
 function Report.text()
   local gameVersion, build, _, interface = GetBuildInfo()
   local forever = WOW_PROJECT_CAMELOT ~= nil and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
@@ -152,6 +158,7 @@ function Report.text()
     channelGeneration(crew),
     ("In an instance: %s · chat messaging lockdown: %s"):format(
       link.instance or "no", yesNo(link.lockdown)),
+    diaryLine(),
   }) do lines[#lines + 1] = line end
   addPresenceLines(lines)
   lines[#lines + 1] = ""

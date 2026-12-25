@@ -425,7 +425,22 @@ local function createLeave()
   placeControl(leaveRow, smallButton(leaveRow, "Leave Crew", ns.confirmLeave))
   return crewsRow, leaveRow
 end
-local extras = { paused = createLeave }
+
+local function confirmDeleteDiary()
+  ns.Dialog.show({
+    title = "Delete Diary",
+    text = "Delete the Diary of every Crew on this computer? It can't be brought back.",
+    accept = "Delete Diary",
+    onAccept = function() core:deleteDiary() end,
+  })
+end
+
+local function createDeleteDiary()
+  local row = createRow("Delete the Diary of every Crew")
+  placeControl(row, smallButton(row, "Delete Diary", confirmDeleteDiary))
+  return row
+end
+local extras = { paused = createLeave, diary = createDeleteDiary }
 
 local FIND_HELP = {
   "Sometimes the game breaks BFF's hidden channel, and your Crew moves on to a new one. "

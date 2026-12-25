@@ -1,6 +1,6 @@
 # The Diary
 
-**Status:** proposed, not built. Adds **Diary** to `CONTEXT.md`: what a client keeps for good about the Crew's time together, on that computer only.
+**Status:** built (#497). **Diary** in `CONTEXT.md`: what a client keeps for good about the Crew's time together, on that computer only.
 
 ## The idea in one line
 
@@ -32,21 +32,24 @@ diary = {
   milestones = { ["Player-1-0A2B3C"] = { [20812] = "level:6,death:1,rank:171:75" } },
   clears = { { d = 20812, n = "The Deadmines", p = { "Player-1-0A2B3C", "Player-1-0D4E5F" } } },
   left = { k3x9a2bq = { d = 20890, record = { ... } } },
+  former = { ["Player-1-0F1E2D"] = "k3x9a2bq" },
 }
 ```
 
 - **Days, never times of day:** server time divided by 86,400, rounded down. When someone plays is what Play times shares, on their terms.
 - **Keyed by Character GUID**, so nothing changes when two Member ids become one (`several-installs.md`).
 - **`zones`:** `zone map ID:level on arrival`, in the order first seen that day, once a day each. Zones, never coordinates. Caves, buildings and micro maps count as the zone they are in. IDs rather than names, since names follow the game's language.
-- **`milestones`:** `level:<new level>`, `death:<how many>`, `new:<level>` (a new Character), `learned:<skill line>`, `rank:<skill line>:<milestone>`, `maxed:<skill line>`.
+- **`milestones`:** `level:<new level>`, `death:<how many>`, `new:<level>` (a new Character), `learned:<skill line>`, `rank:<skill line>:<milestone>`, `maxed:<skill line>`. Deaths on one day are added up, the rest is once a day each.
 - **`clears`:** one per clear, repeats too: the instance's stable name (ADR 0005) and the Crew's Characters who were there. Strangers aren't recorded, as today.
-- **`left`:** a Member's last record when they leave, without what is private or short-lived: gold, location, Play times, quests, Spares, Claims, Reactions and the Crew chat. If they join again, their live record takes over and this copy is dropped.
+- **`left`:** a Member's last record when they leave, without what is private or short-lived: gold, location, Play times, quests, Spares, Claims, Reactions and the Crew chat. Only named fields are copied, so a field added later isn't kept by accident, and when a Character was last played is left out, since `d` says the day. If they join again under the same Member id, their live record takes over and this copy is dropped.
+- **`former`:** a Character that is in the Diary but no longer in its Member's record (a removed Alt), and whose it was. Without it, Removing that Member would leave the Alt's part behind.
+- **`diaryFilled`**, beside `diary` in the slot, says the first run is done. It stays when the Diary is deleted.
 
 ## Where it comes from
 
 **Zones, your own Characters:** the location Core already reads every 2 seconds (`Where:read`). Not while flying (`doing` says so) or inside an instance. Riding through a zone counts.
 
-**Zones, friends' Characters:** the spot in each record as it is merged, under the day of the Character's `lastPlayed`, also when someone else passed the record on. Skipped while that friend's DOING says they are flying. WHERE is not used: it would add every zone flown over.
+**Zones, friends' Characters:** the spot in each record as it is merged, under the day of the Character's `lastPlayed`, also when someone else passed the record on. Only a spot that differs from the last record held is written, so Delete Diary isn't undone by old spots. A Character inside an instance is skipped, and so is the one played last while that friend's DOING says they are flying. WHERE is not used: it would add every zone flown over.
 
 **Milestones:** the Feed already works these out for you and your friends. Whatever it makes an entry of goes into the Diary at the same moment, so the two always agree. What the Feed leaves out as old news, the Diary leaves out too. The day is the entry's own time.
 
@@ -54,7 +57,7 @@ diary = {
 
 **A copy of your own record** from another computer adds its Characters' spots. It makes no Feed entries, so its milestones stay in that computer's Diary.
 
-**The first run** adds the latest spot of every Character held, the milestones still in the Feed, and the first clears you are credited in, so the Diary never starts empty. The first clears get the Members' Mains, since a record doesn't say which Character was there.
+**The first run** adds the latest spot of every Character held, the milestones still in the Feed, and the first clears you are credited in, so the Diary never starts empty. The first clears come from your own record and get the Mains of the Members credited, since a record doesn't say which Character was there. That can include someone from a later clear, as a Trophy does. A Crew first opened with the setting off isn't filled in later.
 
 A friend's part has gaps from when you weren't online. Several Members' Diaries together fill most of them.
 
@@ -64,23 +67,24 @@ Nothing is sent, no record field is added, and there is no protocol bump. Friend
 
 ## Where it is saved
 
-In the Crew's slot, as `diary`. Each Crew's data stays apart, and deleting a left Crew deletes its Diary. Your own Characters are written into the Crew you are playing with, and into the blank slot before you join one.
+In the Crew's slot, as `diary`. Each Crew's data stays apart, and deleting a left Crew deletes its Diary. Your own Characters are written into the Crew you are playing with, and into the blank slot before you join one. When BFF drops a slot (the blank one as you join a left Crew again, or a Crew you joined twice), its Diary is merged into the one that stays.
 
-**Size, estimated:** a day with 5 zones is about 50 bytes in the saved file, so a Character played every day is about 18 KB a year, plus a few KB for milestones and clears. Ten such Characters make about 200 KB a year. To be measured once built. Nothing expires. At most 20 zones a day are kept per Character.
+**Size:** a day with 5 zones is about 53 bytes in the saved file, so a Character played every day is about 19 KB a year, plus a few KB for milestones and clears. Ten such Characters make about 200 KB a year. Nothing expires. At most 20 zones a day are kept per Character.
 
 ## Privacy and control
 
-- It holds only what friends already share with you, but it keeps it, so BFF says so: a **Keep a Diary** setting under Sharing, on by default, with the line "Where you and your Crew went and what you did, day by day. Stays on this computer."
+- It holds only what friends already share with you, but it keeps it, so BFF says so: a **Keep a Diary** setting under Sharing, on by default, with the label "Keep a Diary: where you and your Crew went and what you did, day by day. Stays on this computer"
 - **Delete Diary** beside it asks to confirm, then deletes the Diary of every Crew.
 - Turning it off stops collecting and keeps what is there.
-- **Removing a Member** deletes their zones and milestones and takes them out of the clears. Re-adding them starts anew.
+- **Removing a Member** deletes their zones and milestones and takes them out of the clears, except a Character someone else still in the Crew also has (you, if you Removed your own duplicate). Re-adding them starts anew.
 - **A Member who leaves** stays in the Diary, with their last record. The Roster, Camp and goals still stop showing them, as today.
 - **Appear offline** sends nothing, so friends write nothing until you resume. Then they get your latest spot, and what the Feed makes of the change.
 
 ## Code
 
-- **`Core/Diary.lua`:** built from a slot like the Feed, it owns the layout: `zone(guid, time, mapId, level)`, `entries(list)`, `clear(name, time, guids)`, `memberLeft(record, time)`, `forget(guids)` and `counts()`. Items of the wrong shape are skipped, never an error.
-- **`Diary.merge(a, b)`**, pure: joins two Diaries of one Crew, for a later export or a second computer. All days, zones, milestones and clears from both, each once, with the lowest level per zone. When both counted deaths of one Character on a day, the higher.
+- **`Core/Diary.lua`:** built from a slot like the Feed, it owns the layout: `begin(entries)` (the first run), `zone(guid, time, mapId, level)`, `entries(list)`, `clear(name, time, guids)`, `recordChanged(before, record, flying)` (a friend's spots, a leave and a return), `memberRemoved(id, record)`, `saved()`, `counts()` and `Diary.erase(slot)`. Items of the wrong shape are skipped, never an error.
+- **`Diary.merge(a, b)`**, pure: joins two Diaries of one Crew, for a slot that is dropped (`Core/Slots.lua`), and later an export or a second computer. All days, zones, milestones and clears from both, each once, with the lowest level per zone. When both counted deaths of one Character on a day, the higher.
+- **Core's interface:** `diary()` (a copy, and its counts) and `deleteDiary()`.
 - **CrewSession** calls it after `Ledger:merge` and `takeIn`, with the Feed's new entries, and in `removeMember`. **Core** calls it for the Character being played and from `encounterEnded`.
 - **New Core dep `zoneOf(mapId)`**, optional: the zone map a map belongs to. The Game side walks `C_Map.GetMapInfo` up `parentMapID` to a map of type Zone. A continent or an unknown map gives nil and writes nothing.
 - **`/bff report`** gains one line with `counts()`. It is the only way to see the Diary in version 1.

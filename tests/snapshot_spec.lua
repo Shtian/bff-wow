@@ -111,3 +111,37 @@ describe("Snapshot character", function()
     assert.equal(3, character.sex)
   end)
 end)
+
+describe("Snapshot zone", function()
+  local MAPS = {
+    [947] = { mapType = 1 },
+    [1415] = { mapType = 2, parentMapID = 947 },
+    [1429] = { mapType = 3, parentMapID = 1415 },
+    [40] = { mapType = 5, parentMapID = 41 },
+    [41] = { mapType = 4, parentMapID = 1429 },
+    [70] = { mapType = 4, parentMapID = 71 },
+    [71] = { mapType = 4, parentMapID = 70 },
+  }
+  local savedMap
+
+  before_each(function()
+    savedMap = _G.C_Map
+    _G.C_Map = { GetMapInfo = function(mapId)
+      if type(mapId) ~= "number" then error("bad argument") end
+      return MAPS[mapId]
+    end }
+    playAs("HUNTER")
+  end)
+
+  after_each(function() _G.C_Map = savedMap end)
+
+  it("is the zone a map belongs to", function()
+    assert.equal(1429, snapshot.zoneOf(1429))
+    assert.equal(1429, snapshot.zoneOf(41))
+    assert.equal(1429, snapshot.zoneOf(40))
+  end)
+
+  it("is nil for a continent, the world, an unknown map and maps with no zone above them", function()
+    for _, mapId in ipairs({ 1415, 947, 5, 70 }) do assert.is_nil(snapshot.zoneOf(mapId)) end
+  end)
+end)

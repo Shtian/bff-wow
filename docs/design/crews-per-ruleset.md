@@ -15,6 +15,7 @@ BFF_DB = {
       crew, channelMoves, joinFailure,
       memberId, records, via, removed, heard,
       feed, feedJoins, goals,
+      diary, diaryFilled,                   -- docs/design/diary.md
       spareItems, nextSpare, spareNews, spareWinners, catchTypesTold,
       paused, playTimes, stray,
     },

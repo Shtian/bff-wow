@@ -21,6 +21,8 @@ A **Settings** view inside the BFF panel, drawn by `UI/SettingsTab.lua` in the p
 | | Crew code, read-only, text selected for copying | | #10 |
 | **Sharing** | Appear offline (Pause sharing) | off | #8 |
 | | Leave Crew button (asks to confirm) | | #10 |
+| | Keep a Diary | on | #497, `docs/design/diary.md` |
+| | Delete Diary button, for every Crew (asks to confirm) | | #497, `docs/design/diary.md` |
 | **Notifications and display** | Chat message for live events | on | #14 |
 | | Show While you were away on login | on | #14 |
 | | Show minimap button | on | #7 |
@@ -63,6 +65,7 @@ Every local setting is an entry in one ordered list in `Core/Core.lua` (#85): it
   | Key | Saved as |
   |---|---|
   | `paused` | `paused = true`, or nil |
+  | `diary` | `diaryOff = true`, or nil while on |
   | `chatLines` | `chatLinesOff = true`, or nil while on |
   | `awayPopup` | `awayPopupOff = true`, or nil while on |
   | `minimap` | `hide = true` inside the minimap table LibDBIcon reads, or nil while on |
@@ -97,7 +100,7 @@ Every local setting is an entry in one ordered list in `Core/Core.lua` (#85): it
 
 - **Core's interface:** `setting(key)`, `setSetting(key, value)` and `settings()` (the page's sections). A setting set by a button (`panelPlace`, `toastPosition`) also carries `button`, the button's text (Reset, Move), beside its label. The named methods (`isPaused()`, `setToasts(on)` and the rest) stay as hand-written one-line wrappers, so they're greppable.
 - **Events:** a real change fires `settingChanged(key, value)`, not `changed`; setting a value it already has fires nothing. Core's own reactions run first (Pause sharing pauses Gossip and fires `crewChanged`, so the link leaves or rejoins the Crew channel).
-- **The page:** the panel's Settings view, in a scroll view of the panel's. A section label per section (You first, drawn by hand, then one per section of `settings()`), and under it a row per setting split by Hairlines: the label on the left, wrapping in a narrow window, and the control at the right. Every on/off setting is a **switch** (DESIGN.md, Inputs), and its whole row is clickable; the rows are built in a loop from `settings()`, so a new on/off setting needs only a list entry. Settings with no section, the Dungeons tab's Show menu choices (`docs/design/dungeons.md`) and the Catches tab's names checkbox (`docs/design/catches.md`), aren't on the page; those menus show them; nor are `pocketCampPosition`, `pocketCampScale` and `pocketCampColumns`, which dragging the Pocket Camp and its corner grip set. Map pin size is a segmented control (the chosen one on a chip), the sound a picker opening a menu with Play beside it, Move toasts and Reset BFF window small buttons, and the backdrop opacity a flat slider with its value; all read and write through `setting()` and `setSetting()`. A control greys out while what it needs is off. Leave Crew sits under Appear offline. Any `settingChanged` redraws the view while it's open.
+- **The page:** the panel's Settings view, in a scroll view of the panel's. A section label per section (You first, drawn by hand, then one per section of `settings()`), and under it a row per setting split by Hairlines: the label on the left, wrapping in a narrow window, and the control at the right. Every on/off setting is a **switch** (DESIGN.md, Inputs), and its whole row is clickable; the rows are built in a loop from `settings()`, so a new on/off setting needs only a list entry. Settings with no section, the Dungeons tab's Show menu choices (`docs/design/dungeons.md`) and the Catches tab's names checkbox (`docs/design/catches.md`), aren't on the page; those menus show them; nor are `pocketCampPosition`, `pocketCampScale` and `pocketCampColumns`, which dragging the Pocket Camp and its corner grip set. Map pin size is a segmented control (the chosen one on a chip), the sound a picker opening a menu with Play beside it, Move toasts and Reset BFF window small buttons, and the backdrop opacity a flat slider with its value; all read and write through `setting()` and `setSetting()`. A control greys out while what it needs is off. Leave Crew sits under Appear offline, and Delete Diary under Keep a Diary. Any `settingChanged` redraws the view while it's open.
 
 Display name and Look aren't in the list: they're part of your Member record and spread to the Crew.
 
