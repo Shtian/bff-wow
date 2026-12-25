@@ -478,6 +478,7 @@ local RECORD_SHAPE = {
   legacyPoints = isOptional(isCount),
   after = isOptional(isNumber),
   now = isOptional(isText),
+  moved = isOptional(function(value) return type(value) == "table" end),
 }
 local CHARACTER_SHAPE = {
   guid = isText,
@@ -625,7 +626,7 @@ function Ledger:foldIn(other)
   self.db.records[stays.id] = merged
   self.db.records[goes.id] = not neverSent and {
     id = goes.id, version = math.max(now, goes.version + 1), displayName = goes.displayName,
-    left = true, now = stays.id, characters = {},
+    left = true, now = stays.id, moved = next(renumbered) and renumbered or nil, characters = {},
   } or nil
   self.db.via[stays.id], self.db.via[goes.id] = nil, nil
   self.db.heard[stays.id], self.db.heard[goes.id] = nil, nil
@@ -639,9 +640,32 @@ function Ledger:foldIn(other)
   settleMain(merged)
   bump(self, merged)
   return {
-    before = own, copy = other, renumbered = renumbered, tookOver = takesOver,
+    before = own, copy = other, renumbered = takesOver and renumbered or {}, tookOver = takesOver,
     stays = stays.id, goes = goes.id, tombstone = self.db.records[goes.id],
   }
+end
+
+local function tombstoneOf(self, id)
+  local record = self.db.records[id]
+  return record and record.left and record.now and record or nil
+end
+
+function Ledger:resolve(id, spareId)
+  local seen = {}
+  local gone = tombstoneOf(self, id)
+  while gone and not seen[id] do
+    seen[id] = true
+    local renumbered = spareId and gone.moved and gone.moved[spareId]
+    if type(renumbered) == "number" then spareId = renumbered end
+    id = gone.now
+    gone = tombstoneOf(self, id)
+  end
+  return id, spareId
+end
+
+function Ledger:awaitsMerged(id)
+  local gone = tombstoneOf(self, id)
+  return gone ~= nil and self:version(self:resolve(id)) < gone.version
 end
 
 function Ledger:heard(id)

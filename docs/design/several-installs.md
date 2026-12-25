@@ -1,6 +1,6 @@
 # Several installs
 
-Design for [One Member across several installs (computers)](https://github.com/Shtian/bff-wow/issues/362). Builds on `docs/adr/0001-owner-written-records-gossiped-by-server-time.md`; the decision is in `docs/adr/0014-one-member-across-installs.md`. Built so far: parts 1 to 4 (see Building it).
+Design for [One Member across several installs (computers)](https://github.com/Shtian/bff-wow/issues/362). Builds on `docs/adr/0001-owner-written-records-gossiped-by-server-time.md`; the decision is in `docs/adr/0014-one-member-across-installs.md`. All built (see Building it).
 
 An **install** is one set of BFF's saved data: one WoW account on one computer.
 
@@ -105,7 +105,11 @@ More than the record has to follow:
 
 ## 5. Old ids in friends' records
 
-Friends' Clears, given Spares, Claims and Reactions may name the id that went away, and only they can write those. `now` in the tombstone tells every client where it went, so `ledger:resolve(id)` follows it when reading Clears, Spares and Claims. Reactions to the old id's Feed entries are left behind.
+Friends' Clears, given Spares, Claims and Reactions may name the id that went away, and only they can write those. `now` in the tombstone tells every client where it went, so `ledger:resolve(id, spareId)` follows it when reading Clears, Spares and Claims. Nobody's record is rewritten. Reactions to the old id's Feed entries are left behind.
+
+- **Spare numbers:** when the merge renumbered a Spare, the tombstone also carries `moved = { [old number] = new number }`, so a Claim stays on the right item. A Spare the other install already renumbered is found by its item and time, so it isn't listed twice.
+- **A tombstone can arrive before the merged record.** Until a record at least as new as the tombstone is held, Claims on the old id aren't pruned (`ledger:awaitsMerged`).
+- **No repeated news:** a Spare Given under the old id brings no second Feed line or notice, and a claimer whose id changed isn't a new Claim.
 
 A client that sees a tombstone with `now` doesn't add "left the Crew" (built with part 3), and a Character already known under another id isn't announced as new.
 
@@ -137,7 +141,7 @@ Three changes, each useful alone, all `minor`:
 
 1. **Listen, spot and merge** (parts 1, 2 and 4, and following a leave). Built. Fixes what a crash loses and two installs with the same id.
 2. **Recognise yourself** (part 3). Built. Fixes the wipe and the second computer.
-3. **Old ids in friends' records** (part 5).
+3. **Old ids in friends' records** (part 5). Built. Friends need this version for it: an older BFF drops a Claim on the id that went away.
 
 The merge is a pure module, `Core/OwnCopies.lua`, taking two records and returning one, so its rules are tested without the network. The website's restore can use it too. The scenarios are in `tests/several_installs_spec.lua`.
 

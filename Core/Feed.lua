@@ -214,12 +214,12 @@ local function gaveEntry(self, record, own, spare)
   local entry = newEntry("gave", record, own, nil)
   entry.time = own and self.now() or record.version
   entry.spare, entry.item, entry.recipient = spare.id, spare.item, spare.to
-  if spare.to == self.ledger:memberId() then entry.seen = true end
+  if self.ledger:resolve(spare.to) == self.ledger:memberId() then entry.seen = true end
   return entry
 end
 
 local function gaveEntries(self, before, after, list)
-  for _, spare in ipairs(Spares.newlyGiven(before, after)) do
+  for _, spare in ipairs(Spares.newsOfGiven(self.ledger, before, after)) do
     if not hasGave(self, after.id, spare.id) then
       list[#list + 1] = gaveEntry(self, after, false, spare)
     end
@@ -422,7 +422,8 @@ end
 
 local function gaveText(self, entry)
   local giver = entry.own and "You" or reactorName(self, entry.memberId)
-  local recipient = entry.recipient == self.ledger:memberId() and "you" or reactorName(self, entry.recipient)
+  local to = self.ledger:resolve(entry.recipient)
+  local recipient = to == self.ledger:memberId() and "you" or reactorName(self, to)
   return ("%s gave %s %s"):format(giver, recipient, Spares.linkText(self.itemLink, entry.item))
 end
 

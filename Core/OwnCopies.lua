@@ -139,13 +139,21 @@ local function highestId(...)
   return highest
 end
 
+local function heldUnderAnotherId(spare, spares, taken)
+  for id, other in pairs(spares) do
+    if not taken[id] and sameSpare(spare, other) then return id end
+  end
+  return nil
+end
+
 local function renumberTaken(mine, theirs)
-  local renumbered, result = {}, {}
+  local renumbered, result, taken = {}, {}, {}
   local nextId = highestId(mine, theirs) + 1
   for id, spare in pairs(mine) do
     if theirs[id] and not sameSpare(spare, theirs[id]) then
-      renumbered[id], spare.i = nextId, nextId
-      nextId = nextId + 1
+      local held = heldUnderAnotherId(spare, theirs, taken)
+      renumbered[id], spare.i = held or nextId, held or nextId
+      if held then taken[held] = true else nextId = nextId + 1 end
     end
     result[spare.i] = spare
   end
@@ -256,7 +264,7 @@ function OwnCopies.fold(stays, goes, here)
   merged.version = math.max(stays.version, goes.version)
   merged.clears = renamedClears(merged.clears, goes.id, stays.id)
   merged.claims = claimsOnOthers(merged.claims, stays.id, goes.id)
-  return merged, here == goes and renumbered or {}
+  return merged, renumbered
 end
 
 function OwnCopies.noteGap(gaps, after, before, sent)

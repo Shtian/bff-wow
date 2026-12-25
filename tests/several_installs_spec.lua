@@ -1,5 +1,7 @@
 local load = require("tests.load")
 
+local OwnClears = load().Clears
+
 local DAY = 24 * 60 * 60
 local SETTLED = 40
 
@@ -472,6 +474,170 @@ describe("Two Member ids for one person", function()
   end)
 end)
 
+describe("Friends' records naming an id that went away", function()
+  local BARB = "|cff1eff00|Hitem:5191::::::::18:::::::|h[Cruel Barb]|h|r"
+  local CLOTH = "|cffffffff|Hitem:2589::::::::18:::::::|h[Linen Cloth]|h|r"
+
+  local function twoIds(friends)
+    local net, ann, others = crew(friends)
+    local older, code = ann.memberId, ann.core:crew().code
+    assert(ann.core:postSpare(CLOTH, 1, {}))
+    net:run(70)
+    local desktop = useOtherComputer(net, ann, {})
+    ann:login()
+    ann:join(code, true)
+    ann.core.session.recogniseYou = function() end
+    net:run(SETTLED)
+    return net, ann, others, { older = older, newer = ann.memberId, desktop = desktop }
+  end
+
+  local function rowsNamed(list, item)
+    local found = {}
+    for _, row in ipairs(list) do
+      if row.item:find("item:" .. item, 1, true) then found[#found + 1] = row end
+    end
+    return found
+  end
+
+  local function spareNews(client)
+    return client:count("spare")
+  end
+
+  local function becomeOne(net, ann, ids, onDesktop)
+    if onDesktop then
+      useOtherComputer(net, ann, ids.desktop)
+    else
+      ann:logout()
+      net:run(60)
+    end
+    login(net, ann)
+    net:run(150)
+    ann:noteMemberId()
+    assert.equal(ids.older, ann.memberId)
+  end
+
+  for _, onDesktop in ipairs({ false, true }) do
+    local where = onDesktop and "the older computer" or "the newer computer"
+
+    it("keep a Claim on the right Spare when both used its number, merged on " .. where, function()
+      local net, ann, others, ids = twoIds(2)
+      assert(ann.core:postSpare(BARB, 1, {}))
+      net:run(5)
+      assert.is_true(others[1].core:claimSpare(ids.newer, 1))
+      net:run(5)
+      becomeOne(net, ann, ids, onDesktop)
+      others[1]:play({ level = 15 })
+      net:run(5)
+      for _, viewer in ipairs(others) do
+        local barb, cloth = rowsNamed(viewer.core:spares().crew, 5191), rowsNamed(viewer.core:spares().crew, 2589)
+        assert.same({ 1, 1 }, { #barb, #cloth })
+        assert.equal(others[1].memberId, barb[1].winner.memberId)
+        assert.is_nil(cloth[1].winner)
+      end
+      local mine = rowsNamed(ann.core:spares().yours, 5191)
+      assert.equal(others[1].memberId, mine[1].winner.memberId)
+      assert.is_true(others[1].core:withdrawClaim(ids.older, mine[1].id))
+      net:run(70)
+      assert.is_nil(rowsNamed(others[2].core:spares().crew, 5191)[1].winner)
+    end)
+  end
+
+  it("list a renumbered Spare once after both computers have merged", function()
+    local net, ann, others, ids = twoIds(1)
+    assert(ann.core:postSpare(BARB, 1, {}))
+    net:run(5)
+    local laptop = useOtherComputer(net, ann, ids.desktop)
+    login(net, ann)
+    net:run(70)
+    useOtherComputer(net, ann, laptop)
+    login(net, ann)
+    net:run(70)
+    assert.equal(1, #rowsNamed(others[1].core:spares().crew, 5191))
+    assert.equal(1, #rowsNamed(others[1].core:spares().crew, 2589))
+  end)
+
+  it("keep your Claim and tell the owner only once", function()
+    local net, ann, others, ids = twoIds(1)
+    local spare = assert(others[1].core:postSpare(BARB, 1, {}))
+    net:run(5)
+    assert.is_true(ann.core:claimSpare(others[1].memberId, spare))
+    net:run(5)
+    assert.equal(1, spareNews(others[1]))
+    becomeOne(net, ann, ids)
+    assert.equal(ids.older, others[1].core:spares().yours[1].winner.memberId)
+    assert.equal(1, spareNews(others[1]))
+  end)
+
+  it("show a Spare given to you as yours", function()
+    local net, ann, others, ids = twoIds(1)
+    local spare = assert(others[1].core:postSpare(BARB, 1, {}))
+    net:run(5)
+    assert.is_true(ann.core:claimSpare(others[1].memberId, spare))
+    net:run(5)
+    assert.is_true(others[1].core:giveSpare(spare))
+    net:run(5)
+    becomeOne(net, ann, ids)
+    assert.equal(ids.older, others[1].core:spares().yours[1].given.memberId)
+  end)
+
+  it("bring no second notice of a Spare you gave", function()
+    local net, ann, others, ids = twoIds(1)
+    local spare = assert(ann.core:postSpare(BARB, 1, {}))
+    net:run(5)
+    assert.is_true(others[1].core:claimSpare(ids.newer, spare))
+    net:run(5)
+    assert.is_true(ann.core:giveSpare(spare))
+    net:run(5)
+    local before = spareNews(others[1])
+    local function gaveLines()
+      local count = 0
+      for _, day in ipairs(others[1].core:feed().days) do
+        for _, entry in ipairs(day.entries) do
+          if entry.kind == "gave" then count = count + 1 end
+        end
+      end
+      return count
+    end
+    assert.equal(1, gaveLines())
+    becomeOne(net, ann, ids)
+    assert.equal(before, spareNews(others[1]))
+    assert.equal(1, gaveLines())
+  end)
+
+  it("count you in a dungeon clear once", function()
+    local net, ann, others, ids = twoIds(1)
+    others[1].core.session.ledger:changeOwn(function(record)
+      return OwnClears.add(record, "The Deadmines", net:now(), { others[1].memberId, ids.newer, ids.older })
+    end)
+    others[1].core.session:ownChanged("clear", "now")
+    net:run(5)
+    becomeOne(net, ann, ids)
+    local function partyOf(client)
+      for _, trophy in ipairs(client.core:trophies().shelf) do
+        if trophy.instance == "The Deadmines" then return trophy.party end
+      end
+    end
+    assert.same({ "Bob" .. "a", "You" }, (function(p) table.sort(p) return p end)(partyOf(ann)))
+    assert.same({ "Ann", "You" }, (function(p) table.sort(p) return p end)(partyOf(others[1])))
+    assert.is_true(others[1].core.session.goals:clearedWith("The Deadmines", ids.older))
+  end)
+
+  it("keep a Claim while the note has arrived but the merged record hasn't", function()
+    local net, ann, others, ids = twoIds(1)
+    assert(ann.core:postSpare(BARB, 1, {}))
+    net:run(5)
+    assert.is_true(others[1].core:claimSpare(ids.newer, 1))
+    ann:logout()
+    net:run(5)
+    local ledger = others[1].core.session.ledger
+    local gone = ledger:record(ids.newer)
+    ledger:merge({ id = ids.newer, version = math.max(net:now(), gone.version + 1), left = true, now = ids.older, moved = { [1] = 2 } })
+    others[1]:play({ level = 15 })
+    net:run(5)
+    assert.equal(1, #ledger:own().claims)
+  end)
+end)
+
 describe("OwnCopies.fold", function()
   local OwnCopies = load().OwnCopies
 
@@ -509,8 +675,17 @@ describe("OwnCopies.fold", function()
     local merged, renumbered = OwnCopies.fold(old, new, new)
     assert.same({ [1] = 2 }, renumbered)
     assert.same({ "100", "200" }, { merged.spares[1].s, merged.spares[2].s })
-    local _, none = OwnCopies.fold(old, new, old)
-    assert.same({}, none)
+    local _, moved = OwnCopies.fold(old, new, old)
+    assert.same({ [1] = 2 }, moved)
+  end)
+
+  it("finds a Spare already renumbered instead of listing it twice", function()
+    local old, new = pair()
+    old.spares = { { i = 1, s = "100", l = 1, t = 5 }, { i = 2, s = "200", l = 1, t = 6 } }
+    new.spares = { { i = 1, s = "200", l = 1, t = 6 } }
+    local merged, moved = OwnCopies.fold(old, new, new)
+    assert.equal(2, #merged.spares)
+    assert.same({ [1] = 2 }, moved)
   end)
 end)
 
