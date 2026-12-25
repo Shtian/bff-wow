@@ -522,7 +522,12 @@ function Snapshot.start(core)
   BFF_CharacterDB.deaths = BFF_CharacterDB.deaths or 0
   ns.Deaths.checkAlive(BFF_CharacterDB, UnitIsDeadOrGhost("player"))
 
+  local function countDeathsElsewhere()
+    BFF_CharacterDB.deaths = math.max(BFF_CharacterDB.deaths, core:deaths(UnitGUID("player")))
+  end
+
   local function update()
+    countDeathsElsewhere()
     local character = Snapshot.character()
     if character then core:updateOwn(character) end
   end
@@ -537,6 +542,7 @@ function Snapshot.start(core)
       level = math.max(level, (...))
     elseif event == "PLAYER_DEAD" then
       local _, instanceType = GetInstanceInfo()
+      countDeathsElsewhere()
       ns.Deaths.died(BFF_CharacterDB, instanceType)
     elseif BACK_TO_LIFE_EVENTS[event] then
       ns.Deaths.checkAlive(BFF_CharacterDB, UnitIsDeadOrGhost("player"))

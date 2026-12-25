@@ -262,8 +262,8 @@ local function crewHost(self)
   }
 end
 
-local function openSession(self, id, initialLogin)
-  self.session = ns.CrewSession.new(self.host, id, self.slots:slot(id), initialLogin)
+local function openSession(self, id, initialLogin, reloaded)
+  self.session = ns.CrewSession.new(self.host, id, self.slots:slot(id), initialLogin, reloaded)
   if self.party then self.session.pocket:group(self.party) end
   refreshMembers(self)
 end
@@ -317,7 +317,7 @@ function Core.new(deps)
       self.slots.key, self.slots:slot(self.slots.openedId).provisional and " (provisional)" or "")
   end
   self.host = crewHost(self)
-  openSession(self, self.slots.openedId, self.initialLogin)
+  openSession(self, self.slots.openedId, self.initialLogin, not self.initialLogin)
   self.whatsNewState = ns.WhatsNew.new(self.account, deps.version, deps.changelog, fresh)
   self:raiseGeneration(true)
   self.bffVersionOf = function(id)
@@ -387,7 +387,19 @@ function announce(self, entries, reactions, notices)
   end
 end
 
+function Core:deaths(guid)
+  local own = self.session.ledger:own()
+  local character = own and own.characters[guid]
+  return character and character.deaths or 0
+end
+
+local function keepDeathsElsewhere(self, character)
+  if type(character) ~= "table" or type(character.deaths) ~= "number" then return end
+  character.deaths = math.max(character.deaths, self:deaths(character.guid))
+end
+
 function Core:updateOwn(character)
+  keepDeathsElsewhere(self, character)
   self.character = character
   if type(character) == "table" then self.slots:leaveOtherSlots(character.guid) end
   local versionChanged = self.whatsNewState.version ~= nil and self.session.ledger:writeOwn({ bff = self.whatsNewState.version })
@@ -2095,9 +2107,9 @@ function Core:removed()
   return removed
 end
 
-local function finishLeaving(self)
+local function finishLeaving(self, leftElsewhere)
   local crew = self.session.slot.crew
-  if self.linkUp then self.session:sendTombstone() end
+  if self.linkUp and not leftElsewhere then self.session:sendTombstone() end
   self.session.spares:clear()
   local label = labelOf(self.session.slot, self.session.ledger)
   crew.leaving, crew.left = nil, true
@@ -2107,7 +2119,12 @@ local function finishLeaving(self)
   self.session.slot.joinFailure = joinFailure
   self.doings:clear()
   self.listener("crewChanged")
-  self.listener("notice", "leftCrew", { crew = label })
+  self.listener("notice", leftElsewhere and "leftCrewElsewhere" or "leftCrew", { crew = label })
+end
+
+local function followLeave(self)
+  self.session.ledger:writeOwn({ left = true })
+  finishLeaving(self, true)
 end
 
 function Core:leaveCrew()
@@ -2316,6 +2333,7 @@ function Core:received(message, from)
   elseif decoded.type == "DATA" and type(decoded.records) == "table" then
     confirmRuleset(self)
     changed = self.session:dataReceived(decoded.records, decoded.from, type(from) == "string")
+    if self.session.leftElsewhere then followLeave(self) end
   elseif self.trace then
     self.trace(("receive %s from %s · ignored (unknown)"):format(tostring(decoded.type), traceName(self, decoded.from)))
   end

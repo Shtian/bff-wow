@@ -38,6 +38,7 @@ Core/Settle.lua
 Core/Reactions.lua
 Core/SpareRules.lua
 Core/Spares.lua
+Core/OwnCopies.lua
 Core/Feed.lua
 Core/Away.lua
 Core/Roster.lua

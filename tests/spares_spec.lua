@@ -859,7 +859,7 @@ describe("Spares whose item has left the bags", function()
     a:logout()
     net:run(5)
     a:login()
-    net:run(5)
+    net:run(15)
     a.events = {}
     a:bagsUpdated()
     assert.same({ "changed", "spareGone" }, { a.events[1][1], a.events[2][1] })

@@ -90,13 +90,42 @@ function PlayTimes:summary()
     end
     digits[slot] = HEX:sub(mask + 1, mask + 1)
   end
-  return { since = saved.since, week = week, slots = table.concat(digits) }
+  return PlayTimes.combined({ since = saved.since, week = week, slots = table.concat(digits) }, saved.elsewhere)
+end
+
+function PlayTimes:addElsewhere(summary)
+  if PlayTimes.valid(summary) then
+    self.saved.elsewhere = PlayTimes.combined(summary, self.saved.elsewhere)
+  end
 end
 
 function PlayTimes.valid(summary)
   return type(summary) == "table" and type(summary.since) == "number"
     and type(summary.week) == "number" and type(summary.slots) == "string"
     and #summary.slots == SLOTS and not summary.slots:find("[^0-9a-f]")
+end
+
+local function playedIn(mask, age)
+  return age >= 0 and math.floor(mask / 2 ^ age) % 2 == 1
+end
+
+local function maskAt(summary, slot)
+  return (HEX:find(summary.slots:sub(slot, slot), 1, true) or 1) - 1
+end
+
+function PlayTimes.combined(a, b)
+  if not PlayTimes.valid(b) then return a end
+  if not PlayTimes.valid(a) then return b end
+  local week = math.max(a.week, b.week)
+  local digits = {}
+  for slot = 1, SLOTS do
+    local maskA, maskB, mask = maskAt(a, slot), maskAt(b, slot), 0
+    for age = 0, WEEKS - 1 do
+      if playedIn(maskA, age - (week - a.week)) or playedIn(maskB, age - (week - b.week)) then mask = mask + 2 ^ age end
+    end
+    digits[slot] = HEX:sub(mask + 1, mask + 1)
+  end
+  return { since = math.min(a.since, b.since), week = week, slots = table.concat(digits) }
 end
 
 function PlayTimes.same(a, b)
@@ -116,7 +145,7 @@ function PlayTimes.weeksPlayed(summary, now)
   local keep = WEEKS - math.max(age, 0)
   local counts = {}
   for slot = 1, SLOTS do
-    local mask = (HEX:find(summary.slots:sub(slot, slot), 1, true) or 1) - 1
+    local mask = maskAt(summary, slot)
     local count = 0
     for bit = 0, keep - 1 do
       if math.floor(mask / 2 ^ bit) % 2 == 1 then count = count + 1 end

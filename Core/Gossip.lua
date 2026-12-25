@@ -18,6 +18,7 @@ local UNCONFIRMED_LIMIT = 30
 local OLDER_MEMORY = 15 * 60
 local DIGEST_SIZE = 10
 local EVERYONE = 0
+local OWN_COPY_ASKS = 2
 
 function Gossip.new(ledger, now, random, send, beforeOwnSend)
   return setmetatable({
@@ -46,6 +47,8 @@ function Gossip.new(ledger, now, random, send, beforeOwnSend)
     resync = {},
     resynced = {},
     introduced = {},
+    listening = nil,
+    ownCopyAsks = {},
   }, Gossip)
 end
 
@@ -79,7 +82,12 @@ end
 function Gossip:published(wanted, limit)
   local versions, partial, turn = self.ledger:digest(limit or DIGEST_SIZE, self.turn, wanted)
   local own = self.ledger:memberId()
-  if self.dirty and self.ownSent and versions[own] then versions[own] = self.ownSent end
+  if wanted and wanted[own] then
+    local gap = self.ledger:writtenElsewhere(wanted[own])
+    if gap then versions[own] = gap.after end
+  elseif (self.dirty or self.listening) and self.ownSent and versions[own] then
+    versions[own] = self.ownSent
+  end
   return versions, partial, turn
 end
 
@@ -135,6 +143,7 @@ local function sendOwn(self)
   self.lastOwnSent = self.now()
   if own then
     self.ownSent = own.version
+    self.ledger:sent(own.version)
     self.onWire[own.id] = self.now()
     self.confirmDue = self.now() + between(self, CONFIRM_MIN, CONFIRM_MAX)
     self.send({ type = "DATA", records = { own } }, nil, progressFor(self, { own }), "own")
@@ -146,8 +155,8 @@ local function sendOwed(self, to)
   local ownId = self.ledger:memberId()
   for id in pairs(self.owed[to].ids) do
     local record = self.ledger:record(id)
-    if id == ownId and self.dirty then
-      self.dataDue = self.now()
+    if id == ownId and (self.dirty or self.listening) then
+      self.dirty, self.dataDue = true, self.now()
     elseif record then
       records[#records + 1] = record
       if to == EVERYONE then self.onWire[id] = self.now() end
@@ -165,15 +174,42 @@ local function update(self)
   self.open = open
   self.owed, self.asks = {}, {}
   self.confirmDue, self.everyDue, self.resync, self.transfers = nil, nil, {}, {}
+  if self.listening then
+    if open then self.listening:up() else self.listening:down() end
+  end
   if not open then return end
   sendDigest(self, true)
-  if self.dirty then
+  if self.listening then
+    self.lastOwnSent = self.now()
+  elseif self.dirty then
     sendOwn(self)
   else
     self.lastOwnSent = self.now()
     local own = self.ledger:own()
     self.ownSent = own and own.version
   end
+end
+
+function Gossip:listenFirst(loadedVersion)
+  self.ownSent = loadedVersion
+  self.listening = ns.Settle.new(self.now)
+end
+
+local function listenAgain(self)
+  if self.listening then return end
+  self.listening = ns.Settle.new(self.now)
+  self.listening:up()
+end
+
+local function askForOwnCopy(self, to, version)
+  local gap = type(version) == "number" and self.ledger:writtenElsewhere(version)
+  if not gap then return end
+  local asked = self.ownCopyAsks[version] or 0
+  if asked >= OWN_COPY_ASKS then return end
+  self.ownCopyAsks[version] = asked + 1
+  listenAgain(self)
+  self.asks[to] = self.asks[to] or { wanted = {}, due = self.now() + replyDelay(self) }
+  self.asks[to].wanted[self.ledger:memberId()] = version
 end
 
 function Gossip:setLink(up)
@@ -239,6 +275,7 @@ function Gossip:digestReceived(versions, partial, turns, from)
     if covered then self.asks[EVERYONE] = nil end
   end
   if not self.open then return end
+  askForOwnCopy(self, to, versions[ledger:memberId()])
 
   for id, version in pairs(versions) do
     if type(id) == "string" and type(version) == "number" and id ~= ledger:memberId()
@@ -254,11 +291,14 @@ function Gossip:digestReceived(versions, partial, turns, from)
 
   for id, record in ledger:records() do
     local theirs = versions[id]
-    local unsent = self.dirty and id == ledger:memberId()
+    local isOwn = id == ledger:memberId()
+    local unsent = isOwn and self.dirty
     local held = unsent and self.ownSent or record.version
     local behind = (type(theirs) ~= "number" and not partial) or (type(theirs) == "number" and theirs < held)
     local onItsWay = inFlight(self, to, id, held)
-    if behind and not onItsWay and unsent then
+    if isOwn and self.listening then
+      self.dirty = self.dirty or behind
+    elseif behind and not onItsWay and unsent then
       self.dataDue = math.min(self.dataDue or math.huge, now + replyDelay(self))
     elseif behind and not onItsWay then
       local reply = self.owed[to]
@@ -272,6 +312,7 @@ function Gossip:digestReceived(versions, partial, turns, from)
 end
 
 function Gossip:recordSeen(id, version, toEveryone)
+  if self.listening then self.listening:data() end
   local held = self.ledger:version(id)
   if toEveryone then
     if version == held then self.onWire[id] = self.now() end
@@ -373,6 +414,12 @@ function Gossip:tick()
   end
   for to, reply in pairs(self.owed) do
     if now >= reply.due then sendOwed(self, to) end
+  end
+  if self.listening then
+    if not self.listening:tick() then return end
+    self.listening = nil
+    local own = self.ledger:own()
+    if self.dirty or (own and own.version ~= self.ownSent) then self.dirty, self.dataDue = true, now end
   end
   if self.dataDue and now >= self.dataDue then
     sendOwn(self)

@@ -1,6 +1,6 @@
 # Several installs
 
-Design for [One Member across several installs (computers)](https://github.com/Shtian/bff-wow/issues/362). Builds on `docs/adr/0001-owner-written-records-gossiped-by-server-time.md`; the decision is in `docs/adr/0014-one-member-across-installs.md`. Nothing here is built yet.
+Design for [One Member across several installs (computers)](https://github.com/Shtian/bff-wow/issues/362). Builds on `docs/adr/0001-owner-written-records-gossiped-by-server-time.md`; the decision is in `docs/adr/0014-one-member-across-installs.md`. Built so far: parts 1, 2 and 4 (see Building it).
 
 An **install** is one set of BFF's saved data: one WoW account on one computer.
 
@@ -29,20 +29,22 @@ Someone with two WoW accounts has two sets of Characters and stays two Members. 
 
 ## 1. Listen before you write
 
-From login or join until **caught up**, the client:
+From login, or a switch to the Crew, until **caught up**, the client:
 
-- lists its own record in every DIGEST at the version it **loaded from disk**, not the one it stamped at login. A brand new Member id is left out.
+- lists its own record in every DIGEST at the version it **loaded from disk**, not the one it stamped at login.
 - doesn't send its own record. DOING and WHERE go out as usual.
 
 Presence is unaffected, since any message counts as being heard. The compact DIGEST and the introduction (ADR 0013) must use the same version.
 
-It is caught up once **no data has arrived for 10 seconds, or after 30 seconds**, counted from the first message heard from a friend. These are the numbers `Core/Settle.lua` uses. Counting from the first message matters: with nobody online there is no one to send to, and the first friend to log in may be the one holding your record. A tombstone from leaving the Crew never waits.
+It is caught up once **no data has arrived for 10 seconds, or after 30 seconds**, counted from when the link came up (`Core/Settle.lua`). A friend who logs in later and lists a copy another install wrote makes it listen again, for the same time. A tombstone from leaving the Crew never waits, and neither does a `/reload`, since nothing else can have written in between.
+
+A join under a new Member id doesn't wait yet. Part 3 needs that: the new id is then left out of the DIGEST, and the wait is counted from the first message heard from a friend, since with nobody online the first friend to log in may be the one holding your record.
 
 ## 2. Spot a copy another install wrote
 
 `Ledger:merge` drops any copy of the own record. Instead, the client works out who wrote it. The slot keeps **gaps**: for each login, the time between the version loaded from disk and the login itself. This install wrote nothing in a gap, so a version inside one came from another install, or from a session this one lost in a crash.
 
-- A DIGEST listing your id at a version inside a gap: ask that friend, by sending them a DIGEST with your record at the start of the gap. Clients in use today answer that.
+- A DIGEST listing your id at a version inside a gap: ask that friend, by sending them a DIGEST with your record at the start of the gap. Clients in use today answer that. It asks twice per version, then sends its own record anyway: a friend who Removed you lists your version but has no copy to send.
 - A copy with a version inside a gap: take it in, and move the start of the gap up to that version. Another friend may hold a later one.
 - Any other version is your own, or already taken in: ignore it.
 
@@ -69,21 +71,23 @@ Taking over an id also moves it in this install's Feed entries, clears the compa
 
 ## 4. Merge two copies
 
-`after` in a record is the version of the last copy taken in from another install. If a copy's `after` is at least the last version this install wrote before the gap, that copy **continues** yours. Otherwise the two **drifted apart**: both were played without meeting the same friends.
+`after` in a record is the version of the last copy taken in from another install. If a copy's `after` is at least the last version this install **sent** before the gap, that copy **continues** yours. Otherwise the two **drifted apart**: both were played without meeting the same friends.
 
 | Field | Rule |
 | --- | --- |
-| `catches` | Per fish: the earliest first catch, the highest count |
+| `catches` | Per fish: the earliest first catch. A copy that continues yours: its count, plus what was caught here this session. Drifted apart: the highest count |
 | `rares`, `clears` | The earliest per entry |
 | `reactions` | All of them, once each |
 | `legacyPoints`, `generation` | The highest |
 | `joinedAt` | The earliest |
 | `playTimes` | An hour counts if either install played it, week by week |
 | `crewChat` | The newest `setAt` |
-| `quests`, `bff` | This install's |
-| `characters`, each one | The one played last, with the highest `deaths` |
+| `bff` | This install's |
+| `characters`, each one | The one played last. `deaths` as for fish counts |
 | `characters`, `spares`, `claims`, as lists | A copy that continues yours: its list, plus anything changed this session. Drifted apart: everything from both |
-| `displayName`, `main`, `look` | The copy's, unless changed here this session |
+| `displayName`, `main`, `look`, `quests` | The copy's, unless changed here this session |
+
+"Changed this session" compares with the record as it was loaded. After a `/reload` that is no longer known, so everything from both is kept and this install's choices stay.
 
 The merged record gets a version above both and goes out once.
 
@@ -125,10 +129,10 @@ Friends need no update. If the other computer runs an older BFF, it still overwr
 
 Three changes, each useful alone, all `minor`:
 
-1. **Listen, spot and merge** (parts 1, 2 and 4). Fixes what a crash loses and two installs with the same id.
+1. **Listen, spot and merge** (parts 1, 2 and 4, and following a leave). Built. Fixes what a crash loses and two installs with the same id.
 2. **Recognise yourself** (part 3). Fixes the wipe and the second computer.
 3. **Old ids in friends' records** (part 5).
 
-The merge is a pure module, `Core/OwnCopies.lua`, taking two records and returning one, so its rules are tested without the network. The website's restore can use it too. The scenarios in the table above become specs on `Dev/FakeNet.lua`, plus: two drifted installs, a friend arriving after 30 seconds, two existing duplicates, and an older BFF on the other computer.
+The merge is a pure module, `Core/OwnCopies.lua`, taking two records and returning one, so its rules are tested without the network. The website's restore can use it too. The scenarios are in `tests/several_installs_spec.lua`.
 
 To check in game before the second change: that a second login on the same WoW account really ends the first on Forever, and that a Character's GUID is the same on both computers.

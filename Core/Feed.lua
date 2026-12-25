@@ -290,6 +290,10 @@ function Feed:ownChanged(was, guid)
   return insert(self, list)
 end
 
+function Feed:ownTakenIn(before)
+  reactionsChanged(self, before, self.ledger:own())
+end
+
 function Feed:ownLegacyPoints(was)
   local list = {}
   legacyPointsEntries(self, was, self.ledger:own(), true, list)

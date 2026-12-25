@@ -8,7 +8,7 @@ CrewSession.MAX_MOVES = 5
 CrewSession.UNHEARD_WAIT_SECONDS = 15
 CrewSession.CREW_CHAT_REFUSED = "The game won't let you into %s. Pick a new name."
 
-function CrewSession.new(host, id, slot, initialLogin)
+function CrewSession.new(host, id, slot, initialLogin, reloaded)
   local self = setmetatable({
     host = host,
     id = id,
@@ -51,6 +51,8 @@ function CrewSession.new(host, id, slot, initialLogin)
   self.stray = ns.Stray.new(slot, host.now, host.random)
   self.gossip = host.Gossip.new(self.ledger, host.now, host.random, host.send, host.beforeOwn)
   if host.compact and self.gossip.published then self.compact = ns.Compact.new(self.ledger, self.gossip) end
+  local loadedVersion = slot.crew and not reloaded and self.ledger:loadedFromDisk()
+  if loadedVersion and self.gossip.listenFirst then self.gossip:listenFirst(loadedVersion) end
   self.gossip:setPaused(host.paused(slot))
   if host.whisper then
     self.splitCrew = ns.SplitCrew.new(self.ledger, host.now, function(names)
@@ -363,7 +365,23 @@ local function noteWalkIn(self, records)
   end
 end
 
+local function takeInOwnCopy(self, copy, from)
+  local outcome, before, renumbered = self.ledger:takeIn(copy)
+  self.host.traceData(from, copy, outcome ~= nil)
+  if outcome == "left" then self.leftElsewhere = true end
+  if outcome ~= "merged" then return outcome ~= nil end
+  local own = self.ledger:own()
+  self.spares:ownTakenIn(renumbered)
+  self.playTimes:addElsewhere(copy.playTimes)
+  self.feed:ownTakenIn(before)
+  self:moveUpTo(own.generation or 0, "your other computer")
+  self:checkGoals(true)
+  self:sendOwnNow()
+  return true
+end
+
 local function mergeRecord(self, record, from)
+  if type(record) == "table" and record.id == self.ledger:memberId() then return takeInOwnCopy(self, record, from) end
   local kept, before = self.ledger:merge(record, from)
   self.host.traceData(from, record, kept)
   if not kept then return false end

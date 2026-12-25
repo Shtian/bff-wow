@@ -476,6 +476,7 @@ local RECORD_SHAPE = {
   generation = isOptional(isCount),
   crewChat = isOptional(ns.CrewChat.valid),
   legacyPoints = isOptional(isCount),
+  after = isOptional(isNumber),
 }
 local CHARACTER_SHAPE = {
   guid = isText,
@@ -526,6 +527,40 @@ function Ledger:merge(record, from)
   self.db.records[record.id] = record
   self.db.via[record.id] = from ~= record.id and from or nil
   return true, before
+end
+
+function Ledger:loadedFromDisk()
+  local own, now = self:own(), self.now()
+  if not own or own.version >= now then return nil end
+  self.db.gaps = ns.OwnCopies.noteGap(self.db.gaps or {}, own.version, now, self.db.sentVersion)
+  self.loaded = Ledger.copied(own)
+  return own.version
+end
+
+function Ledger:sent(version)
+  self.db.sentVersion = version
+end
+
+function Ledger:writtenElsewhere(version)
+  local gap, isLatest = ns.OwnCopies.gapAt(self.db.gaps or {}, version)
+  return gap, isLatest
+end
+
+function Ledger:takeIn(copy)
+  if not wellFormed(copy) or copy.id ~= self.db.memberId then return nil end
+  local gap, isLatest = self:writtenElsewhere(copy.version)
+  local own = self:own()
+  if not gap or not own then return nil end
+  gap.after = copy.version
+  if copy.left then return "left" end
+  copy.characters = copy.characters or {}
+  local continues = type(copy.after) == "number" and copy.after >= gap.sent
+  local merged, renumbered = ns.OwnCopies.merge(own, copy, isLatest and self.loaded or nil, continues)
+  merged.version = math.max(own.version, copy.version)
+  self.db.records[own.id] = merged
+  settleMain(merged)
+  bump(self, merged)
+  return "merged", own, renumbered
 end
 
 function Ledger:heard(id)

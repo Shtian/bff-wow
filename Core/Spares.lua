@@ -393,6 +393,24 @@ function Spares:post(link, level, inBags)
   end)
 end
 
+local function moved(list, renumbered)
+  local result = {}
+  for id, value in pairs(list) do result[renumbered[id] or id] = value end
+  return result
+end
+
+function Spares:ownTakenIn(renumbered)
+  local db = self.db
+  if next(renumbered) then
+    for character, list in pairs(db.spareItems or {}) do db.spareItems[character] = moved(list, renumbered) end
+    db.spareWinners = moved(db.spareWinners, renumbered)
+    db.givenNames = moved(db.givenNames, renumbered)
+  end
+  local own = self.ledger:own()
+  db.nextSpare = Rules.nextId(own.spares, db.nextSpare)
+  forgetItems(self)
+end
+
 function Spares:items()
   forgetItems(self)
   local list = {}
