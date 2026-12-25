@@ -217,8 +217,9 @@ end
 
 local function mayNotKnowTheSpareYet(self, owner, id, claimedAt)
   if self.ledger:awaitsMerged(owner) then return true end
-  if find(self, owner, id) then return false end
-  return self.ledger:version(self.ledger:resolve(owner)) < claimedAt
+  owner, id = self.ledger:resolve(owner, id)
+  if self.ledger:isRemoved(owner) or find(self, owner, id) then return false end
+  return self.ledger:version(owner) < claimedAt
 end
 
 function Spares:prune(record, now)

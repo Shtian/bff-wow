@@ -46,7 +46,7 @@ It is caught up once **no data has arrived for 10 seconds, or after 30 seconds**
 
 - A DIGEST listing your id at a version inside a gap: ask that friend, by sending them a DIGEST with your record at the start of the gap. Clients in use today answer that. It asks twice per version, then sends its own record anyway: a friend who Removed you lists your version but has no copy to send.
 - A copy with a version inside a gap: take it in, and move the start of the gap up to that version. Another friend may hold a later one.
-- A copy marked left, without `now`: follow it only once caught up (`slot.leftElsewhere`), since you may have joined again and another friend may hold that newer copy, which cancels it.
+- A copy marked left, without `now`: follow it only once caught up, and only if it is the newest thing known about whether you are in the Crew. You may have joined again, here or on another computer, and another friend may hold that newer copy. The slot keeps the version of the newest leave (`leftElsewhereAt`) and of the newest live copy or join (`inCrewAt`), so the order they arrive in doesn't matter.
 - Any other version is your own, or already taken in: ignore it.
 
 Gaps older than 30 days are dropped, and at most 30 are kept. With one computer and no crashes, nothing ever falls inside one.
@@ -66,7 +66,7 @@ The record that results keeps the older id's `joinedAt` and Main, and this insta
 Special cases:
 
 - **Tombstones hold no Characters,** so someone who left the Crew and joins again after a wipe is a new Member.
-- **You Removed your own duplicate** to hide it: this check runs before the Removed check, so it is still found. The Remove list holds no Characters, so while catching up the DIGEST leaves out Removed Members not yet known to be someone else (`someoneElse`), and friends send their records once more.
+- **You Removed your own duplicate** to hide it: this check runs before the Removed check, so it is still found. The Remove list holds no Characters, so while catching up the DIGEST lists Removed Members not yet known to be someone else (`someoneElse`) at version 0, ahead of the rest, and friends send their records once more.
 - **A friend Removed you:** you stay Removed for them, now under the id they Removed.
 - **The older id left the Crew:** an install still holding the id that went away follows `now`, finds the plain tombstone, and moves the Crew to Left Crews too.
 - **Someone who only plays different Characters on each computer** stays two Members until one Character has been played on both.
@@ -93,7 +93,7 @@ Taking over an id also moves it in this install's Feed entries, clears the compa
 | `characters`, `spares`, `claims`, as lists | A copy that continues yours: its list, plus anything added or changed this session, even if the other install deleted it. Drifted apart: everything from both |
 | `displayName`, `main`, `look`, `quests` | The copy's, unless changed here this session |
 
-"Changed this session" compares with the record as it was loaded, and after taking a copy in, with that copy, so a second friend's later copy doesn't count the same things again. After a `/reload` that is no longer known, so everything from both is kept and this install's choices stay.
+"Changed this session" compares with the record as it was loaded, with every copy taken in since merged into it by the same rules, so a second friend's later copy doesn't count the same things again. After a `/reload` that is no longer known, so everything from both is kept and this install's choices stay.
 
 The merged record gets a version above both and goes out once.
 
@@ -102,7 +102,7 @@ More than the record has to follow:
 - **Deaths** are counted per Character in `BFF_CharacterDB`. It is raised to the record's count at login and after a merge, or the next death would send a lower number.
 - **Play times** are saved as seconds per hour, and the shared summary only says which hours count. The other install's summary is kept beside them and combined when the summary is made. It ages out after 4 weeks.
 - **Spares:** Given beats open. If both installs used the same number for different items, this install's is renumbered, along with its entry in `spareItems`. `nextSpare` goes above every number in use. Only the computer that listed a Spare knows which bag item it is, so only that one notices the item is gone (ADR 0004).
-- **Claims** you had on your own other id's Spares are dropped. A Claim that comes back before its Spare is kept: it is only pruned when the owner's record is newer than the Claim.
+- **Claims** you had on your own other id's Spares are dropped. A Claim that comes back before its Spare is kept: it is only pruned when the owner's record is newer than the Claim, or you Removed the owner.
 - **Goals** leave out a record that is yours under another id until the two are one, so you are never counted twice.
 - **No Feed entries, Toasts or goal announcements** for what is taken in.
 

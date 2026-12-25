@@ -73,19 +73,17 @@ local function firsts(mine, theirs)
   return orNil(mergedList({}, {}, timed(mine), timed(theirs), earliest))
 end
 
-local function crediting(clear, party)
-  if type(clear.m) ~= "table" then clear.m = {} end
-  local had = {}
-  for _, id in ipairs(clear.m) do had[id] = true end
-  for _, id in ipairs(type(party) == "table" and party or {}) do
-    if not had[id] then clear.m[#clear.m + 1] = id end
-  end
-  return clear
+local function partyOf(clear)
+  return type(clear.m) == "table" and clear.m or {}
 end
 
 local function mergedClears(mine, theirs)
   return orNil(mergedList({}, {}, timed(mine), timed(theirs), function(a, b)
-    return crediting(crediting(earliest(a, b), a.m), b.m)
+    local clear = earliest(a, b)
+    clear.m = copied(partyOf(clear))
+    ns.Clears.credit(clear, partyOf(a))
+    ns.Clears.credit(clear, partyOf(b))
+    return clear
   end))
 end
 

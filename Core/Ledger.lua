@@ -4,6 +4,7 @@ local Ledger = {}
 Ledger.__index = Ledger
 ns.Ledger = Ledger
 
+local NEVER_HELD = 0
 local ID_LENGTH = 8
 local ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 
@@ -296,7 +297,12 @@ function Ledger:displayName()
   return record and record.displayName
 end
 
+local function noteMembership(self, field, version)
+  self.db[field] = math.max(self.db[field] or 0, version)
+end
+
 function Ledger:writeOwn(fields)
+  if fields.left == false then noteMembership(self, "inCrewAt", self.now()) end
   local record = ownRecord(self)
   local changed = false
   for _, field in ipairs({ "displayName", "left", "main", "joinedAt", "bff", "look", "generation", "crewChat", "legacyPoints" }) do
@@ -431,14 +437,15 @@ function Ledger:digest(limit, after, ask)
   for id in pairs(ask or {}) do asked[#asked + 1] = id end
   table.sort(asked)
   for _, id in ipairs(asked) do add(id, self:version(id)) end
+  for id, removed in pairs(self.db.removed) do
+    if self.db.catchingUp and not removed.someoneElse then add(id, NEVER_HELD) end
+  end
 
   local ids = {}
   for id, record in pairs(self.db.records) do
     if record ~= own then ids[#ids + 1] = id end
   end
-  for id, removed in pairs(self.db.removed) do
-    if removed.someoneElse or not self.db.catchingUp then ids[#ids + 1] = id end
-  end
+  for id in pairs(self.db.removed) do ids[#ids + 1] = id end
   table.sort(ids)
   local start = 1
   if after then
@@ -578,16 +585,15 @@ function Ledger:takeIn(copy)
     return "moved"
   end
   if copy.left then
-    self.db.leftElsewhere = true
+    noteMembership(self, "leftElsewhereAt", copy.version)
     return "left"
   end
-  self.db.leftElsewhere = nil
+  noteMembership(self, "inCrewAt", copy.version)
   copy.characters = copy.characters or {}
   local continues = type(copy.after) == "number" and copy.after >= gap.sent
-  local merged, renumbered = ns.OwnCopies.merge(own, copy, isLatest and self.loaded or nil, continues)
-  if self.loaded then
-    self.loaded = isLatest and Ledger.copied(copy) or ns.OwnCopies.merge(self.loaded, copy)
-  end
+  local base = isLatest and self.loaded or nil
+  local merged, renumbered = ns.OwnCopies.merge(own, copy, base, continues)
+  if self.loaded then self.loaded = ns.OwnCopies.merge(self.loaded, copy, base, continues) end
   merged.version = math.max(own.version, copy.version)
   self.db.records[own.id] = merged
   settleMain(merged)
@@ -628,10 +634,9 @@ function Ledger:otherYou()
 end
 
 function Ledger:leftElsewhere()
-  if self.db.leftElsewhere then
-    self.db.leftElsewhere = nil
-    return true
-  end
+  local leftAt = self.db.leftElsewhereAt
+  self.db.leftElsewhereAt = nil
+  if leftAt and leftAt > (self.db.inCrewAt or 0) then return true end
   return self:leftWhereYouMoved()
 end
 
