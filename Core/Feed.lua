@@ -67,8 +67,16 @@ function Feed:altRemoved(id, guid)
   return {}
 end
 
+local function knownUnderAnotherId(self, record, guid)
+  for id, other in self.ledger:records() do
+    if id ~= record.id and not other.left and other.characters[guid] then return true end
+  end
+  return false
+end
+
 local function characterEntries(self, record, was, character, own, list)
   if not was then
+    if knownUnderAnotherId(self, record, character.guid) then return end
     local removed = self.db.removedAlts[record.id]
     if removed and removed[character.guid] then
       removed[character.guid] = nil
@@ -258,7 +266,7 @@ function Feed:recordChanged(before, after)
       list[1] = crewEntry(self, "joined", after)
     end
   elseif after.left then
-    if not before.left then list[1] = crewEntry(self, "left", after) end
+    if not before.left and not after.now then list[1] = crewEntry(self, "left", after) end
   elseif before.left then
     list[1] = crewEntry(self, "joined", after)
   else
@@ -292,6 +300,32 @@ end
 
 function Feed:ownTakenIn(before)
   reactionsChanged(self, before, self.ledger:own())
+end
+
+local function reactionsByOthers(reactions, from, to)
+  local kept = {}
+  for _, reaction in ipairs(reactions or {}) do
+    if reaction.by ~= from and reaction.by ~= to then kept[#kept + 1] = reaction end
+  end
+  return kept[1] and kept or nil
+end
+
+function Feed:becameOneMember(folded)
+  local from, to = folded.goes, folded.stays
+  for _, entry in ipairs(self.db.feed) do
+    if entry.memberId == from or entry.memberId == to then
+      entry.memberId, entry.own, entry.seen = to, true, true
+      entry.reactions = reactionsByOthers(entry.reactions, from, to)
+    end
+    for _, reaction in ipairs(entry.reactions or {}) do
+      if reaction.by == from then reaction.by = to end
+    end
+    if entry.recipient == from then entry.recipient = to end
+  end
+  for _, id in ipairs({ from, to }) do
+    self.db.feedJoins[id], self.db.removedAlts[id] = nil, nil
+  end
+  self:ownTakenIn(folded.before)
 end
 
 function Feed:ownLegacyPoints(was)

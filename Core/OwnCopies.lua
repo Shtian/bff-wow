@@ -209,6 +209,56 @@ function OwnCopies.merge(mine, theirs, base, continues)
   return merged, renumbered
 end
 
+local function renamedClears(clears, from, to)
+  for _, clear in pairs(clears or {}) do
+    if type(clear.m) == "table" then
+      local ids, had = {}, {}
+      for _, id in ipairs(clear.m) do
+        local renamed = id == from and to or id
+        if not had[renamed] then
+          had[renamed] = true
+          ids[#ids + 1] = renamed
+        end
+      end
+      clear.m = ids
+    end
+  end
+  return clears
+end
+
+local function claimsOnOthers(claims, ...)
+  local kept = {}
+  for _, claim in ipairs(claims or {}) do
+    local onOwnSpare = false
+    for _, id in ipairs({ ... }) do onOwnSpare = onOwnSpare or claim.m == id end
+    if not onOwnSpare then kept[#kept + 1] = claim end
+  end
+  return orNil(kept)
+end
+
+function OwnCopies.joinedFirst(a, b)
+  local x, y = a.joinedAt or 0, b.joinedAt or 0
+  if x ~= y then return x < y end
+  return a.id < b.id
+end
+
+function OwnCopies.fold(stays, goes, here)
+  local other = here == stays and goes or stays
+  local merged, renumbered = OwnCopies.merge(goes, stays)
+  for _, field in ipairs({ "displayName", "look", "quests" }) do
+    merged[field] = copied(here[field] == nil and other[field] or here[field])
+  end
+  merged.id, merged.left, merged.now = stays.id, nil, nil
+  merged.main = stays.main or goes.main
+  merged.bff = here.bff
+  merged.joinedAt = stays.joinedAt
+  merged.after = here == goes and stays.version or stays.after
+  merged.version = math.max(stays.version, goes.version)
+  merged.clears = renamedClears(merged.clears, goes.id, stays.id)
+  merged.claims = claimsOnOthers(merged.claims, stays.id, goes.id)
+  return merged, here == goes and renumbered or {}
+end
+
 function OwnCopies.noteGap(gaps, after, before, sent)
   if after >= before then return gaps end
   local kept = {}

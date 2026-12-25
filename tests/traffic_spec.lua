@@ -45,7 +45,7 @@ local function measure(count, workload, fullOnly)
     end
     net:step()
   end
-  if workload ~= "login" then net:run(12) end
+  if workload ~= "login" then net:run(20) end
   local bytes, chunks, byKind = 0, #net.went - start, {}
   for i = start + 1, #net.went do
     local item = net.went[i]

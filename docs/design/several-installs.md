@@ -1,6 +1,6 @@
 # Several installs
 
-Design for [One Member across several installs (computers)](https://github.com/Shtian/bff-wow/issues/362). Builds on `docs/adr/0001-owner-written-records-gossiped-by-server-time.md`; the decision is in `docs/adr/0014-one-member-across-installs.md`. Built so far: parts 1, 2 and 4 (see Building it).
+Design for [One Member across several installs (computers)](https://github.com/Shtian/bff-wow/issues/362). Builds on `docs/adr/0001-owner-written-records-gossiped-by-server-time.md`; the decision is in `docs/adr/0014-one-member-across-installs.md`. Built so far: parts 1 to 4 (see Building it).
 
 An **install** is one set of BFF's saved data: one WoW account on one computer.
 
@@ -38,7 +38,7 @@ Presence is unaffected, since any message counts as being heard. The compact DIG
 
 It is caught up once **no data has arrived for 10 seconds, or after 30 seconds**, counted from when the link came up (`Core/Settle.lua`). A friend who logs in later and lists a copy another install wrote makes it listen again, for the same time. A tombstone from leaving the Crew never waits, and neither does a `/reload`, since nothing else can have written in between.
 
-A join under a new Member id doesn't wait yet. Part 3 needs that: the new id is then left out of the DIGEST, and the wait is counted from the first message heard from a friend, since with nobody online the first friend to log in may be the one holding your record.
+**A join under a new Member id waits too** (`slot.unsent`, kept until the id is first sent). The new id is left out of the DIGEST, and the wait is counted from the first message heard from a friend, since with nobody online the first friend to log in may be the one holding your record. So friends see "joined the Crew" some 10 seconds after someone new joins, 30 at most. Starting a Crew never waits.
 
 ## 2. Spot a copy another install wrote
 
@@ -52,7 +52,7 @@ Gaps older than 30 days are dropped, and at most 30 are kept. With one computer 
 
 ## 3. Recognise yourself
 
-When caught up, and whenever a record arrives after that, look for a live record that isn't yours but holds one of your Character GUIDs.
+When caught up, and whenever a record arrives after that, look for a live record that isn't yours but holds one of your Character GUIDs. `CrewSession:recogniseYou` does it, with `OwnCopies.fold` for the records. A Character's GUID belongs to the Character, not the computer: it lasts until a transfer or a faction change (warcraft.wiki.gg, "GUID"). Forever's obfuscation covers creatures, vehicles, pets and game objects only. Someone who changes GUID that way and loses their data before logging in again is a new Member.
 
 - **Which id stays:** the lowest `joinedAt` (a missing one counts as the oldest), then the lowest id. Each install reaches the same answer on its own.
 - **Yours is the newer one** (the usual case): take over the older id, take the record in, and write a tombstone for the id you had, `{ id, version, displayName, left = true, now = <the id that stays> }`. If that id was never sent, just forget it.
@@ -60,11 +60,15 @@ When caught up, and whenever a record arrives after that, look for a live record
 
 Since a new id isn't sent before the client is caught up, a wiped player normally comes back with **no "joined" or "left" line at all**.
 
+The record that results keeps the older id's `joinedAt` and Main, and this install's display name. Look and quests are this install's if it has any. `after` is set only when this install takes over the id. If both ids used the same Spare number, the one under the id that goes away is renumbered. Your own Claims on either id's Spares are dropped, and your Clears name one id.
+
 Special cases:
 
 - **Tombstones hold no Characters,** so someone who left the Crew and joins again after a wipe is a new Member.
 - **You Removed your own duplicate** to hide it: this check runs before the Removed check, so it is still found.
 - **A friend Removed you:** you stay Removed for them, now under the id they Removed.
+- **The older id left the Crew:** an install still holding the id that went away follows `now`, finds the plain tombstone, and moves the Crew to Left Crews too.
+- **Someone who only plays different Characters on each computer** stays two Members until one Character has been played on both.
 - **Several Crews:** each Crew has its own ledger, so you are recognised in each on its own.
 
 Taking over an id also moves it in this install's Feed entries, clears the compact state, and tells the Goals to recheck quietly.
@@ -103,7 +107,7 @@ More than the record has to follow:
 
 Friends' Clears, given Spares, Claims and Reactions may name the id that went away, and only they can write those. `now` in the tombstone tells every client where it went, so `ledger:resolve(id)` follows it when reading Clears, Spares and Claims. Reactions to the old id's Feed entries are left behind.
 
-A client that sees a tombstone with `now` doesn't add "left the Crew".
+A client that sees a tombstone with `now` doesn't add "left the Crew" (built with part 3), and a Character already known under another id isn't announced as new.
 
 ## What this can't bring back
 
@@ -115,6 +119,8 @@ A client that sees a tombstone with `now` doesn't add "left the Crew".
 - **A friend who logs in while you are caught up** can have your old copy overwritten in the seconds before their DIGEST is read. The other computer still has the data and merges it at its next login.
 
 ## Older BFF versions
+
+Friends on an older BFF see one "left the Crew" line when two ids already in use become one. A wiped computer causes none. If your other computer runs an older BFF, it doesn't follow `now` and brings the old id back each time it is used, until it is updated.
 
 Friends need no update. If the other computer runs an older BFF, it still overwrites friends' copies at login; the updated one takes that copy in and restores what was lost at its next login.
 
@@ -130,9 +136,9 @@ Friends need no update. If the other computer runs an older BFF, it still overwr
 Three changes, each useful alone, all `minor`:
 
 1. **Listen, spot and merge** (parts 1, 2 and 4, and following a leave). Built. Fixes what a crash loses and two installs with the same id.
-2. **Recognise yourself** (part 3). Fixes the wipe and the second computer.
+2. **Recognise yourself** (part 3). Built. Fixes the wipe and the second computer.
 3. **Old ids in friends' records** (part 5).
 
 The merge is a pure module, `Core/OwnCopies.lua`, taking two records and returning one, so its rules are tested without the network. The website's restore can use it too. The scenarios are in `tests/several_installs_spec.lua`.
 
-To check in game before the second change: that a second login on the same WoW account really ends the first on Forever, and that a Character's GUID is the same on both computers.
+That a second login on the same WoW account ends the first, on another computer or the same one, was confirmed in game on 2026-12-25.

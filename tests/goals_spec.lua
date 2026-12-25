@@ -22,6 +22,21 @@ local function crew(names, start, netOptions)
   return net, clients, ns, code
 end
 
+local function crewWithoutGoals(names, start)
+  local net, clients = crew(names, start)
+  for _, client in ipairs(clients) do
+    client:logout()
+    client:slot().goals = nil
+  end
+  net:run(5)
+  for _, client in ipairs(clients) do
+    client.events = {}
+    client:login()
+  end
+  net:run(40)
+  return net, clients
+end
+
 local function goals(client)
   local byTrack = {}
   for _, row in ipairs(client.core:goals()) do byTrack[row.track] = row end
@@ -111,7 +126,7 @@ describe("Crew goals", function()
   end)
 
   it("are a silent baseline on first evaluation, shown as reached", function()
-    local _, clients = crew({ "Ann", "Bob" }, { Ann = { level = 30, deaths = 30 }, Bob = { level = 25 } })
+    local _, clients = crewWithoutGoals({ "Ann", "Bob" }, { Ann = { level = 30, deaths = 30 }, Bob = { level = 25 } })
     for _, client in ipairs(clients) do
       assert.same({}, goalTexts(client))
       assert.same({}, chatLines(client))
@@ -216,7 +231,7 @@ describe("Crew goals", function()
   end)
 
   it("leave out Left and Removed Members", function()
-    local net, clients = crew({ "Ann", "Bob", "Cid" },
+    local net, clients = crewWithoutGoals({ "Ann", "Bob", "Cid" },
       { Ann = { level = 30, deaths = 1 }, Bob = { level = 15, deaths = 2 }, Cid = { level = 5, deaths = 3 } })
     local a, b, c = clients[1], clients[2], clients[3]
     assert.equal(50, goals(a).crewLevels.value)
@@ -246,7 +261,7 @@ describe("Crew goals", function()
 
     local d = net:add("Dan", { character = playing("Dan", { level = 40 }) }):login()
     d:join(a.core:crew().code)
-    net:run(10)
+    net:run(40)
     local rows = goals(a)
     assert.equal(85, rows.crewLevels.value)
     assert.equal(50, rows.crewLevels.last.rung)
@@ -262,7 +277,7 @@ describe("Crew goals", function()
   end)
 
   it("stop Everyone at level N at max level and show it complete", function()
-    local net, clients = crew({ "Ann", "Bob" }, { Ann = { level = 60 }, Bob = { level = 59 } })
+    local net, clients = crewWithoutGoals({ "Ann", "Bob" }, { Ann = { level = 60 }, Bob = { level = 59 } })
     local a = clients[1]
     assert.is_false(goals(a).everyone.complete)
 

@@ -240,6 +240,12 @@ function Goals:clear()
   self:load()
 end
 
+function Goals:becameOneMember(folded)
+  for _, kill in pairs(self.db.goals.rareKills) do
+    if kill.memberId == folded.goes then kill.memberId = folded.stays end
+  end
+end
+
 local function counted(self)
   local records = {}
   for _, record in self.ledger:records() do

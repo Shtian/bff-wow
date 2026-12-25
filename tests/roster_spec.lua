@@ -160,16 +160,13 @@ describe("Roster", function()
       return count
     end
 
-    it("rejects an Alt on another install, even when also held locally", function()
+    it("removes an Alt another install added", function()
       local view = viewing()
       local core = view.core
-      local id = core:rows()[1].memberId
       local guid = "Player-0-Annalt"
       view.receive("away0000", { view.played("Ann", 8, DAY), view.played("Annalt", 4, DAY) })
-      assert.same({ nil, "otherInstall" }, { core:canRemoveAlt(id, guid) })
-      core:updateOwn(character("Annalt", 5))
-      core:updateOwn(character("Ann", 10))
-      assert.same({ nil, "otherInstall" }, { core:removeAlt(id, guid) })
+      assert.is_true(core:removeAlt(core:rows()[1].memberId, guid))
+      assert.same({}, core:rows()[1].alts)
     end)
 
     it("syncs removal with the Crew and adds the Alt back when played again", function()
@@ -634,14 +631,13 @@ describe("Roster", function()
       assert.equal("aaaa0000", rows[1].memberId)
     end)
 
-    it("shows only your own row when your record shares a Character, with the other record's extra Characters", function()
+    it("shows only your own row under the older Member id when another record shares a Character", function()
       local view = viewing()
-      local own = view.core:rows()[1].memberId
       view.receive("away0000", { view.played("Ann", 8, DAY), view.played("Annalt", 4, DAY) })
       local rows = view.core:rows()
       assert.equal(1, #rows)
       assert.is_true(rows[1].own)
-      assert.equal(own, rows[1].memberId)
+      assert.equal("away0000", rows[1].memberId)
       assert.same({ Ann = 10, Annalt = 4 }, levelsOf(rows[1]))
     end)
 

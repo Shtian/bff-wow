@@ -19,6 +19,7 @@ local MESSAGES = {
   stuckChannel = "BFF couldn't get into its channel: log out and back in (a /reload isn't enough).",
   leftCrew = "You left %s.",
   leftCrewElsewhere = "You left %s on another computer. You can rejoin it from Left Crews.",
+  welcomeBack = "Welcome back, %s. Your friends kept your BFF data safe.",
   noChannel = "The game won't let BFF into any channel for your Crew. Try again later.",
   searchingAhead = "Looking for your Crew in BFF's next channels...",
   crewFound = "Found your Crew in another channel, and moved there.",
@@ -148,7 +149,7 @@ local function onCoreEvent(event, arg, more)
     ns.Minimap.refresh()
     ns.MapPins.refresh()
   elseif event == "notice" then
-    say(MESSAGES[arg]:format(more and more.crew or "the Crew"))
+    say(MESSAGES[arg]:format(more and (more.crew or more.name) or "the Crew"))
   elseif event == "newerBff" then
     say(arg.text)
   elseif event == "feedEntry" or event == "reaction" or event == "spare" then
