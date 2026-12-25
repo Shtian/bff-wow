@@ -249,7 +249,7 @@ end
 local function counted(self)
   local records = {}
   for _, record in self.ledger:records() do
-    if not record.left then records[#records + 1] = record end
+    if not record.left and not self.ledger:isYou(record) then records[#records + 1] = record end
   end
   return records
 end

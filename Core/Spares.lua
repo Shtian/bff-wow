@@ -215,6 +215,12 @@ local function forgetItems(self)
   if next(items) == nil then self.db.spareItems = nil end
 end
 
+local function mayNotKnowTheSpareYet(self, owner, id, claimedAt)
+  if self.ledger:awaitsMerged(owner) then return true end
+  if find(self, owner, id) then return false end
+  return self.ledger:version(self.ledger:resolve(owner)) < claimedAt
+end
+
 function Spares:prune(record, now)
   if record.spares then
     local count = #record.spares
@@ -226,8 +232,8 @@ function Spares:prune(record, now)
     end
   end
   if record.claims then
-    Rules.pruneClaims(record.claims, now, function(owner, id)
-      return self.ledger:awaitsMerged(owner) or openSpare(self, owner, id) ~= nil
+    Rules.pruneClaims(record.claims, now, function(owner, id, claimedAt)
+      return openSpare(self, owner, id) ~= nil or mayNotKnowTheSpareYet(self, owner, id, claimedAt)
     end)
   end
   forgetItems(self)

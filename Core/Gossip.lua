@@ -201,11 +201,13 @@ end
 
 function Gossip:listenFirst(loadedVersion)
   self.ownSent = loadedVersion
+  self.ledger:catchUpFrom(loadedVersion)
   self.listening = ns.Settle.new(self.now)
 end
 
 local function listenAgain(self)
   if self.listening then return end
+  self.ledger:catchUpFrom(self.ownSent)
   self.listening = ns.Settle.new(self.now)
   self.listening:up()
 end
@@ -228,6 +230,10 @@ function Gossip:becameOneMember(folded, caughtUp)
     if not caughtUp then listenAgain(self) end
   end
   self:ownChanged("now")
+end
+
+function Gossip:listenAgain()
+  listenAgain(self)
 end
 
 local function askForOwnCopy(self, to, version)
@@ -375,8 +381,8 @@ function Gossip:introduction(name)
   local last = self.introduced[name]
   if last and self.now() - last < RESYNC_GAP then return end
   self.introduced[name] = self.now()
-  local versions = not self.ledger:isNewId() and { [own.id] = own.version } or {}
-  return { type = "DIGEST", versions = versions, partial = true, turns = true }
+  local versions = self:published()
+  return { type = "DIGEST", versions = { [own.id] = versions[own.id] }, partial = true, turns = true }
 end
 
 function Gossip:compare(name)
@@ -448,6 +454,7 @@ function Gossip:tick()
   if self.listening then
     if not self.listening:tick() then return end
     self.listening = nil
+    self.ledger:caughtUp()
     if self.caughtUp and self.caughtUp() == "left" then return end
     local own = self.ledger:own()
     if self.dirty or (own and own.version ~= self.ownSent) then self.dirty, self.dataDue = true, now end

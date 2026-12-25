@@ -3,6 +3,7 @@ local _, ns = ...
 local Rules = ns.SpareRules
 local Reactions = ns.Reactions
 local PlayTimes = ns.PlayTimes
+local copied = ns.Ledger.copied
 
 local OwnCopies = {}
 ns.OwnCopies = OwnCopies
@@ -12,13 +13,6 @@ OwnCopies.KEEP_GAPS_FOR = 30 * DAY
 OwnCopies.MAX_GAPS = 30
 
 local CHOSEN_FIELDS = { "displayName", "main", "look", "quests" }
-
-local function copied(value)
-  if type(value) ~= "table" then return value end
-  local result = {}
-  for k, v in pairs(value) do result[k] = copied(v) end
-  return result
-end
 
 local function same(a, b)
   if type(a) ~= "table" or type(b) ~= "table" then return a == b end
@@ -59,7 +53,7 @@ end
 local function mergedList(versions, base, mine, theirs, merge)
   local result = {}
   for key, entry in pairs(mine) do
-    local deletedThere = versions.continues and base[key] ~= nil and theirs[key] == nil
+    local deletedThere = versions.continues and base[key] ~= nil and theirs[key] == nil and same(entry, base[key])
     if not deletedThere then
       result[key] = theirs[key] ~= nil and merge(entry, theirs[key], base[key], key) or copied(entry)
     end
@@ -77,6 +71,22 @@ end
 
 local function firsts(mine, theirs)
   return orNil(mergedList({}, {}, timed(mine), timed(theirs), earliest))
+end
+
+local function crediting(clear, party)
+  if type(clear.m) ~= "table" then clear.m = {} end
+  local had = {}
+  for _, id in ipairs(clear.m) do had[id] = true end
+  for _, id in ipairs(type(party) == "table" and party or {}) do
+    if not had[id] then clear.m[#clear.m + 1] = id end
+  end
+  return clear
+end
+
+local function mergedClears(mine, theirs)
+  return orNil(mergedList({}, {}, timed(mine), timed(theirs), function(a, b)
+    return crediting(crediting(earliest(a, b), a.m), b.m)
+  end))
 end
 
 local function mergedCatches(versions, base, mine, theirs)
@@ -192,17 +202,19 @@ function OwnCopies.merge(mine, theirs, base, continues)
   local merged = copied(theirs)
   for field, value in pairs(mine) do merged[field] = copied(value) end
   for _, field in ipairs(CHOSEN_FIELDS) do
-    if theirs[field] ~= nil and (mine[field] == nil or (base and same(mine[field], base[field]))) then
-      merged[field] = copied(theirs[field])
-    elseif versions.continues and theirs[field] == nil and same(mine[field], base[field]) then
+    local unchangedHere = base ~= nil and same(mine[field], base[field])
+    local clearedHere = mine[field] == nil and not unchangedHere and base ~= nil
+    if clearedHere then
       merged[field] = nil
-    elseif base and mine[field] == nil and base[field] ~= nil then
+    elseif theirs[field] ~= nil and (mine[field] == nil or unchangedHere) then
+      merged[field] = copied(theirs[field])
+    elseif versions.continues and theirs[field] == nil and unchangedHere then
       merged[field] = nil
     end
   end
   merged.catches = mergedCatches(versions, was.catches, mine.catches, theirs.catches)
   merged.rares = firsts(mine.rares, theirs.rares)
-  merged.clears = firsts(mine.clears, theirs.clears)
+  merged.clears = mergedClears(mine.clears, theirs.clears)
   merged.reactions = mergedReactions(mine, theirs)
   merged.legacyPoints = best(math.max, mine.legacyPoints, theirs.legacyPoints)
   merged.generation = best(math.max, mine.generation, theirs.generation)
