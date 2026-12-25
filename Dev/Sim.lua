@@ -341,7 +341,7 @@ local function populate(core)
     for _, spec in ipairs(CROWD) do specs[#specs + 1] = spec end
   end
   for i, spec in ipairs(specs) do
-    local client = net:add(spec.name)
+    local client = net:add(spec.name, { whispersMissing = false })
     client.characters = {}
     playHistory(client, i, spec, yourLevel, now)
     fishHistory(client, i, now)

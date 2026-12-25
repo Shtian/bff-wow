@@ -295,7 +295,7 @@ function CrewSession:setLink(up)
 end
 
 local function canReachCrew(self)
-  return self.slot.crew ~= nil and not self:leaving() and self.gossip.open and not self.host.lockdown()
+  return not self:leaving() and self.gossip.open and not self.host.lockdown()
 end
 
 function CrewSession:tick()

@@ -53,12 +53,8 @@ function SplitCrew:tick(open)
   if self.checkDue and now < self.checkDue then return end
   self.checkDue = now + CHECK_EVERY
   local missing = ns.Roster.missing(self.ledger, now)
-  if #missing == 0 then
+  if #missing == 0 or not isWhisperer(self.ledger, now) then
     self.waited, self.lastRound = nil, nil
-    return
-  end
-  if not isWhisperer(self.ledger, now) then
-    self.waited = nil
     return
   end
   self.waited = self.waited or 0
