@@ -1284,18 +1284,40 @@ describe("A message from a Character not known to be in the channel", function()
     assert.is_false(a.core:fromKnownMember(message))
   end)
 
-  it("is judged by the sender's full name when it is compact, which carries no Member id", function()
+  it("isn't enough when it is compact, whoever's name it comes under: it carries no Member id", function()
+    local _, clients = crew({ "Ann", "Bob" })
+    assert.is_false(clients[1].core:fromKnownMember("Gabcde"))
+  end)
+
+  it("is answered with your own version alone when it is compact and under a known Member's name", function()
     local net, clients = crew({ "Ann", "Bob" })
     local a, b = clients[1], clients[2]
-    assert.is_true(a.core:fromKnownMember("Gabcde", "Bob"))
     b:play({ lastName = "Smith" })
     net:run(5 * 60)
-    assert.is_true(a.core:fromKnownMember("Gabcde", "bob smith"))
-    assert.is_false(a.core:fromKnownMember("Gabcde", "Bob Jones"))
-    assert.is_false(a.core:fromKnownMember("Gabcde", "Dan Smith"))
-    assert.is_false(a.core:fromKnownMember("Gabcde", "Ann"))
-    assert.is_false(a.core:fromKnownMember("Gabcde"))
+    local mark = #net.wire
+    local function asked()
+      local list = {}
+      for _, message in ipairs(net:sent(mark, "Ann")) do
+        if message.direct then list[#list + 1] = message end
+      end
+      return list
+    end
+    for _, name in ipairs({ "Bob Jones", "Dan Smith", "Ann" }) do a.core:heldFrom(name, "Gabcde") end
+    a.core:heldFrom("Bob Smith", "2|full")
+    assert.same({}, asked())
+    a.core:heldFrom("Bob Smith", "Gabcde")
+    a.core:heldFrom("Bob Smith", "Dabcde")
+    assert.equal(1, #asked())
+    assert.equal("Bob Smith", asked()[1].to)
+    assert.is_true(asked()[1].partial)
+    local ids = {}
+    for id in pairs(asked()[1].versions) do ids[#ids + 1] = id end
+    assert.same({ a.memberId }, ids)
+
+    net:run(60)
+    mark = #net.wire
     assert.is_true(a.core:removeMember(b.memberId))
-    assert.is_false(a.core:fromKnownMember("Gabcde", "Bob Smith"))
+    a.core:heldFrom("Bob Smith", "Gabcde")
+    assert.same({}, asked())
   end)
 end)

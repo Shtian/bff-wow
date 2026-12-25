@@ -4,7 +4,7 @@ local CHANNEL = "BFFABCDEFG"
 
 local function fakeCore()
   local core = { calls = {} }
-  for _, method in ipairs({ "up", "down", "gone", "sendFailed", "received", "joinFailed", "channelBroken" }) do
+  for _, method in ipairs({ "up", "down", "gone", "sendFailed", "received", "joinFailed", "channelBroken", "heldFrom" }) do
     core[method] = function(_, ...)
       core.calls[#core.calls + 1] = { method, ... }
     end

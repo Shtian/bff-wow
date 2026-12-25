@@ -21,9 +21,11 @@ local function player(name, lastName, db, time, initialLogin)
   }
   local core = ns.Core.new({
     db = db, now = function() return math.floor(game.time) end, random = seeded(name:byte()), link = link,
-    ruleset = { guid = character.guid }, lockdown = function() return false end, listener = function() end,
+    ruleset = { guid = character.guid }, lockdown = function() return false end,
+    listener = function(event) if event == "crewChanged" then link.setCrew(link.crewOf()) end end,
     initialLogin = initialLogin, maxLevel = 60, version = "3.0.0",
   })
+  function link.crewOf() return core:channel() end
   core:updateOwn(character)
   return {
     fullName = lastName and name .. " " .. lastName or name,
@@ -64,9 +66,9 @@ local function list(client, other)
   client.game.fire("CHAT_MSG_CHANNEL_LIST", other.fullName, nil, nil, "5. " .. channel, nil, nil, nil, nil, channel)
 end
 
-local function levelOf(viewer, other)
+local function rowOf(viewer, other)
   for _, row in ipairs(viewer.core:rows()) do
-    if row.guid == other.character.guid then return row.level end
+    if row.guid == other.character.guid then return row end
   end
 end
 
@@ -97,8 +99,41 @@ describe("A client that gets no member list after a reload", function()
       run(a, b, 2)
       assert.equal("D", a.sent[mark + 1]:sub(1, 1))
       run(a, b, 28)
-      assert.equal(11, levelOf(b, a))
+      assert.equal(11, rowOf(b, a).level)
       assert.equal(1, b.link.state().peers)
     end)
   end
+end)
+
+describe("A friend who shares two Crews with you", function()
+  it("isn't taken for online in the one you switch to by compact whispers from the one you left", function()
+    local a, b = player("Ann", "Smith", {}, START, true), player("Bob", "Smith", {}, START, true)
+    a.link.start(a.core, true)
+    b.link.start(b.core, true)
+    run(a, b, 11)
+    local function share()
+      b.core:joinCrew(a.core:startCrew("Ann").code, "Bob")
+      run(a, b, 5)
+      list(a, b)
+      list(b, a)
+      run(a, b, 150)
+      return a.core.session.id
+    end
+    local first = share()
+    share()
+    run(a, b, 15 * 60)
+
+    a.core:switchCrew(first)
+    run(a, b, 12)
+    assert.is_false(rowOf(a, b).online)
+    assert.equal(0, a.link.state().peers)
+    local before = #a.sent
+    a.game.fire("CHAT_MSG_ADDON", "BFF", "Gabcde", "WHISPER", b.fullName)
+    run(a, b, 2)
+    assert.equal(before + 1, #a.sent)
+    run(a, b, 90)
+    assert.is_false(rowOf(a, b).online)
+    assert.equal(0, a.link.state().peers)
+    assert.equal(2, #b.core:rows())
+  end)
 end)

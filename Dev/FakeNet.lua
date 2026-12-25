@@ -261,7 +261,10 @@ local function reaches(self, item, client)
   if hasPeer(self, client, from) then return true end
   local sent = chunksFor(item, characterName(client))[1]
   local message = ns.Compact.kind(sent) and sent or item.message
-  if not client.core:fromKnownMember(message, fullName(from) or characterName(from)) then return false end
+  if not client.core:fromKnownMember(message) then
+    client.core:heldFrom(fullName(from) or characterName(from), message)
+    return false
+  end
   client.vouched[from.name] = true
   return true
 end

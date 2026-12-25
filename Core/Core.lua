@@ -2239,15 +2239,20 @@ end
 
 -- WoW: some clients get no channel member list, so a whisper can come from a
 -- Character not seen in the channel.
-function Core:fromKnownMember(message, from)
+function Core:fromKnownMember(message)
   if type(message) ~= "string" or not self.session.slot.crew then return false end
-  if self.session.compact and ns.Compact.kind(message) then
-    return type(from) == "string" and self.session.ledger:isKnownMembersCharacter(from)
-  end
   local decoded = ns.Codec.decode(message)
   local id = type(decoded) == "table" and decoded.from
   return type(id) == "string" and id ~= self.session.ledger:memberId()
     and self.session.ledger:record(id) ~= nil and not self.session.ledger:isRemoved(id)
+end
+
+function Core:heldFrom(name, message)
+  if type(message) ~= "string" or type(name) ~= "string" or not self.session.slot.crew then return end
+  if not self.session.compact or not ns.Compact.kind(message) or type(self.link.whisper) ~= "function" then return end
+  if not self.session.ledger:isKnownMembersCharacter(name) then return end
+  local introduction = self.session.gossip:introduction(name)
+  if introduction then whisperTo(self, introduction, { name }) end
 end
 
 function Core:sendFailed(name)

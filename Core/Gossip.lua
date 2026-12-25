@@ -45,6 +45,7 @@ function Gossip.new(ledger, now, random, send, beforeOwnSend)
     olderHeard = nil,
     resync = {},
     resynced = {},
+    introduced = {},
   }, Gossip)
 end
 
@@ -296,6 +297,15 @@ function Gossip:pending(name)
   local own = self.ledger:memberId()
   local transfer = self.transfers[name] and self.transfers[name][own]
   return transfer and not transfer.gone and stillGoing(self, name, own, transfer.version)
+end
+
+function Gossip:introduction(name)
+  local own = self.ledger:own()
+  if not self.open or not own then return end
+  local last = self.introduced[name]
+  if last and self.now() - last < RESYNC_GAP then return end
+  self.introduced[name] = self.now()
+  return { type = "DIGEST", versions = { [own.id] = own.version }, partial = true, turns = true }
 end
 
 function Gossip:compare(name)
