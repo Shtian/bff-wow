@@ -665,7 +665,7 @@ local function vouchIfKnown(name, text)
     message = strangerFraming:receive(peerKey(name), text)
     if not message then return end
   end
-  if core:fromKnownMember(message) then
+  if core:fromKnownMember(message, Ambiguate(name, "none")) then
     strangerFraming:forget(peerKey(name))
     presence:vouched(name)
   end

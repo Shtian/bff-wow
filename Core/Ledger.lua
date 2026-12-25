@@ -570,6 +570,23 @@ function Ledger:anyMemberNamed(listed)
   return false
 end
 
+local function isNamed(character, sender)
+  local first, full = channelNames(character)
+  return (full or first):lower() == sender
+end
+
+function Ledger:isKnownMembersCharacter(sender)
+  local lower = sender:lower()
+  for id, record in pairs(self.db.records) do
+    if id ~= self.db.memberId and not self:isRemoved(id) then
+      for _, character in pairs(record.characters) do
+        if isNamed(character, lower) then return true end
+      end
+    end
+  end
+  return false
+end
+
 function Ledger:inChannel(id)
   local record = self.db.records[id]
   if not record then return false end

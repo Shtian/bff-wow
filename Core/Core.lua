@@ -2239,8 +2239,11 @@ end
 
 -- WoW: some clients get no channel member list, so a whisper can come from a
 -- Character not seen in the channel.
-function Core:fromKnownMember(message)
+function Core:fromKnownMember(message, from)
   if type(message) ~= "string" or not self.session.slot.crew then return false end
+  if self.session.compact and ns.Compact.kind(message) then
+    return type(from) == "string" and self.session.ledger:isKnownMembersCharacter(from)
+  end
   local decoded = ns.Codec.decode(message)
   local id = type(decoded) == "table" and decoded.from
   return type(id) == "string" and id ~= self.session.ledger:memberId()
