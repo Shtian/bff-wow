@@ -437,11 +437,13 @@ function Core:updateOwn(character)
 end
 
 function Core:diary()
-  return self.session.diary:saved(), self.session.diary:counts()
+  local saved = self.session.diary:saved()
+  return saved, ns.Diary.counts(saved)
 end
 
 function Core:deleteDiary()
-  self.slots:eachSaved(ns.Diary.erase)
+  local now = self.now()
+  self.slots:eachSaved(function(slot) ns.Diary.erase(slot, now) end)
 end
 
 function Core:legacyPoints(points)
@@ -457,13 +459,13 @@ end
 local function partyMembers(self, party)
   local you = self.session.ledger:memberId()
   local found = { [you] = true }
-  local list, guids = { you }, { self.session.ledger:playing() }
+  local list = { you }
   local function owner(guid, name)
     for id, record in self.session.ledger:records() do
       if not record.left then
         for _, character in pairs(record.characters) do
-          if guid and character.guid == guid then return id, guid end
-          if not guid and name and character.name:lower() == name:lower() then return id, character.guid end
+          if guid and character.guid == guid then return id end
+          if not guid and name and character.name:lower() == name:lower() then return id end
         end
       end
     end
@@ -472,27 +474,54 @@ local function partyMembers(self, party)
     if type(unit) == "table" then
       local guid = type(unit.guid) == "string" and unit.guid or nil
       local name = type(unit.name) == "string" and unit.name or nil
-      local id, playedGuid = owner(guid, name)
-      if not id and guid and name then id, playedGuid = owner(nil, name) end
+      local id = owner(guid, name) or (guid and name and owner(nil, name))
       if id and not found[id] then
         found[id] = true
         list[#list + 1] = id
-        guids[#guids + 1] = playedGuid
       end
     end
   end
   table.sort(list)
+  return list
+end
+
+local function isUnit(character, unit)
+  if type(unit.guid) == "string" then return character.guid == unit.guid end
+  if type(unit.name) ~= "string" or character.name:lower() ~= unit.name:lower() then return false end
+  return type(unit.lastName) ~= "string" or character.lastName == nil or character.lastName == unit.lastName
+end
+
+local function crewCharacter(self, unit)
+  local found
+  for _, record in self.session.ledger:records() do
+    for guid, character in pairs(record.left and {} or record.characters) do
+      if isUnit(character, unit) then
+        if found and found ~= guid then return nil end
+        found = guid
+      end
+    end
+  end
+  return found
+end
+
+local function crewCharacters(self, party)
+  local there, guids = { [self.session.ledger:playing() or ""] = true }, {}
+  for _, unit in ipairs(party) do
+    there[type(unit) == "table" and crewCharacter(self, unit) or ""] = true
+  end
+  there[""] = nil
+  for guid in pairs(there) do guids[#guids + 1] = guid end
   table.sort(guids)
-  return list, guids
+  return guids
 end
 
 function Core:encounterEnded(encounter)
   local name, reason = ns.Clears.cleared(encounter, self.finalBosses)
   if not name then return nil, reason end
   if not self.session.slot.crew then return nil, "noCrew" end
-  local members, guids = partyMembers(self, encounter.party)
+  local members = partyMembers(self, encounter.party)
   local now = self.now()
-  self.session.diary:clear(name, now, guids)
+  self.session.diary:clear(name, now, crewCharacters(self, encounter.party))
   if self.session.ledger:changeOwn(function(record) return ns.Clears.add(record, name, now, members) end) then
     self.session:ownChanged("clear", "now")
   end

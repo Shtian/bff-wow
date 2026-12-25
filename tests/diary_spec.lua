@@ -298,6 +298,15 @@ describe("The Diary's clears", function()
     assert.equal(1, counts(bob).clears)
   end)
 
+  it("don't credit a friend for a stranger with their first name", function()
+    local _, clients = crew({ "Ann", "Bob" })
+    clients[1].core:encounterEnded({
+      encounterId = 101, success = true, instanceType = "party",
+      party = { { guid = "Player-1-Ann", name = "Ann" }, { guid = "Player-1-Other", name = "Bob" } },
+    })
+    assert.same({ "Player-1-Ann" }, diary(clients[1]).clears[1].p)
+  end)
+
   it("name the Character known by that name when the game hides the GUID", function()
     local _, clients = crew({ "Ann", "Bob" })
     clients[1].core:encounterEnded({
@@ -314,6 +323,11 @@ describe("A Member who leaves", function()
     bob.core:setCrewChat("ourchat", "secret")
     bob:quests({ quests = { { id = 5, title = "Q", level = 10, header = "Elwynn" } } })
     bob.core:postSpare("item:1")
+    bob.core:caught({
+      items = { { itemId = 6291, quantity = 2 } }, zone = "Westfall", subzone = "Longshore", mapId = WESTFALL,
+    })
+    bob.core:rareKilled({ npcId = 520, name = "Brack", zone = "Westfall", subzone = "Longshore", mapId = WESTFALL })
+    clear({ ann, bob }, 101)
     bob:move(at(WESTFALL)):play({ level = 12 })
     ann:play({ level = 11 })
     net:run(70)
@@ -343,10 +357,16 @@ describe("A Member who leaves", function()
     assert.equal(1, counts(ann).left)
     local keys = allKeys(kept.record)
     for _, private in ipairs({ "money", "zone", "mapId", "x", "y", "instance", "playTimes", "quests", "spares",
-      "claims", "reactions", "crewChat", "lastPlayed", "version" }) do
+      "claims", "reactions", "crewChat", "lastPlayed", "version", "joinedAt", "t", "z", "s" }) do
       assert.is_nil(keys[private], private)
     end
     assert.is_nil(ann:rowFor({ memberId = bobId }))
+    assert.equal(TODAY, kept.record.joined)
+    assert.same({ [6291] = { d = TODAY, n = 2, c = "Player-1-Bob" } }, kept.record.catches)
+    assert.equal(TODAY, kept.record.rares[520].d)
+    assert.is_nil(kept.record.rares[520].m)
+    assert.equal(TODAY, kept.record.clears["The Deadmines"].d)
+    assert.equal(2, #kept.record.clears["The Deadmines"].m)
   end)
 
   it("loses the copy by joining again, and keeps their zones", function()
@@ -364,7 +384,53 @@ describe("A Member who leaves", function()
   end)
 end)
 
+describe("Someone back under a new Member id", function()
+  it("takes over the copy kept when they left, and Remove deletes their old Alts too", function()
+    local net, clients, code = crew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    bob:move(at(WESTFALL)):play({ level = 12 })
+    net:run(5)
+    bob:logout()
+    bob.character = playing("Bobalt")
+    bob:login()
+    net:run(40)
+    bob.core:leaveCrew()
+    net:run(5)
+    assert.equal(1, counts(ann).left)
+    assert(bob.core:deleteLeftCrew(bob.core:crews().left[1].id))
+    bob:logout()
+    bob.db = {}
+    bob:login()
+    bob:join(code)
+    net:run(60)
+    assert.equal(0, counts(ann).left)
+    assert.equal("1436:12", zonesOf(ann, "Player-1-Bob")[TODAY])
+    assert(ann.core:removeMember(bob.memberId))
+    assert.same({}, zonesOf(ann, "Player-1-Bob"))
+    assert.same({}, milestonesOf(ann, "Player-1-Bob"))
+  end)
+end)
+
 describe("Removing a Member", function()
+  it("deletes what the first run found of an Alt they had already removed", function()
+    local net, clients = crew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    bob:play({ level = 12 })
+    net:run(5)
+    bob:logout()
+    bob.character = playing("Bobalt", { level = 13 })
+    bob:login()
+    net:run(40)
+    assert(bob.core:setMain("Player-1-Bobalt"))
+    assert(bob.core:removeAlt(bob.memberId, "Player-1-Bob"))
+    net:run(5)
+    ann:slot().diary, ann:slot().diaryFilled = nil, nil
+    ann:reload()
+    assert.same({ [TODAY] = "level:12" }, milestonesOf(ann, "Player-1-Bob"))
+    assert(ann.core:removeMember(bob.memberId))
+    assert.same({}, milestonesOf(ann, "Player-1-Bob"))
+  end)
+
   it("deletes their part of the Diary, a removed Alt's too, and leaves the rest", function()
     local net, clients = crew({ "Ann", "Bob" })
     local ann, bob = clients[1], clients[2]
@@ -432,6 +498,21 @@ describe("The Diary's first run", function()
     assert.same(expected, diary(ann))
   end)
 
+  it("credits a friend not seen for weeks, and survives malformed Feed entries", function()
+    local net, clients = crew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    clear({ ann, bob }, 101)
+    net:run(5)
+    ann:logout()
+    bob:logout()
+    ann:slot().diary, ann:slot().diaryFilled = nil, nil
+    ann:slot().feed = { true, { kind = "ding", time = net.clock, guid = 5, level = 4 } }
+    net:step(NOON + 45 * DAY)
+    ann:login()
+    assert.same({ "Player-1-Ann", "Player-1-Bob" }, diary(ann).clears[1].p)
+    assert.same({}, diary(ann).milestones)
+  end)
+
   it("doesn't come back after Delete Diary, and collecting goes on", function()
     local net, clients = crew({ "Ann", "Bob" })
     local ann, bob = clients[1], clients[2]
@@ -465,6 +546,28 @@ describe("The Diary's first run", function()
     net:run(5)
     assert.same({}, zonesOf(ann, "Player-1-Bob"))
     assert.same({ [TODAY] = "1431:11" }, zonesOf(ann, "Player-1-Bobalt"))
+  end)
+end)
+
+describe("Delete Diary", function()
+  it("isn't undone by a Member who leaves and joins again", function()
+    local net, clients = crew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    bob:move(at(WESTFALL)):play({ level = 12 })
+    net:run(5)
+    bob:logout()
+    bob.character = playing("Bobalt")
+    bob:move(nil)
+    net:step(NOON + DAY)
+    bob:login()
+    net:run(40)
+    ann.core:deleteDiary()
+    bob.core:leaveCrew()
+    net:run(5)
+    assert(bob.core:rejoinCrew(bob.core:crews().left[1].id))
+    net:run(40)
+    assert.is_not_nil(ann:rowFor(bob))
+    assert.same({}, diary(ann).zones)
   end)
 end)
 
@@ -573,12 +676,10 @@ end)
 describe("Two Member ids becoming one", function()
   local function wiped(net, ann, code)
     ann:logout()
-    local lost = ann.db
     ann.db = {}
     net:run(60)
     ann:login()
     ann:join(code)
-    return lost
   end
 
   it("leaves a friend's Diary whole, and nobody has left", function()

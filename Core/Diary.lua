@@ -13,7 +13,7 @@ local ZONE = "^(%d+):(%d+)$"
 local DEATHS = "^death:(%d+)$"
 local MILESTONE_SHAPES = { "^%a+:%d+$", "^%a+:%d+:%d+$" }
 
-local KEPT_OF_MEMBER = { "id", "displayName", "main", "joinedAt", "look", "legacyPoints", "catches", "rares", "clears" }
+local KEPT_OF_MEMBER = { "id", "displayName", "main", "look", "legacyPoints" }
 local KEPT_OF_CHARACTER = {
   "guid", "name", "lastName", "classFilename", "raceFile", "sex", "level", "xp", "maxXp", "deaths", "professions",
 }
@@ -54,7 +54,6 @@ function Diary.new(options)
   return setmetatable({
     slot = options.slot,
     ledger = options.ledger,
-    now = options.now,
     on = options.on,
     zoneOf = options.zoneOf or function() return nil end,
   }, Diary)
@@ -132,7 +131,8 @@ end
 
 function Diary:entries(entries)
   if not self.on() then return end
-  for _, entry in ipairs(entries) do
+  for _, listed in ipairs(entries) do
+    local entry = tableOr(listed)
     local day, milestone = dayOf(entry.time), milestoneOf(entry)
     if day and milestone and type(entry.guid) == "string" then
       write(self, "milestones", entry.guid, day, withMilestone(textOf(self, "milestones", entry.guid, day), milestone))
@@ -147,8 +147,26 @@ function Diary:clear(name, time, guids)
   clears[#clears + 1] = { d = day, n = name, p = guids }
 end
 
+local function firstsByDay(list, ...)
+  local firsts = {}
+  for key, entry in pairs(tableOr(list)) do
+    local day = dayOf(tableOr(entry).t)
+    if day then
+      firsts[key] = { d = day }
+      for _, field in ipairs({ ... }) do firsts[key][field] = copied(entry[field]) end
+    end
+  end
+  return firsts
+end
+
 local function keptOf(record)
-  local kept = { characters = {} }
+  local kept = {
+    characters = {},
+    joined = dayOf(record.joinedAt),
+    catches = firstsByDay(record.catches, "n", "c"),
+    rares = firstsByDay(record.rares, "n", "c"),
+    clears = firstsByDay(record.clears, "m"),
+  }
   for _, field in ipairs(KEPT_OF_MEMBER) do kept[field] = copied(record[field]) end
   for guid, character in pairs(record.characters) do
     local saved = {}
@@ -156,12 +174,6 @@ local function keptOf(record)
     kept.characters[guid] = saved
   end
   return kept
-end
-
-local function memberLeft(self, record, time)
-  local day = dayOf(time)
-  if not (self.on() and day) or self.ledger:isYou(record) then return end
-  area(self, "left")[record.id] = { d = day, record = keptOf(record) }
 end
 
 local function charactersLeft(kept)
@@ -184,12 +196,34 @@ local function noteFormerCharacters(self, id, had, characters)
   end
 end
 
+local function memberLeft(self, record, time)
+  local day = dayOf(time)
+  if self.ledger:isYou(record) then return end
+  if self.on() and day then
+    area(self, "left")[record.id] = { d = day, record = keptOf(record) }
+  else
+    noteFormerCharacters(self, record.id, record.characters, {})
+  end
+end
+
+local function sharesCharacter(guids, characters)
+  for guid in pairs(characters) do
+    if guids[guid] then return true end
+  end
+  return false
+end
+
 local function memberHere(self, before, record)
-  local characters, former = record.characters, peek(self, "former")
+  local characters, left = record.characters, peek(self, "left")
   noteFormerCharacters(self, record.id, tableOr(tableOr(before).characters), characters)
-  noteFormerCharacters(self, record.id, charactersLeft(peek(self, "left")[record.id]), characters)
+  for id, kept in pairs(left) do
+    if id == record.id or sharesCharacter(characters, charactersLeft(kept)) then
+      noteFormerCharacters(self, record.id, charactersLeft(kept), characters)
+      left[id] = nil
+    end
+  end
+  local former = peek(self, "former")
   for guid in pairs(characters) do former[guid] = nil end
-  peek(self, "left")[record.id] = nil
 end
 
 local function sameSpot(a, b)
@@ -204,12 +238,18 @@ local function latestPlayed(characters)
   return latest
 end
 
+local function isSinceDeleted(self, time)
+  local deletedAt = self.slot.diaryDeletedAt
+  return type(deletedAt) ~= "number" or time >= deletedAt
+end
+
 local function spots(self, before, record, flying)
   local inTheAir = flying and latestPlayed(record.characters)
   local had = tableOr(tableOr(before).characters)
   for guid, character in pairs(record.characters) do
     local news = not (had[guid] and sameSpot(had[guid], character))
-    if news and character ~= inTheAir and not character.instance then
+    local worthNoting = news and isSinceDeleted(self, character.lastPlayed)
+    if worthNoting and character ~= inTheAir and not character.instance then
       self:zone(guid, character.lastPlayed, character.mapId, character.level)
     end
   end
@@ -227,13 +267,6 @@ end
 local function isHeld(self, guid)
   for _, record in self.ledger:records() do
     if not record.left and record.characters[guid] then return true end
-  end
-  return false
-end
-
-local function sharesCharacter(guids, characters)
-  for guid in pairs(characters) do
-    if guids[guid] then return true end
   end
   return false
 end
@@ -279,7 +312,7 @@ local function mainsOf(self, members)
   local guids = {}
   for memberId in pairs(members) do
     local record = self.ledger:record((self.ledger:resolve(memberId)))
-    local main = record and not record.left and ns.Roster.main(record, self.now())
+    local main = record and not record.left and ns.Ledger.mainAmong(record.characters, record.main)
     if main then guids[main.guid] = true end
   end
   local list = {}
@@ -300,6 +333,15 @@ local function firstClears(self)
   for _, clear in ipairs(list) do self:clear(clear.name, clear.time, mainsOf(self, clear.members)) end
 end
 
+local function noteOwners(self, feedEntries)
+  for _, listed in ipairs(feedEntries) do
+    local entry = tableOr(listed)
+    if type(entry.guid) == "string" and type(entry.memberId) == "string" and not isHeld(self, entry.guid) then
+      noteFormerCharacters(self, entry.memberId, { [entry.guid] = true }, {})
+    end
+  end
+end
+
 function Diary:begin(feedEntries)
   if self.slot.diaryFilled then return end
   self.slot.diaryFilled = true
@@ -308,11 +350,12 @@ function Diary:begin(feedEntries)
     if not record.left then spots(self, nil, record) end
   end
   self:entries(feedEntries)
+  noteOwners(self, feedEntries)
   firstClears(self)
 end
 
-function Diary.erase(slot)
-  slot.diary, slot.diaryFilled = nil, true
+function Diary.erase(slot, now)
+  slot.diary, slot.diaryFilled, slot.diaryDeletedAt = nil, true, now
 end
 
 local function eachItem(texts, visit)
@@ -473,8 +516,7 @@ local function countItems(characters)
   return count
 end
 
-function Diary:counts()
-  local saved = self:saved()
+function Diary.counts(saved)
   local left = 0
   for _ in pairs(saved.left) do left = left + 1 end
   return { zones = countItems(saved.zones), milestones = countItems(saved.milestones), clears = #saved.clears, left = left }

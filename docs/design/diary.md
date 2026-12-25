@@ -41,19 +41,19 @@ diary = {
 - **`zones`:** `zone map ID:level on arrival`, in the order first seen that day, once a day each. Zones, never coordinates. Caves, buildings and micro maps count as the zone they are in. IDs rather than names, since names follow the game's language.
 - **`milestones`:** `level:<new level>`, `death:<how many>`, `new:<level>` (a new Character), `learned:<skill line>`, `rank:<skill line>:<milestone>`, `maxed:<skill line>`. Deaths on one day are added up, the rest is once a day each.
 - **`clears`:** one per clear, repeats too: the instance's stable name (ADR 0005) and the Crew's Characters who were there. Strangers aren't recorded, as today.
-- **`left`:** a Member's last record when they leave, without what is private or short-lived: gold, location, Play times, quests, Spares, Claims, Reactions and the Crew chat. Only named fields are copied, so a field added later isn't kept by accident, and when a Character was last played is left out, since `d` says the day. If they join again under the same Member id, their live record takes over and this copy is dropped.
-- **`former`:** a Character that is in the Diary but no longer in its Member's record (a removed Alt), and whose it was. Without it, Removing that Member would leave the Alt's part behind.
-- **`diaryFilled`**, beside `diary` in the slot, says the first run is done. It stays when the Diary is deleted.
+- **`left`:** a Member's last record when they leave, without what is private or short-lived: gold, location, Play times, quests, Spares, Claims, Reactions and the Crew chat. Only named fields are copied, so a field added later isn't kept by accident, and when a Character was last played is left out, since `d` says the day. The first catches, Rares and Clears and when they joined keep their day (`d`, `joined`), not the time or the place. If they join again, also under a new Member id with a Character of theirs, their live record takes over and this copy is dropped.
+- **`former`:** a Character that is in the Diary but no longer in its Member's record (a removed Alt), and whose it was. The first run takes it from the Feed. Without it, Removing that Member would leave the Alt's part behind.
+- **`diaryFilled`**, beside `diary` in the slot, says the first run is done. It stays when the Diary is deleted, and `diaryDeletedAt` says when that was.
 
 ## Where it comes from
 
 **Zones, your own Characters:** the location Core already reads every 2 seconds (`Where:read`). Not while flying (`doing` says so) or inside an instance. Riding through a zone counts.
 
-**Zones, friends' Characters:** the spot in each record as it is merged, under the day of the Character's `lastPlayed`, also when someone else passed the record on. Only a spot that differs from the last record held is written, so Delete Diary isn't undone by old spots. A Character inside an instance is skipped, and so is the one played last while that friend's DOING says they are flying. WHERE is not used: it would add every zone flown over.
+**Zones, friends' Characters:** the spot in each record as it is merged, under the day of the Character's `lastPlayed`, also when someone else passed the record on. Only a spot that differs from the last record held is written, and never one from before Delete Diary, so old spots don't undo it. A Character inside an instance is skipped, and so is the one played last while that friend's DOING says they are flying. WHERE is not used: it would add every zone flown over.
 
 **Milestones:** the Feed already works these out for you and your friends. Whatever it makes an entry of goes into the Diary at the same moment, so the two always agree. What the Feed leaves out as old news, the Diary leaves out too. The day is the entry's own time.
 
-**Clears:** `encounterEnded`, so only clears **you** were in. A repeat clear by friends without you never reaches your client, and sending it would be new traffic. Their Diaries have it.
+**Clears:** `encounterEnded`, so only clears **you** were in. A Character counts as there by GUID, or by name when the game hides the GUID and only one in the Crew has that name. A repeat clear by friends without you never reaches your client, and sending it would be new traffic. Their Diaries have it.
 
 **A copy of your own record** from another computer adds its Characters' spots. It makes no Feed entries, so its milestones stay in that computer's Diary.
 
@@ -82,8 +82,8 @@ In the Crew's slot, as `diary`. Each Crew's data stays apart, and deleting a lef
 
 ## Code
 
-- **`Core/Diary.lua`:** built from a slot like the Feed, it owns the layout: `begin(entries)` (the first run), `zone(guid, time, mapId, level)`, `entries(list)`, `clear(name, time, guids)`, `recordChanged(before, record, flying)` (a friend's spots, a leave and a return), `memberRemoved(id, record)`, `saved()`, `counts()` and `Diary.erase(slot)`. Items of the wrong shape are skipped, never an error.
-- **`Diary.merge(a, b)`**, pure: joins two Diaries of one Crew, for a slot that is dropped (`Core/Slots.lua`), and later an export or a second computer. All days, zones, milestones and clears from both, each once, with the lowest level per zone. When both counted deaths of one Character on a day, the higher.
+- **`Core/Diary.lua`:** built from a slot like the Feed, it owns the layout: `begin(entries)` (the first run), `zone(guid, time, mapId, level)`, `entries(list)`, `clear(name, time, guids)`, `recordChanged(before, record, flying)` (a friend's spots, a leave and a return), `memberRemoved(id, record)`, `saved()`, `Diary.counts(saved)` and `Diary.erase(slot, now)`. Items of the wrong shape are skipped, never an error.
+- **`Diary.merge(a, b)`**, pure: joins two Diaries of one Crew, for a slot that is dropped (`Core/Slots.lua`), and later an export or a second computer. All days, zones, milestones and clears from both, each once, with the lowest level per zone. When both counted deaths of one Character on a day, the higher. The 20 zones a day limit what is written, not a merge.
 - **Core's interface:** `diary()` (a copy, and its counts) and `deleteDiary()`.
 - **CrewSession** calls it after `Ledger:merge` and `takeIn`, with the Feed's new entries, and in `removeMember`. **Core** calls it for the Character being played and from `encounterEnded`.
 - **New Core dep `zoneOf(mapId)`**, optional: the zone map a map belongs to. The Game side walks `C_Map.GetMapInfo` up `parentMapID` to a map of type Zone. A continent or an unknown map gives nil and writes nothing.

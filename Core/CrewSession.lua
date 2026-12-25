@@ -38,7 +38,6 @@ function CrewSession.new(host, id, slot, initialLogin, reloaded)
   self.diary = ns.Diary.new({
     slot = slot,
     ledger = self.ledger,
-    now = host.now,
     on = function() return host.setting("diary") end,
     zoneOf = host.zoneOf,
   })

@@ -28,7 +28,7 @@ function Where.new(now, locate, stoodOn)
   return setmetatable({
     now = now,
     locate = locate,
-    stoodOn = stoodOn or function() end,
+    stoodOn = stoodOn,
     outside = nil,
     sent = nil,
     sentAt = -math.huge,

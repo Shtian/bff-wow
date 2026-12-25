@@ -195,25 +195,6 @@ describe("A Crew saved before Rulesets", function()
       assert.equal(code, ann.core:crew().code)
     end)
 
-    it("keeps the Diary written before you joined its code again", function()
-      local ann, _, code = savedCrew({ bobOffline = true })
-      net.zones = { [1436] = 1436 }
-      on(ann, NORMAL_6855, character("6855", "Newann"))
-      local waiting
-      for _, slot in pairs(ann.db.crews) do
-        if slot.ruleset == nil then waiting = slot end
-      end
-      waiting.crew.code = "HIDDEN"
-      ann:join(code)
-      ann:move({ mapId = 1436, x = 0.5, y = 0.5 })
-      net:run(3)
-      ann:move(nil)
-      waiting.crew.code = code
-      ann:join(code)
-      assert.equal(1, #ann.core:crews().list)
-      assert.is_not_nil(ann.core:diary().zones["Player-6855-Newann"])
-    end)
-
     it("replaces the Crew you joined under a new Member id when you join its code again", function()
       local ann, bob, code, annId = savedCrew({ bobOffline = true })
       on(ann, NORMAL_6855, character("6855", "Newann"))
@@ -224,10 +205,15 @@ describe("A Crew saved before Rulesets", function()
       waiting.crew.code = "HIDDEN"
       ann:join(code)
       assert.are_not.equal(annId, ann.memberId)
+      net.zones = { [1436] = 1436 }
+      ann:move({ mapId = 1436, x = 0.5, y = 0.5 })
+      net:run(3)
+      ann:move(nil)
       waiting.crew.code = code
       ann:join(code)
       assert.equal(annId, ann.memberId)
       assert.equal(1, #ann.core:crews().list)
+      assert.is_not_nil(ann.core:diary().zones["Player-6855-Newann"])
       bob:login()
       net:run(30)
       assert.equal(code, ann.core:crew().code)
