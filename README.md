@@ -52,7 +52,16 @@ A World of Warcraft: Forever addon for friends who don't always play at the same
 | `/bff minimap` | Bring back a hidden minimap button |
 | `/bff report` | Open a diagnostics report (versions, link state and the recent sync log) to copy into a bug report |
 | `/bff debug sync` | Print the sync trace in chat as well: a line for each message sent and received, and for the link going up or down. Off again after a reload. The trace is always kept for `/bff report` |
+| `/bff debug traffic` | Toggle a live graph of outgoing sync bytes and whisper counts. Close it to stop measuring. |
 | `/bff help`, `/bff help <command>` | List the commands, or say more about one |
+
+### Check compact whispers in game
+
+With another BFF 3 Crew member online, open `/bff debug traffic`. Let the initial sync finish, click **Reset**, then move around outside combat and instances. Watch **Last compact** for an update type, recipient and both sizes. BFF 2 friends and updates that need the full format still count toward the totals. Those sends can bring the ratio close to 1x.
+
+Gold estimates the same updates encoded in the full v2 format. Teal counts bytes that ChatThrottleLib reports as sent. Both include BFF chunk headers and exclude game and network overhead. The estimate keeps the current message contents, including capability announcements, and doesn't simulate an older client's scheduling. BFF only does the extra encoding while the graph is open and sends no test whispers.
+
+Each pair of bars covers four seconds. The graph shows the last two minutes, while the totals cover sends queued and confirmed since opening or resetting the window.
 
 ## Install
 
@@ -85,6 +94,8 @@ Design notes: [`docs/design/code-structure.md`](docs/design/code-structure.md) a
 In a development checkout on Retail or Forever, open `/bffdev` and choose **Start sim (4)** or **Start crowd (12)**. The UI reloads into a temporary local Crew. You can also start directly with `/bff sim` or `/bff sim crowd`. You can stay in your usual Crew. Its saved records and channels are separate from the simulator.
 
 Use **BFF panel** to see the feature you're testing, select a Member to trigger actions, or open **Event log** to inspect messages. Each `/reload` starts a fresh test Crew with the same group size and selection. Closing the console leaves the simulator running. **Exit sim** or `/bff sim stop` reloads back into normal play. A fresh login also ends the simulation.
+
+After entering the simulator, use `/bff debug traffic` and look for **Simulation** in the window. Let the first sync settle, reset the graph and move around outdoors. The graph counts your character's outgoing updates to online simulated friends, including the actual compact or full chunks chosen for each one. The simulator skips WoW's network and ChatThrottleLib. Release builds leave out the simulator.
 
 ### Gallery images
 

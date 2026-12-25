@@ -323,11 +323,11 @@ BFF.toc
 BFF.lua
 ChangelogText.lua                    -- empty in a checkout; the release build writes CHANGELOG.md's newest releases in
 Bindings.xml                         -- key binding to open the panel
-Core/  Core.lua  Where.lua  Doing.lua  WhatsNew.lua  Changelog.lua  Text.lua  Ledger.lua  Gossip.lua  Settle.lua  Reactions.lua  SpareRules.lua  Spares.lua  Feed.lua  Away.lua  Roster.lua  Dungeons.lua  Camp.lua  Stray.lua  Pocket.lua  Clears.lua  Deaths.lua  CharacterFile.lua  Rares.lua  Goals.lua  PlayTimes.lua  Professions.lua  Catches.lua  Look.lua  SplitCrew.lua  CrewCode.lua  Codec.lua  Compact.lua  Commands.lua  Slots.lua
+Core/  Core.lua  Where.lua  Doing.lua  WhatsNew.lua  Changelog.lua  Text.lua  Ledger.lua  Gossip.lua  Settle.lua  Reactions.lua  SpareRules.lua  Spares.lua  Feed.lua  Away.lua  Roster.lua  Dungeons.lua  Camp.lua  Stray.lua  Pocket.lua  Clears.lua  Deaths.lua  CharacterFile.lua  Rares.lua  Goals.lua  PlayTimes.lua  Professions.lua  Catches.lua  Look.lua  SplitCrew.lua  CrewCode.lua  Codec.lua  Compact.lua  Traffic.lua  Commands.lua  Slots.lua
 Comm/  Framing.lua  Outbox.lua  Payload.lua  Whispers.lua
 Link/  Presence.lua
 Game/  Snapshot.lua  Ruleset.lua  Bags.lua  Actions.lua  SyncLog.lua  ChannelLink.lua
-UI/    Skin.lua  CampSheet.lua  ReactionMotion.lua  CampCave.lua  CampScene.lua  LanternSeats.lua  StrayPet.lua  Firelight.lua  EmptyState.lua  ScrollView.lua  CharacterTooltip.lua  PocketCamp.lua  Panel.lua  Minimap.lua  MapPins.lua  AwaySheet.lua  AwayScene.lua  Away.lua  ToastQueue.lua  Toasts.lua  Report.lua  Contact.lua
+UI/    Skin.lua  Traffic.lua  CampSheet.lua  ReactionMotion.lua  CampCave.lua  CampScene.lua  LanternSeats.lua  StrayPet.lua  Firelight.lua  EmptyState.lua  ScrollView.lua  CharacterTooltip.lua  PocketCamp.lua  Panel.lua  Minimap.lua  MapPins.lua  AwaySheet.lua  AwayScene.lua  Away.lua  ToastQueue.lua  Toasts.lua  Report.lua  Contact.lua
        RosterTab.lua  FeedTab.lua  TrophiesTab.lua  PlayTimesTab.lua  SparesTab.lua  ProfessionsTab.lua  DungeonsTab.lua  CatchesTab.lua  SettingsTab.lua  WhatsNewTab.lua
 Dev/   FakeNet.lua  Sim.lua  MemProbe.lua  -- left out of releases
 Libs/                                -- fetched, gitignored

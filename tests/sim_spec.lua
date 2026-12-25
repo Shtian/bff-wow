@@ -40,6 +40,47 @@ local function boot(account, character, login)
 end
 
 describe("In-game simulator", function()
+  it("graphs only your outgoing simulated whispers, with no live channel or whispers", function()
+    local ns, game = boot({}, { devSim = {} }, false)
+    local source
+    ns.TrafficWindow = { toggle = function(link) source = link end }
+    game.env.SlashCmdList.BFF("debug traffic")
+    assert.is_true(source.state().simulated)
+    assert.is_true(source.state().up)
+    assert.equals(4, source.state().peers)
+    local meter = ns.Traffic.new()
+    source.setTraffic(function(name, chunk, fullSize)
+      meter:record(game.time, name, chunk, fullSize)
+    end)
+    game.advance(150)
+    assert.is_true(meter.compact > 0)
+    assert.is_true(meter.full > meter.sent)
+    assert.is_true(source.state().peers < 4)
+    source.setTraffic(nil)
+    local sent = meter.sent
+    game.advance(150)
+    assert.equals(sent, meter.sent)
+    assert.is_nil(game.prefix)
+    assert.is_nil(game.joins)
+    assert.same({}, game.whispers)
+  end)
+
+  it("measures a compact packet and a full fallback once per simulated recipient", function()
+    local ns = load()
+    local net = ns.FakeNet.new()
+    local you = net:add("Me"):login()
+    local code = you:join()
+    net:add("Bob"):login():join(code)
+    net:add("Cat"):login():join(code)
+    local meter = ns.Traffic.new()
+    you.onTraffic = function(name, chunk, fullSize)
+      meter:record(net.clock, name, chunk, fullSize)
+    end
+    net:broadcast(you, string.rep("x", 248), nil, nil, nil, { text = "Gabc", peers = { Bob = true } })
+    assert.same({ 528, 268, 4, 3, 1 }, { meter.full, meter.sent, meter.fullChunks, meter.chunks, meter.compact })
+    assert.equals("Bob", meter.last.name)
+  end)
+
   it("starts from a real Crew and rebuilds after reload without touching that Crew or either channel", function()
     local account, character = {}, {}
     local ns, game = boot(account, character, true)

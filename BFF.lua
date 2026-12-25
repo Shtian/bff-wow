@@ -459,7 +459,10 @@ function commands.report()
 end
 
 function commands.debug(rest)
-  if rest:lower() ~= "sync" then return say("/bff debug sync turns the sync trace on or off.") end
+  if rest:lower() == "traffic" then
+    return ns.TrafficWindow.toggle(sandbox and sandbox.link or ns.ChannelLink)
+  end
+  if rest:lower() ~= "sync" then return say("Use /bff debug sync for the trace or /bff debug traffic for the graph.") end
   ns.setSyncTrace(not syncTrace)
   say(syncTrace and "sync trace on. /bff debug sync turns it off." or "sync trace off.")
 end

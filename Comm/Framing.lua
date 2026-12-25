@@ -55,7 +55,7 @@ function Framing:eachBatch(names, bare, encode, shorter, send)
     local group = shorter and shorter.peers[bare(name)] and compact or full
     group[#group + 1] = name
   end
-  if #compact > 0 then send(compact, { shorter.text }, #shorter.text) end
+  if #compact > 0 then send(compact, { shorter.text }, #shorter.text, true) end
   if #full > 0 then
     local message = encode()
     send(full, self:split(message), #message)

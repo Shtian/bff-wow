@@ -121,6 +121,11 @@ end
 
 local function bare(name) return name end
 
+local function chunksFor(item, name)
+  if item.shorter and item.shorter.peers[name] then return { item.shorter.text }, #item.message end
+  return item.chunks
+end
+
 function FakeNet:broadcast(from, message, to, progress, kind, shorter)
   self.wire[#self.wire + 1] = { from = from.name, message = message, time = self.clock, to = to }
   if self.throttle then
@@ -128,16 +133,21 @@ function FakeNet:broadcast(from, message, to, progress, kind, shorter)
       queueThrottled(self, from, message, names, progress, kind, chunks)
     end)
   end
-  if progress then
-    for _, name in ipairs(targetsOf(self, from, to)) do
-      progress(name, false)
-      progress(name, true)
-    end
-  end
-  self.queue[#self.queue + 1] = {
+  local item = {
     from = from, message = message, to = to, chunks = from.framing:split(message), sentIn = channelOf(from),
     shorter = shorter,
   }
+  if progress or from.onTraffic then
+    for _, name in ipairs(targetsOf(self, from, to)) do
+      if progress then progress(name, false) end
+      if from.onTraffic then
+        local chunks, fullSize = chunksFor(item, name)
+        for _, chunk in ipairs(chunks) do from.onTraffic(name, chunk, fullSize) end
+      end
+      if progress then progress(name, true) end
+    end
+  end
+  self.queue[#self.queue + 1] = item
 end
 
 function FakeNet:whisper(from, message, names)
@@ -209,8 +219,7 @@ local function newFraming(client)
 end
 
 local function receive(self, item, client)
-  local chunks = item.chunks
-  if item.shorter and item.shorter.peers[characterName(client)] then chunks = { item.shorter.text } end
+  local chunks = chunksFor(item, characterName(client))
   if self.chunked then chunks = self.chunked(chunks, item.from.name, client.name) end
   for _, chunk in ipairs(chunks) do
     local sender = characterName(item.from)

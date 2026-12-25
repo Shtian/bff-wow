@@ -332,6 +332,14 @@ local function populate(core)
   sandbox.link.send = function(message, to, progress, kind, shorter)
     if net and inSimCrew() then net:broadcast(you, message, to, progress, kind, shorter) end
   end
+  sandbox.link.setTraffic = function(fn) you.onTraffic = fn end
+  sandbox.link.state = function()
+    local peers = 0
+    for _, client in ipairs(members or {}) do
+      if client.core and client.linkUp then peers = peers + 1 end
+    end
+    return { simulated = true, up = net ~= nil and inSimCrew(), peers = peers }
+  end
   core:up()
   members = {}
   local current = members

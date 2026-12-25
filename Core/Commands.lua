@@ -38,6 +38,7 @@ local ENTRIES = {
   { name = "report", group = "tools", forms = { form("", "open a diagnostics report to copy into a bug report") } },
   { name = "debug", group = "tools", forms = {
     form("sync", "print the sync trace in chat as well, until you turn it off or reload"),
+    form("traffic", "show or hide the live graph of outgoing sync whispers"),
   } },
   { name = "help", group = "help", forms = {
     form("", "list the commands"),

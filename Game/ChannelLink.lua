@@ -784,6 +784,10 @@ function ChannelLink.setTrace(fn)
   whispers.trace = fn
 end
 
+function ChannelLink.setTraffic(fn)
+  whispers.onTraffic = fn
+end
+
 function ChannelLink.whenYouTypeInCrewChannel(fn)
   youTyped = fn
 end

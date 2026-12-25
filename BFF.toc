@@ -57,6 +57,7 @@ Core/Pocket.lua
 Core/Slots.lua
 Core/Compact.lua
 Core/SplitCrew.lua
+Core/Traffic.lua
 Core/CrewSession.lua
 Core/Core.lua
 
@@ -72,6 +73,7 @@ Game/CrewChatChannel.lua
 
 UI/Skin.lua
 UI/Dialog.lua
+UI/Traffic.lua
 UI/CampSheet.lua
 UI/ReactionMotion.lua
 UI/CampCave.lua

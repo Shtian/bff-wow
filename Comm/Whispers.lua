@@ -105,6 +105,10 @@ end
 function Whispers:settle(flight, outcome, refused, stillHeld)
   local name = flight.name
   local result = self.outbox:sent(flight, refused)
+  local message = flight.delivery.message
+  if not refused and not stillHeld and self.onTraffic and message.onTraffic == self.onTraffic then
+    self.onTraffic(name, flight.chunk, message.fullSize)
+  end
   if self.trace then traceChunk(self, flight, result.late and (outcome .. " (late)") or outcome) end
   traceDropped(self, name, result.dropped, "a chunk failed")
   if result.whole and not stillHeld then
@@ -125,7 +129,13 @@ function Whispers:tick()
 end
 
 function Whispers:send(names, encode, shorter, progress, kind)
-  self.framing:eachBatch(names, self.handlers.name, encode, shorter, function(group, chunks, size)
+  local onTraffic, fullSize = self.onTraffic
+  if onTraffic and shorter then
+    local full = encode()
+    fullSize = #full
+    encode = function() return full end
+  end
+  self.framing:eachBatch(names, self.handlers.name, encode, shorter, function(group, chunks, size, compact)
     local peers = {}
     for i, name in ipairs(group) do
       if self.trace then self.trace(("  to %s · %d B · %d chunks"):format(name, size, #chunks)) end
@@ -133,7 +143,9 @@ function Whispers:send(names, encode, shorter, progress, kind)
       if progress then progress(self.handlers.name(name), false) end
       peers[i] = { key = self.handlers.key(name), name = name }
     end
-    local replaced = self.outbox:add(peers, { chunks = chunks, kind = kind, progress = progress })
+    local replaced = self.outbox:add(peers, {
+      chunks = chunks, kind = kind, progress = progress, onTraffic = onTraffic, fullSize = compact and fullSize,
+    })
     if self.trace then
       for _, delivery in ipairs(replaced) do
         self.trace(("  to %s · replaced a waiting %s"):format(delivery.name, delivery.message.kind))
