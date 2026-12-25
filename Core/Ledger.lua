@@ -533,6 +533,12 @@ function Ledger:heard(id)
   self.db.heard[id] = self.now()
 end
 
+function Ledger:forgetHeardOutsideChannel()
+  for id in pairs(self.db.heard) do
+    if not self:inChannel(id) then self.db.heard[id] = nil end
+  end
+end
+
 function Ledger:lastHeard(id)
   return self.db.heard[id]
 end

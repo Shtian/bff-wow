@@ -64,6 +64,7 @@ function FakeNet:sent(mark, name, kind)
     local decoded = ns.Codec.decode(item.message)
     if type(decoded) == "table" and (name == nil or item.from == name) and (kind == nil or decoded.type == kind) then
       decoded.sender, decoded.to, decoded.size = item.from, item.to, #item.message
+      decoded.direct = item.direct
       messages[#messages + 1] = decoded
     end
   end
@@ -78,6 +79,12 @@ local function characterName(client)
   return client.character and client.character.name or client.name
 end
 
+local function fullName(client)
+  local character = client.character
+  if not character or not character.lastName then return nil end
+  return character.name .. " " .. character.lastName
+end
+
 local function sendingOf(net, client)
   local limit = net.throttle.messages
   client.sending = client.sending or {
@@ -86,6 +93,11 @@ local function sendingOf(net, client)
     messages = limit and limit.burst,
   }
   return client.sending
+end
+
+local function channelOf(client)
+  local crew = client.core and client.core:channel()
+  return crew and crew.channel
 end
 
 local function targetsOf(self, from, to)
@@ -116,7 +128,24 @@ function FakeNet:broadcast(from, message, to, progress, kind)
       progress(name, true)
     end
   end
-  self.queue[#self.queue + 1] = { from = from, message = message, to = to, chunks = from.framing:split(message) }
+  self.queue[#self.queue + 1] = {
+    from = from, message = message, to = to, chunks = from.framing:split(message), sentIn = channelOf(from),
+  }
+end
+
+function FakeNet:whisper(from, message, names)
+  local chunks = from.framing:split(message)
+  local peers = {}
+  for i, name in ipairs(names) do
+    peers[i] = { key = name, name = name }
+    self.wire[#self.wire + 1] = { from = from.name, message = message, time = self.clock, to = name, direct = true }
+    if not self.throttle then
+      self.queue[#self.queue + 1] = { from = from, message = message, to = name, direct = true, chunks = chunks }
+    end
+  end
+  if self.throttle then
+    sendingOf(self, from).outbox:add(peers, { chunks = chunks, kind = "DIGEST", text = message, direct = true })
+  end
 end
 
 local function refill(self, sending, elapsed)
@@ -157,7 +186,7 @@ local function pumpThrottled(self, client, elapsed)
     self.went[#self.went + 1] = { from = client.name, to = flight.name, time = self.clock, message = message.text }
     self.queue[#self.queue + 1] = {
       from = client, message = message.text, to = flight.name, chunks = { flight.chunk },
-      progress = flight.progress, whole = result.whole,
+      progress = flight.progress, whole = result.whole, direct = message.direct,
     }
   end
 end
@@ -180,11 +209,6 @@ local function receive(self, item, client)
     local message = client.framing:receive(sender, chunk)
     if message then client.core:received(message, sender) end
   end
-end
-
-local function channelOf(client)
-  local crew = client.core and client.core:channel()
-  return crew and crew.channel
 end
 
 local function inChannel(self, client, name)
@@ -214,22 +238,29 @@ end
 local function reaches(self, item, client)
   if not self.channels or item.gone then return true end
   local from = item.from
-  if not hasPeer(self, from, client) then return false end
+  if from.core and item.sentIn ~= nil and item.sentIn == channelOf(client) then return true end
+  if not item.direct and not hasPeer(self, from, client) then return false end
   if hasPeer(self, client, from) then return true end
   if not client.core:fromKnownMember(item.message) then return false end
   client.vouched[from.name] = true
   return true
 end
 
+local function isAddressed(item, client)
+  if item.direct then return item.to == fullName(client) end
+  return item.to == nil or characterName(client) == item.to
+end
+
 local function deliver(self, item)
   if not item.gone then bounce(self, item) end
   for _, client in ipairs(self.clients) do
-    if isListening(client) and reaches(self, item, client) then
+    if isListening(client) and (item.gone or isAddressed(item, client)) and reaches(self, item, client) then
       if item.gone then
         if client ~= item.from and (item.channel == nil or channelOf(client) == item.channel) then
+          client.vouched[item.from.name] = nil
           client.core:gone(item.gone)
         end
-      elseif item.to == nil or characterName(client) == item.to then
+      else
         local progress = client ~= item.from and item.progress
         if client ~= item.from and self.fail and self.fail(item.message, item.from.name, client.name) then
           if item.from.core then item.from.core:sendFailed(characterName(client)) end
@@ -282,6 +313,7 @@ function FakeNet:step(time)
   for _, client in ipairs(self.clients) do
     relinkMoved(client)
     followChannel(client)
+    client.lastChannel = channelOf(client)
   end
   if self.throttle then
     for _, client in ipairs(self.clients) do
@@ -313,6 +345,7 @@ function FakeNet:add(name, options)
     location = copy(options.location),
     bags = copy(options.bags) or {},
     gossip = options.gossip,
+    whispersMissing = options.gossip == nil and options.whispersMissing ~= false,
     version = options.version,
     changelog = options.changelog,
     ruleset = copy(options.ruleset),
@@ -364,6 +397,9 @@ local function newCore(client, initialLogin)
     link = {
       send = function(message, to, progress, kind)
         if client.core and client.linkUp then net:broadcast(client, message, to, progress, kind) end
+      end,
+      whisper = client.whispersMissing and function(message, names)
+        if client.core and client.linkUp then net:whisper(client, message, names) end
       end,
       inChannel = function(name) return inChannel(net, client, name) end,
       search = function(channels, done, keepSearching)
@@ -424,6 +460,11 @@ function relinkMoved(client)
   client.moved = nil
   client.vouched = {}
   if not client.core then return end
+  if client.lastChannel and client.lastChannel ~= channelOf(client) then
+    client.net.queue[#client.net.queue + 1] = {
+      from = client, gone = characterName(client), channel = client.lastChannel,
+    }
+  end
   if client.linkUp then
     client.linkUp = false
     client.core:down()

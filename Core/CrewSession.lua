@@ -51,6 +51,11 @@ function CrewSession.new(host, id, slot, initialLogin)
   self.stray = ns.Stray.new(slot, host.now, host.random)
   self.gossip = host.Gossip.new(self.ledger, host.now, host.random, host.send, host.beforeOwn)
   self.gossip:setPaused(host.paused(slot))
+  if host.whisper then
+    self.splitCrew = ns.SplitCrew.new(self.ledger, host.now, function(names)
+      host.whisper(self.gossip:digest(), names)
+    end, host.trace)
+  end
   self.playTimes = ns.PlayTimes.new(slot, host.now)
   if initialLogin or type(slot.channelMoves) ~= "table" then slot.channelMoves = { count = 0 } end
   return self
@@ -224,6 +229,7 @@ function CrewSession:moveTo(generation, from)
   self.slot.crew.generation = generation
   self.generationFrom = from
   self.channelCapped = nil
+  self.channelMoved = true
   self.ledger:writeOwn({ generation = generation })
   self:sendOwnNow()
   self.host.trace(("channel generation %d (%s)"):format(generation, from))
@@ -283,10 +289,18 @@ function CrewSession:channelBroken()
 end
 
 function CrewSession:setLink(up)
+  if up and self.channelMoved then
+    self.channelMoved = nil
+    self.ledger:forgetHeardOutsideChannel()
+  end
   if up then self.feed:linkUp() else self.feed:linkDown() end
   if up then self.goals:linkUp() else self.goals:linkDown() end
   self.gossip:setLink(up)
   if not up then self.secondsUpUnheard = nil end
+end
+
+local function canReachCrew(self)
+  return not self:leaving() and self.gossip.open and not self.host.lockdown()
 end
 
 function CrewSession:tick()
@@ -294,6 +308,7 @@ function CrewSession:tick()
   if self.playTimes:tick() then self.playTimesDue = true end
   if self:writePlayTimes() then self:ownChanged("playTimes", "later") end
   self.gossip:tick()
+  if self.splitCrew then self.splitCrew:tick(canReachCrew(self)) end
   host.shareLive()
   if self.feed:tick() then
     self.pocket:syncSettled()

@@ -112,11 +112,19 @@ local function traceReceived(self, record, kept)
   return line
 end
 
-local function sendMessage(self, message, to, progress, kind)
+local function encodeToSend(self, message, to)
   message.from = self.session.ledger:memberId()
   local encoded = ns.Codec.encode(message)
   if self.trace then self.trace(sentLine(self, message, #encoded, to)) end
-  self.link.send(encoded, to, progress, kind)
+  return encoded
+end
+
+local function sendMessage(self, message, to, progress, kind)
+  self.link.send(encodeToSend(self, message, to), to, progress, kind)
+end
+
+local function whisperTo(self, message, names)
+  self.link.whisper(encodeToSend(self, message, table.concat(names, ", ")), names)
 end
 
 local function knownMembers(ledger)
@@ -216,6 +224,9 @@ local function crewHost(self)
     sessionStart = self.sessionStart,
     beforeOwn = sendBeforeOwn(self),
     send = function(message, to, progress, kind) sendMessage(self, message, to, progress, kind) end,
+    whisper = type(self.link.whisper) == "function"
+      and function(message, names) whisperTo(self, message, names) end or nil,
+    lockdown = self.lockdown,
     setting = function(key) return self:setting(key) end,
     paused = function(slot) return settingIn(slot, "paused") end,
     rows = function(now) return shownRows(self, now) end,

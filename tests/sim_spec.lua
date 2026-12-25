@@ -78,6 +78,24 @@ describe("In-game simulator", function()
     assert.is_function(game.onComm)
   end)
 
+  it("splits you from your Crew with /bffdev split, in your own record too", function()
+    local account = {}
+    local ns, game = boot(account, {}, true)
+    game.env.SlashCmdList.BFFDEV("split")
+    assert.is_nil(ns.core:crew())
+    local code = assert(ns.core:startCrew("Me")).code
+    game.env.SlashCmdList.BFFDEV("split")
+    assert.equals(1, ns.core:crew().generation)
+    local net = ns.FakeNet.new({ clock = game.env.GetServerTime() })
+    local you = net:attach(ns.core)
+    ns.ChannelLink.send = function(...) net:broadcast(you, ...) end
+    ns.core:up()
+    local anna = net:add("Anna"):login()
+    anna:join(code)
+    net:run(10)
+    assert.equals(1, anna.core:crew().generation)
+  end)
+
   it("can start a crowd without a Crew and returns to normal on a new login", function()
     local account, character = {}, {}
     local ns, game = boot(account, character, true)

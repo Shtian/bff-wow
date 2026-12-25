@@ -341,7 +341,7 @@ local function populate(core)
     for _, spec in ipairs(CROWD) do specs[#specs + 1] = spec end
   end
   for i, spec in ipairs(specs) do
-    local client = net:add(spec.name)
+    local client = net:add(spec.name, { whispersMissing = false })
     client.characters = {}
     playHistory(client, i, spec, yourLevel, now)
     fishHistory(client, i, now)
@@ -843,6 +843,10 @@ local function watch(core)
       log(color(SENT, "-> sent  ") .. (describe(message)) .. (to and (" to " .. to) or ""))
       return link.send(message, to, progress, kind)
     end,
+    whisper = link.whisper and function(message, names)
+      log(color(SENT, "-> whispered  ") .. (describe(message)) .. " to " .. table.concat(names, ", "))
+      return link.whisper(message, names)
+    end,
   }
 
   local listener = core.listener
@@ -1289,6 +1293,15 @@ local function tellNextAway(core, sample)
   end
 end
 
+local function splitCrew(core)
+  local crew = core:channel()
+  if net then return nil, "stop the sim first" end
+  if not crew or crew.leaving then return nil, "you aren't in a Crew channel" end
+  core.session:moveUpTo(crew.generation + 1, "forced by /bffdev split")
+  core.listener("crewChanged")
+  return crew.generation + 1
+end
+
 SlashCmdList.BFFDEV = function(input)
   if not ns.core then return end
   local command, count = (input or ""):match("^%s*(%S*)%s*(%d*)")
@@ -1303,6 +1316,12 @@ SlashCmdList.BFFDEV = function(input)
       return print(("BFF dev: /bffdev season %s/off/auto"):format(table.concat(keys, "/")))
     end
     print(("BFF dev: season %s (now %s)."):format(rest, tostring(ns.core:season() or "none")))
+    return
+  end
+  if command == "split" then
+    local generation, reason = splitCrew(ns.core)
+    print(generation and ("BFF dev: moved to channel generation %d, away from your Crew."):format(generation)
+      or ("BFF dev: no split (%s)."):format(reason))
     return
   end
   if command == "daynight" then

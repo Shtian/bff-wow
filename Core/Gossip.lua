@@ -287,6 +287,10 @@ function Gossip:askAround()
   if self.open then sendDigest(self) end
 end
 
+function Gossip:digest()
+  return digest(self)
+end
+
 function Gossip:sendFailed(name)
   if type(name) ~= "string" then return end
   self.transfers[name] = nil
