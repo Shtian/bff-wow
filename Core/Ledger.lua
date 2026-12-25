@@ -438,7 +438,7 @@ function Ledger:digest(limit, after, ask)
   table.sort(asked)
   for _, id in ipairs(asked) do add(id, self:version(id)) end
   for id, removed in pairs(self.db.removed) do
-    if self.db.catchingUp and not removed.someoneElse then add(id, NEVER_HELD) end
+    if self.db.catchingUp and not removed.someoneElse then versions[id] = NEVER_HELD end
   end
 
   local ids = {}
@@ -633,23 +633,30 @@ function Ledger:otherYou()
   return first
 end
 
-function Ledger:leftElsewhere()
-  local leftAt = self.db.leftElsewhereAt
-  self.db.leftElsewhereAt = nil
-  if leftAt and leftAt > (self.db.inCrewAt or 0) then return true end
-  return self:leftWhereYouMoved()
+local function isNewestDecision(self, leftAt)
+  return leftAt > (self.db.inCrewAt or 0)
 end
 
-function Ledger:leftWhereYouMoved()
+local function leftWhereYouMoved(self)
   local seen = {}
   while self.db.movedTo and not seen[self.db.movedTo] do
     seen[self.db.movedTo] = true
     local record = self.db.records[self.db.movedTo]
     if not (record and record.left) then return false end
-    if not record.now then return true end
+    if not record.now then
+      self.db.movedTo = nil
+      return isNewestDecision(self, record.version)
+    end
     self.db.movedTo = record.now
   end
   return false
+end
+
+function Ledger:leftElsewhere()
+  local leftAt = self.db.leftElsewhereAt
+  self.db.leftElsewhereAt = nil
+  if leftAt and isNewestDecision(self, leftAt) then return true end
+  return leftWhereYouMoved(self)
 end
 
 function Ledger:foldIn(other)

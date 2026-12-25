@@ -216,10 +216,10 @@ local function forgetItems(self)
 end
 
 local function mayNotKnowTheSpareYet(self, owner, id, claimedAt)
+  local currentOwner, currentId = self.ledger:resolve(owner, id)
+  if self.ledger:isRemoved(currentOwner) then return false end
   if self.ledger:awaitsMerged(owner) then return true end
-  owner, id = self.ledger:resolve(owner, id)
-  if self.ledger:isRemoved(owner) or find(self, owner, id) then return false end
-  return self.ledger:version(owner) < claimedAt
+  return not find(self, currentOwner, currentId) and self.ledger:version(currentOwner) < claimedAt
 end
 
 function Spares:prune(record, now)

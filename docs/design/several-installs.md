@@ -66,9 +66,9 @@ The record that results keeps the older id's `joinedAt` and Main, and this insta
 Special cases:
 
 - **Tombstones hold no Characters,** so someone who left the Crew and joins again after a wipe is a new Member.
-- **You Removed your own duplicate** to hide it: this check runs before the Removed check, so it is still found. The Remove list holds no Characters, so while catching up the DIGEST lists Removed Members not yet known to be someone else (`someoneElse`) at version 0, ahead of the rest, and friends send their records once more.
+- **You Removed your own duplicate** to hide it: this check runs before the Removed check, so it is still found. The Remove list holds no Characters, so while catching up the DIGEST lists Removed Members not yet known to be someone else (`someoneElse`) at version 0, all at once and on top of its usual 10, and friends send their records once more.
 - **A friend Removed you:** you stay Removed for them, now under the id they Removed.
-- **The older id left the Crew:** an install still holding the id that went away follows `now`, finds the plain tombstone, and moves the Crew to Left Crews too.
+- **The older id left the Crew:** an install still holding the id that went away follows `now`, finds the plain tombstone, and moves the Crew to Left Crews too. Joining again from there counts as newer than that tombstone.
 - **Someone who only plays different Characters on each computer** stays two Members until one Character has been played on both.
 - **Several Crews:** each Crew has its own ledger, so you are recognised in each on its own.
 
