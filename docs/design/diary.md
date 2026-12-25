@@ -109,9 +109,10 @@ Through Core on FakeNet, reading `counts()` and the saved Diary through one read
 
 ## Building it
 
-Two changes, each `minor`: first zones, milestones and clears with the setting, then Members who left. An export, and anything that shows the Diary, come later.
+One change, `minor`: everything above. An export, and anything that shows the Diary, come later.
 
 ## Decided
 
 - Friends' Characters are in it, not only your own (2026-12-25).
 - Repeat clears and the major milestones are in it (2026-12-25).
+- A Member who leaves stays in your Diary; Removing them deletes them from it (2026-12-25).
