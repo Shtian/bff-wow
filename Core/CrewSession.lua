@@ -229,6 +229,7 @@ function CrewSession:moveTo(generation, from)
   self.slot.crew.generation = generation
   self.generationFrom = from
   self.channelCapped = nil
+  self.channelMoved = true
   self.ledger:writeOwn({ generation = generation })
   self:sendOwnNow()
   self.host.trace(("channel generation %d (%s)"):format(generation, from))
@@ -288,6 +289,10 @@ function CrewSession:channelBroken()
 end
 
 function CrewSession:setLink(up)
+  if up and self.channelMoved then
+    self.channelMoved = nil
+    self.ledger:forgetHeardOutsideChannel()
+  end
   if up then self.feed:linkUp() else self.feed:linkDown() end
   if up then self.goals:linkUp() else self.goals:linkDown() end
   self.gossip:setLink(up)

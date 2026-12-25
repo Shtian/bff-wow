@@ -14,6 +14,12 @@ end
 
 local function byMemberId(a, b) return a.memberId < b.memberId end
 
+local function stopWhispering(net, client)
+  client.whispersMissing = false
+  client:reload()
+  net:run(90)
+end
+
 local function crewOf(count, versions)
   local ns = load()
   local net = ns.FakeNet.new({ channels = true })
@@ -92,15 +98,35 @@ describe("A split Crew", function()
       assert.same(generations, generationsOf(members))
       assert.is_false(allSeeEachOther(members))
 
-      net:run(17 * MINUTE)
+      net:run(11 * MINUTE)
       local highest = math.max(unpack(generations))
       for _, generation in ipairs(generationsOf(members)) do assert.equal(highest, generation) end
       assert.is_true(allSeeEachOther(members))
     end)
   end
 
+  it("shows as offline on both sides at once", function()
+    local net, members = crewOf(3)
+    split(net, members, { 0, 1, 1 })
+    net:run(5)
+    assert.is_false(members[1]:rowFor(members[2]).online)
+    assert.is_false(members[2]:rowFor(members[1]).online)
+    assert.is_true(members[2]:rowFor(members[3]).online)
+    assert.is_true(members[3]:rowFor(members[2]).online)
+  end)
+
+  it("is whispered by the one who moved too, after the same 5 minutes", function()
+    local net, members = crewOf(2)
+    stopWhispering(net, members[1])
+    local mark = split(net, members, { 0, 1 })
+    net:run(5 * MINUTE + 30)
+    assert.same(fullNames(members[1]), whispersTo(net, mark, members[2]))
+    assert.same({ 1, 1 }, generationsOf(members))
+  end)
+
   it("brings the friends a whisperer left behind when it moved up", function()
     local net, members = crewOf(4)
+    stopWhispering(net, members[4])
     split(net, members, { 0, 0, 0, 1 })
     net:run(5 * MINUTE + 5)
     members[4]:logout()
