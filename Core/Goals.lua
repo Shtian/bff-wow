@@ -249,7 +249,7 @@ end
 local function counted(self)
   local records = {}
   for _, record in self.ledger:records() do
-    if not record.left then records[#records + 1] = record end
+    if not record.left and not self.ledger:isYou(record) then records[#records + 1] = record end
   end
   return records
 end
@@ -354,6 +354,7 @@ local function recordClears(self, records, quiet)
 end
 
 local function killer(self, memberId)
+  memberId = self.ledger:resolve(memberId)
   if memberId == self.ledger:memberId() then return "You" end
   local held = self.ledger:record(memberId)
   return held and ns.Roster.memberName(held, self.now()) or "Someone"
@@ -529,13 +530,14 @@ TRACK.professions.trophies = professionTrophies
 
 local function partyNames(self, members)
   local you = self.ledger:memberId()
-  local names = {}
-  for id in pairs(members) do
+  local names, resolved = {}, {}
+  for id in pairs(members) do resolved[(self.ledger:resolve(id))] = true end
+  for id in pairs(resolved) do
     local held = self.ledger:record(id)
     if held and id ~= you then names[#names + 1] = ns.Roster.memberName(held, self.now()) end
   end
   table.sort(names, function(x, y) return x:lower() < y:lower() end)
-  if members[you] then table.insert(names, 1, "You") end
+  if resolved[you] then table.insert(names, 1, "You") end
   return names
 end
 
@@ -546,7 +548,10 @@ end
 
 function Goals:clearedWith(name, memberId)
   local clear = self.db.goals.clears[name]
-  return clear and clear.members[memberId] == true
+  for id in pairs(clear and clear.members or {}) do
+    if self.ledger:resolve(id) == memberId then return true end
+  end
+  return false
 end
 
 local function clearTrophies(self)
@@ -583,7 +588,7 @@ local function rareKillTrophies(self)
     if r then
       local quiet = saved.quiet == true
       local arrived = saved.seen or saved.time
-      local held = self.ledger:record(saved.memberId)
+      local held = self.ledger:record((self.ledger:resolve(saved.memberId)))
       local character = held and saved.character and type(held.characters) == "table" and held.characters[saved.character]
       list[id] = {
         track = "rareKills",

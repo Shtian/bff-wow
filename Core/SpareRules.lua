@@ -149,7 +149,7 @@ end
 function Rules.pruneClaims(list, now, isOpen)
   for i = #list, 1, -1 do
     local item = list[i]
-    if expired(item, now) or not isOpen(item.m, item.i) then table.remove(list, i) end
+    if expired(item, now) or not isOpen(item.m, item.i, item.t) then table.remove(list, i) end
   end
 end
 

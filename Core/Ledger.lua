@@ -4,6 +4,7 @@ local Ledger = {}
 Ledger.__index = Ledger
 ns.Ledger = Ledger
 
+local NEVER_HELD = 0
 local ID_LENGTH = 8
 local ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 
@@ -296,7 +297,12 @@ function Ledger:displayName()
   return record and record.displayName
 end
 
+local function noteMembership(self, field, version)
+  self.db[field] = math.max(self.db[field] or 0, version)
+end
+
 function Ledger:writeOwn(fields)
+  if fields.left == false then noteMembership(self, "inCrewAt", self.now()) end
   local record = ownRecord(self)
   local changed = false
   for _, field in ipairs({ "displayName", "left", "main", "joinedAt", "bff", "look", "generation", "crewChat", "legacyPoints" }) do
@@ -378,7 +384,8 @@ end
 function Ledger:remove(id)
   local record = self.db.records[id]
   if not record or id == self.db.memberId then return false end
-  self.db.removed[id] = { displayName = record.displayName, version = record.version }
+  local someoneElse = not self:isYou(record) or nil
+  self.db.removed[id] = { displayName = record.displayName, version = record.version, someoneElse = someoneElse }
   self.db.records[id] = nil
   self.db.heard[id] = nil
   self.db.via[id] = nil
@@ -430,6 +437,9 @@ function Ledger:digest(limit, after, ask)
   for id in pairs(ask or {}) do asked[#asked + 1] = id end
   table.sort(asked)
   for _, id in ipairs(asked) do add(id, self:version(id)) end
+  for id, removed in pairs(self.db.removed) do
+    if self.db.catchingUp and not removed.someoneElse then versions[id] = NEVER_HELD end
+  end
 
   local ids = {}
   for id, record in pairs(self.db.records) do
@@ -478,6 +488,7 @@ local RECORD_SHAPE = {
   legacyPoints = isOptional(isCount),
   after = isOptional(isNumber),
   now = isOptional(isText),
+  moved = isOptional(function(value) return type(value) == "table" end),
 }
 local CHARACTER_SHAPE = {
   guid = isText,
@@ -520,6 +531,7 @@ function Ledger:merge(record, from)
   if record.now == self.db.memberId then self.db.removed[record.id] = nil end
   local removed = self.db.removed[record.id]
   if removed then
+    removed.someoneElse = true
     if record.version > self:version(record.id) then removed.version = record.version end
     return false
   end
@@ -537,6 +549,18 @@ function Ledger:loadedFromDisk()
   self.db.gaps = ns.OwnCopies.noteGap(self.db.gaps or {}, own.version, now, self.db.sentVersion)
   self.loaded = Ledger.copied(own)
   return own.version
+end
+
+function Ledger:catchingUpFrom()
+  return self.db.catchingUp
+end
+
+function Ledger:catchUpFrom(version)
+  self.db.catchingUp = version
+end
+
+function Ledger:caughtUp()
+  self.db.catchingUp = nil
 end
 
 function Ledger:sent(version)
@@ -560,10 +584,16 @@ function Ledger:takeIn(copy)
     self.db.movedTo = copy.now
     return "moved"
   end
-  if copy.left then return "left" end
+  if copy.left then
+    noteMembership(self, "leftElsewhereAt", copy.version)
+    return "left"
+  end
+  noteMembership(self, "inCrewAt", copy.version)
   copy.characters = copy.characters or {}
   local continues = type(copy.after) == "number" and copy.after >= gap.sent
-  local merged, renumbered = ns.OwnCopies.merge(own, copy, isLatest and self.loaded or nil, continues)
+  local base = isLatest and self.loaded or nil
+  local merged, renumbered = ns.OwnCopies.merge(own, copy, base, continues)
+  if self.loaded then self.loaded = ns.OwnCopies.merge(self.loaded, copy, base, continues) end
   merged.version = math.max(own.version, copy.version)
   self.db.records[own.id] = merged
   settleMain(merged)
@@ -603,16 +633,30 @@ function Ledger:otherYou()
   return first
 end
 
-function Ledger:leftWhereYouMoved()
+local function isNewestDecision(self, leftAt)
+  return leftAt > (self.db.inCrewAt or 0)
+end
+
+local function leftWhereYouMoved(self)
   local seen = {}
   while self.db.movedTo and not seen[self.db.movedTo] do
     seen[self.db.movedTo] = true
     local record = self.db.records[self.db.movedTo]
     if not (record and record.left) then return false end
-    if not record.now then return true end
+    if not record.now then
+      self.db.movedTo = nil
+      return isNewestDecision(self, record.version)
+    end
     self.db.movedTo = record.now
   end
   return false
+end
+
+function Ledger:leftElsewhere()
+  local leftAt = self.db.leftElsewhereAt
+  self.db.leftElsewhereAt = nil
+  if leftAt and isNewestDecision(self, leftAt) then return true end
+  return leftWhereYouMoved(self)
 end
 
 function Ledger:foldIn(other)
@@ -625,7 +669,7 @@ function Ledger:foldIn(other)
   self.db.records[stays.id] = merged
   self.db.records[goes.id] = not neverSent and {
     id = goes.id, version = math.max(now, goes.version + 1), displayName = goes.displayName,
-    left = true, now = stays.id, characters = {},
+    left = true, now = stays.id, moved = next(renumbered) and renumbered or nil, characters = {},
   } or nil
   self.db.via[stays.id], self.db.via[goes.id] = nil, nil
   self.db.heard[stays.id], self.db.heard[goes.id] = nil, nil
@@ -639,9 +683,32 @@ function Ledger:foldIn(other)
   settleMain(merged)
   bump(self, merged)
   return {
-    before = own, copy = other, renumbered = renumbered, tookOver = takesOver,
+    before = own, copy = other, renumbered = takesOver and renumbered or {}, tookOver = takesOver,
     stays = stays.id, goes = goes.id, tombstone = self.db.records[goes.id],
   }
+end
+
+local function tombstoneOf(self, id)
+  local record = self.db.records[id]
+  return record and record.left and record.now and record or nil
+end
+
+function Ledger:resolve(id, spareId)
+  local seen = {}
+  local gone = tombstoneOf(self, id)
+  while gone and not seen[id] do
+    seen[id] = true
+    local renumbered = spareId and gone.moved and gone.moved[spareId]
+    if type(renumbered) == "number" then spareId = renumbered end
+    id = gone.now
+    gone = tombstoneOf(self, id)
+  end
+  return id, spareId
+end
+
+function Ledger:awaitsMerged(id)
+  local gone = tombstoneOf(self, id)
+  return gone ~= nil and self:version(self:resolve(id)) < gone.version
 end
 
 function Ledger:heard(id)

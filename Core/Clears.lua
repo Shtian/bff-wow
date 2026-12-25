@@ -37,6 +37,19 @@ function Clears.cleared(encounter, finals)
   return name
 end
 
+function Clears.credit(clear, members)
+  local had, changed = {}, false
+  for _, id in ipairs(clear.m) do had[id] = true end
+  for _, id in ipairs(members) do
+    if not had[id] then
+      had[id] = true
+      clear.m[#clear.m + 1] = id
+      changed = true
+    end
+  end
+  return changed
+end
+
 function Clears.add(record, name, time, members)
   record.clears = record.clears or {}
   local clear = record.clears[name]
@@ -44,16 +57,7 @@ function Clears.add(record, name, time, members)
     record.clears[name] = { t = time, m = members }
     return true
   end
-  local changed = false
-  local had = {}
-  for _, id in ipairs(clear.m) do had[id] = true end
-  for _, id in ipairs(members) do
-    if not had[id] then
-      clear.m[#clear.m + 1] = id
-      changed = true
-    end
-  end
-  return changed
+  return Clears.credit(clear, members)
 end
 
 local function valid(record)

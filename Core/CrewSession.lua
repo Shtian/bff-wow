@@ -52,10 +52,11 @@ function CrewSession.new(host, id, slot, initialLogin, reloaded)
   self.gossip = host.Gossip.new(self.ledger, host.now, host.random, host.send, host.beforeOwn)
   if host.compact and self.gossip.published then self.compact = ns.Compact.new(self.ledger, self.gossip) end
   local loadedVersion = slot.crew and not reloaded and self.ledger:loadedFromDisk()
+  local listenFrom = slot.crew and (self.ledger:catchingUpFrom() or loadedVersion)
   if slot.crew and self.ledger:isNewId() then
     self:holdNewId()
-  elseif loadedVersion and self.gossip.listenFirst then
-    self.gossip:listenFirst(loadedVersion)
+  elseif listenFrom and self.gossip.listenFirst then
+    self.gossip:listenFirst(listenFrom)
   end
   self.gossip.caughtUp = function() return self:recogniseYou(true) end
   self.gossip:setPaused(host.paused(slot))
@@ -383,7 +384,7 @@ end
 local function takeInOwnCopy(self, copy, from)
   local outcome, before, renumbered = self.ledger:takeIn(copy)
   self.host.traceData(from, copy, outcome ~= nil)
-  if outcome == "left" then self.leftElsewhere = true end
+  if outcome == "left" then self.gossip:listenAgain() end
   if outcome == "moved" and not self.gossip.listening then self:recogniseYou() end
   if outcome ~= "merged" then return outcome ~= nil end
   local own = self.ledger:own()
@@ -398,7 +399,7 @@ end
 
 function CrewSession:recogniseYou(caughtUp)
   if self:leaving() then return end
-  if self.ledger:leftWhereYouMoved() then
+  if self.ledger:leftElsewhere() then
     self.leftElsewhere = true
     return "left"
   end
@@ -414,6 +415,7 @@ function CrewSession:recogniseYou(caughtUp)
     if self.compact then self.compact:reset() end
     self.gossip:becameOneMember(folded, caughtUp)
     self:moveUpTo(self.ledger:own().generation or 0, "your other computer")
+    self:checkGoals(true)
     self.host.becameOneMember(folded)
     other = self.ledger:otherYou()
   end

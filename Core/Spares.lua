@@ -13,7 +13,34 @@ local QUIET_CHECK_EVERY = 60
 
 Spares.itemString = Rules.itemString
 
-Spares.newlyGiven = Rules.newlyGiven
+local function givenUnderAnotherId(ledger, after, spare)
+  for id, record in ledger:records() do
+    if id ~= after.id then
+      for _, other in ipairs(Rules.inRecord(record)) do
+        if other.to == spare.to and other.time == spare.time and other.item == spare.item then return true end
+      end
+    end
+  end
+  return false
+end
+
+local function bringsAnotherId(ledger, before, after)
+  for _, record in ledger:records() do
+    if record.now == after.id and record.left and before.version < record.version and after.version >= record.version then
+      return true
+    end
+  end
+  return false
+end
+
+function Spares.newsOfGiven(ledger, before, after)
+  local list = {}
+  if bringsAnotherId(ledger, before, after) then return list end
+  for _, spare in ipairs(Rules.newlyGiven(before, after)) do
+    if not givenUnderAnotherId(ledger, after, spare) then list[#list + 1] = spare end
+  end
+  return list
+end
 
 -- WoW: the game has no link for an item until the client has cached it.
 Spares.linkText = Rules.linkText
@@ -71,6 +98,7 @@ local function shown(self, record)
 end
 
 local function find(self, owner, id)
+  owner, id = self.ledger:resolve(owner, id)
   local record = self.ledger:record(owner)
   if owner ~= self.ledger:memberId() and not shown(self, record) then return nil end
   for _, spare in ipairs(Rules.inRecord(record)) do
@@ -96,14 +124,21 @@ local function ownSpares(self)
   return Rules.inRecord(self.ledger:own())
 end
 
+local function claimsIn(self, record)
+  local claims = Rules.claimsIn(record)
+  for _, claim in ipairs(claims) do claim.owner, claim.id = self.ledger:resolve(claim.owner, claim.id) end
+  return claims
+end
+
 local function claimsOn(self, owner, id)
   local now = self.now()
   local list = {}
   for memberId, record in self.ledger:records() do
     if memberId ~= owner and shown(self, record) then
-      for _, claim in ipairs(Rules.claimsIn(record)) do
+      for _, claim in ipairs(claimsIn(self, record)) do
         if claim.owner == owner and claim.id == id and now - claim.time <= Rules.KEEP_FOR then
           list[#list + 1] = { memberId = memberId, guid = claim.guid, time = claim.time }
+          break
         end
       end
     end
@@ -112,6 +147,7 @@ local function claimsOn(self, owner, id)
 end
 
 local function who(self, memberId, guid)
+  memberId = self.ledger:resolve(memberId)
   local record = self.ledger:record(memberId)
   local me = memberId == self.ledger:memberId()
   return {
@@ -124,11 +160,11 @@ end
 
 local function winnerOf(self, owner, id)
   local claims = claimsOn(self, owner, id)
-  return Rules.winner(claims), #claims
+  return Rules.winner(claims), #claims, claims
 end
 
 local function ownClaim(self, owner, id)
-  for _, claim in ipairs(Rules.claimsIn(self.ledger:own())) do
+  for _, claim in ipairs(claimsIn(self, self.ledger:own())) do
     if claim.owner == owner and claim.id == id then return claim end
   end
   return nil
@@ -152,7 +188,7 @@ local function openCount(self)
 end
 
 function Spares:hasOpenClaim(guid)
-  for _, claim in ipairs(Rules.claimsIn(self.ledger:own())) do
+  for _, claim in ipairs(claimsIn(self, self.ledger:own())) do
     if claim.guid == guid and openSpare(self, claim.owner, claim.id) then return true end
   end
   return false
@@ -160,7 +196,7 @@ end
 
 local function claimCount(self)
   local count = 0
-  for _, claim in ipairs(Rules.claimsIn(self.ledger:own())) do
+  for _, claim in ipairs(claimsIn(self, self.ledger:own())) do
     if openSpare(self, claim.owner, claim.id) then count = count + 1 end
   end
   return count
@@ -179,6 +215,13 @@ local function forgetItems(self)
   if next(items) == nil then self.db.spareItems = nil end
 end
 
+local function mayNotKnowTheSpareYet(self, owner, id, claimedAt)
+  local currentOwner, currentId = self.ledger:resolve(owner, id)
+  if self.ledger:isRemoved(currentOwner) then return false end
+  if self.ledger:awaitsMerged(owner) then return true end
+  return not find(self, currentOwner, currentId) and self.ledger:version(currentOwner) < claimedAt
+end
+
 function Spares:prune(record, now)
   if record.spares then
     local count = #record.spares
@@ -190,7 +233,9 @@ function Spares:prune(record, now)
     end
   end
   if record.claims then
-    Rules.pruneClaims(record.claims, now, function(owner, id) return openSpare(self, owner, id) ~= nil end)
+    Rules.pruneClaims(record.claims, now, function(owner, id, claimedAt)
+      return openSpare(self, owner, id) ~= nil or mayNotKnowTheSpareYet(self, owner, id, claimedAt)
+    end)
   end
   forgetItems(self)
 end
@@ -342,6 +387,15 @@ local function addNews(self, news)
   return news
 end
 
+local function isSameClaimer(self, winner, before, claims)
+  if not (winner and before) then return false end
+  if self.ledger:resolve(before) == winner.memberId then return true end
+  for _, claim in ipairs(claims) do
+    if claim.memberId == before then return claim.guid == winner.guid and claim.time == winner.time end
+  end
+  return false
+end
+
 local function check(self, quiet)
   local news, open = {}, {}
   local winners = self.db.spareWinners
@@ -350,11 +404,12 @@ local function check(self, quiet)
     if openSpare(self, me, spare.id) then
       local id = spare.id
       open[id] = true
-      local winner = winnerOf(self, me, id)
+      local winner, _, claims = winnerOf(self, me, id)
       local memberId = winner and winner.memberId
       if memberId ~= winners[id] then
+        local isNews = memberId and not isSameClaimer(self, winner, winners[id], claims)
         winners[id] = memberId
-        if memberId and not quiet then
+        if isNews and not quiet then
           news[#news + 1] = addNews(self, {
             kind = "claimed", memberId = memberId, guid = winner.guid, id = id, item = spare.item,
           })
@@ -478,6 +533,7 @@ function Spares:bagsUpdated(wrote)
 end
 
 function Spares:claim(owner, id, guid)
+  if type(owner) == "string" then owner, id = self.ledger:resolve(owner, id) end
   if owner == self.ledger:memberId() then return nil, "own" end
   if type(owner) ~= "string" or not openSpare(self, owner, id) then return nil, "unknown" end
   if ownClaim(self, owner, id) then return nil, "claimed" end
@@ -494,13 +550,22 @@ function Spares:claim(owner, id, guid)
 end
 
 function Spares:withdrawClaim(owner, id)
+  owner, id = self.ledger:resolve(owner, id)
   if not ownClaim(self, owner, id) then return nil, "notClaimed" end
   local spare = find(self, owner, id)
   if spare and spare.to then return nil, "given" end
   self.ledger:changeOwn(function(record)
-    local index = indexOf(record.claims, function(item) return item.m == owner and item.i == id end)
-    if index then table.remove(record.claims, index) end
-    return index ~= nil
+    local function isThisClaim(item)
+      local itsOwner, itsId = self.ledger:resolve(item.m, item.i)
+      return itsOwner == owner and itsId == id
+    end
+    local index = indexOf(record.claims, isThisClaim)
+    local withdrawn = index ~= nil
+    while index do
+      table.remove(record.claims, index)
+      index = indexOf(record.claims, isThisClaim)
+    end
+    return withdrawn
   end)
   return true
 end
@@ -509,8 +574,8 @@ function Spares:recordChanged(before, after)
   local news = {}
   local me = self.ledger:memberId()
   if before ~= nil and not after.left then
-    for _, spare in ipairs(Rules.newlyGiven(before, after)) do
-      if spare.to == me then
+    for _, spare in ipairs(Spares.newsOfGiven(self.ledger, before, after)) do
+      if self.ledger:resolve(spare.to) == me then
         news[#news + 1] = addNews(self, {
           kind = "given", memberId = after.id, guid = spare.guid, id = spare.id, item = spare.item,
         })
