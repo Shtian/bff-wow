@@ -115,6 +115,10 @@ function Outbox:has(key)
   return false
 end
 
+function Outbox:isHandedOver(key)
+  return self.flying ~= nil and self.flying.key == key
+end
+
 function Outbox:sent(flight, refused)
   local late = flight ~= self.flying
   if not late then self.flying = nil end

@@ -843,6 +843,10 @@ local function watch(core)
       log(color(SENT, "-> sent  ") .. (describe(message)) .. (to and (" to " .. to) or ""))
       return link.send(message, to, progress, kind)
     end,
+    whisper = link.whisper and function(message, names)
+      log(color(SENT, "-> whispered  ") .. (describe(message)) .. " to " .. table.concat(names, ", "))
+      return link.whisper(message, names)
+    end,
   }
 
   local listener = core.listener

@@ -64,7 +64,7 @@ function FakeNet:sent(mark, name, kind)
     local decoded = ns.Codec.decode(item.message)
     if type(decoded) == "table" and (name == nil or item.from == name) and (kind == nil or decoded.type == kind) then
       decoded.sender, decoded.to, decoded.size = item.from, item.to, #item.message
-      decoded.direct, decoded.time = item.direct, item.time
+      decoded.direct = item.direct
       messages[#messages + 1] = decoded
     end
   end
@@ -134,11 +134,17 @@ function FakeNet:broadcast(from, message, to, progress, kind)
 end
 
 function FakeNet:whisper(from, message, names)
-  for _, name in ipairs(names) do
+  local chunks = from.framing:split(message)
+  local peers = {}
+  for i, name in ipairs(names) do
+    peers[i] = { key = name, name = name }
     self.wire[#self.wire + 1] = { from = from.name, message = message, time = self.clock, to = name, direct = true }
-    self.queue[#self.queue + 1] = {
-      from = from, message = message, to = name, direct = true, chunks = from.framing:split(message),
-    }
+    if not self.throttle then
+      self.queue[#self.queue + 1] = { from = from, message = message, to = name, direct = true, chunks = chunks }
+    end
+  end
+  if self.throttle then
+    sendingOf(self, from).outbox:add(peers, { chunks = chunks, kind = "DIGEST", text = message, direct = true })
   end
 end
 
@@ -180,7 +186,7 @@ local function pumpThrottled(self, client, elapsed)
     self.went[#self.went + 1] = { from = client.name, to = flight.name, time = self.clock, message = message.text }
     self.queue[#self.queue + 1] = {
       from = client, message = message.text, to = flight.name, chunks = { flight.chunk },
-      progress = flight.progress, whole = result.whole,
+      progress = flight.progress, whole = result.whole, direct = message.direct,
     }
   end
 end
@@ -339,6 +345,7 @@ function FakeNet:add(name, options)
     location = copy(options.location),
     bags = copy(options.bags) or {},
     gossip = options.gossip,
+    whispersMissing = options.gossip == nil and options.whispersMissing ~= false,
     version = options.version,
     changelog = options.changelog,
     ruleset = copy(options.ruleset),
@@ -391,7 +398,7 @@ local function newCore(client, initialLogin)
       send = function(message, to, progress, kind)
         if client.core and client.linkUp then net:broadcast(client, message, to, progress, kind) end
       end,
-      whisper = function(message, names)
+      whisper = client.whispersMissing and function(message, names)
         if client.core and client.linkUp then net:whisper(client, message, names) end
       end,
       inChannel = function(name) return inChannel(net, client, name) end,

@@ -19,8 +19,9 @@ local function crewOf(count, versions)
   local net = ns.FakeNet.new({ channels = true })
   local members, code = {}, nil
   for i = 1, count do
-    local version = versions and versions[NAMES[i]] or ns.SplitCrew.FIRST_VERSION
-    local client = net:add(NAMES[i], { character = character(NAMES[i]), version = version }):login()
+    local older = versions and versions[NAMES[i]]
+    local client = net:add(NAMES[i], { character = character(NAMES[i]), version = older or ns.SplitCrew.FIRST_VERSION,
+      whispersMissing = older == nil }):login()
     code = client:join(code)
     members[i] = client
   end
@@ -118,10 +119,13 @@ describe("A split Crew", function()
     members[2]:logout()
     net:run(5)
     split(net, { members[3], members[4] }, { 1, 1 })
-    net:run(6 * MINUTE)
+    net:run(12 * MINUTE)
     members[1]:login()
     members[2]:login()
-    net:run(16 * MINUTE)
+    local mark = #net.wire
+    net:run(4 * MINUTE)
+    assert.same(fullNames(members[1], members[2]), whispersTo(net, mark))
+    assert.same(fullNames(members[1], members[2]), whispersTo(net, mark, members[3]))
     assert.same({ 1, 1, 1, 1 }, generationsOf(members))
     assert.is_true(allSeeEachOther(members))
   end)
@@ -179,6 +183,33 @@ describe("Whispers to missing Members", function()
     assert.same(fullNames(members[2]), whispersTo(net, mark))
   end)
 
+  it("still go out when short lockdowns keep interrupting the wait", function()
+    local net, members = crewOf(2)
+    members[2]:logout()
+    local mark = #net.wire
+    for _ = 1, 2 do
+      net:run(4 * MINUTE)
+      members[1]:lockdown(true)
+      net:run(10)
+      members[1]:lockdown(false)
+    end
+    assert.same(fullNames(members[2]), whispersTo(net, mark))
+  end)
+
+  it("don't count time in lockdown towards the 5 minutes", function()
+    local net, members = crewOf(2)
+    members[2]:logout()
+    net:run(3 * MINUTE)
+    members[1]:lockdown(true)
+    net:run(5 * MINUTE)
+    members[1]:lockdown(false)
+    local mark = #net.wire
+    net:run(MINUTE)
+    assert.same({}, whispersTo(net, mark))
+    net:run(MINUTE + 20)
+    assert.same(fullNames(members[2]), whispersTo(net, mark))
+  end)
+
   it("pass to the next Member, after its own 5 minutes, when the whisperer logs out", function()
     local net, members = crewOf(4)
     members[4]:logout()
@@ -222,6 +253,7 @@ describe("Whispers to missing Members", function()
       members[3]:logout()
       local mark = #net.wire
       net:run(6 * MINUTE)
+      assert.same(fullNames(members[3]), whispersTo(net, mark))
       assert.same(fullNames(members[3]), whispersTo(net, mark, members[2]))
     end)
   end
@@ -264,22 +296,24 @@ describe("Whispers to missing Members", function()
     members[2]:play()
     net:run(90)
     members[2]:logout()
+    local nameless = net:add("Hal", { version = members[1].version }):login()
+    nameless:join(members[1].core:crew().code)
+    net:run(90)
+    assert.is_table(members[1]:rowFor(nameless))
+    nameless:logout()
     local mark = #net.wire
     net:run(6 * MINUTE)
     assert.same({ "Zed Jones" }, whispersTo(net, mark))
   end)
 
-  it("say in the sync trace who is whispered", function()
+  it("say each round in the sync trace", function()
     local net, members = crewOf(2)
-    local lines = {}
-    members[1].core:setTrace(function(line) lines[#lines + 1] = line end)
+    local rounds = 0
+    members[1].core:setTrace(function(line)
+      if line:find("^split Crew check:") and line:find(fullNames(members[2])[1], 1, true) then rounds = rounds + 1 end
+    end)
     members[2]:logout()
     net:run(6 * MINUTE)
-    local name = members[2].character.name .. " Smith"
-    local found = 0
-    for _, line in ipairs(lines) do
-      if line:find("split Crew check: 1 missing", 1, true) and line:find(name, 1, true) then found = found + 1 end
-    end
-    assert.equal(1, found)
+    assert.equal(1, rounds)
   end)
 end)

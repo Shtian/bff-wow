@@ -287,6 +287,10 @@ function Presence:whispered(name)
   end
 end
 
+function Presence:unsentDropped(name)
+  self.queued[self.key(name)] = nil
+end
+
 function Presence:chunk(name, queued, failed)
   local key = self.key(name)
   self.lastChunk[key] = self.now()

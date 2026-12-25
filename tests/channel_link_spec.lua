@@ -659,6 +659,15 @@ describe("The channel link", function()
       assert.equal(1, core.count("received", "1|reply"))
     end)
 
+    it("shows the notice again once lockdown dropped a whisper that never went out", function()
+      local game, link = linked()
+      link.whisper("1|digest", { "Dan Smith", "Eve Jones" })
+      game.lockdown = true
+      game.advance(2)
+      assert.is_true(isHidden(game, "Dan Smith"))
+      assert.is_false(isHidden(game, "Eve Jones"))
+    end)
+
     it("sends nothing in lockdown", function()
       local game, link = linked()
       game.lockdown = true

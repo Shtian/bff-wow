@@ -129,9 +129,14 @@ local function traceDropped(name, count, why)
 end
 
 -- WoW: a chunk already handed to ChatThrottleLib can't be taken back.
+local function noteDropped(name, count, why)
+  traceDropped(name, count, why)
+  if not outbox:isHandedOver(peerKey(name)) then presence:unsentDropped(name) end
+end
+
 local function dropUnsent(key, why)
   local name, count = outbox:drop(key)
-  if name then traceDropped(name, count, why) end
+  if name then noteDropped(name, count, why) end
 end
 
 local FAILURE_REASONS = {
@@ -160,7 +165,7 @@ local function update(cause)
   presence:listening(up)
   if trace then trace(up and ("link up (%s)"):format(cause or "ready") or ("link down (%s)"):format(reason)) end
   if not up then
-    for _, dropped in ipairs(outbox:dropAll()) do traceDropped(dropped.name, dropped.count, "link down") end
+    for _, dropped in ipairs(outbox:dropAll()) do noteDropped(dropped.name, dropped.count, "link down") end
     framing:clear()
     strangerFraming:clear()
   end

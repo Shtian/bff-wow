@@ -5,9 +5,7 @@ SplitCrew.__index = SplitCrew
 ns.SplitCrew = SplitCrew
 
 local WAIT = 5 * 60
-SplitCrew.WAIT = WAIT
 local EVERY = 10 * 60
-SplitCrew.EVERY = EVERY
 local CHECK_EVERY = 10
 local FIRST_VERSION = "2.41.0"
 SplitCrew.FIRST_VERSION = FIRST_VERSION
@@ -48,24 +46,23 @@ local function round(self, missing)
 end
 
 function SplitCrew:tick(open)
-  if not open then
-    self.waitingSince, self.checkDue = nil, nil
-    return
-  end
-  local now = self.now()
+  local now, lastOpen = self.now(), self.lastOpen
+  self.lastOpen = open and now or nil
+  if not open then return end
+  if self.waited and lastOpen then self.waited = self.waited + now - lastOpen end
   if self.checkDue and now < self.checkDue then return end
   self.checkDue = now + CHECK_EVERY
   local missing = ns.Roster.missing(self.ledger, now)
   if #missing == 0 then
-    self.waitingSince, self.lastRound = nil, nil
+    self.waited, self.lastRound = nil, nil
     return
   end
   if not isWhisperer(self.ledger, now) then
-    self.waitingSince = nil
+    self.waited = nil
     return
   end
-  self.waitingSince = self.waitingSince or now
-  if now - self.waitingSince < WAIT then return end
+  self.waited = self.waited or 0
+  if self.waited < WAIT then return end
   if self.lastRound and now - self.lastRound < EVERY then return end
   self.lastRound = now
   round(self, missing)
