@@ -847,11 +847,12 @@ describe("The channel link", function()
       return found
     end
 
-    it("reports a No player named it could read but that names no peer, with the peers compared", function()
+    it("reports a No player named that only shares a peer's first name, and leaves out other addons' names", function()
       local game, link, core = linked()
       local lines = traced(link)
       game.fire("CHAT_MSG_SYSTEM", "No player named 'Dan Smith' is currently playing.")
-      assert.same({ "notice: No player named Dan Smith · not a peer (peers: bob, cat)" }, lines)
+      game.fire("CHAT_MSG_SYSTEM", "No player named 'Bob Smith' is currently playing.")
+      assert.same({ "notice: No player named Bob Smith · not a peer (peers: bob, cat)" }, lines)
       assert.equal(0, core.count("gone"))
     end)
 
