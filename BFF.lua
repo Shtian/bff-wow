@@ -18,6 +18,7 @@ local MESSAGES = {
   wrongPassword = "BFF couldn't join its channel: leave the Crew and start a new one.",
   stuckChannel = "BFF couldn't get into its channel: log out and back in (a /reload isn't enough).",
   leftCrew = "You left %s.",
+  leftCrewElsewhere = "You left %s on another computer. You can rejoin it from Left Crews.",
   noChannel = "The game won't let BFF into any channel for your Crew. Try again later.",
   searchingAhead = "Looking for your Crew in BFF's next channels...",
   crewFound = "Found your Crew in another channel, and moved there.",

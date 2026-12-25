@@ -358,7 +358,7 @@ describe("The Feed", function()
     assert.same({}, texts(b))
   end)
 
-  it("makes no entry when a crash lowers the death count", function()
+  it("keeps the death count, without an entry, when a crash lowers it", function()
     local net, clients = crew({ "Ann", "Bob" })
     local a, b = clients[1], clients[2]
     a:play({ deaths = 2 })
@@ -366,7 +366,7 @@ describe("The Feed", function()
 
     a:play({ deaths = 1 })
     net:run(3)
-    assert.equal(1, b:rowFor(a).deaths)
+    assert.equal(2, b:rowFor(a).deaths)
     assert.same({ "Ann died 2 times" }, texts(b))
     assert.same({ "You died 2 times" }, texts(a))
   end)
