@@ -204,6 +204,16 @@ describe("A friend's zones in the Diary", function()
     assert.same({ [TODAY] = "1436:15" }, zonesOf(ann, "Player-1-Bob"))
   end)
 
+  it("leave out where they entered an instance", function()
+    local net, clients = crew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    visit(net, bob, WESTFALL)
+    bob:move({ instance = "The Deadmines" }):play({ level = 14 })
+    net:run(5)
+    assert.equal(14, ann:rowFor(bob).level)
+    assert.same({}, zonesOf(ann, "Player-1-Bob"))
+  end)
+
   it("never come from a WHERE", function()
     local net, clients = crew({ "Ann", "Bob" })
     local ann, bob = clients[1], clients[2]
@@ -226,10 +236,13 @@ describe("A friend's zones in the Diary", function()
       local net, clients, _, ns = crew({ "Ann", "Bob" })
       local character = playing("Zed", { mapId = spot.mapId, x = 0.5, y = 0.5, lastPlayed = spot.lastPlayed })
       character.level = spot.level or 10
-      local record = { id = "zzzzzzzz", version = net.clock, characters = { [character.guid] = character } }
+      local alt = playing("Zedalt", { mapId = DUSKWOOD, x = 0.5, y = 0.5, lastPlayed = NOON })
+      local record = {
+        id = "zzzzzzzz", version = net.clock, characters = { [character.guid] = character, [alt.guid] = alt },
+      }
       clients[1].core:received(ns.Codec.encode({ type = "DATA", from = "zzzzzzzz", records = { record } }), "Zed")
       assert.same({}, zonesOf(clients[1], "Player-1-Zed"))
-      assert.is_not_nil(clients[1].core.ledger:record("zzzzzzzz"))
+      assert.same({ [TODAY] = "1431:10" }, zonesOf(clients[1], "Player-1-Zedalt"))
     end
   end)
 end)
@@ -379,8 +392,10 @@ describe("Removing a Member", function()
     local net, clients = crew({ "Ann", "Bob" })
     local ann = clients[1]
     visit(net, ann, ELWYNN)
-    local own = ann.core.ledger:own()
-    local twin = { id = "zzzzzzzz", version = net.clock, displayName = "Ann", characters = copied(own.characters) }
+    local character = playing("Ann", { lastPlayed = net.clock })
+    local twin = {
+      id = "zzzzzzzz", version = net.clock, displayName = "Ann", characters = { [character.guid] = character },
+    }
     ann:slot().records.zzzzzzzz = twin
     assert(ann.core:removeMember("zzzzzzzz"))
     assert.same({ [TODAY] = "1429:10" }, zonesOf(ann, "Player-1-Ann"))
@@ -583,6 +598,37 @@ describe("Two Member ids becoming one", function()
     ann:noteMemberId()
     assert(bob.core:removeMember(ann.memberId))
     assert.is_nil(zonesOf(bob, "Player-1-Ann")[TODAY])
+  end)
+
+  it("isn't a leave to a friend who knew both", function()
+    local net, clients, code = crew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    ann:logout()
+    ann.db = {}
+    net:run(60)
+    local legacy = {}
+    assert(loadfile("tests/fixtures/legacy_gossip.lua"))("BFF", legacy)
+    ann.gossip = legacy.Gossip
+    ann:login()
+    ann:join(code, true)
+    net:run(40)
+    local newer = ann.memberId
+    local mark = #net.wire
+    ann:logout()
+    ann.gossip = nil
+    net:run(60)
+    ann:login()
+    net:run(80)
+    ann:noteMemberId()
+    assert.are_not.equal(newer, ann.memberId)
+    local merged = false
+    for _, message in ipairs(net:sent(mark, "Ann", "DATA")) do
+      for _, record in ipairs(message.records) do
+        if record.id == newer and record.now == ann.memberId then merged = true end
+      end
+    end
+    assert.is_true(merged)
+    assert.same({}, diary(bob).left)
   end)
 
   it("takes in the spots from your other computer's copy", function()
