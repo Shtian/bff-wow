@@ -91,6 +91,27 @@
 
 
 
+
+## 3.1.0
+<sub>2026-12-25</sub>
+
+- *(minor)*
+  A game crash no longer erases what your friends had already seen.
+
+  A rare kill or a catch from just before a crash comes back from your friends when you log in. The same goes for what you did on another computer.
+- *(minor)*
+  You're still you when you join again after losing your BFF data.
+
+  On a new computer or after losing your data, join with the Crew code. BFF recognises your Characters and gets back what your friends kept, instead of starting you over as a new Member.
+- *(minor)*
+  Claims, Spares and Clears stay yours when two Members become one.
+
+  If you were in the Crew twice, for example from two computers, what friends had under either name now follows you. Friends need this version to see it.
+- *(minor)*
+  BFF now keeps a Diary of where your Crew went and what you did.
+
+  It holds the zones you and your friends visited each day, levels, deaths and professions, and every dungeon clear you were in. It stays on this computer and nothing shows it yet. Turn it off or delete it in Settings, under Sharing.
+
 ## 3.0.0
 <sub>2026-12-25</sub>
 
