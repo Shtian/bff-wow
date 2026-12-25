@@ -329,8 +329,16 @@ local function populate(core)
     local current = core:crew()
     return current ~= nil and current.code == code
   end
-  sandbox.link.send = function(message, to, progress, kind)
-    if net and inSimCrew() then net:broadcast(you, message, to, progress, kind) end
+  sandbox.link.send = function(message, to, progress, kind, shorter)
+    if net and inSimCrew() then net:broadcast(you, message, to, progress, kind, shorter) end
+  end
+  sandbox.link.setTraffic = function(fn) you.onTraffic = fn end
+  sandbox.link.state = function()
+    local peers = 0
+    for _, client in ipairs(members or {}) do
+      if client.core and client.linkUp then peers = peers + 1 end
+    end
+    return { simulated = true, up = net ~= nil and inSimCrew(), peers = peers }
   end
   core:up()
   members = {}
@@ -382,6 +390,9 @@ function Sim.prepare(isInitialLogin)
     db = {}, options = options, start = populate,
     link = {
       send = function() end,
+      sendCompact = function(shorter, encode, progress, kind)
+        sandbox.link.send(encode(), nil, progress, kind, shorter)
+      end,
       search = function(_, done)
         C_Timer.After(0, function() done(nil, "empty") end)
         return true
@@ -797,6 +808,8 @@ local function describeRecord(record)
 end
 
 local function describe(message)
+  local kind = ns.Compact.kind(message)
+  if kind then return kind .. " (compact)" end
   local decoded, reason = ns.Codec.decode(message)
   if type(decoded) ~= "table" then return color(DIM, "undecodable (" .. tostring(reason) .. ")") end
   if decoded.type == "DIGEST" then
@@ -839,6 +852,10 @@ local function watch(core)
   core.link = {
     search = link.search,
     inChannel = link.inChannel,
+    sendCompact = link.sendCompact and function(shorter, encode, progress, kind)
+      log(color(SENT, "-> sent  ") .. (describe(shorter.text)))
+      return link.sendCompact(shorter, encode, progress, kind)
+    end,
     send = function(message, to, progress, kind)
       log(color(SENT, "-> sent  ") .. (describe(message)) .. (to and (" to " .. to) or ""))
       return link.send(message, to, progress, kind)

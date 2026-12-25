@@ -1,5 +1,5 @@
 -- Core/ and Link/ are pure Lua and get no WoW globals
--- (docs/design/code-structure.md). Core/ gets LibStub for the pure libraries
+-- (docs/design/code-structure.md). Comm/Payload.lua gets LibStub for the pure libraries
 -- and the bit library.
 std = "lua51"
 max_line_length = false
@@ -147,13 +147,16 @@ stds.wow = {
   },
 }
 
--- LibStub is how Core reaches the pure libraries (LibSerialize, LibDeflate).
+-- LibStub is how Payload reaches the pure libraries (LibSerialize, LibDeflate).
 stds.libstub = { read_globals = { "LibStub" } }
 
 -- WoW and LuaJIT both provide the bit library (CrewCode's hash).
 stds.bit = { read_globals = { "bit" } }
 
-files["Core/"] = { std = "lua51+libstub+bit" }
+files["Core/"] = { std = "lua51" }
+files["Comm/"] = { std = "lua51" }
+files["Comm/Payload.lua"] = { std = "lua51+libstub+bit" }
+files["Comm/Whispers.lua"] = { std = "lua51+wow" }
 files["Link/"] = { std = "lua51" }
 files["BFF.lua"] = { std = "lua51+wow" }
 files["Game/"] = { std = "lua51+wow+libstub" }

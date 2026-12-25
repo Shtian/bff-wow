@@ -4,7 +4,7 @@ local CHANNEL = "BFFABCDEFG"
 
 local function fakeCore()
   local core = { calls = {} }
-  for _, method in ipairs({ "up", "down", "gone", "sendFailed", "received", "joinFailed", "channelBroken" }) do
+  for _, method in ipairs({ "up", "down", "gone", "sendFailed", "received", "joinFailed", "channelBroken", "heldFrom" }) do
     core[method] = function(_, ...)
       core.calls[#core.calls + 1] = { method, ... }
     end
@@ -64,35 +64,113 @@ describe("The channel link", function()
     game.advance(11)
     game.fire("CHAT_MSG_CHANNEL_LIST", "*Moorwyn Stormgaard, Gawd Zillah", nil, nil, "5. " .. CHANNEL,
       nil, nil, nil, nil, CHANNEL)
-    link.send("1|short")
+    link.send("2|short")
     assert.same({ "Gawd Zillah" }, targets(game))
+  end)
+
+  it("sends a compact whisper directly and frames the fallback only for peers who need it", function()
+    local game, link, core = linked()
+    local packet = { text = "Gabcde", peers = { Cat = true } }
+    link.sendCompact(packet, function() return "2|full" end, nil, "DIGEST")
+    assert.same({ "Bob", "Cat-Realm" }, targets(game))
+    for _, whisper in ipairs(game.whispers) do
+      if whisper.target == "Bob" then
+        assert.equal("2|full", body(whisper))
+      else
+        assert.equal(packet.text, whisper.text)
+        game.fire("CHAT_MSG_ADDON", "BFF", whisper.text, "WHISPER", whisper.target)
+        assert.same({ "received", packet.text, "Cat" }, core.calls[#core.calls])
+      end
+    end
+    packet.peers.Bob = true
+    local mark = #game.whispers
+    link.sendCompact(packet, function() error("unneeded full encoding") end, nil, "DIGEST")
+    assert.same({ "Bob", "Cat-Realm" }, targets(game, mark))
+  end)
+
+  it("measures confirmed traffic against one full encoding for both formats without extra whispers", function()
+    local game, link = linked()
+    local encodes, recorded = 0, {}
+    local function encode()
+      encodes = encodes + 1
+      return string.rep("x", 248)
+    end
+    link.setTraffic(function(name, chunk, fullSize)
+      recorded[#recorded + 1] = { name, #chunk, fullSize }
+    end)
+    local packet = { text = "Gabc", peers = { Cat = true } }
+    link.sendCompact(packet, encode)
+    assert.same({}, recorded)
+    game.answerAll()
+    assert.equal(1, encodes)
+    assert.equal(3, #game.whispers)
+    assert.same({ { "Cat-Realm", 4, 248 }, { "Bob", 255 }, { "Bob", 9 } }, recorded)
+    packet.peers.Bob = true
+    link.sendCompact(packet, encode)
+    game.answerAll()
+    assert.equal(2, encodes)
+    assert.equal(5, #recorded)
+    assert.equal(248, recorded[5][3])
+    link.setTraffic(nil)
+    link.sendCompact(packet, encode)
+    game.answerAll()
+    assert.equal(2, encodes)
+    assert.equal(5, #recorded)
+  end)
+
+  it("excludes old sessions, failed whispers and replacements from measured traffic", function()
+    local game, link = linked()
+    local recorded = {}
+    link.setTraffic(function() error("old session") end)
+    link.send("pending")
+    link.setTraffic(function(_, chunk) recorded[#recorded + 1] = chunk end)
+    game.answerAll()
+    assert.same({}, recorded)
+    link.send("first", "Bob")
+    link.send("stale", "Cat", nil, "WHERE")
+    link.send("fresh", "Cat", nil, "WHERE")
+    game.failed(game.whispers[#game.whispers])
+    game.answerAll()
+    assert.equal(1, #recorded)
+    assert.equal("fresh", recorded[1]:sub(9))
+  end)
+
+  it("waits for the real callback even if the outbox has timed out", function()
+    local game, link, _, ns = linked()
+    local count = 0
+    link.setTraffic(function() count = count + 1 end)
+    link.send("pending", "Bob")
+    game.advance(ns.Outbox.NO_CALLBACK_AFTER + 2)
+    assert.equal(0, count)
+    game.sent(game.whispers[1])
+    assert.equal(1, count)
   end)
 
   it("whispers a message to every peer, or to one", function()
     local game, link = linked()
-    link.send("1|short")
+    link.send("2|short")
     assert.same({ "Bob", "Cat-Realm" }, targets(game))
 
     local mark = #game.whispers
-    link.send("1|short", "Cat")
+    link.send("2|short", "Cat")
     assert.same({ "Cat-Realm" }, targets(game, mark))
 
     mark = #game.whispers
-    link.send("1|short", "Dan")
+    link.send("2|short", "Dan")
     assert.same({}, targets(game, mark))
   end)
 
   it("sends a one-chunk message at ALERT and a longer one at NORMAL", function()
     local game, link = linked()
-    link.send("1|" .. ("x"):rep(200), "Bob")
-    link.send("1|" .. ("x"):rep(400), "Bob")
+    link.send("2|" .. ("x"):rep(200), "Bob")
+    link.send("2|" .. ("x"):rep(400), "Bob")
     assert.equal("ALERT", game.whispers[1].priority)
     game.sent(game.whispers[1])
     assert.equal("NORMAL", game.whispers[2].priority)
   end)
 
   describe("sending", function()
-    local long = "1|" .. ("x"):rep(600)
+    local long = "2|" .. ("x"):rep(600)
 
     local function order(game)
       local sent = {}
@@ -103,7 +181,7 @@ describe("The channel link", function()
     it("hands ChatThrottleLib one chunk at a time for the whole link", function()
       local game, link = linked()
       link.send(long)
-      link.send("1|digest")
+      link.send("2|digest")
       assert.equal(1, #game.whispers)
       game.sent(game.whispers[1])
       assert.equal(2, #game.whispers)
@@ -116,7 +194,7 @@ describe("The channel link", function()
     it("sends short messages first, then a long message to one friend in full before the next", function()
       local game, link = linked()
       link.send(long)
-      link.send("1|digest")
+      link.send("2|digest")
       game.answerAll()
       assert.same({ "Bob long", "Bob short", "Cat-Realm short", "Bob long", "Bob long",
         "Cat-Realm long", "Cat-Realm long", "Cat-Realm long" }, order(game))
@@ -137,12 +215,12 @@ describe("The channel link", function()
       link.setTrace(function(line) lines[#lines + 1] = line end)
       local gone = {}
       link.send(long, "Bob", nil, "own")
-      link.send("1|old", "Bob", function(name, whole) if whole then gone[#gone + 1] = "old " .. name end end, "DOING")
-      link.send("1|new", "Bob", function(name, whole) if whole then gone[#gone + 1] = "new " .. name end end, "DOING")
+      link.send("2|old", "Bob", function(name, whole) if whole then gone[#gone + 1] = "old " .. name end end, "DOING")
+      link.send("2|new", "Bob", function(name, whole) if whole then gone[#gone + 1] = "new " .. name end end, "DOING")
       game.answerAll()
       local texts = {}
       for i, whisper in ipairs(game.whispers) do texts[i] = body(whisper) end
-      assert.equal("1|new", texts[2])
+      assert.equal("2|new", texts[2])
       assert.equal(4, #game.whispers)
       assert.same({ "new Bob" }, gone)
       assert.truthy(table.concat(lines, "\n"):find("  to Bob · replaced a waiting DOING", 1, true))
@@ -153,7 +231,7 @@ describe("The channel link", function()
       local lines = {}
       link.setTrace(function(line) lines[#lines + 1] = line end)
       local gone = 0
-      link.send("1|x", "Bob", function(_, whole) if whole then gone = gone + 1 end end)
+      link.send("2|x", "Bob", function(_, whole) if whole then gone = gone + 1 end end)
       game.advance(30)
       assert.equal(0, gone)
       game.sent(game.whispers[1])
@@ -188,7 +266,7 @@ describe("The channel link", function()
       local game, link, _, ns = linked()
       game.instant = true
       link.send(long)
-      link.send("1|digest")
+      link.send("2|digest")
       link.send(long, "Bob")
       assert.equal(11, #game.whispers)
       assert.equal(1, game.mostHeld)
@@ -197,7 +275,7 @@ describe("The channel link", function()
       for _, whisper in ipairs(game.whispers) do
         if whisper.target == "Bob" then whole[#whole + 1] = receiver:receive("Me", whisper.text) end
       end
-      assert.same({ long, "1|digest", long }, whole)
+      assert.same({ long, "2|digest", long }, whole)
       game.fire("CHAT_MSG_CHANNEL_LEAVE", "", "Bob", nil, "5. " .. CHANNEL, nil, nil, nil, 5, CHANNEL)
       game.advance(31)
       assert.is_false(game.filters.CHAT_MSG_SYSTEM(nil, "CHAT_MSG_SYSTEM", "No player named 'Bob' is currently playing."))
@@ -222,7 +300,7 @@ describe("The channel link", function()
       assert.equal("Cat gone", heard[4])
 
       heard = {}
-      link.send("1|digest", "Bob", progress)
+      link.send("2|digest", "Bob", progress)
       game.sent(game.whispers[7])
       assert.same({ "Bob handed over", "Bob gone" }, heard)
     end)
@@ -234,7 +312,7 @@ describe("The channel link", function()
       link.send(long, "Bob", progress)
       game.sent(game.whispers[1])
       game.failed(game.whispers[2])
-      link.send("1|digest", "Bob", progress)
+      link.send("2|digest", "Bob", progress)
       game.failed(game.whispers[3])
       assert.equal(0, gone)
     end)
@@ -242,9 +320,9 @@ describe("The channel link", function()
     it("lets a one-chunk message go between the chunks of a long one", function()
       local game, link = linked()
       link.send(long, "Bob")
-      link.send("1|digest", "Bob")
+      link.send("2|digest", "Bob")
       game.sent(game.whispers[1])
-      assert.equal("1|digest", body(game.whispers[2]))
+      assert.equal("2|digest", body(game.whispers[2]))
       assert.equal("ALERT", game.whispers[2].priority)
     end)
 
@@ -290,7 +368,7 @@ describe("The channel link", function()
     local long = "2|" .. ("y"):rep(700)
 
     local function whisperFrom(game, sender, message)
-      game.onComm("BFF", message, "WHISPER", sender)
+      game.fire("CHAT_MSG_ADDON", "BFF", message, "WHISPER", sender)
     end
 
     it("delivers a message once all its chunks are in, in any order", function()
@@ -314,18 +392,37 @@ describe("The channel link", function()
       local game, _, core, ns = linked()
       local chunks = chunksOf(ns, long)
       for _, chunk in ipairs(chunks) do whisperFrom(game, "Cat-Realm", chunk) end
-      whisperFrom(game, "Bob", "1|digest")
+      whisperFrom(game, "Bob", "Gabcde")
       assert.same({ "received", long, "Cat" }, core.calls[#core.calls - 1])
-      assert.same({ "received", "1|digest", "Bob" }, core.calls[#core.calls])
+      assert.same({ "received", "Gabcde", "Bob" }, core.calls[#core.calls])
     end)
 
-    it("still reads a protocol 1 message AceComm put together", function()
+    it("accepts only readable whispers on our registered prefix", function()
+      local game, link, core = linked()
+      assert.equal("BFF", game.prefix)
+      link.setTrace(function() end)
+      for _, event in ipairs({
+        { "OTHER", "Gabcde", "WHISPER", "Bob" },
+        { "BFF", "Gabcde", "PARTY", "Bob" },
+        { "BFF", "Gabcde", "WHISPER", "Me" },
+        { game.secret(), "Gabcde", "WHISPER", "Bob" },
+        { "BFF", game.secret(), "WHISPER", "Bob" },
+        { "BFF", "Gabcde", game.secret(), "Bob" },
+        { "BFF", "Gabcde", "WHISPER", game.secret() },
+      }) do game.fire("CHAT_MSG_ADDON", unpack(event)) end
+      assert.equal(0, core.count("received"))
+      whisperFrom(game, "Bob", "Gabcde")
+      assert.equal(1, core.count("received", "Gabcde"))
+    end)
+
+    it("ignores protocol 1 and its multipart control bytes before handling presence", function()
       local game, _, core = linked()
-      local older = "1|" .. ("y"):rep(700)
-      whisperFrom(game, "Bob", older)
-      whisperFrom(game, "Bob", "1|digest")
-      assert.equal(1, core.count("received", older))
-      assert.equal(1, core.count("received", "1|digest"))
+      for _, text in ipairs({ "1|old", "\0011|start", "\002middle", "\003end", "\004escaped" }) do
+        whisperFrom(game, "Dan", text)
+        whisperFrom(game, "Bob", text)
+      end
+      assert.same({}, core.asked)
+      assert.equal(0, core.count("received"))
     end)
 
     it("asks a peer again when a message from them stays incomplete for 30 s", function()
@@ -360,7 +457,7 @@ describe("The channel link", function()
 
   it("keeps the link up after a failed send, and tells Core who it failed to", function()
     local game, link, core = linked()
-    link.send("1|data")
+    link.send("2|data")
     game.answerAll(function(whisper) return whisper.target == "Cat-Realm" and game.failed end)
     game.advance(0)
     assert.equal(0, core.count("down"))
@@ -368,13 +465,13 @@ describe("The channel link", function()
     assert.equal(0, core.count("sendFailed", "Bob"))
 
     local mark = #game.whispers
-    link.send("1|more")
+    link.send("2|more")
     assert.same({ "Bob", "Cat-Realm" }, targets(game, mark))
   end)
 
   it("drops a peer when Player is offline follows a failed send to them", function()
     local game, link, core = linked()
-    link.send("1|data")
+    link.send("2|data")
     game.answerAll(function(whisper) return whisper.target == "Bob" and game.failed end)
     game.advance(0)
     game.advance(1)
@@ -383,13 +480,13 @@ describe("The channel link", function()
     assert.is_true(game.filters.CHAT_MSG_SYSTEM(nil, "CHAT_MSG_SYSTEM", "Player is offline."))
 
     local mark = #game.whispers
-    link.send("1|more")
+    link.send("2|more")
     assert.same({ "Cat-Realm" }, targets(game, mark))
   end)
 
   it("keeps everyone when Player is offline follows failures to several peers", function()
     local game, link, core = linked()
-    link.send("1|data")
+    link.send("2|data")
     game.answerAll(function() return game.failed end)
     game.advance(0)
     game.fire("CHAT_MSG_SYSTEM", "Player is offline.")
@@ -399,7 +496,7 @@ describe("The channel link", function()
 
   it("keeps everyone after a Player is offline with no failed send near it", function()
     local game, link, core = linked()
-    link.send("1|data")
+    link.send("2|data")
     game.failed(game.whispers[1])
     game.advance(10)
     game.fire("CHAT_MSG_SYSTEM", "Player is offline.")
@@ -407,13 +504,13 @@ describe("The channel link", function()
     assert.is_false(game.filters.CHAT_MSG_SYSTEM(nil, "CHAT_MSG_SYSTEM", "Player is offline."))
 
     local mark = #game.whispers
-    link.send("1|more")
+    link.send("2|more")
     assert.same({ "Bob", "Cat-Realm" }, targets(game, mark))
   end)
 
   it("drops a peer on No player named, and ignores their failed chunks after", function()
     local game, link, core = linked()
-    link.send("1|data", "Bob")
+    link.send("2|data", "Bob")
     game.fire("CHAT_MSG_SYSTEM", "No player named 'Bob' is currently playing.")
     game.failed(game.whispers[1])
     game.advance(0)
@@ -422,19 +519,19 @@ describe("The channel link", function()
   end)
 
   local function whisperFrom(game, sender, message)
-    game.onComm("BFF", message or "1|digest", "WHISPER", sender)
+    game.fire("CHAT_MSG_ADDON", "BFF", message or "2|0001012|digest", "WHISPER", sender)
   end
 
   it("stops whispering a peer who hasn't answered for 3 minutes, until they whisper again", function()
     local game, link, core = linked()
     for _ = 1, 4 do
-      link.send("1|digest")
+      link.send("2|digest")
       whisperFrom(game, "Cat-Realm")
       game.advance(60)
     end
     local mark = #game.whispers
-    link.send("1|digest")
-    link.send("1|digest", "Bob")
+    link.send("2|digest")
+    link.send("2|digest", "Bob")
     assert.same({ "Cat-Realm" }, targets(game, mark))
     assert.equal(0, core.count("gone"))
     assert.equal(0, core.count("down"))
@@ -442,7 +539,7 @@ describe("The channel link", function()
 
     whisperFrom(game, "Bob")
     mark = #game.whispers
-    link.send("1|digest")
+    link.send("2|digest")
     assert.same({ "Bob", "Cat-Realm" }, targets(game, mark))
   end)
 
@@ -479,15 +576,15 @@ describe("The channel link", function()
     assert.same({ up = false, reason = "lockdown", peers = 2, lockdown = true, slowestMessage = 0 }, link.state())
 
     local mark = #game.whispers
-    link.send("1|digest")
+    link.send("2|digest")
     game.advance(60)
-    link.send("1|digest", "Bob")
+    link.send("2|digest", "Bob")
     assert.equal(mark, #game.whispers)
 
     game.lockdown = false
     game.fire("ADDON_RESTRICTION_STATE_CHANGED", 4, 0)
     assert.equal(2, core.count("up"))
-    link.send("1|digest")
+    link.send("2|digest")
     assert.same({ "Bob", "Cat-Realm" }, targets(game, mark))
   end)
 
@@ -496,7 +593,7 @@ describe("The channel link", function()
     game.lockdown = true
     assert.same({ up = false, reason = "lockdown", peers = 2, lockdown = true, slowestMessage = 0 }, link.state())
     local mark = #game.whispers
-    link.send("1|digest")
+    link.send("2|digest")
     assert.equal(mark, #game.whispers)
     assert.equal(0, core.count("down"))
     game.advance(1)
@@ -514,20 +611,20 @@ describe("The channel link", function()
 
   it("doesn't count silence while the link is down", function()
     local game, link = linked()
-    link.send("1|digest")
+    link.send("2|digest")
     game.lockdown = true
     game.fire("ADDON_RESTRICTION_STATE_CHANGED", 1, 1)
     game.advance(1200)
     game.lockdown = false
     game.fire("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
     local mark = #game.whispers
-    link.send("1|digest")
+    link.send("2|digest")
     assert.same({ "Bob", "Cat-Realm" }, targets(game, mark))
   end)
 
   it("leaves a peer dropped on No player named out when the member list still names them", function()
     local game, link, core = linked()
-    link.send("1|data", "Bob")
+    link.send("2|data", "Bob")
     game.fire("CHAT_MSG_SYSTEM", "No player named 'Bob' is currently playing.")
     game.advance(60)
     game.fire("CHAT_MSG_CHANNEL_LIST", "*Bob, Cat-Realm", nil, nil, "5. " .. CHANNEL, nil, nil, nil, nil, CHANNEL)
@@ -568,12 +665,12 @@ describe("The channel link", function()
 
     it("from a known Member is delivered at once, and they are whispered from then on", function()
       local game, link, core, _, lines = listless()
-      core.known["1|digest"] = true
+      core.known["2|digest"] = true
       whisperFrom(game, "Dan Duke")
-      assert.same({ "received", "1|digest", "Dan Duke" }, core.calls[#core.calls])
+      assert.same({ "received", "2|digest", "Dan Duke" }, core.calls[#core.calls])
       assert.equal(1, link.state().peers)
       assert.truthy(table.concat(lines, "\n"):find("peer added: Dan Duke (known Member)", 1, true))
-      link.send("1|short")
+      link.send("2|short")
       assert.same({ "Dan Duke" }, targets(game))
     end)
 
@@ -596,7 +693,7 @@ describe("The channel link", function()
     it("from an unknown Member is dropped after 10 s, as before", function()
       local game, link, core = listless()
       whisperFrom(game, "Dan")
-      assert.same({ "1|digest" }, core.asked)
+      assert.same({ "2|digest" }, core.asked)
       game.advance(10)
       assert.equal(0, core.count("received"))
       assert.equal(0, link.state().peers)
@@ -653,10 +750,10 @@ describe("The channel link", function()
     it("makes one a peer once they whisper back as a known Member", function()
       local game, link, core = linked()
       link.whisper("1|digest", { "Dan Smith" })
-      core.known["1|reply"] = true
-      game.onComm("BFF", "1|reply", "WHISPER", "Dan Smith")
+      core.known["2|reply"] = true
+      game.fire("CHAT_MSG_ADDON", "BFF", "2|0001012|reply", "WHISPER", "Dan Smith")
       assert.is_true(link.inChannel("Dan Smith"))
-      assert.equal(1, core.count("received", "1|reply"))
+      assert.equal(1, core.count("received", "2|reply"))
     end)
 
     it("shows the notice again once lockdown dropped a whisper that never went out", function()
@@ -689,7 +786,7 @@ describe("The channel link", function()
 
     it("hides No player named while a whisper to them is still queued, however long", function()
       local game, link, core = linked()
-      link.send("1|data", "Bob")
+      link.send("2|data", "Bob")
       left(game)
       assert.equal(1, core.count("gone", "Bob"))
       game.advance(120)
@@ -698,7 +795,7 @@ describe("The channel link", function()
 
     it("hides it for a while after their last chunk went out, then no longer", function()
       local game, link = linked()
-      link.send("1|data", "Bob")
+      link.send("2|data", "Bob")
       left(game)
       game.sent(game.whispers[1])
       game.advance(5)
@@ -709,7 +806,7 @@ describe("The channel link", function()
 
     it("keeps hiding it until the chunk already handed over went out", function()
       local game, link = linked()
-      link.send("1|" .. ("x"):rep(600), "Bob")
+      link.send("2|" .. ("x"):rep(600), "Bob")
       left(game)
       game.advance(120)
       assert.is_true(hidden(game))
@@ -721,7 +818,7 @@ describe("The channel link", function()
 
     it("counts a message whose last chunk failed as out of the queue", function()
       local game, link = linked()
-      link.send("1|data", "Bob")
+      link.send("2|data", "Bob")
       left(game)
       game.failed(game.whispers[1])
       game.advance(31)
@@ -750,18 +847,19 @@ describe("The channel link", function()
       return found
     end
 
-    it("reports a No player named it could read but that names no peer, with the peers compared", function()
+    it("reports a No player named that only shares a peer's first name, and leaves out other addons' names", function()
       local game, link, core = linked()
       local lines = traced(link)
       game.fire("CHAT_MSG_SYSTEM", "No player named 'Dan Smith' is currently playing.")
-      assert.same({ "notice: No player named Dan Smith · not a peer (peers: bob, cat)" }, lines)
+      game.fire("CHAT_MSG_SYSTEM", "No player named 'Bob Smith' is currently playing.")
+      assert.same({ "notice: No player named Bob Smith · not a peer (peers: bob, cat)" }, lines)
       assert.equal(0, core.count("gone"))
     end)
 
     it("reports a No player named for a peer who left with a whisper queued as already gone", function()
       local game, link = linked()
       local lines = traced(link)
-      link.send("1|data", "Bob")
+      link.send("2|data", "Bob")
       game.fire("CHAT_MSG_CHANNEL_LEAVE", "", "Bob", nil, "5. " .. CHANNEL, nil, nil, nil, 5, CHANNEL)
       game.fire("CHAT_MSG_SYSTEM", "No player named 'Bob' is currently playing.")
       assert.equal(1, #containing(lines, "notice: No player named Bob (already gone)"))
@@ -779,7 +877,7 @@ describe("The channel link", function()
       local game, link = linked()
       local lines = traced(link)
       game.instance = { true, "party" }
-      link.send("1|short")
+      link.send("2|short")
       game.lockdown = true
       game.advance(1)
       game.fire("CHAT_MSG_SYSTEM", game.secret())
@@ -795,7 +893,7 @@ describe("The channel link", function()
       local game, link = linked()
       local lines = traced(link)
       game.fire("CHAT_MSG_SYSTEM", game.secret())
-      link.send("1|short")
+      link.send("2|short")
       game.advance(30)
       game.fire("CHAT_MSG_SYSTEM", game.secret())
       assert.equal(0, #containing(lines, "unreadable"))
@@ -816,10 +914,10 @@ describe("The channel link", function()
     it("adds how long a chunk waited in ChatThrottleLib when it was 1 s or more", function()
       local game, link = linked()
       local lines = traced(link)
-      link.send("1|short", "Bob")
+      link.send("2|short", "Bob")
       game.advance(3.84)
       game.sent(game.whispers[1])
-      link.send("1|short", "Bob")
+      link.send("2|short", "Bob")
       game.advance(1)
       game.failed(game.whispers[2], 9)
       assert.same({ "  chunk 1/1 to Bob · 15 B · sent · waited 3.8 s",
@@ -830,7 +928,7 @@ describe("The channel link", function()
       local game, link = linked()
       local lines = traced(link)
       game.realAhead = 6.35
-      link.send("1|short", "Bob")
+      link.send("2|short", "Bob")
       game.realAhead = 0
       game.advance(6.4)
       game.sent(game.whispers[1])
@@ -840,7 +938,7 @@ describe("The channel link", function()
     it("says how long a message of several chunks took to all go to a peer, when 1 s or more", function()
       local game, link = linked()
       local lines = traced(link)
-      link.send("1|" .. ("x"):rep(600), "Bob")
+      link.send("2|" .. ("x"):rep(600), "Bob")
       game.advance(0.5)
       game.sent(game.whispers[1])
       game.advance(0.5)
@@ -853,13 +951,13 @@ describe("The channel link", function()
     it("leaves out the whole message line for a fast message, a single chunk or a dropped one", function()
       local game, link = linked()
       local lines = traced(link)
-      link.send("1|" .. ("x"):rep(600), "Bob")
+      link.send("2|" .. ("x"):rep(600), "Bob")
       game.advance(0.9)
       for i = 1, 3 do game.sent(game.whispers[i]) end
-      link.send("1|short", "Bob")
+      link.send("2|short", "Bob")
       game.advance(2)
       game.sent(game.whispers[4])
-      link.send("1|" .. ("x"):rep(600), "Bob")
+      link.send("2|" .. ("x"):rep(600), "Bob")
       game.advance(2)
       game.failed(game.whispers[5], 9)
       assert.same({}, containing(lines, "chunks sent after"))
@@ -868,11 +966,11 @@ describe("The channel link", function()
     it("traces a chunk that went out within 1 s as before", function()
       local game, link = linked()
       local lines = traced(link)
-      link.send("1|short", "Bob")
+      link.send("2|short", "Bob")
       game.advance(0.9)
       game.sent(game.whispers[1])
       game.instant = true
-      link.send("1|short", "Bob")
+      link.send("2|short", "Bob")
       assert.same({ "  chunk 1/1 to Bob · 15 B · sent", "  chunk 1/1 to Bob · 15 B · sent" },
         containing(lines, "chunk 1/1"))
     end)
@@ -911,7 +1009,7 @@ describe("The channel link", function()
 
   it("keeps the slowest message to a peer this session, even when the trace is off", function()
     local game, link = linked()
-    local long = "1|" .. ("x"):rep(600)
+    local long = "2|" .. ("x"):rep(600)
     link.send(long, "Bob")
     game.advance(1)
     game.sent(game.whispers[1])
@@ -926,7 +1024,7 @@ describe("The channel link", function()
     for i = 4, 6 do game.sent(game.whispers[i]) end
     assert.equal(4.5, link.state().slowestMessage)
 
-    link.send("1|short", "Bob")
+    link.send("2|short", "Bob")
     game.advance(9)
     game.sent(game.whispers[7])
     assert.equal(4.5, link.state().slowestMessage)

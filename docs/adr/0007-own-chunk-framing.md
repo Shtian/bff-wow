@@ -6,6 +6,8 @@ BFF now splits and reassembles messages itself, in a pure module under the link 
 
 *The outbox here (one per peer, one-chunk messages at once) is superseded by ADR 0012: one outbox for the whole link, one chunk with ChatThrottleLib at a time. The framing stands.*
 
+*Reading protocol 1 ended with BFF 3, which also adds compact messages next to protocol 2: see ADR 0013. The module is now `Comm/Framing.lua`.*
+
 **New still reads old.** This version sends only the new format. It keeps AceComm's receiving side and accepts protocol 1, so friends who haven't updated are still seen. Every chunk starts with `2|`, which an older BFF reads as a newer protocol: it shows its out-of-date notice and stops seeing updated friends until it updates.
 
 ## Considered Options

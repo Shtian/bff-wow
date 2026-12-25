@@ -50,6 +50,7 @@ function FakeNet.new(options)
     broken = {},
     searches = {},
     throttle = options.throttle,
+    fullOnly = options.fullOnly,
   }, FakeNet)
 end
 
@@ -109,28 +110,44 @@ local function targetsOf(self, from, to)
   return names
 end
 
-local function queueThrottled(self, from, message, to, progress, kind)
+local function queueThrottled(self, from, message, names, progress, kind, chunks)
   local peers = {}
-  for _, name in ipairs(targetsOf(self, from, to)) do
+  for _, name in ipairs(names) do
     if progress then progress(name, false) end
     peers[#peers + 1] = { key = name, name = name }
   end
-  local chunks = from.framing:split(message)
   sendingOf(self, from).outbox:add(peers, { chunks = chunks, kind = kind, progress = progress, text = message })
 end
 
-function FakeNet:broadcast(from, message, to, progress, kind)
+local function bare(name) return name end
+
+local function chunksFor(item, name)
+  if item.shorter and item.shorter.peers[name] then return { item.shorter.text }, #item.message end
+  return item.chunks
+end
+
+function FakeNet:broadcast(from, message, to, progress, kind, shorter)
   self.wire[#self.wire + 1] = { from = from.name, message = message, time = self.clock, to = to }
-  if self.throttle then return queueThrottled(self, from, message, to, progress, kind) end
-  if progress then
+  if self.throttle then
+    return from.framing:eachBatch(targetsOf(self, from, to), bare, function() return message end, shorter, function(names, chunks)
+      queueThrottled(self, from, message, names, progress, kind, chunks)
+    end)
+  end
+  local item = {
+    from = from, message = message, to = to, chunks = from.framing:split(message), sentIn = channelOf(from),
+    shorter = shorter,
+  }
+  if progress or from.onTraffic then
     for _, name in ipairs(targetsOf(self, from, to)) do
-      progress(name, false)
-      progress(name, true)
+      if progress then progress(name, false) end
+      if from.onTraffic then
+        local chunks, fullSize = chunksFor(item, name)
+        for _, chunk in ipairs(chunks) do from.onTraffic(name, chunk, fullSize) end
+      end
+      if progress then progress(name, true) end
     end
   end
-  self.queue[#self.queue + 1] = {
-    from = from, message = message, to = to, chunks = from.framing:split(message), sentIn = channelOf(from),
-  }
+  self.queue[#self.queue + 1] = item
 end
 
 function FakeNet:whisper(from, message, names)
@@ -183,7 +200,7 @@ local function pumpThrottled(self, client, elapsed)
     if sending.messages then sending.messages = sending.messages - 1 end
     local message = flight.delivery.message
     local result = outbox:sent(flight, false)
-    self.went[#self.went + 1] = { from = client.name, to = flight.name, time = self.clock, message = message.text }
+    self.went[#self.went + 1] = { from = client.name, to = flight.name, time = self.clock, message = message.text, chunk = flight.chunk }
     self.queue[#self.queue + 1] = {
       from = client, message = message.text, to = flight.name, chunks = { flight.chunk },
       progress = flight.progress, whole = result.whole, direct = message.direct,
@@ -202,11 +219,12 @@ local function newFraming(client)
 end
 
 local function receive(self, item, client)
-  local chunks = item.chunks
+  local chunks = chunksFor(item, characterName(client))
   if self.chunked then chunks = self.chunked(chunks, item.from.name, client.name) end
   for _, chunk in ipairs(chunks) do
     local sender = characterName(item.from)
-    local message = client.framing:receive(sender, chunk)
+    local message = chunk
+    if ns.Framing.isChunk(chunk) then message = client.framing:receive(sender, chunk) end
     if message then client.core:received(message, sender) end
   end
 end
@@ -241,7 +259,12 @@ local function reaches(self, item, client)
   if from.core and item.sentIn ~= nil and item.sentIn == channelOf(client) then return true end
   if not item.direct and not hasPeer(self, from, client) then return false end
   if hasPeer(self, client, from) then return true end
-  if not client.core:fromKnownMember(item.message) then return false end
+  local sent = chunksFor(item, characterName(client))[1]
+  local message = ns.Compact.kind(sent) and sent or item.message
+  if not client.core:fromKnownMember(message) then
+    client.core:heldFrom(fullName(from) or characterName(from), message)
+    return false
+  end
   client.vouched[from.name] = true
   return true
 end
@@ -345,6 +368,7 @@ function FakeNet:add(name, options)
     location = copy(options.location),
     bags = copy(options.bags) or {},
     gossip = options.gossip,
+    fullOnly = options.fullOnly or self.fullOnly,
     whispersMissing = options.gossip == nil and options.whispersMissing ~= false,
     version = options.version,
     changelog = options.changelog,
@@ -395,6 +419,9 @@ local function newCore(client, initialLogin)
     now = function() return net.clock end,
     random = client.random,
     link = {
+      sendCompact = not client.fullOnly and function(shorter, encode, progress, kind)
+        if client.core and client.linkUp then net:broadcast(client, encode(), nil, progress, kind, shorter) end
+      end or nil,
       send = function(message, to, progress, kind)
         if client.core and client.linkUp then net:broadcast(client, message, to, progress, kind) end
       end,

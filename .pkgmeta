@@ -18,7 +18,7 @@ externals:
     url: https://github.com/WoWUIDev/Ace3
     tag: Release-r1403
     path: CallbackHandler-1.0
-  Libs/AceComm-3.0:
+  Libs/ChatThrottleLib:
     url: https://github.com/WoWUIDev/Ace3
     tag: Release-r1403
     path: AceComm-3.0
@@ -38,6 +38,8 @@ externals:
     tag: 2.18-release
 
 ignore:
+  - Libs/ChatThrottleLib/AceComm-3.0.lua
+  - Libs/ChatThrottleLib/AceComm-3.0.xml
   # LibDeflate ships its docs, including README.md.html next to readme.md.html.
   # Two names that differ only by case broke CurseForge's file processing
   # ("General error processing file").

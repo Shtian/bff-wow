@@ -309,11 +309,25 @@ local function peerKeys(self)
   return table.concat(sortedKeys(self.peers), ", ")
 end
 
+local function firstName(key)
+  return key:match("^[^%s%-]+")
+end
+
+local function sharesFirstNameWithPeer(self, key)
+  local first = firstName(key)
+  for peer in pairs(self.peers) do
+    if firstName(peer) == first then return true end
+  end
+  return false
+end
+
 -- WoW: the leave notice can come after "No player named ...", or never.
 function Presence:notFound(name)
   local key = self.key(name)
   if not self:hidesNotFound(name) then
-    self.trace(("notice: No player named %s · not a peer (peers: %s)"):format(name, peerKeys(self)))
+    if sharesFirstNameWithPeer(self, key) then
+      self.trace(("notice: No player named %s · not a peer (peers: %s)"):format(name, peerKeys(self)))
+    end
     return
   end
   self.trace(("notice: No player named %s%s"):format(name, self.peers[key] and "" or " (already gone)"))

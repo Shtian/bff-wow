@@ -236,9 +236,17 @@ describe("Presence", function()
     it("for a name that was never whispered isn't ours, and drops no one", function()
       local world, presence = withPeers()
       assert.is_false(presence:hidesNotFound("Dan Smith"))
+      local mark = #world.lines
       presence:notFound("Dan Smith")
       assert.same({}, world.gone)
-      assert.equal("notice: No player named Dan Smith · not a peer (peers: bob, cat)", world.lines[#world.lines])
+      assert.equal(mark, #world.lines)
+    end)
+
+    it("is traced when it only shares a peer's first name, since the game may name a peer another way", function()
+      local world, presence = withPeers()
+      presence:notFound("Bob Smith")
+      assert.same({}, world.gone)
+      assert.equal("notice: No player named Bob Smith · not a peer (peers: bob, cat)", world.lines[#world.lines])
     end)
 
     -- WoW: the channel member list can go on naming a Character who logged out.

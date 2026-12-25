@@ -20,9 +20,16 @@ describe("Codec", function()
     assert.same(record, value)
   end)
 
-  it("puts a plain-text protocol header in front", function()
+  it("serializes equal maps in the same order for the compression dictionary", function()
+    local Payload = load().Payload
+    local first = { [2] = 3, a = { x = 1, y = 2 }, z = true }
+    local second = { z = true, a = { y = 2, x = 1 }, [2] = 3 }
+    assert.equal(Payload.serialize(first), Payload.serialize(second))
+  end)
+
+  it("keeps the protocol 2 header on full messages", function()
     local Codec = load().Codec
-    assert.equal(Codec.PROTOCOL .. "|", Codec.encode(record):match("^%d+|"))
+    assert.equal("2|", Codec.encode(record):match("^%d+|"))
   end)
 
   it("encodes into something an addon channel can carry", function()
@@ -37,18 +44,17 @@ describe("Codec", function()
     assert.equal("newer", err)
   end)
 
-  it("still reads a message from a BFF on protocol 1", function()
+  it("rejects a valid payload labeled as protocol 1", function()
     local Codec = load().Codec
     local older = Codec.encode(record):gsub("^%d+|", "1|")
-    assert.same(record, (Codec.decode(older)))
-    local value, err = Codec.decode((Codec.OLDEST - 1) .. "|" .. older:sub(3))
+    local value, err = Codec.decode(older)
     assert.is_nil(value)
     assert.equal("invalid", err)
   end)
 
   it("rejects garbage", function()
     local Codec = load().Codec
-    for _, message in ipairs({ "", "hello", "x|abc", Codec.PROTOCOL .. "|not deflated" }) do
+    for _, message in ipairs({ "", "hello", "x|abc", Codec.FULL .. "|not deflated" }) do
       local value, err = Codec.decode(message)
       assert.is_nil(value)
       assert.equal("invalid", err)

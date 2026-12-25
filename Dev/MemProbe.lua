@@ -9,7 +9,7 @@ MemProbe.MAX_SECONDS = 300
 MemProbe.ROWS = 120
 MemProbe.SKIPPED = { MemProbe = true, Sim = true, FakeNet = true, Console = true }
 MemProbe.LIBRARIES = {
-  "LibDeflate", "LibSerialize", "AceComm-3.0", "CallbackHandler-1.0", "HereBeDragons-2.0", "HereBeDragons-Pins-2.0",
+  "LibDeflate", "LibSerialize", "CallbackHandler-1.0", "HereBeDragons-2.0", "HereBeDragons-Pins-2.0",
   "LibDBIcon-1.0", "LibDataBroker-1.1", "ChatThrottleLib",
 }
 MemProbe.SHORTEST = 1

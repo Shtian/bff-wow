@@ -135,7 +135,7 @@ jobs:
             | (if ($body | test("\\*\\(major\\)\\*")) then "major"
                elif ($body | test("\\*\\(minor\\)\\*")) then "minor"
                else "patch" end) as $level
-            | { major: { icon: "🚨", color: 15548997, label: "Major release: everyone in the Crew should update together" },
+            | { major: { icon: "🚨", color: 15548997, label: "Major release: check the notes for Crew compatibility" },
                 minor: { icon: "✨", color: 16765258, label: "Minor release: something new" },
                 patch: { icon: "🔧", color: 4183776, label: "Patch release: fixes and tweaks" } } as $levels
             | {

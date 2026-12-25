@@ -119,7 +119,14 @@ local function encodeToSend(self, message, to)
   return encoded
 end
 
-local function sendMessage(self, message, to, progress, kind)
+local function sendMessage(self, message, to, progress, kind, full)
+  message.from = self.session.ledger:memberId()
+  local compact = self.session.compact
+  local shorter = compact and not full and compact:outgoing(message, to, kind)
+  if shorter then
+    if self.trace then self.trace(sentLine(self, message, #shorter.text, to)) end
+    return self.link.sendCompact(shorter, function() return ns.Codec.encode(message) end, progress, kind)
+  end
   self.link.send(encodeToSend(self, message, to), to, progress, kind)
 end
 
@@ -221,9 +228,10 @@ local function crewHost(self)
     findItem = self.findItem,
     doings = self.doings,
     Gossip = self.Gossip,
+    compact = self.link.sendCompact ~= nil,
     sessionStart = self.sessionStart,
     beforeOwn = sendBeforeOwn(self),
-    send = function(message, to, progress, kind) sendMessage(self, message, to, progress, kind) end,
+    send = function(...) sendMessage(self, ...) end,
     whisper = type(self.link.whisper) == "function"
       and function(message, names) whisperTo(self, message, names) end or nil,
     lockdown = self.lockdown,
@@ -2216,6 +2224,7 @@ function Core:up()
 end
 
 function Core:down()
+  if self.session.compact then self.session.compact:reset() end
   self.linkUp = false
   updateLink(self)
 end
@@ -2223,6 +2232,7 @@ end
 -- WoW: a Character leaving the channel has logged out.
 function Core:gone(name)
   if type(name) ~= "string" then return end
+  if self.session.compact then self.session.compact:forget(name) end
   self.session.gossip:peerGone(name)
   if self.session.ledger:wentAway(name) then checkOnline(self) end
 end
@@ -2237,6 +2247,14 @@ function Core:fromKnownMember(message)
     and self.session.ledger:record(id) ~= nil and not self.session.ledger:isRemoved(id)
 end
 
+function Core:heldFrom(name, message)
+  if type(message) ~= "string" or type(name) ~= "string" or not self.session.slot.crew then return end
+  if not self.session.compact or not ns.Compact.kind(message) or type(self.link.whisper) ~= "function" then return end
+  if not self.session.ledger:isKnownMembersCharacter(name) then return end
+  local introduction = self.session.gossip:introduction(name)
+  if introduction then whisperTo(self, introduction, { name }) end
+end
+
 function Core:sendFailed(name)
   if type(name) == "string" then self.session.gossip:sendFailed(name) end
 end
@@ -2244,7 +2262,12 @@ end
 -- WoW: the channel echoes your own messages back to you.
 function Core:received(message, from)
   if type(message) ~= "string" or not self.session.slot.crew then return end
-  local decoded, reason = ns.Codec.decode(message)
+  local decoded, reason
+  if self.session.compact then
+    decoded, reason = self.session.compact:incoming(message, from)
+  else
+    decoded, reason = ns.Codec.decode(message)
+  end
   if self.trace and reason then
     self.trace(("receive · %s · %d B"):format(reason, #message))
   end

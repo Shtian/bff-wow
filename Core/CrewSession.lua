@@ -50,6 +50,7 @@ function CrewSession.new(host, id, slot, initialLogin)
   })
   self.stray = ns.Stray.new(slot, host.now, host.random)
   self.gossip = host.Gossip.new(self.ledger, host.now, host.random, host.send, host.beforeOwn)
+  if host.compact and self.gossip.published then self.compact = ns.Compact.new(self.ledger, self.gossip) end
   self.gossip:setPaused(host.paused(slot))
   if host.whisper then
     self.splitCrew = ns.SplitCrew.new(self.ledger, host.now, function(names)

@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How BFF sends less data · Compact whispers</title>
+<style>
+:root {
+  color-scheme:light dark;
+  --ink:var(--foreground, light-dark(#192833,#eff5f8));
+  --dim:var(--muted-foreground, light-dark(#536474,#abb9c5));
+  --line:var(--border, light-dark(#d7e0e5,#3a444d));
+  --panel:var(--card, light-dark(#fff,#1c232b));
+  --old:var(--chart-1, light-dark(#7565be,#ae9bff));
+  --new:var(--chart-2, light-dark(#008971,#4dd9bc));
+  --tint:color-mix(in srgb,var(--ink) 5%,transparent);
+  --soft:color-mix(in srgb,var(--new) 11%,transparent);
+  --curve:var(--radius,13px);
+  --mono:var(--font-mono,ui-monospace,'SFMono-Regular',Consolas,monospace);
+}
+* {box-sizing:border-box}
+body {margin:0;color:var(--ink);font:15px/1.5 var(--font-sans,system-ui,sans-serif);font-variant-numeric:tabular-nums}
+main {width: min(100%,910px);margin:0 auto;padding-block:12px}
+h1,h2,h3,p {margin:0;text-wrap:pretty}
+h1,h2,h3 {line-height:1.2;letter-spacing:-.035em}
+h1 {font-size:clamp(27px,5vw,40px);margin:7px 0 9px}
+h2 {font-size:clamp(22px,3.6vw,29px);margin-bottom:7px}
+p, small {color:var(--dim)}
+strong {color:var(--ink)}
+small,.note {font-size:13px}
+.eyebrow,.label {font:600 11px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.09em;color:var(--dim)}
+.eyebrow,.controls,.group,.line,.legend,.heading,.pair,.key {display:flex;align-items:center;gap:8px}
+.eyebrow svg {color:var(--new)}
+.eyebrow i {font-style:normal;opacity:.48}
+.controls {margin:22px 0 10px;flex-wrap:wrap;gap:12px 24px}
+.group {flex-wrap:wrap}
+button,summary {cursor:pointer;font:inherit;color:inherit;touch-action:manipulation}
+button {border:1px solid transparent;background:transparent;padding:6px 11px;border-radius:calc(var(--curve)*.65);min-width:36px;font-size:14px;font-weight:550}
+button:hover {background:var(--tint)}
+button:focus-visible,summary:focus-visible {outline:2px solid var(--ring,var(--new));outline-offset:3px}
+.options {display:flex;padding:3px;gap:2px;background:var(--tint);border-radius:var(--curve)}
+button[aria-pressed=true] {background:var(--panel);border-color:var(--line);box-shadow:0 1px 3px var(--tint)}
+button:disabled {cursor:default;opacity:.35;background:transparent;box-shadow:none}
+#setup {font-size:14px;margin-bottom:16px}
+.box {padding:16px;border:1px solid var(--line);border-radius:var(--curve);background:var(--panel)}
+.heading {justify-content:space-between;flex-wrap:wrap;gap:8px 16px}
+#saving {font-size:clamp(21px,4vw,30px)}
+.legend {gap:16px;font-size:13px}
+.key {gap:6px}
+.key:before {content:"";width:10px;height:10px;border-radius:3px;background:var(--color)}
+.before {--color:var(--old)}
+.after {--color:var(--new)}
+.metric {display:grid;grid-template-columns:145px minmax(0,1fr) 72px;align-items:center;gap:16px;margin-top:16px;padding-top:15px;border-top:1px solid var(--line)}
+.metric h3 {font-size:15px;letter-spacing:-.015em}
+.pair {flex-direction:column;align-items:stretch;gap:4px}
+.line {height:19px;font:13px var(--mono);justify-content:space-between}
+.track {flex:1;height:12px;border-radius:3px;background:var(--tint);overflow:hidden}
+.fill {display:block;height:100%;background:var(--color);border-radius:3px}
+.line span {min-width:7ch;text-align:right}
+.ratio {font-size:19px;text-align:right;font-weight:650;letter-spacing:-.04em}
+.ratio small {display:block;font-size:11px;font-weight:450;letter-spacing:0}
+#overhead {margin-top:14px}
+section {margin-top:30px}
+#types {margin:16px 0;width:fit-content}
+#types button {display:flex;gap:7px;align-items:center}
+code,.tag {font: .92em var(--mono)}
+.tag {color:var(--dim);font-weight:bold}
+#example {font-weight:600;margin-bottom:12px}
+.packet {display:grid;grid-template-columns:65px 1fr 59px;gap:12px;align-items:center;font-size:14px;margin-top:10px}
+.slots {display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.slot {height:32px;background:var(--tint);position:relative;border-radius:5px;overflow:hidden}
+.slot:empty {background:transparent;border:1px dashed var(--line)}
+.slot .fill {background:color-mix(in srgb,var(--color) 32%,transparent);border-inline-start:3px solid var(--color)}
+.slot span {position:absolute;inset:0;display:grid;place-items:center;font:12px var(--mono)}
+.packet b {text-align:right;font:600 13px var(--mono)}
+#capacity {margin-top:10px}
+.steps {padding:0;list-style:none;margin:18px 0 0;display:grid;gap:16px;grid-template-columns:repeat(3,1fr)}
+.steps li {border-top:1px solid var(--line);padding-top:12px;font-size:14px}
+.steps h3 {display:flex;gap:8px;align-items:center;margin-bottom:6px;font-size:16px;letter-spacing:-.015em}
+.steps h3 span {font:600 12px var(--mono);border-radius:50%;width:24px;height:24px;display:grid;place-items:center;background:var(--soft)}
+details {border-top:1px solid var(--line);font-size:14px}
+summary {font-size:15px;padding:14px 0;font-weight:600}
+details p {margin-bottom:12px}
+details:last-child {border-bottom:1px solid var(--line)}
+.scroll {overflow-x:auto}
+table {width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap;margin-bottom:12px}
+td,th {text-align:right;padding:7px 8px;border-bottom:1px solid var(--line)}
+th {color:var(--dim);font-weight:500}
+td:first-child,th:first-child {text-align:left}
+tr[aria-current=true] {background:var(--soft);font-weight:650}
+pre {font:12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--tint);padding:16px;border-radius:var(--curve)}
+@media(min-width:950px) {main{padding-block:36px}.box{padding:22px}.metric{grid-template-columns:160px 1fr 86px}}
+@media(max-width:610px) {
+  body {font-size:14px}
+  .metric {grid-template-columns:1fr auto;gap:7px;margin-top:12px;padding-top:12px}
+  .pair {grid-column:1/-1;grid-row:2}
+  .ratio {font-size:16px}.ratio small{display:inline;margin-left:5px}
+  .controls {margin-top:16px;display:grid;gap:10px}
+  .group {justify-content:space-between}
+  button {padding:6px 8px;font-size:13px;min-width:32px}
+  .options {flex:1}
+  button {flex:1}
+  .group .label {min-width:42px}
+  .steps {grid-template-columns:1fr;gap:12px}
+  .steps li {padding-top:10px}
+  .packet {grid-template-columns:53px 1fr 45px;gap:6px;font-size:12px}
+  .slots {gap:3px}.slot span,.packet b {font-size:11px}
+  .slot {height:28px}
+  .tag {display:none}
+  #types {width:100%}
+  #types button {justify-content:center}
+  .box {padding:14px}
+  section {margin-top:24px}
+}
+@media(max-width:390px) {
+  .group:last-child .label {display:none}
+  #types button {padding-inline:3px;font-size:12px}
+  .slot span {font-size:10px}
+}
+@media (prefers-reduced-motion:no-preference) {.track .fill {transition:width .25s ease}}
+@media print {details>* {display:block} * {print-color-adjust:exact} section,.box {break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="eyebrow">
+    <svg aria-hidden="true" width="34" height="22" viewBox="0 0 34 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M2 7h5M4 11h3M1 15h6"/><rect x="10" y="3" width="22" height="16" rx="3"/><path d="m11 5 10 8 10-8"/>
+    </svg>
+    BFF <i>/</i> Whisper benchmark
+  </div>
+  <h1>How BFF sends less data</h1>
+  <p>BFF reuses data friends already have. In <strong>all 12 steady-play tests</strong>, the original version sent <strong>10.31× to 20.68×</strong> as many bytes as the new one.</p>
+</header>
+<div class="controls">
+  <div class="group"><span class="label">Crew</span><div class="options" id="sizes" role="group" aria-label="Crew size"></div></div>
+  <div class="group"><span class="label">Test</span><div class="options" id="modes" role="group" aria-label="Workload"></div></div>
+</div>
+<p id="setup"></p>
+<div class="box">
+  <div class="heading">
+    <h2 id="saving" aria-live="polite"></h2>
+    <div class="legend"><span class="key before">Before</span><span class="key after">After</span></div>
+  </div>
+  <div id="metrics"></div>
+  <p class="note" id="overhead">Framed bytes include message headers. Estimated cost adds 40 bytes per whisper for the simulator’s throttle. Each pair of bars has its own scale.</p>
+</div>
+<section>
+  <h2>Inside one update</h2>
+  <p>Follow Ann’s messages to Bob in a six-person active Crew. Each slot holds one whisper, up to <strong>255 bytes</strong>.</p>
+  <div class="options" id="types" role="group" aria-label="Example message"></div>
+  <div class="box" aria-live="polite">
+    <div id="example"></div>
+    <div id="packets"></div>
+    <p class="note" id="capacity"></p>
+  </div>
+  <ol class="steps" id="steps"></ol>
+</section>
+<section>
+  <details open>
+    <summary>What if Bob missed the last update?</summary>
+    <p>Bob keeps his last good copy. If the dictionary or checksum fails, BFF schedules a full version check with Ann. She can then send a complete record in chunks. Retries are rate-limited, so catching up can take another round.</p>
+    <p>Friends start with full messages and advertise compact support as they sync. Older clients keep the original format. BFF also uses full messages when a compact update would exceed 255 bytes.</p>
+  </details>
+  <details>
+    <summary>All 12 steady-play tests and first login</summary>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Test</th><th>Crew</th><th>Before (B)</th><th>After (B)</th><th>Ratio</th><th>Whispers</th><th>With overhead</th></tr></thead>
+        <tbody id="results"></tbody>
+      </table>
+    </div>
+    <p>Ratios divide the original by the compact result. First login is measured separately because friends need an initial copy of each other’s records.</p>
+  </details>
+  <details>
+    <summary>How the measurements were verified</summary>
+    <p>These are offline LuaJIT simulations using BFF’s FakeNet. The baseline is revision <code>0f4dd877</code> with outgoing chunk logging added. Both versions used the same virtual clock, outbox and throttle of 800 bytes per second with a 4,000-byte burst.</p>
+    <p>Each steady run allowed two minutes for sync, ten minutes of play and twelve seconds for queued messages to drain. Totals include all recipients, headers and channel escaping. The individual examples come from a separate trace. Byte counts can vary slightly with serialization order and reply timing.</p>
+    <p>Tests check the final roster and, where applicable, Ann’s level, XP and zone. They require at least a tenfold drop in framed bytes for every steady run. The repeatable control uses today’s full encoder with sorted keys, so the archived numbers can differ slightly.</p>
+    <pre>BFF_TRAFFIC=1 scripts/check.sh tests/traffic_spec.lua</pre>
+    <p>These results measure traffic. They do not predict live server latency or frame rate.</p>
+  </details>
+</section>
+</main>
+<script>
+const runs = [
+  [2,'Idle',3211,258,33,27], [2,'Grinding',5095,491,47,34], [2,'Active',16592,1610,133,107],
+  [4,'Idle',21066,1512,192,156], [4,'Grinding',27147,2229,237,180], [4,'Active',68100,5652,513,399],
+  [6,'Idle',59610,3840,490,400], [6,'Grinding',69305,5005,560,435], [6,'Active',137400,9285,945,695],
+  [14,'Idle',441727,27257,2951,2392], [14,'Grinding',469768,30286,3133,2483], [14,'Active',738208,35692,4087,2756],
+  [6,'Login',32247,29388,217,216]
+];
+const workloads = {
+  Idle:'Friends stay connected while BFF checks for changes.',
+  Grinding:'Ann gains XP every five seconds, levels every two minutes and changes zones every three.',
+  Active:'Ann gains XP, levels, changes zones, moves and switches activities. Each friend has 24 quests and two professions.',
+  Login:'The first two minutes include full records for everyone. Only a six-person Crew was measured at login.'
+};
+const examples = {
+  Record: ['D', 'Ann reaches 60 XP at level 20', [255,255,125], 43,
+    'Before, 611 compressed bytes needed three chunks, each with an 8-byte header. Now the update fits in one whisper with a 1-byte “D” tag.',
+    ['Keep a copy','Bob already has Ann’s last record, including her quests and professions. The old encoder compressed all of it from scratch for every XP update.'],
+    ['Reuse shared bytes','BFF puts fields in a stable order. DEFLATE uses up to 32 KiB from the previous record as a dictionary. A short reference can stand in for an entire unchanged quest.'],
+    ['Rebuild and check','Bob expands the references using his copy. BFF checks the dictionary, result, sender and record version before applying the update.']
+  ],
+  Versions: ['G','Ann checks whether their Crew records agree',[114],6,
+    'A 1-byte “G” tag, a 1-byte rotating value and a 4-byte fingerprint fit in one whisper.',
+    ['Compare versions','The original message lists up to ten members and their record versions per round.'],
+    ['Send a fingerprint','Ann hashes the entire published version list with a value that changes each round. Both friends include removed members.'],
+    ['Resolve differences','Bob computes the same fingerprint. A mismatch triggers a full version check so the friends can exchange missing records.']
+  ],
+  Location: ['W','Ann moves to 0.4225, 0.6483 in Westfall',[106],15,
+    'The 15 bytes carry a “W” tag, time, map, two coordinates and a character fingerprint.',
+    ['Read the map pin','The original encoder sends a structured message with field names and the full character identifier.'],
+    ['Pack the numbers','Ann multiplies each coordinate by 10,000. The values 4,225 and 6,483 each fit in two bytes with the same four decimal places.'],
+    ['Move the right pin','Bob matches the four-byte fingerprint against Ann’s characters. Only a unique match can move the pin.']
+  ],
+  Activity: ['A','Ann starts fighting',[62],7,
+    'A 1-byte “A” tag, 4 bytes of time and 2 bytes of state replace the longer description.',
+    ['Identify the state','BFF knows the activity, character form and whether Ann is questing. The old format sends named fields.'],
+    ['Use short codes','Each known activity has a number. The quest flag shares a byte with the form, so the state takes just two bytes.'],
+    ['Read the codes','Bob looks up the same codes to display Ann’s activity. If Ann’s state has no code, she sends the full message.']
+  ]
+};
+const byId = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('en-US');
+const ratio = (a,b) => (a/b).toFixed(2)+'×';
+const cost = (bytes,count) => bytes+40*count;
+let size=6, mode='Active', type='Record';
+function options(id,values,select) {
+  for (const value of values) {
+    const button=document.createElement('button');
+    button.value=value;
+    if(id==='types') button.innerHTML='<span class="tag" aria-hidden="true">'+examples[value][0]+'</span>';
+    button.append(value);
+    if(id==='sizes') button.setAttribute('aria-label',value+' members');
+    button.onclick=()=>select(value);
+    byId(id).append(button);
+  }
+}
+function pressed(id,selected) {
+  for (const button of byId(id).children) {
+    button.setAttribute('aria-pressed',button.value===String(selected));
+    if(id==='sizes') button.disabled=mode==='Login';
+  }
+}
+function metric(label,old,now) {
+  const bars = [old,now].map((value,i)=>`
+    <div class="line ${i?'after':'before'}">
+      <div class="track"><i class="fill" style="width:${100*value/old}%"></i></div>
+      <span aria-label="${i?'After':'Before'} ${fmt(value)}">${fmt(value)}</span>
+    </div>`).join('');
+  return `<div class="metric"><h3>${label}</h3><div class="pair">${bars}</div>
+    <div class="ratio">${ratio(old,now)}<small>before / after</small></div></div>`;
+}
+function compare() {
+  const crew=mode==='Login'?6:size;
+  pressed('sizes',crew);
+  pressed('modes',mode);
+  const index=runs.findIndex(row=>row[0]===crew && row[1]===mode);
+  const [,,a,b,x,y]=runs[index];
+  byId('setup').innerHTML='<strong>'+crew+' friends · '+(mode==='Login'?'First login':'10 minutes of play')+'</strong> &nbsp;'+workloads[mode];
+  byId('saving').textContent=((1-b/a)*100).toFixed(1)+'% fewer bytes';
+  byId('metrics').innerHTML=metric('Framed bytes',a,b)+metric('Whispers sent',x,y)+metric('Estimated cost (B)',cost(a,x),cost(b,y));
+  Array.from(byId('results').rows).forEach((row,i)=>row.setAttribute('aria-current',i===index));
+}
+function packets(label,parts) {
+  const slots=[0,1,2].map(i=>parts[i]?
+    `<div class="slot"><i class="fill" style="width:${100*parts[i]/255}%"></i><span>${parts[i]} B</span></div>`:
+    '<div class="slot"></div>').join('');
+  return `<div class="packet ${label.toLowerCase()}"><span class="key">${label}</span>
+    <div class="slots">${slots}</div><b>${parts.reduce((a,b)=>a+b)} B</b></div>`;
+}
+function explain() {
+  pressed('types',type);
+  const [,title,before,after,caption,...steps]=examples[type];
+  byId('example').textContent=title;
+  byId('packets').innerHTML=packets('Before',before)+packets('After',[after]);
+  byId('capacity').textContent=caption;
+  byId('steps').innerHTML=steps.map(([name,detail],i)=>`<li><h3><span>${i+1}</span>${name}</h3><p>${detail}</p></li>`).join('');
+}
+byId('results').innerHTML=runs.map(([n,w,a,b,x,y])=>
+  `<tr><td>${w}</td><td>${n}</td><td>${fmt(a)}</td><td>${fmt(b)}</td><td>${ratio(a,b)}</td><td>${fmt(x)} → ${fmt(y)}</td><td>${ratio(cost(a,x),cost(b,y))}</td></tr>`).join('');
+options('sizes',[2,4,6,14],v=>{size=v;compare()});
+options('modes',Object.keys(workloads),v=>{mode=v;compare()});
+options('types',Object.keys(examples),v=>{type=v;explain()});
+compare();
+explain();
+</script>
+</body>
+</html>
