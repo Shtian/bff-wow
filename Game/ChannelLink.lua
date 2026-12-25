@@ -922,3 +922,7 @@ function ChannelLink.send(message, to, progress, kind)
   if #names == 0 then return end
   whisper(names, framing:split(message), #message, progress, kind)
 end
+
+function ChannelLink.whisper(message, names)
+  if sendable() then whisper(names, framing:split(message), #message, nil, "DIGEST") end
+end

@@ -1289,6 +1289,15 @@ local function tellNextAway(core, sample)
   end
 end
 
+local function splitCrew(core)
+  local crew = core:channel()
+  if net then return nil, "stop the sim first" end
+  if not crew or crew.leaving then return nil, "you aren't in a Crew channel" end
+  core.session:moveUpTo(crew.generation + 1, "forced by /bffdev split")
+  core.listener("crewChanged")
+  return crew.generation + 1
+end
+
 SlashCmdList.BFFDEV = function(input)
   if not ns.core then return end
   local command, count = (input or ""):match("^%s*(%S*)%s*(%d*)")
@@ -1303,6 +1312,12 @@ SlashCmdList.BFFDEV = function(input)
       return print(("BFF dev: /bffdev season %s/off/auto"):format(table.concat(keys, "/")))
     end
     print(("BFF dev: season %s (now %s)."):format(rest, tostring(ns.core:season() or "none")))
+    return
+  end
+  if command == "split" then
+    local generation, reason = splitCrew(ns.core)
+    print(generation and ("BFF dev: moved to channel generation %d, away from your Crew."):format(generation)
+      or ("BFF dev: no split (%s)."):format(reason))
     return
   end
   if command == "daynight" then

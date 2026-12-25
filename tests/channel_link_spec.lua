@@ -623,6 +623,50 @@ describe("The channel link", function()
     assert.equal(1, core.count("up"))
   end)
 
+  describe("whispering Characters outside the channel", function()
+    local function isHidden(game, name)
+      return game.filters.CHAT_MSG_SYSTEM(nil, "CHAT_MSG_SYSTEM",
+        ("No player named '%s' is currently playing."):format(name))
+    end
+
+    it("reaches each by name without making them a peer", function()
+      local game, link = linked()
+      link.whisper("1|digest", { "Dan Smith", "Eve Jones" })
+      assert.same({ "Dan Smith", "Eve Jones" }, targets(game))
+      assert.is_false(link.inChannel("Dan Smith"))
+      local mark = #game.whispers
+      link.send("1|short")
+      assert.same({ "Bob", "Cat-Realm" }, targets(game, mark))
+    end)
+
+    it("hides the notice that they are offline, and no one else's", function()
+      local game, link, core = linked()
+      link.whisper("1|digest", { "Dan Smith" })
+      game.answerAll()
+      game.advance(2)
+      assert.is_true(isHidden(game, "Dan Smith"))
+      assert.is_false(isHidden(game, "Eve Jones"))
+      game.fire("CHAT_MSG_SYSTEM", "No player named 'Dan Smith' is currently playing.")
+      assert.equal(0, core.count("gone"))
+    end)
+
+    it("makes one a peer once they whisper back as a known Member", function()
+      local game, link, core = linked()
+      link.whisper("1|digest", { "Dan Smith" })
+      core.known["1|reply"] = true
+      game.onComm("BFF", "1|reply", "WHISPER", "Dan Smith")
+      assert.is_true(link.inChannel("Dan Smith"))
+      assert.equal(1, core.count("received", "1|reply"))
+    end)
+
+    it("sends nothing in lockdown", function()
+      local game, link = linked()
+      game.lockdown = true
+      link.whisper("1|digest", { "Dan Smith" })
+      assert.same({}, game.whispers)
+    end)
+  end)
+
   describe("after a peer left the channel", function()
     local NOT_FOUND = "No player named 'Bob' is currently playing."
 

@@ -274,6 +274,26 @@ local function shownRecords(ledger, own)
   return records
 end
 
+local function anyInChannel(ledger, memberRecords)
+  for _, record in ipairs(memberRecords) do
+    if ledger:inChannel(record.id) then return true end
+  end
+  return false
+end
+
+function Roster.missing(ledger, now)
+  local own = ledger:own()
+  if not own then return {} end
+  local online, missing = Roster.online(ledger, now), {}
+  local _, others = membersOf(shownRecords(ledger, own), own)
+  for _, memberRecords in ipairs(others) do
+    if not presenceOf(memberRecords, online) and not anyInChannel(ledger, memberRecords) then
+      missing[#missing + 1] = foldedRecord(memberRecords)
+    end
+  end
+  return missing
+end
+
 local function buildRows(ledger, now)
   local own = ledger:own()
   local online = Roster.online(ledger, now)
