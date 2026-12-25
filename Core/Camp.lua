@@ -36,6 +36,8 @@ local LAYOUT = {
     tailoring = { fore = 7, aft = 0 },
     cooking = { fore = 7, aft = 0 },
     firstAid = { fore = 7, aft = 6 },
+    vendor = { fore = 4, aft = 0 },
+    auction = { fore = 5, aft = 0 },
   },
   fighting = {
     WARRIOR = { fore = 9, aft = 2 },

@@ -22,6 +22,8 @@ local MESSAGES = {
   searchingAhead = "Looking for your Crew in BFF's next channels...",
   crewFound = "Found your Crew in another channel, and moved there.",
   crewNotFound = "No one from your Crew is in BFF's next channels. Try again while a friend you can't see is online.",
+  crewMayBeBehind = "No one from your Crew is in BFF's next channels. They may be in an earlier one: "
+    .. "while you're both online, ask a friend to press Find them in Settings.",
   searchStrangers = "BFF's next channel has players in it, but none from your Crew. BFF stayed where it was.",
   searchBroken = "The game won't let BFF into its next channels for your Crew. Try again later.",
   searchNoAnswer = "The game didn't answer when BFF looked for your Crew. Try again in a moment.",
@@ -84,46 +86,28 @@ local function showAway(summary)
   end
 end
 
-local goneAsks = {}
-
-local function askNextGone()
-  local ask = goneAsks[1]
-  if not ask then return end
-  -- WoW: StaticPopup_Show returns nil when no popup frame is free, and no OnHide follows.
-  if not StaticPopup_Show("BFF_SPARE_GONE", ask.link or "Your Spare",
-    ask.winner and ask.winner.character or "?", ask) then
-    goneAsks = {}
-  end
-end
-
-StaticPopupDialogs.BFF_SPARE_GONE = {
-  text = "%s is no longer in your bags or bank. %s claimed it.\n\nWhat happened to it?",
-  button1 = "Sent it",
-  button2 = "Ask me later",
-  button3 = "Got rid of it",
-  OnAccept = function(_, ask)
-    local ok, reason = ns.core:giveSpare(ask.id, ask.winner and ask.winner.memberId)
-    if not ok then say(MESSAGES[reason]) end
-  end,
-  OnAlt = function(_, ask)
-    local ok, reason = ns.core:withdrawSpare(ask.id)
-    if not ok then say(MESSAGES[reason]) end
-  end,
-  OnHide = function()
-    table.remove(goneAsks, 1)
-    C_Timer.After(0, askNextGone)
-  end,
-  timeout = 0,
-  whileDead = true,
-  hideOnEscape = true,
-}
-
 local function spareGone(gone)
   if gone.action == "withdrawn" then
     say(("%s has left your bags, so your Spare is withdrawn."):format(gone.link or "An item"))
   elseif gone.action == "ask" then
-    goneAsks[#goneAsks + 1] = gone
-    if #goneAsks == 1 then askNextGone() end
+    local winner = gone.winner
+    ns.Dialog.show({
+      title = "What happened to your Spare?",
+      text = ("%s is no longer in your bags or bank. %s claimed it."):format(
+        gone.link or "Your Spare", winner and winner.character or "?"),
+      accept = "Sent it",
+      cancel = "Ask me later",
+      queue = true,
+      alt = "Got rid of it",
+      onAccept = function()
+        local ok, reason = ns.core:giveSpare(gone.id, winner and winner.memberId)
+        if not ok then say(MESSAGES[reason]) end
+      end,
+      onAlt = function()
+        local ok, reason = ns.core:withdrawSpare(gone.id)
+        if not ok then say(MESSAGES[reason]) end
+      end,
+    })
   end
 end
 
@@ -155,6 +139,7 @@ local function onCoreEvent(event, arg, more)
   elseif event == "moved" then
     ns.MapPins.refresh()
   elseif event == "crewChanged" then
+    ns.Dialog.crewChanged()
     if not sandbox then ns.ChannelLink.setCrew(ns.core:channel()) end
     aimCrewChat()
     ns.Panel.refresh()
@@ -345,19 +330,14 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
   end
 end)
 
-StaticPopupDialogs.BFF_LEAVE_CREW = {
-  text = "Leave %s? The others will see that you left.",
-  button1 = YES,
-  button2 = NO,
-  OnAccept = function() ns.core:leaveCrew() end,
-  timeout = 0,
-  whileDead = true,
-  hideOnEscape = true,
-}
-
 function ns.confirmLeave()
   local current = ns.core:crews().current
-  StaticPopup_Show("BFF_LEAVE_CREW", current and current.label or "your Crew")
+  ns.Dialog.show({
+    title = "Leave Crew",
+    text = ("Leave %s? The others will see that you left."):format(current and current.label or "your Crew"),
+    accept = "Leave Crew",
+    onAccept = function() ns.core:leaveCrew() end,
+  })
 end
 
 function ns.searchForCrew()

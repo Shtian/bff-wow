@@ -11,7 +11,7 @@ local function boot(account, character, login)
   env.GetMaxLevelForPlayerExpansion = function() return 80 end
   env.time, env.date, env.print = os.time, os.date, noop
   env.C_AddOns = { GetAddOnMetadata = noop }
-  env.StaticPopupDialogs, env.SlashCmdList = {}, {}
+  env.SlashCmdList = {}
   env.C_Map = { GetMapInfo = noop, GetBestMapForUnit = noop }
   env.C_UI = { Reload = function() game.reload = true end }
   ns.Ruleset = { read = function() return { guid = "Player-1-Me", realmName = "Test", faction = "Alliance" } end }
@@ -32,6 +32,7 @@ local function boot(account, character, login)
   game.load("Game/CrewChatChannel.lua", ns)
   game.load("Dev/Sim.lua", ns)
   ns.Console.open = function() game.opened = true end
+  game.load("UI/Dialog.lua", ns)
   game.load("BFF.lua", ns)
   game.fire("PLAYER_ENTERING_WORLD", login, not login)
   game.advance(8)
@@ -83,6 +84,24 @@ describe("In-game simulator", function()
     assert.equals(code, ns.core:crew().code)
     assert.equals(2, #ns.core:rows())
     assert.equals("BFF", game.prefix)
+  end)
+
+  it("splits you from your Crew with /bffdev split, in your own record too", function()
+    local account = {}
+    local ns, game = boot(account, {}, true)
+    game.env.SlashCmdList.BFFDEV("split")
+    assert.is_nil(ns.core:crew())
+    local code = assert(ns.core:startCrew("Me")).code
+    game.env.SlashCmdList.BFFDEV("split")
+    assert.equals(1, ns.core:crew().generation)
+    local net = ns.FakeNet.new({ clock = game.env.GetServerTime() })
+    local you = net:attach(ns.core)
+    ns.ChannelLink.send = function(...) net:broadcast(you, ...) end
+    ns.core:up()
+    local anna = net:add("Anna"):login()
+    anna:join(code)
+    net:run(10)
+    assert.equals(1, anna.core:crew().generation)
   end)
 
   it("can start a crowd without a Crew and returns to normal on a new login", function()

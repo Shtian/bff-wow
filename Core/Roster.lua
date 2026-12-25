@@ -274,6 +274,26 @@ local function shownRecords(ledger, own)
   return records
 end
 
+local function anyInChannel(ledger, memberRecords)
+  for _, record in ipairs(memberRecords) do
+    if ledger:inChannel(record.id) then return true end
+  end
+  return false
+end
+
+function Roster.missing(ledger, now)
+  local own = ledger:own()
+  if not own then return {} end
+  local online, missing = Roster.online(ledger, now), {}
+  local _, others = membersOf(shownRecords(ledger, own), own)
+  for _, memberRecords in ipairs(others) do
+    if not presenceOf(memberRecords, online) and not anyInChannel(ledger, memberRecords) then
+      missing[#missing + 1] = foldedRecord(memberRecords)
+    end
+  end
+  return missing
+end
+
 local function buildRows(ledger, now)
   local own = ledger:own()
   local online = Roster.online(ledger, now)
@@ -310,6 +330,72 @@ local function buildRows(ledger, now)
     end
   end
   return ownRow, others, hiddenTotal
+end
+
+local STATE_OF = { heard = "online", quiet = "quiet" }
+
+local function memberNameOf(ledger, id, now)
+  local record = id and ledger:record(id)
+  if not record then return id end
+  return Roster.memberName(record, now)
+end
+
+local function byNameThenId(a, b)
+  if a.name ~= b.name then return a.name < b.name end
+  return a.id < b.id
+end
+
+local function answering(members, key)
+  local matches = {}
+  for _, member in ipairs(members) do
+    for _, name in ipairs(member.channelNames) do
+      if name == key then matches[#matches + 1] = { id = member.id, name = member.name } end
+    end
+  end
+  return matches
+end
+
+local function stateOf(heard)
+  return STATE_OF[heard] or "offline"
+end
+
+local function rosterVerdicts(ledger, now, online)
+  local own = ledger:own()
+  local ownRecords, others = membersOf(shownRecords(ledger, own), own)
+  local verdicts = {}
+  local function fold(memberRecords, state)
+    if #memberRecords < 2 or #visibleCharacters(foldedRecord(memberRecords), now) == 0 then return end
+    for _, record in ipairs(memberRecords) do verdicts[record.id] = { id = memberRecords[1].id, state = state } end
+  end
+  if ownRecords then fold(ownRecords, "you") end
+  for _, memberRecords in ipairs(others) do fold(memberRecords, stateOf(presenceOf(memberRecords, online))) end
+  return verdicts
+end
+
+function Roster.presenceReport(ledger, now, peerKeys)
+  local members, own = {}, ledger:memberId()
+  local online = Roster.online(ledger, now)
+  local verdicts = rosterVerdicts(ledger, now, online)
+  for id, record in ledger:records() do
+    if id ~= own then
+      local heard = ledger:lastHeard(id)
+      members[#members + 1] = {
+        id = id,
+        name = Roster.memberName(record, now),
+        state = record.left and "left" or stateOf(online[id]),
+        shownAs = verdicts[id],
+        heardAgo = heard and now - heard,
+        inChannel = ledger:inChannel(id),
+        channelNames = ns.Ledger.channelNamesOf(record),
+        recordAge = math.max(0, now - record.version),
+        via = memberNameOf(ledger, ledger:via(id), now),
+      }
+    end
+  end
+  table.sort(members, byNameThenId)
+  local matches = {}
+  for _, key in ipairs(peerKeys) do matches[key] = answering(members, key) end
+  return { members = members, matches = matches }
 end
 
 function Roster.xpPercent(character, maxLevel)

@@ -533,6 +533,12 @@ function Ledger:heard(id)
   self.db.heard[id] = self.now()
 end
 
+function Ledger:forgetHeardOutsideChannel()
+  for id in pairs(self.db.heard) do
+    if not self:inChannel(id) then self.db.heard[id] = nil end
+  end
+end
+
 function Ledger:lastHeard(id)
   return self.db.heard[id]
 end
@@ -573,6 +579,21 @@ function Ledger:inChannel(id)
     end
   end
   return false
+end
+
+function Ledger.channelNamesOf(record)
+  local seen, names = {}, {}
+  for _, character in pairs(record.characters) do
+    for _, name in ipairs({ channelNames(character) }) do
+      local lower = name:lower()
+      if not seen[lower] then
+        seen[lower] = true
+        names[#names + 1] = lower
+      end
+    end
+  end
+  table.sort(names)
+  return names
 end
 
 function Ledger:wentAway(name)

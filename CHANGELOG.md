@@ -86,6 +86,50 @@
 
 
 
+
+
+
+
+## 2.40.0
+<sub>2026-12-24</sub>
+
+- *(minor)*
+  Friends at a vendor or the auction house now move in the Pocket Camp.
+
+  At a vendor they toss junk into a bag that gulps it down and pops out a coin. At the auction house they raise a bidding paddle and win a sword, a gem or a shield.
+- *(patch)*
+  Find them suggests when a friend could try it instead.
+
+  Your friends may be behind on an earlier channel, where your own search can't reach them. If your Crew has changed channels before and BFF finds no one, it now suggests asking a friend to press Find them while you're both online.
+
+## 2.39.2
+<sub>2026-12-21</sub>
+
+- *(patch)*
+  Bug reports show who BFF sees in your Crew channel.
+
+  When a friend is online but missing from your Camp, the report shows whether BFF sees them in the channel, when it last heard from them, and how their news is reaching you.
+
+## 2.39.1
+<sub>2026-12-21</sub>
+
+- *(patch)*
+  Report a bug and Get in touch have clearer icons.
+
+  Look for the beetle to report a bug and the three-dot speech bubble to get in touch. The beetle also marks Bug report in Settings.
+
+## 2.39.0
+<sub>2026-12-20</sub>
+
+- *(minor)*
+  Try on hats and preview pets in Settings.
+
+  Hover over a choice to see it on your larger Camp figure. Click to keep it, or move away to return to your saved look.
+- *(patch)* Internal: Isolated the development simulator from live Crews and rebuilt its console so test Crews restart on UI reload.
+- *(patch)* A gold outline marks the main action on BFF buttons.
+- *(patch)* Crew, Roster and Spare decisions now open in BFF’s own dialogs.
+- *(patch)* Use Reset name when renaming a Crew to restore its automatic name.
+
 ## 2.38.1
 <sub>2026-12-20</sub>
 

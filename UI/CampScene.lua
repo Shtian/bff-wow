@@ -108,8 +108,8 @@ local POSE = {
   fighting = { standing = true, tool = { "blade", 6, 12 } },
   crafting = { standing = true, tool = { "hammer", 5, 11 }, front = { "anvil", 5, -1, true } },
   fishing = { tool = { "rod", 7, 0, true }, pond = true },
-  vendor = { front = { "bag", 7, -2, true } },
-  auction = { front = { "coins", 8, -2, true } },
+  vendor = { standing = false },
+  auction = { standing = false },
   resting = { back = { "innSign", -1, -1, true } },
   afk = { away = true },
   flying = { lift = 9, back = { "griffin", -4, -7, true }, beat = wingbeat("griffin", -6, -3, -6),
@@ -129,7 +129,7 @@ local function topOf(frames, slot)
   return top
 end
 for pose, frames in pairs(Sheet.working) do
-  POSE[pose] = { standing = true }
+  POSE[pose] = POSE[pose] or { standing = true }
   HELD_TOP[frames] = topOf(frames, "held")
 end
 for _, frames in pairs(Sheet.fighting) do
@@ -190,15 +190,10 @@ local SMOKE_SEAT = { after = WALK_FOR, every = 0.5, puff = 3, row = 4 }
 local PET_CUE_FOR = { hop = HOP_FOR, fish = 4, star = 4 }
 local PET_MARK = { x = 3, row = 1 }
 
-local function screenPixel(frame)
-  local factor = PixelUtil and PixelUtil.GetPixelToUIUnitFactor and PixelUtil.GetPixelToUIUnitFactor() or 1
-  return factor / frame:GetEffectiveScale()
-end
-
 -- WoW: a size that isn't a whole number of screen pixels draws some art
 -- pixels a screen pixel wider than others.
 function CampScene.artUnit(frame, target)
-  local onePixel = screenPixel(frame)
+  local onePixel = Skin.screenPixel(frame)
   local pixels = math.max(1, math.floor(target / onePixel + 0.5))
   return pixels * onePixel
 end
@@ -367,6 +362,17 @@ local function setSpriteBottom(t, name, unit, rows)
   t:Show()
 end
 
+function CampScene.fitUnit(frame, limit)
+  local pixel = Skin.screenPixel(frame)
+  return math.max(1, math.floor(limit / pixel)) * pixel
+end
+
+local function setChoiceSprite(frame, name)
+  local sprite = Sheet.sprites[name]
+  local limit = frame:GetParent():GetWidth() / math.max(sprite[3], sprite[4], LAYOUT.seated)
+  setSprite(frame.art, name, CampScene.fitUnit(frame, limit))
+end
+
 function CampScene.hat(parent)
   local frame = CreateFrame("Frame", nil, parent)
   frame.art = texture(frame, "ARTWORK", 0)
@@ -374,7 +380,7 @@ function CampScene.hat(parent)
   function frame:SetHat(name)
     local hat = Sheet.hats[name]
     if not hat then return self.art:Hide() end
-    setSprite(self.art, hat.sprite, CampScene.artUnit(self, CampScene.FIGURE_TARGET))
+    setChoiceSprite(self, hat.sprite)
   end
   return frame
 end
@@ -386,7 +392,7 @@ function CampScene.pet(parent)
   function frame:SetPet(name)
     local pet = Sheet.pets[name]
     if not pet then return self.art:Hide() end
-    setSprite(self.art, pet.awake, CampScene.artUnit(self, CampScene.FIGURE_TARGET))
+    setChoiceSprite(self, pet.awake)
   end
   return frame
 end
@@ -501,7 +507,7 @@ local function drawNameTag(scene, tag, centre, row, columns)
 end
 
 local function fontPixel(scene)
-  local onePixel = screenPixel(scene.band)
+  local onePixel = Skin.screenPixel(scene.band)
   local perArtPixel = math.floor(scene.unit / onePixel + 0.5)
   return math.max(1, math.floor(perArtPixel / 2 + 0.5)) * onePixel, onePixel
 end
@@ -1168,7 +1174,7 @@ local function drawActor(scene, parts, actor, f)
     parts.back:SetAlpha(1)
     local body = bodyFor(work, hop, standing, pose.body)
     if dead then body = "skeleton" end
-    local mirrored = turnedToFire(actor, work and not hop, hop or not standing, dead)
+    local mirrored = turnedToFire(actor, work and standing and not hop, hop or not standing, dead)
     local cheering = playing(scene, "ding", actor.memberId) or playing(scene, "maxLevel", actor.memberId)
     local idle = not dead and not standing and not hop and not cheering and body == "seated"
     local bob = idle and Fireside.bobs(actor, f) or 0
@@ -1198,7 +1204,7 @@ local function drawActor(scene, parts, actor, f)
     else
       headTop = drawHeadAndHat(scene, parts, actor, x, headRow(row, body) - bob, body, mirrored)
       if headTop then headTop = headTop + bob end
-      if not standing and (body == "seated" or body == "hop") then Fireside.rimDraw(scene, parts, actor, x, row, body, bob, mirrored) end
+      if not standing then Fireside.rimDraw(scene, parts, actor, x, row, body, bob, mirrored) end
       if idle and Fireside.blinks(actor, f) then Fireside.lids(scene, parts, actor, x, row, bob) end
     end
     for _, z in ipairs(parts.sleep) do z:Hide() end

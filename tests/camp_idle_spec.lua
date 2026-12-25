@@ -384,6 +384,24 @@ describe("Seated figures around the fire", function()
     end
   end)
 
+  it("keeps a trader on the log with the lit edge to the fire on both sides, bidding too", function()
+    for _, pose in ipairs({ "vendor", "auction" }) do
+      workingPair(pose)
+      local leftX, rightX = place(-21, 0), place(9, 0)
+      local half = 6 * band:Unit()
+      for f = 700, 771 do
+        step(f)
+        local shot, lit = snap(), { left = 0, right = 0 }
+        for _, rim in ipairs(shot.rims) do
+          if rim.x >= leftX + half and rim.x < leftX + 2 * half then lit.left = lit.left + 1 end
+          if rim.x >= rightX and rim.x < rightX + half then lit.right = lit.right + 1 end
+        end
+        assert.is_true(lit.left >= 10, pose .. " " .. f)
+        assert.is_true(lit.right >= 10, pose .. " " .. f)
+      end
+    end
+  end)
+
   it("draws the fire under every figure layer, so a lunge toward it stays in front", function()
     local fire = {}
     for _, t in ipairs(textures) do

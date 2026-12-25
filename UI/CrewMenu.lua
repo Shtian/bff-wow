@@ -16,42 +16,6 @@ local function run(command)
   end
 end
 
-StaticPopupDialogs.BFF_RENAME_CREW = {
-  text = "Name this Crew. Only you see the name.",
-  button1 = OKAY,
-  button2 = CANCEL,
-  hasEditBox = true,
-  maxLetters = ns.Core.MAX_CREW_LABEL,
-  OnShow = function(self, label)
-    local box = self.editBox or self.EditBox
-    box:SetText(label or "")
-    box:HighlightText()
-  end,
-  OnAccept = function(self)
-    local box = self.editBox or self.EditBox
-    run(function() return core:renameCrew(box:GetText()) end)()
-  end,
-  EditBoxOnEnterPressed = function(box)
-    local dialog = box:GetParent()
-    run(function() return core:renameCrew(box:GetText()) end)()
-    dialog:Hide()
-  end,
-  EditBoxOnEscapePressed = function(box) box:GetParent():Hide() end,
-  timeout = 0,
-  whileDead = true,
-  hideOnEscape = true,
-}
-
-StaticPopupDialogs.BFF_DELETE_CREW = {
-  text = "Delete %s? Its Feed, goals and records on this computer are gone for good.",
-  button1 = YES,
-  button2 = NO,
-  OnAccept = function(_, id) run(function() return core:deleteLeftCrew(id) end)() end,
-  timeout = 0,
-  whileDead = true,
-  hideOnEscape = true,
-}
-
 local function locked(element, row, crews)
   if not row.locked then return end
   element:SetEnabled(false)
@@ -63,7 +27,12 @@ local function addLeft(parent, crews)
     local item = parent:CreateButton(row.leftLine)
     locked(item:CreateButton("Rejoin", run(function() return core:rejoinCrew(row.id) end)), row, crews)
     item:CreateButton("Delete…", function()
-      StaticPopup_Show("BFF_DELETE_CREW", row.label, nil, row.id)
+      ns.Dialog.show({
+        title = "Delete Crew",
+        text = ("Delete %s? Its Feed, goals and records on this computer are gone for good."):format(row.label),
+        accept = "Delete",
+        onAccept = run(function() return core:deleteLeftCrew(row.id) end),
+      })
     end)
   end
 end
@@ -80,7 +49,19 @@ function CrewMenu.show(owner)
     root:CreateDivider()
     if crews.current then
       root:CreateButton("Rename this Crew…", function()
-        StaticPopup_Show("BFF_RENAME_CREW", nil, nil, crews.current.renamed and crews.current.label or "")
+        ns.Dialog.show({
+          title = "Name this Crew",
+          text = "Only you see the name.",
+          edit = crews.current.renamed and crews.current.label or "",
+          accept = "Save name",
+          primary = true,
+          alt = crews.current.renamed and "Reset name" or nil,
+          onAlt = run(function() return core:renameCrew(nil) end),
+          onAccept = function(label)
+            local _, reason = core:renameCrew(label)
+            say(reason)
+          end,
+        })
       end)
       locked(root:CreateButton("Start or join another Crew…", run(function()
         local ok, reason = core:startAnother()

@@ -96,6 +96,36 @@ describe("Compact whispers", function()
 end)
 
 describe("Switching addon versions", function()
+  it("resumes once a split Crew is back together", function()
+    local ns = load()
+    local net = ns.FakeNet.new({
+      channels = true, clock = 1797500000, throttle = { burst = 4000, rate = 800, overhead = 40 },
+    })
+    local function add(name)
+      return net:add(name, { version = "3.0.0", character = {
+        guid = "Player-0-" .. name, name = name, lastName = "Smith", classFilename = "WARRIOR",
+        level = 10, xp = 0, maxXp = 1000, zone = "Elwynn Forest", deaths = 0,
+      } }):login()
+    end
+    local a, b = add("Ann"), add("Bob")
+    b:join(a:join())
+    net:run(150)
+    b.core:channelBroken()
+    net:run(5)
+    assert.is_false(a:rowFor(b).online)
+
+    net:run(11 * 60)
+    assert.equal(1, a.core:crew().generation)
+    assert.is_true(a:rowFor(b).online)
+    net:run(150)
+    local mark = #net.went
+    a:play({ level = 11 })
+    net:run(3)
+    assert.equal(1, #packets(net, mark, "Bob", "D"))
+    assert.equal(0, #packets(net, mark, "Bob", "2|"))
+    assert.equal(11, b:rowFor(a).level)
+  end)
+
   it("renegotiates after a downgrade and upgrade with the same saved Crew", function()
     local net, a, b = crew()
     local id, channel = b.memberId, b.core:channel().channel

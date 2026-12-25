@@ -477,17 +477,19 @@ local ICONS = {
     { 2, 0, 1, 1 }, { 1, 1, 3, 1 }, { 0, 2, 5, 1 }, { 2, 3, 1, 6 },
     { 8, 0, 1, 6 }, { 6, 6, 5, 1 }, { 7, 7, 3, 1 }, { 8, 8, 1, 1 },
   } },
-  bug = { width = 11, height = 11, rects = {
-    { 2, 0, 1, 1 }, { 8, 0, 1, 1 }, { 3, 1, 1, 1 }, { 7, 1, 1, 1 }, { 4, 2, 3, 1 },
-    { 3, 3, 2, 7 }, { 6, 3, 2, 7 }, { 4, 10, 1, 1 }, { 6, 10, 1, 1 },
-    { 0, 3, 1, 1 }, { 10, 3, 1, 1 }, { 1, 4, 2, 1 }, { 8, 4, 2, 1 },
-    { 0, 6, 3, 1 }, { 8, 6, 3, 1 },
-    { 1, 8, 2, 1 }, { 8, 8, 2, 1 }, { 0, 9, 1, 1 }, { 10, 9, 1, 1 },
+  bug = { width = 13, height = 13, rects = {
+    { 3, 0, 1, 1 }, { 9, 0, 1, 1 }, { 4, 1, 1, 1 }, { 8, 1, 1, 1 },
+    { 5, 2, 3, 1 }, { 4, 3, 5, 1 },
+    { 1, 4, 1, 1 }, { 11, 4, 1, 1 }, { 2, 5, 9, 1 },
+    { 3, 6, 3, 5 }, { 7, 6, 3, 5 }, { 4, 11, 2, 1 }, { 7, 11, 2, 1 }, { 5, 12, 3, 1 },
+    { 0, 7, 3, 1 }, { 10, 7, 3, 1 },
+    { 2, 9, 1, 1 }, { 10, 9, 1, 1 }, { 1, 10, 1, 1 }, { 11, 10, 1, 1 },
   } },
-  message = { width = 11, height = 10, rects = {
-    { 1, 0, 9, 1 }, { 0, 1, 1, 6 }, { 10, 1, 1, 6 }, { 1, 7, 9, 1 },
-    { 2, 8, 2, 1 }, { 2, 9, 1, 1 },
-    { 2, 3, 7, 1 }, { 2, 5, 5, 1 },
+  message = { width = 12, height = 11, rects = {
+    { 2, 0, 8, 1 }, { 1, 1, 1, 1 }, { 10, 1, 1, 1 },
+    { 0, 2, 1, 5 }, { 11, 2, 1, 5 }, { 1, 7, 1, 1 }, { 10, 7, 1, 1 },
+    { 2, 8, 2, 1 }, { 6, 8, 4, 1 }, { 3, 9, 1, 2 }, { 5, 9, 1, 1 }, { 4, 10, 1, 1 },
+    { 2, 4, 2, 2 }, { 5, 4, 2, 2 }, { 8, 4, 2, 2 },
   } },
 }
 
@@ -630,20 +632,19 @@ function Skin.foreverGlyph(color)
     FOREVER_MARK_WIDTH, color[1] * 255, color[2] * 255, color[3] * 255)
 end
 
-local function hover(button, shown)
-  if button:IsEnabled() then button.hover:SetShown(shown) end
-end
+local GOLD_EDGE = Skin.alpha(Skin.GOLD, 0.8)
+local PRIMARY = Skin.mix(Skin.RAISED, Skin.TEXT, 0.05)
 
-local ON_GOLD = { 0.1, 0.08, 0 }
-
-local function look(button, enabled)
+local function look(button)
+  local enabled = button:IsEnabled()
   local gold = button.primary and enabled
-  local fill = gold and Skin.GOLD or Skin.SECONDARY
-  button.background:SetColorTexture(fill[1], fill[2], fill[3], fill[4] or 1)
-  for _, line in ipairs(button.lines) do line:SetShown(not gold) end
-  button.hover:SetColorTexture(1, 1, 1, gold and 0.18 or 0.06)
-  button.hover:SetShown(enabled and button:IsMouseOver())
-  Skin.color(button.label, gold and ON_GOLD or enabled and Skin.TEXT or Skin.DIM)
+  local over = enabled and button:IsMouseOver()
+  local fill = gold and PRIMARY or Skin.SECONDARY
+  button.background:SetColorTexture(unpack(fill))
+  local edge = gold and (over and Skin.GOLD or GOLD_EDGE) or Skin.BORDER
+  for _, line in ipairs(button.lines) do line:SetColorTexture(unpack(edge)) end
+  button.hover:SetShown(over)
+  Skin.color(button.label, gold and Skin.WARM or enabled and Skin.TEXT or Skin.DIM)
 end
 
 function Skin.button(parent, text, onClick, primary)
@@ -654,16 +655,22 @@ function Skin.button(parent, text, onClick, primary)
   button.lines = Skin.border(button, Skin.BORDER)
   button.hover = Skin.fill(button, Skin.warm(0.06), "HIGHLIGHT")
   button.hover:SetBlendMode("ADD")
+  local pushed = Skin.fill(button, Skin.alpha(Skin.WINDOW, 0.45), "ARTWORK")
+  button:SetPushedTexture(pushed)
   button.label = Skin.label(button, "text")
   button.label:SetPoint("CENTER")
   button.label:SetText(text)
-  look(button, true)
+  button:SetFontString(button.label)
+  button:SetPushedTextOffset(0, -1)
+  look(button)
   button:SetScript("OnClick", onClick)
-  button:SetScript("OnEnter", function(self) hover(self, true) end)
-  button:SetScript("OnLeave", function(self) hover(self, false) end)
-  button:SetScript("OnEnable", function(self) look(self, true) end)
-  button:SetScript("OnDisable", function(self) look(self, false) end)
-  function button:SetText(value) self.label:SetText(value) end
+  for _, event in ipairs({ "OnEnter", "OnLeave", "OnEnable", "OnDisable" }) do
+    button:SetScript(event, look)
+  end
+  function button:SetPrimary(on)
+    self.primary = on
+    look(self)
+  end
   return button
 end
 

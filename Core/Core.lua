@@ -112,6 +112,13 @@ local function traceReceived(self, record, kept)
   return line
 end
 
+local function encodeToSend(self, message, to)
+  message.from = self.session.ledger:memberId()
+  local encoded = ns.Codec.encode(message)
+  if self.trace then self.trace(sentLine(self, message, #encoded, to)) end
+  return encoded
+end
+
 local function sendMessage(self, message, to, progress, kind, full)
   message.from = self.session.ledger:memberId()
   local compact = self.session.compact
@@ -120,9 +127,11 @@ local function sendMessage(self, message, to, progress, kind, full)
     if self.trace then self.trace(sentLine(self, message, #shorter.text, to)) end
     return self.link.sendCompact(shorter, function() return ns.Codec.encode(message) end, progress, kind)
   end
-  local encoded = ns.Codec.encode(message)
-  if self.trace then self.trace(sentLine(self, message, #encoded, to)) end
-  self.link.send(encoded, to, progress, kind)
+  self.link.send(encodeToSend(self, message, to), to, progress, kind)
+end
+
+local function whisperTo(self, message, names)
+  self.link.whisper(encodeToSend(self, message, table.concat(names, ", ")), names)
 end
 
 local function knownMembers(ledger)
@@ -223,6 +232,9 @@ local function crewHost(self)
     sessionStart = self.sessionStart,
     beforeOwn = sendBeforeOwn(self),
     send = function(...) sendMessage(self, ...) end,
+    whisper = type(self.link.whisper) == "function"
+      and function(message, names) whisperTo(self, message, names) end or nil,
+    lockdown = self.lockdown,
     setting = function(key) return self:setting(key) end,
     paused = function(slot) return settingIn(slot, "paused") end,
     rows = function(now) return shownRows(self, now) end,
@@ -709,6 +721,10 @@ function Core:rosterCounts()
   counts.spares = self.session.spares:usableCount()
   counts.header = ns.Camp.header(counts, self:setting("camp"))
   return counts
+end
+
+function Core:presenceReport(peerKeys)
+  return ns.Roster.presenceReport(self.session.ledger, self.now(), peerKeys)
 end
 
 local function onlineChanged(self)
@@ -2130,6 +2146,11 @@ local SEARCH_FAILED = {
   lockdown = "searchLockdown",
 }
 
+local function searchFailure(crew, why)
+  if why == "empty" and (crew.generation or 0) > 0 then return "crewMayBeBehind" end
+  return SEARCH_FAILED[why]
+end
+
 local function searchStillWanted(self, crew, quiet)
   return self.session.slot.crew == crew and not crew.leaving and (not quiet or crew.unheard)
 end
@@ -2140,7 +2161,8 @@ function Core:searched(crew, found, why, quiet)
   if found and ledger:needsKnownName() and not ledger:anyMemberNamed(found.names) then found, why = nil, "strangers" end
   if quiet and (why == "cancelled" or why == "lockdown") then self.session:unheardSearch(false) end
   if not found then
-    if SEARCH_FAILED[why] and not quiet then self.listener("notice", SEARCH_FAILED[why]) end
+    local notice = searchFailure(crew, why)
+    if notice and not quiet then self.listener("notice", notice) end
     return
   end
   if not self.session:moveUpTo(found.generation, "found the Crew there") then return end

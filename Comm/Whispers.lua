@@ -58,14 +58,19 @@ local function traceDropped(self, name, count, why)
 end
 
 -- WoW: a chunk already handed to ChatThrottleLib can't be taken back.
+local function noteDropped(self, name, count, why)
+  traceDropped(self, name, count, why)
+  if self.handlers.dropped and not self.outbox:isHandedOver(self.handlers.key(name)) then self.handlers.dropped(name) end
+end
+
 function Whispers:forget(key)
   local name, count = self.outbox:drop(key)
-  if name then traceDropped(self, name, count, "gone") end
+  if name then noteDropped(self, name, count, "gone") end
   self.framing:forget(key)
 end
 
 function Whispers:clear()
-  for _, dropped in ipairs(self.outbox:dropAll()) do traceDropped(self, dropped.name, dropped.count, "link down") end
+  for _, dropped in ipairs(self.outbox:dropAll()) do noteDropped(self, dropped.name, dropped.count, "link down") end
   self.framing:clear()
 end
 

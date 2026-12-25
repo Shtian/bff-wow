@@ -20,14 +20,18 @@ local CONTROL_GAP = 16
 local HELP_GAP = 4
 local SMALL_BUTTON = 20
 local NAME_BOX = 160
-local LOOK_CELL = 28
-local LOOK_GAP = 2
+local LOOK_MAX_WIDTH = 585
+local LOOK_INSET = 4
+local LOOK_MIN_CELL = 28
+local LOOK_PREVIEW_COLUMNS = 5
 local LOOK_COLUMNS = 8
+local LOOK_NAME_HEIGHT = 22
+local LOOK_SECTION_GAP = 6
+local LOOK_ART_WIDTH = 30
+local LOOK_ART_HEIGHT = 20
+local LOOK_FEET = 8
 local CHILD_INDENT = 14
 local SELECTED = Skin.CHIP
-local SELECTED_EDGE = Skin.warm(0.56)
-local LOOK_PREVIEW_WIDTH = 56
-local LOOK_NAME_HEIGHT = 20
 local CODE_BOX = 110
 local SLIDER = 120
 local SLIDER_VALUE = 36
@@ -258,21 +262,39 @@ local function nameFocusLost(box)
   if ok then showName() else nameRow.error:SetText(ns.MESSAGES[reason]) end
 end
 
+local function previewChoice(grid, key, label)
+  local item = grid.hovered
+  grid.name:SetText(item and item.label or label)
+  return item and item.key or key
+end
+
+local function previewLook(look)
+  local hat = previewChoice(lookRow.hats, look.hat, look.hatLabel)
+  local pet = previewChoice(lookRow.pets, look.pet, look.petLabel)
+  local own = lookRow.own
+  if own and own.classFilename then
+    lookRow.preview:SetClass(own.classFilename, { hat = hat, pet = pet, race = own.race, sex = own.sex })
+  else
+    lookRow.preview:Hide()
+  end
+end
+
+local function hoverChoice(grid, item)
+  grid.hovered = item
+  previewLook(core:look())
+end
+
 local function lookGrid(control, title, items, makeArt, choose)
   local grid = CreateFrame("Frame", nil, control)
-  local gridRows = math.ceil(#items / LOOK_COLUMNS)
-  grid:SetSize(LOOK_COLUMNS * (LOOK_CELL + LOOK_GAP) - LOOK_GAP, gridRows * (LOOK_CELL + LOOK_GAP) - LOOK_GAP)
   local caption = Skin.label(control, "small", MUTED)
   caption:SetText(title)
   caption:SetPoint("BOTTOMLEFT", grid, "TOPLEFT", 0, 4)
   grid.name = Skin.label(control, "small", Skin.WARM)
   grid.name:SetPoint("LEFT", caption, "RIGHT", 6, 0)
+  grid:SetScript("OnHide", function() grid.hovered = nil end)
   grid.cells = {}
   for i, item in ipairs(items) do
     local cell = CreateFrame("Button", nil, grid)
-    cell:SetSize(LOOK_CELL, LOOK_CELL)
-    local column, gridRow = (i - 1) % LOOK_COLUMNS, math.floor((i - 1) / LOOK_COLUMNS)
-    cell:SetPoint("TOPLEFT", column * (LOOK_CELL + LOOK_GAP), -gridRow * (LOOK_CELL + LOOK_GAP))
     cell.edges = Skin.border(cell, Skin.BORDER)
     cell.chosen = Skin.fill(cell, SELECTED)
     Skin.fill(cell, Skin.HOVER, "HIGHLIGHT")
@@ -285,8 +307,8 @@ local function lookGrid(control, title, items, makeArt, choose)
     end
     cell.key = item.key
     cell:SetScript("OnClick", function() choose(item.key) end)
-    cell:SetScript("OnEnter", function() grid.name:SetText(item.label) end)
-    cell:SetScript("OnLeave", function() grid.name:SetText(grid.shownName) end)
+    cell:SetScript("OnEnter", function() hoverChoice(grid, item) end)
+    cell:SetScript("OnLeave", function() hoverChoice(grid, nil) end)
     grid.cells[i] = cell
   end
   return grid
@@ -298,12 +320,37 @@ local function createLook()
   row.hats = lookGrid(control, "Head", ns.Core.HATS, ns.CampScene.hat, function(key) core:setLook({ hat = key }) end)
   row.hats:SetPoint("TOPRIGHT", 0, -LOOK_NAME_HEIGHT)
   row.pets = lookGrid(control, "Pet", ns.Core.PETS, ns.CampScene.pet, function(key) core:setLook({ pet = key }) end)
-  row.pets:SetPoint("TOPRIGHT", row.hats, "BOTTOMRIGHT", 0, -LOOK_NAME_HEIGHT)
-  row.preview = ns.CampScene.figure(row)
-  control:SetSize(row.hats:GetWidth(),
-    row.hats:GetHeight() + row.pets:GetHeight() + 2 * LOOK_NAME_HEIGHT)
-  placeControl(row, control)
+  row.pets:SetPoint("TOPRIGHT", row.hats, "BOTTOMRIGHT", 0, -LOOK_NAME_HEIGHT - LOOK_SECTION_GAP)
+  row.label:ClearAllPoints()
+  row.preview = ns.CampScene.figure(control)
+  row.control = control
+  control:SetPoint("CENTER")
   return row
+end
+
+local function sizeGrid(grid, pitch)
+  local gap = math.min(3, pitch - LOOK_MIN_CELL)
+  local rowsNeeded = math.ceil(#grid.cells / LOOK_COLUMNS)
+  grid:SetSize(LOOK_COLUMNS * pitch - gap, rowsNeeded * pitch - gap)
+  for i, cell in ipairs(grid.cells) do
+    cell:SetSize(pitch - gap, pitch - gap)
+    cell:SetPoint("TOPLEFT", (i - 1) % LOOK_COLUMNS * pitch, -math.floor((i - 1) / LOOK_COLUMNS) * pitch)
+  end
+end
+
+local function sizeLook(row, width)
+  local room = math.min(LOOK_MAX_WIDTH, width - 2 * LOOK_INSET)
+  local pitch = math.max(LOOK_MIN_CELL + 1, math.floor(room / (LOOK_COLUMNS + LOOK_PREVIEW_COLUMNS)))
+  sizeGrid(row.hats, pitch)
+  sizeGrid(row.pets, pitch)
+  local height = row.hats:GetHeight() + row.pets:GetHeight() + 2 * LOOK_NAME_HEIGHT + LOOK_SECTION_GAP
+  row.control:SetSize(room, height)
+  local stageWidth = room - row.hats:GetWidth()
+  local target = math.min(stageWidth / LOOK_ART_WIDTH, (height - LOOK_NAME_HEIGHT) / LOOK_ART_HEIGHT)
+  local unit = ns.CampScene.fitUnit(row.preview, target)
+  row.label:SetPoint("TOP", row.control, "TOPLEFT", stageWidth / 2, -2)
+  row.preview:SetTarget(unit)
+  row.preview:SetPoint("BOTTOM", row.control, "LEFT", stageWidth / 2, -LOOK_NAME_HEIGHT / 2 - LOOK_FEET * unit)
 end
 
 local function ownRow()
@@ -312,28 +359,23 @@ local function ownRow()
   end
 end
 
-local function drawGrid(grid, chosen, label, setArt)
+local function drawGrid(grid, chosen, setArt)
   for _, cell in ipairs(grid.cells) do
     setArt(cell.art, cell.key)
     local selected = cell.key == (chosen or "none")
     cell.chosen:SetShown(selected)
-    local edgeColor = selected and SELECTED_EDGE or Skin.BORDER
+    local edgeColor = selected and Skin.WARM or Skin.BORDER
     for _, edge in ipairs(cell.edges) do edge:SetColorTexture(unpack(edgeColor)) end
   end
-  grid.shownName = label
-  grid.name:SetText(label)
 end
 
-local function drawLook()
+local function drawLook(width)
+  sizeLook(lookRow, width)
   local look = core:look()
-  drawGrid(lookRow.hats, look.hat, look.hatLabel, function(art, key) art:SetHat(key) end)
-  drawGrid(lookRow.pets, look.pet, look.petLabel, function(art, key) art:SetPet(key) end)
-  local own = ownRow()
-  if own and own.classFilename then
-    lookRow.preview:SetClass(own.classFilename, { hat = look.hat, pet = look.pet, race = own.race, sex = own.sex })
-  else
-    lookRow.preview:Hide()
-  end
+  drawGrid(lookRow.hats, look.hat, function(art, key) art:SetHat(key) end)
+  drawGrid(lookRow.pets, look.pet, function(art, key) art:SetPet(key) end)
+  lookRow.own = ownRow()
+  previewLook(look)
 end
 
 -- WoW: addons can't copy to the clipboard.
@@ -387,8 +429,9 @@ local extras = { paused = createLeave }
 
 local FIND_HELP = {
   "Sometimes the game breaks BFF's hidden channel, and your Crew moves on to a new one. "
-    .. "If you were offline then, you can end up behind on the old one.",
-  "Press Find them while a friend you can't see is online. Only the one left behind needs to press it.",
+    .. "Anyone offline then can end up behind on the old one.",
+  "Press Find them while a friend you can't see is online. It only finds friends who have moved ahead of you, "
+    .. "so BFF may tell you to ask your friend to press it instead.",
 }
 local REPORT_HELP = {
   "Opens a report to copy into a CurseForge comment or Discord. It's the same as /bff report.",
@@ -413,19 +456,16 @@ local function createTroubleshooting()
   return { heading = sectionHeading("Troubleshooting"), rows = { findRow, reportRow } }
 end
 
-StaticPopupDialogs.BFF_CREW_CHAT = {
-  text = "%s\n\n%s",
-  button1 = YES,
-  button2 = NO,
-  OnAccept = function(_, change) change.apply() end,
-  timeout = 0,
-  whileDead = true,
-  hideOnEscape = true,
-}
-
-local function confirmCrewChat(question, apply)
+local function confirmCrewChat(question, apply, clearing)
   local chat = core:crewChat()
-  if chat then StaticPopup_Show("BFF_CREW_CHAT", question, chat.confirm, { apply = apply }) end
+  if not chat then return end
+  ns.Dialog.show({
+    title = "Crew Chat",
+    text = question .. "\n\n" .. chat.confirm,
+    accept = clearing and "Clear" or "Confirm",
+    primary = not clearing,
+    onAccept = apply,
+  })
 end
 
 local function crewChatFailed(reason)
@@ -467,7 +507,7 @@ local function editCrewChat()
 end
 
 local function clearCrewChat()
-  confirmCrewChat("Clear the Crew chat?", function() core:clearCrewChat() end)
+  confirmCrewChat("Clear the Crew chat?", function() core:clearCrewChat() end, true)
 end
 
 local function chatField(form, label, maxLetters)
@@ -620,26 +660,16 @@ local function placeRow(row, y, first, width)
   row.line:ClearAllPoints()
   row.line:SetPoint("TOPLEFT", left, 0)
   row.line:SetPoint("TOPRIGHT", -INSET, 0)
-  local labelWidth = width - left - INSET - row.control:GetWidth() - CONTROL_GAP - helpWidth
-  row.label:SetWidth(row == lookRow and LOOK_PREVIEW_WIDTH or math.max(1, labelWidth))
-  local height = math.max(ROW, row.label:GetStringHeight() + 2 * ROW_PAD, row.control:GetHeight() + 2 * ROW_PAD)
-  row.label:ClearAllPoints()
-  if row == lookRow then
-    row.preview:ClearAllPoints()
-    if labelWidth >= 2 * LOOK_PREVIEW_WIDTH then
-      row.label:SetJustifyH("LEFT")
-      row.label:SetPoint("LEFT", left, 0)
-      row.preview:SetPoint("CENTER", row.control, "LEFT", -LOOK_PREVIEW_WIDTH / 2 - 8, 0)
-    else
-      row.label:SetJustifyH("CENTER")
-      row.label:SetPoint("LEFT", left, 20)
-      row.preview:SetPoint("TOP", row.label, "BOTTOM", 0, -8)
-    end
-  else
+  local height = math.max(ROW, row.control:GetHeight() + 2 * ROW_PAD)
+  if row ~= lookRow then
+    local labelWidth = width - left - INSET - row.control:GetWidth() - CONTROL_GAP - helpWidth
+    row.label:SetWidth(math.max(1, labelWidth))
+    height = math.max(height, row.label:GetStringHeight() + 2 * ROW_PAD)
+    row.label:ClearAllPoints()
     row.label:SetPoint("LEFT", row, "TOPLEFT", left, -height / 2)
+    row.control:ClearAllPoints()
+    row.control:SetPoint("RIGHT", row, "TOPRIGHT", -INSET, -height / 2)
   end
-  row.control:ClearAllPoints()
-  row.control:SetPoint("RIGHT", row, "TOPRIGHT", -INSET, -height / 2)
   if row.help then
     row.help:ClearAllPoints()
     local textWidth = math.min(row.label:GetStringWidth(), row.label:GetWidth())
@@ -677,7 +707,7 @@ function SettingsTab.draw(page)
 
   local box = nameRow.box
   if not box:HasFocus() and not hasError(nameRow) then showName() end
-  drawLook()
+  drawLook(width)
   if crew and not codeRow.box:HasFocus() then
     codeRow.box.shown = crew.code
     codeRow.box:SetText(crew.code)

@@ -193,9 +193,6 @@ function Api.install(dbOverride)
   G.SOUNDKIT = setmetatable({}, { __index = function() return 0 end })
   G.PlaySound = noop
   G.PlaySoundFile = noop
-  G.StaticPopupDialogs = {}
-  G.StaticPopup_Show = none
-  G.StaticPopup_Hide = noop
   G.UISpecialFrames = {}
   G.SlashCmdList = {}
   G.hooksecurefunc = function(target, name, fn)

@@ -40,29 +40,6 @@ local expanded = {}
 
 local classColor = Skin.classColor
 
-StaticPopupDialogs.BFF_REMOVE_ALT = {
-  text = "Remove %s from this Crew's Roster for everyone? Playing this character again adds them back.",
-  button1 = "Remove",
-  button2 = CANCEL,
-  OnAccept = function(_, alt)
-    local ok, reason = core:removeAlt(alt.memberId, alt.guid)
-    if not ok then ns.say(ns.MESSAGES[reason]) end
-  end,
-  timeout = 0,
-  whileDead = true,
-  hideOnEscape = true,
-}
-
-StaticPopupDialogs.BFF_REMOVE_MEMBER = {
-  text = "Hide %s and all their characters just for you? They stay in the Crew and everyone else can still see them.",
-  button1 = "Hide",
-  button2 = CANCEL,
-  OnAccept = function(_, memberId) core:removeMember(memberId) end,
-  timeout = 0,
-  whileDead = true,
-  hideOnEscape = true,
-}
-
 function RosterTab.order()
   return order
 end
@@ -87,7 +64,15 @@ local function showMenu(owner)
       if not character.main and not character.playing then
         local ok, reason = core:canRemoveAlt(row.memberId, character.guid)
         local remove = root:CreateButton("Remove Alt...", function()
-          StaticPopup_Show("BFF_REMOVE_ALT", character.fullName, nil, { memberId = row.memberId, guid = character.guid })
+          ns.Dialog.show({
+            title = "Remove Alt",
+            text = ("Remove %s from this Crew's Roster for everyone? Playing this character again adds them back."):format(character.fullName),
+            accept = "Remove",
+            onAccept = function()
+              local removed, failure = core:removeAlt(row.memberId, character.guid)
+              if not removed then ns.say(ns.MESSAGES[failure]) end
+            end,
+          })
         end)
         if not ok then
           remove:SetEnabled(false)
@@ -100,7 +85,12 @@ local function showMenu(owner)
       local name = row.displayName or character.name
       root:CreateButton(("When does %s play?"):format(name), function() ns.Panel.showPlayTimes(row.memberId) end)
       root:CreateButton(("Hide %s..."):format(name), function()
-        StaticPopup_Show("BFF_REMOVE_MEMBER", name, nil, row.memberId)
+        ns.Dialog.show({
+          title = "Hide Member",
+          text = ("Hide %s and all their characters just for you? They stay in the Crew and everyone else can still see them."):format(name),
+          accept = "Hide",
+          onAccept = function() core:removeMember(row.memberId) end,
+        })
       end)
     end
   end)

@@ -308,6 +308,10 @@ function Gossip:compare(name)
   self.resync[name] = self.now() + RESYNC_DELAY
 end
 
+function Gossip:digest()
+  return digest(self)
+end
+
 function Gossip:sendFailed(name)
   if type(name) ~= "string" then return end
   self.transfers[name] = nil

@@ -703,6 +703,7 @@ whispers = ns.Whispers.new(PREFIX, {
   received = function(text, name) core:received(text, name) end,
   queued = function(name) presence:whispered(name) end,
   chunk = function(name, queued, refused) presence:chunk(name, queued, refused) end,
+  dropped = function(name) presence:unsentDropped(name) end,
   failed = onFailed,
   lost = function(key, got, total)
     local name = presence:peer(key) or key
@@ -770,6 +771,10 @@ function ChannelLink.search(channels, done, keepSearching)
   return true
 end
 
+function ChannelLink.peerList()
+  return presence:peerList()
+end
+
 function ChannelLink.inChannel(name)
   return presence:has(name)
 end
@@ -820,4 +825,8 @@ end
 
 function ChannelLink.sendCompact(shorter, encode, progress, kind)
   send(encode, nil, progress, kind, shorter)
+end
+
+function ChannelLink.whisper(message, names)
+  if sendable() then whispers:send(names, function() return message end, nil, nil, "DIGEST") end
 end
