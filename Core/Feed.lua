@@ -777,6 +777,10 @@ function Feed:describe(entry)
   }
 end
 
+function Feed:kept()
+  return self.db.feed
+end
+
 function Feed:since(time)
   local list = {}
   local log = self.db.feed

@@ -214,6 +214,14 @@ local function sendBeforeOwn(self)
   end
 end
 
+local function stoodOn(self, mapId)
+  if self.doings:state() == "flying" then return end
+  local ledger = self.session.ledger
+  local own, guid = ledger:own(), ledger:playing()
+  local character = own and guid and own.characters[guid]
+  if character then self.session.diary:zone(guid, self.now(), mapId, character.level) end
+end
+
 local announce, shareWhere, shareDoing, awaySummary, tellNewerBff, settingIn
 
 local function becameOneMember(self, folded)
@@ -239,6 +247,7 @@ local function crewHost(self)
     itemLink = self.itemLink,
     itemLook = self.itemLook,
     findItem = self.findItem,
+    zoneOf = self.zoneOf,
     doings = self.doings,
     Gossip = self.Gossip,
     compact = self.link.sendCompact ~= nil,
@@ -312,6 +321,7 @@ function Core.new(deps)
     questDone = type(deps.questDone) == "function" and deps.questDone or nil,
     findItem = type(deps.findItem) == "function" and deps.findItem or nil,
     locate = type(deps.locate) == "function" and deps.locate or nil,
+    zoneOf = type(deps.zoneOf) == "function" and deps.zoneOf or nil,
     lockdown = type(deps.lockdown) == "function" and deps.lockdown or function() return false end,
     Gossip = type(deps.gossip) == "table" and deps.gossip or ns.Gossip,
     linkUp = false,
@@ -320,7 +330,7 @@ function Core.new(deps)
     doings = ns.Doing.new(deps.now),
   }, Core)
   self.sessionStart = deps.now()
-  self.where = ns.Where.new(deps.now, self.locate)
+  self.where = ns.Where.new(deps.now, self.locate, function(mapId) stoodOn(self, mapId) end)
   self.facts = ns.Slots.facts(deps.ruleset)
   self.slots = ns.Slots.open(deps.db, self.facts, deps.random, deps.now)
   self.rulesetRepair = repairText(self.slots.repaired)
@@ -426,6 +436,16 @@ function Core:updateOwn(character)
   end
 end
 
+function Core:diary()
+  local saved = self.session.diary:saved()
+  return saved, ns.Diary.counts(saved)
+end
+
+function Core:deleteDiary()
+  local now = self.now()
+  self.slots:eachSaved(function(slot) ns.Diary.erase(slot, now) end)
+end
+
 function Core:legacyPoints(points)
   self.ownLegacyPoints = points
   local ledger = self.session.ledger
@@ -465,12 +485,43 @@ local function partyMembers(self, party)
   return list
 end
 
+local function isUnit(character, unit)
+  if type(unit.guid) == "string" then return character.guid == unit.guid end
+  if type(unit.name) ~= "string" or character.name:lower() ~= unit.name:lower() then return false end
+  return type(unit.lastName) ~= "string" or character.lastName == nil or character.lastName == unit.lastName
+end
+
+local function crewCharacter(self, unit)
+  local found
+  for _, record in self.session.ledger:records() do
+    for guid, character in pairs(record.left and {} or record.characters) do
+      if isUnit(character, unit) then
+        if found and found ~= guid then return nil end
+        found = guid
+      end
+    end
+  end
+  return found
+end
+
+local function crewCharacters(self, party)
+  local there, guids = { [self.session.ledger:playing() or ""] = true }, {}
+  for _, unit in ipairs(party) do
+    there[type(unit) == "table" and crewCharacter(self, unit) or ""] = true
+  end
+  there[""] = nil
+  for guid in pairs(there) do guids[#guids + 1] = guid end
+  table.sort(guids)
+  return guids
+end
+
 function Core:encounterEnded(encounter)
   local name, reason = ns.Clears.cleared(encounter, self.finalBosses)
   if not name then return nil, reason end
   if not self.session.slot.crew then return nil, "noCrew" end
   local members = partyMembers(self, encounter.party)
   local now = self.now()
+  self.session.diary:clear(name, now, crewCharacters(self, encounter.party))
   if self.session.ledger:changeOwn(function(record) return ns.Clears.add(record, name, now, members) end) then
     self.session:ownChanged("clear", "now")
   end
@@ -1310,6 +1361,11 @@ local SETTINGS = {
     key = "paused", section = SHARING, kind = "toggle",
     label = "Appear offline: send nothing, so your Crew sees you as offline",
     saved = onFlag("paused"), inSlot = true,
+  },
+  {
+    key = "diary", section = SHARING, kind = "toggle",
+    label = "Keep a Diary: where you and your Crew went and what you did, day by day. Stays on this computer",
+    saved = offFlag("diaryOff"),
   },
   {
     key = "crewChat", section = CREW_CHAT, kind = "toggle",

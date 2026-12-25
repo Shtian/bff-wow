@@ -35,6 +35,13 @@ function CrewSession.new(host, id, slot, initialLogin, reloaded)
     findItem = host.findItem,
   })
   self.goals = ns.Goals.new(slot, self.ledger, host.now, host.maxLevel)
+  self.diary = ns.Diary.new({
+    slot = slot,
+    ledger = self.ledger,
+    on = function() return host.setting("diary") end,
+    zoneOf = host.zoneOf,
+  })
+  self.diary:begin(self.feed:kept())
   self.pocket = ns.Pocket.new({
     now = host.now,
     rows = host.rows,
@@ -221,6 +228,7 @@ function CrewSession:ownChanged(kind, urgency, change)
   local rules = OWN_CHANGES[kind]
   change = change or {}
   local entries = self.slot.crew and rules.entries and rules.entries(self, change) or {}
+  self.diary:entries(entries)
   if rules.pocket then rules.pocket(self, change) end
   self.pocket:animate(entries, self.host.scene())
   petNews(self, entries, rules.petCue)
@@ -344,7 +352,9 @@ function CrewSession:tick()
 end
 
 function CrewSession:removeMember(id)
+  local record = self.ledger:record(id)
   if not self.ledger:remove(id) then return false end
+  self.diary:memberRemoved(id, record)
   self.gossip:forget(id)
   self.feed:dropMember(id)
   self.spares:memberRemoved()
@@ -391,6 +401,7 @@ local function takeInOwnCopy(self, copy, from)
   self.spares:ownTakenIn(renumbered)
   self.playTimes:addElsewhere(copy.playTimes)
   self.feed:ownTakenIn(before)
+  self.diary:recordChanged(before, copy)
   self:moveUpTo(own.generation or 0, "your other computer")
   self:checkGoals(true)
   self:sendOwnNow()
@@ -422,10 +433,12 @@ function CrewSession:recogniseYou(caughtUp)
 end
 
 local function mergeYourOtherRecord(self, record, from)
+  local before = self.ledger:record(record.id)
   local kept = self.ledger:mergeYours(record, from)
   self.host.traceData(from, record, kept)
   if not kept then return false end
   self.slot.crew.unheard = nil
+  self.diary:recordChanged(before, record)
   self.feed:dataMerged()
   self.goals:dataMerged()
   if not self.gossip.listening then self:recogniseYou() end
@@ -445,6 +458,8 @@ local function mergeRecord(self, record, from)
   self.goals:dataMerged()
   if before and not record.left and self.feed:isSettled() then self.pocket:merged(before, record) end
   local entries, reactions, attached = self.feed:recordChanged(before, record)
+  self.diary:recordChanged(before, record, self.host.doings:of(record.id) == "flying")
+  self.diary:entries(entries)
   self.host.announce(entries, reactions, self.spares:recordChanged(before, record))
   playReactions(self, attached)
   if ns.Goals.countedChanged(before, record) then self:checkGoals(true) end

@@ -23,6 +23,8 @@ local function report(options)
       options.askedKeys = keys
       return { members = options.members or {}, matches = options.matches or {} }
     end,
+    diary = function() return {}, { zones = 12, milestones = 3, clears = 2, left = 1 } end,
+    setting = function(_, key) return key == "diary" end,
     joinFailure = function() return options.failure end,
     elsewhere = function() return options.elsewhere or {} end,
     ruleset = function()
@@ -59,6 +61,7 @@ describe("/bff report", function()
       "Last join failure: none since the last join",
       "Channel generation: 0 (saved) · moves this session: 0",
       "In an instance: party · chat messaging lockdown: yes",
+      "Diary: on · zones: 12 · milestones: 3 · clears: 2 · Members who left: 1",
       "Peers in the channel: none",
       "Other Members: none",
       "",

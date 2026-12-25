@@ -131,6 +131,29 @@ function Snapshot.locate()
   return ok and location or nil
 end
 
+-- WoW: Enum.UIMapType numbers a zone 3; continents are 2, and caves and micro maps are above 3.
+local ZONE_MAP = Enum and Enum.UIMapType and Enum.UIMapType.Zone or 3
+local MOST_PARENTS = 10
+local zones = {}
+
+local function findZone(mapId)
+  for _ = 1, MOST_PARENTS do
+    local info = C_Map.GetMapInfo(mapId)
+    if not info then return nil end
+    if info.mapType == ZONE_MAP then return mapId end
+    mapId = info.parentMapID
+  end
+  return nil
+end
+
+function Snapshot.zoneOf(mapId)
+  if not zones[mapId] then
+    local ok, found = pcall(findZone, mapId)
+    zones[mapId] = ok and found or nil
+  end
+  return zones[mapId]
+end
+
 local function readable(value)
   if issecretvalue and issecretvalue(value) then return nil end
   return value

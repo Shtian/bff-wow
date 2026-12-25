@@ -213,9 +213,17 @@ local function placeable(slot, key, facts, now)
   return key == DEFAULT, false
 end
 
+local function keepDiary(slot, from)
+  if type(from) == "table" and type(from.diary) == "table" then
+    slot.diary = ns.Diary.merge(slot.diary, from.diary)
+  end
+end
+
 local function dropBlank(db, entry)
+  local blank = db.crews[entry.blank]
   if entry.blank ~= nil then db.crews[entry.blank] = nil end
   entry.blank = nil
+  return blank
 end
 
 local function forget(entry, id)
@@ -226,9 +234,9 @@ end
 
 local function place(db, key, id)
   local entry = db.rulesets[key]
-  dropBlank(db, entry)
-  append(entry.crews, id)
   local slot = db.crews[id]
+  keepDiary(slot, dropBlank(db, entry))
+  append(entry.crews, id)
   slot.ruleset, slot.provisional = key, nil
   return slot
 end
@@ -344,13 +352,14 @@ local function waitingCrew(db, key, now)
   return id, slot, reachableServerIds(db, key, slot, now)
 end
 
-local function dropSameCode(db, entry, code)
+local function dropSameCode(db, entry, code, into)
   local dropped = false
   for _, list in ipairs({ entry.crews, entry.left }) do
     for i = #list, 1, -1 do
       local crew = db.crews[list[i]].crew
       if type(crew) == "table" and crew.code == code then
         forget(entry, list[i])
+        keepDiary(into, db.crews[list[i]])
         db.crews[list[i]] = nil
         table.remove(list, i)
         dropped = true
@@ -443,13 +452,15 @@ function Entry:leave(id)
   remove(entry.left, id)
   table.insert(entry.left, 1, id)
   forget(entry, id)
-  dropBlank(self.db, entry)
-  return self:blank()
+  local dropped = dropBlank(self.db, entry)
+  local blankId, blank = self:blank()
+  keepDiary(blank, dropped)
+  return blankId, blank
 end
 
 function Entry:rejoin(id, guid)
   if not remove(self.entry.left, id) then return nil end
-  dropBlank(self.db, self.entry)
+  keepDiary(self.db.crews[id], dropBlank(self.db, self.entry))
   append(self.entry.crews, id)
   return self:use(id, guid)
 end
@@ -458,6 +469,12 @@ function Entry:delete(id)
   if not remove(self.entry.left, id) then return false end
   self.db.crews[id] = nil
   return true
+end
+
+function Entry:eachSaved(visit)
+  for _, slot in pairs(self.db.crews) do
+    if type(slot) == "table" then visit(slot) end
+  end
 end
 
 function Entry:ids()
@@ -487,7 +504,8 @@ function Entry:waitingWithCode(code)
 end
 
 function Entry:placeWaiting(id, guid)
-  local replaced = dropSameCode(self.db, self.entry, self.db.crews[id].crew.code)
+  local slot = self.db.crews[id]
+  local replaced = dropSameCode(self.db, self.entry, slot.crew.code, slot)
   place(self.db, self.key, id)
   return self:use(id, guid), replaced
 end

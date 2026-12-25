@@ -50,6 +50,7 @@ Core/Deaths.lua
 Core/CharacterFile.lua
 Core/Rares.lua
 Core/Goals.lua
+Core/Diary.lua
 Core/Where.lua
 Core/Doing.lua
 Core/WhatsNew.lua

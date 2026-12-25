@@ -38,6 +38,7 @@ function FakeNet.new(options)
     questTitles = options.questTitles or {},
     questTags = options.questTags or {},
     finalBosses = options.finalBosses,
+    zones = options.zones,
     clients = {},
     queue = {},
     wire = {},
@@ -451,6 +452,7 @@ local function newCore(client, initialLogin)
       return daylight.isDay, daylight.hour, daylight.minute
     end,
     locate = function() return copy(client.location) end,
+    zoneOf = function(mapId) return net.zones and net.zones[mapId] end,
     itemLink = function(itemString) return net.items[itemString] end,
     itemLook = function(itemId) return net.looks[itemId] end,
     questTitle = function(questId) return net.questTitles[questId] end,
