@@ -90,6 +90,25 @@
 
 
 
+
+## 3.0.0
+<sub>2026-12-25</sub>
+
+- *(major)*
+  Your Crew can update to BFF 3 at its own pace.
+
+  Friends on BFF 2 and 3 still sync with each other. Two friends on BFF 3 send smaller updates during play. Anyone still on BFF 1 needs to update to sync again.
+- *(minor)*
+  BFF now finds friends who ended up in a different channel than you.
+
+  When the game breaks your Crew's channel, BFF moves to a new one, and a friend who was offline at the time could stay behind for good. BFF now reaches out to missing friends every 10 minutes, so you end up in the same channel again without pressing Find them.
+- *(minor)*
+  Compare outgoing sync traffic in a live graph.
+
+  Use /bff debug traffic to compare the whispers BFF sends with the estimated size of the same updates in full format. Close the graph to stop measuring.
+- *(patch)* Internal: Removed AceComm and separated addon whispers, chunking and compression from Crew logic.
+- *(patch)* Internal: Bug reports no longer fill up with "No player named ..." lines caused by other addons.
+
 ## 2.40.0
 <sub>2026-12-24</sub>
 
