@@ -114,7 +114,7 @@ Merging to `main` opens or updates the "Versioned release" PR. Merging that publ
 
 ## Community
 
-Join the [BFF Discord](https://discord.gg/5bgyqhHFv) to chat, share an idea, or follow new releases. Bugs and ideas are just as welcome in [GitHub issues](https://github.com/Shtian/bff-wow/issues) or in the comments on [CurseForge](https://www.curseforge.com/wow/addons/bff-best-friends-in-forever).
+Join the [BFF Discord](https://discord.gg/UUgabv2DHQ) to chat, share an idea, or follow new releases. Bugs and ideas are just as welcome in [GitHub issues](https://github.com/Shtian/bff-wow/issues) or in the comments on [CurseForge](https://www.curseforge.com/wow/addons/bff-best-friends-in-forever).
 
 ## Support
 
