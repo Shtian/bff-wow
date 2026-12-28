@@ -23,6 +23,7 @@ Comm/Payload.lua
 Comm/Whispers.lua
 
 Core/Codec.lua
+Core/Json.lua
 Core/Text.lua
 Core/Commands.lua
 Core/Changelog.lua
@@ -57,6 +58,8 @@ Core/WhatsNew.lua
 Core/Stray.lua
 Core/Pocket.lua
 Core/Slots.lua
+Core/Globe.lua
+Core/Story.lua
 Core/Compact.lua
 Core/SplitCrew.lua
 Core/Traffic.lua
@@ -91,6 +94,8 @@ UI/RosterTab.lua
 UI/FeedTab.lua
 UI/TrophiesTab.lua
 UI/PlayTimesTab.lua
+UI/StoryGlobe.lua
+UI/StoryTab.lua
 UI/SparesTab.lua
 UI/ProfessionsTab.lua
 UI/DungeonsTab.lua

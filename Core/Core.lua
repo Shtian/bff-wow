@@ -222,7 +222,7 @@ local function stoodOn(self, mapId)
   if character then self.session.diary:zone(guid, self.now(), mapId, character.level) end
 end
 
-local announce, shareWhere, shareDoing, awaySummary, tellNewerBff, settingIn
+local announce, shareWhere, shareDoing, awaySummary, tellNewerBff, settingIn, changedSettings, labelOf
 
 local function becameOneMember(self, folded)
   for _, id in ipairs({ folded.stays, folded.goes }) do
@@ -311,6 +311,7 @@ function Core.new(deps)
     listener = deps.listener,
     initialLogin = deps.initialLogin == true,
     maxLevel = deps.maxLevel,
+    version = ns.Changelog.version(deps.version),
     utcOffset = type(deps.utcOffset) == "number" and deps.utcOffset or 0,
     daylight = type(deps.daylight) == "function" and deps.daylight or function() end,
     finalBosses = type(deps.finalBosses) == "table" and deps.finalBosses or ns.Clears.FINAL_BOSSES,
@@ -444,6 +445,31 @@ end
 function Core:deleteDiary()
   local now = self.now()
   self.slots:eachSaved(function(slot) ns.Diary.erase(slot, now) end)
+end
+
+function Core:storyFacts()
+  if not self.session.slot.crew then return nil end
+  local facts = ns.Story.facts(self.session.diary:saved(), self.session.ledger)
+  local title, text = ns.Story.words(facts)
+  return {
+    title = title, text = text, fire = facts.fire,
+    alone = facts.friends == 0, keepsDiary = self:setting("diary"),
+  }
+end
+
+function Core:story()
+  if not self.session.slot.crew then return nil end
+  local made = ns.Story.link(self.account, {
+    playing = self.session.id, now = self.now(), version = self.version, settings = changedSettings(self),
+  })
+  local dropped = {}
+  for i, id in ipairs(made.dropped) do dropped[i] = labelOf(self.slots:slot(id), self.slots:ledger(id)) end
+  return {
+    text = made.text,
+    crews = made.crews, left = made.left, dropped = dropped,
+    crewsText = made.text and ns.Story.crewsText(made.crews, made.left) or nil,
+    droppedText = made.text and ns.Story.droppedText(dropped) or nil,
+  }
 end
 
 function Core:legacyPoints(points)
@@ -1360,11 +1386,11 @@ local SETTINGS = {
   {
     key = "paused", section = SHARING, kind = "toggle",
     label = "Appear offline: send nothing, so your Crew sees you as offline",
-    saved = onFlag("paused"), inSlot = true,
+    saved = onFlag("paused"), inSlot = true, stays = true,
   },
   {
     key = "diary", section = SHARING, kind = "toggle",
-    label = "Keep a Diary: where you and your Crew went and what you did, day by day. Stays on this computer",
+    label = "Keep a Diary: where you and your Crew went and what you did, day by day. It stays on this computer until you open Our story",
     saved = offFlag("diaryOff"),
   },
   {
@@ -1422,7 +1448,7 @@ local SETTINGS = {
   {
     key = "panelPlace", section = NOTIFICATIONS, kind = "panelPlace",
     label = "BFF window size and position", button = "Reset",
-    saved = windowPlace("panelPlace"),
+    saved = windowPlace("panelPlace"), stays = true,
   },
   {
     key = "toasts", section = TOASTS, kind = "toggle",
@@ -1437,7 +1463,7 @@ local SETTINGS = {
   {
     key = "toastPosition", section = TOASTS, kind = "position",
     label = "Where toasts appear", button = "Move",
-    saved = screenPosition("toastPosition"),
+    saved = screenPosition("toastPosition"), stays = true,
   },
   {
     key = "pocketCamp", section = POCKET_CAMP, kind = "toggle",
@@ -1475,7 +1501,7 @@ local SETTINGS = {
     label = "A crate by the fire for unseen Spare notices",
     saved = offFlag("pocketCampSparesOff"),
   },
-  { key = "pocketCampPosition", kind = "position", saved = screenPosition("pocketCampPosition") },
+  { key = "pocketCampPosition", kind = "position", saved = screenPosition("pocketCampPosition"), stays = true },
   {
     key = "pocketCampScale", kind = "percent",
     saved = percent("pocketCampScale", 100, Core.POCKET_CAMP_MIN_SCALE, Core.POCKET_CAMP_MAX_SCALE),
@@ -1512,6 +1538,15 @@ end
 
 function settingIn(saved, key)
   return settingFor(key).saved.read(saved)
+end
+
+function changedSettings(self)
+  local changed, defaults = {}, {}
+  for _, setting in ipairs(SETTINGS) do
+    local value = settingIn(self.account, setting.key)
+    if not setting.stays and value ~= settingIn(defaults, setting.key) then changed[setting.key] = value end
+  end
+  return changed
 end
 
 function Core:setting(key)
@@ -1926,7 +1961,7 @@ local function defaultLabel(slot, ledger)
   return shown
 end
 
-local function labelOf(slot, ledger)
+function labelOf(slot, ledger)
   return type(slot.label) == "string" and slot.label or defaultLabel(slot, ledger)
 end
 

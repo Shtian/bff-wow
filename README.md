@@ -32,6 +32,8 @@ A World of Warcraft: Forever addon for friends who don't always play at the same
 </tr>
 </table>
 
+**Our story.** BFF keeps a diary of where your crew went and what you did. Copy the link from **Our story** and watch it on a map, day by day, at [bffcamp.com](https://bffcamp.com).
+
 ## Start a crew
 
 1. Everyone in the group installs BFF.
@@ -43,7 +45,7 @@ A World of Warcraft: Forever addon for friends who don't always play at the same
 | Command | What it does |
 |---|---|
 | `/bff` | Open or close the panel (also a key binding and the minimap button) |
-| `/bff roster`, `/bff feed`, `/bff trophies`, `/bff playtimes`, `/bff spares`, `/bff professions`, `/bff dungeons`, `/bff quests`, `/bff catches`, `/bff whatsnew` | Open the panel on that tab |
+| `/bff roster`, `/bff feed`, `/bff trophies`, `/bff playtimes`, `/bff story`, `/bff spares`, `/bff professions`, `/bff dungeons`, `/bff quests`, `/bff catches`, `/bff whatsnew` | Open the panel on that tab |
 | `/bff spares add <item>` | Offer an item from your bags: shift-click it in after `add` |
 | `/bff start`, `/bff join <code>`, `/bff leave` | Start, join or leave a crew |
 | `/bff code` | Show your crew code |

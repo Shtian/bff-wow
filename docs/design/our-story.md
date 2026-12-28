@@ -1,6 +1,6 @@
 # Our story
 
-**Status:** draft, not built. It gets its own page, a badge and a headline when it's new, a line in While you were away now and then, and **Import a backup** in Settings (2026-12-28). Making the link and importing a backup are both proven with the site's own code ([below](#what-has-been-tried)), and copying and pasting up to 150,000 characters works in game.
+**Status:** the page and the link are built. **Import a backup**, the badge, the headline and the reminders aren't yet. It gets its own page, a badge and a headline when it's new, a line in While you were away now and then, and **Import a backup** in Settings (2026-12-28). Making the link and importing a backup are both proven with the site's own code ([below](#what-has-been-tried)), and copying and pasting up to 150,000 characters works in game.
 
 **The site's side** is built and live: `Shtian/bff-wow-web`. Where its docs and its code differ, this follows the code (`src/logic/export.ts`, `people.ts`, `diary.ts` in `prototypes/stack`).
 
@@ -100,7 +100,7 @@ The page is drawn with the addon's own code in `prototypes/our-story`: `node pro
 | **Add memories** | Log in to write about the best evenings together. |
 | **Keep a backup** | Log in to save one. You can import it in Settings. |
 
-The small panel has shorter lines, and so does any panel where the long ones don't fit, as when Keep a Diary is off. All four are always above the link.
+The small panel has shorter lines, and so does any panel where the long ones don't fit, as when Keep a Diary is off. The very smallest has only the four names. All four are always above the link.
 
 A list of days, bars for each day, a map that plays in the panel, a book, and small fires for other Crews were tried and dropped.
 
@@ -115,7 +115,7 @@ A list of days, bars for each day, a map that plays in the panel, a book, and sm
 
 **The fire** is in the zone the Crew has the most days in, the same rule as the site's. The zone's place on the globe is worked out from the site's map. BFF doesn't know where other Crews are.
 
-**The globe turns into place** each time the page opens, as on the site: from the open sea behind it, slowing down over 2.4 seconds. Then the fire lights. After that only the whirlpool in the sea turns, slowly, as on the site. The globe doesn't turn again when the panel is resized or redrawn. It is one picture of 1024 × 1024 with 48 frames of the globe and 24 of the whirlpool, made by `art.mjs`. Everything else on the page is there from the start, so nobody waits to copy the link. Decided 2026-12-28.
+**The globe turns into place** each time the page opens, as on the site: from the open sea behind it, slowing down over 2.4 seconds. Then the fire lights. After that only the whirlpool in the sea turns, slowly, as on the site. The globe doesn't turn again when the panel is resized or redrawn. It is one picture of 1024 × 1024 with 48 frames of the globe and 24 of the whirlpool, made by `scripts/story-art.mjs` from the site's own map. Everything else on the page is there from the start, so nobody waits to copy the link. Decided 2026-12-28.
 
 **The line in While you were away** is one more row, with a book. A band with a button, and a quiet link in the footer, were tried and dropped.
 
@@ -238,8 +238,8 @@ Importing the same backup twice changes nothing.
 
 ## Code
 
-- **`Core/Story.lua`,** pure. `Story.content(db, options)` makes the table and `Story.text(content)` the JSON. It has its own small JSON writer, where a list is marked as one, for rules 4 and 5.
-- **Core's interface:** `story()` gives `{ text, crews, left, dropped }`, `storyFacts()` the facts, and `storyShown()` notes that the link was made. It starts from `self.account`, with the active slot first.
+- **`Core/Story.lua`,** pure. `Story.content(db, options)` makes the table, `Story.text(content)` the JSON and `Story.link(db, options)` the link within the limits. **`Core/Json.lua`** is its small JSON writer, where a list is marked as one, for rules 4 and 5. **`Core/Globe.lua`** has the site's place for each zone map.
+- **Core's interface:** `story()` gives `{ text, crews, left, dropped }`, `storyFacts()` the facts, and `storyShown()` (with the reminders) notes that the page was opened. It starts from `self.account`, with the active slot first.
 - **Settings** are those that differ from their default, by `SETTINGS` in Core, so a new setting comes along by itself. `paused` and the four window places are skipped.
 - **`Core/Backup.lua`,** pure. `Backup.read(json)` gives the content or `damaged`, `Backup.summary(content)` what the check shows, and `Backup.into(db, content)` changes the saved data. It has its own small JSON reader, with a limit on depth.
 - **Core's command** `importBackup(content)` runs it, starts the session over and calls `recogniseYou()`.
@@ -293,7 +293,7 @@ And for the link: over each limit above, it is still one the site takes, or ther
 
 ## What has been tried
 
-`prototypes/our-story/export.lua` makes the link from saved data. On a Crew played by BFF's own code, with a Member who left, the site's `readExport` took it, and the story was the same as from the site's stand-in (`tools/bff-buttons.html`). The four sizes above were read too.
+`prototypes/our-story/export.lua` made the first link from saved data. On a Crew played by BFF's own code, with a Member who left, the site's `readExport` took it, and the story was the same as from the site's stand-in (`tools/bff-buttons.html`). The four sizes above were read too.
 
 `prototypes/our-story/import.lua` reads a backup back. `import_try.lua` makes a link, runs it through the site's own code for reading an export and making a backup, wipes BFF and imports it. Its ten cases cover 11–16, 19, 20 and the first half of 21 above and pass, with BFF's own sessions talking to each other. It does Crews, not yet settings (17) the question about the Character (18), or the Diary of someone Removed (21). To run it: `BFF_WEB=<checkout of the site> busted prototypes/our-story/import_try.lua`.
 

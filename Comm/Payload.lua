@@ -52,6 +52,24 @@ function Payload.body(text)
   if #text <= ns.Framing.MAX_BYTES then return LibDeflate:DecodeForWoWAddonChannel(text:sub(2)) end
 end
 
+local ADDRESS_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+local function lettersFor(first, second, third)
+  local bits = first * 65536 + (second or 0) * 256 + (third or 0)
+  local letters = {}
+  for i = 1, third and 4 or second and 3 or 2 do
+    local at = math.floor(bits / 64 ^ (4 - i)) % 64 + 1
+    letters[i] = ADDRESS_LETTERS:sub(at, at)
+  end
+  return table.concat(letters)
+end
+
+function Payload.forAddress(text)
+  local packed, letters = LibDeflate:CompressDeflate(text), {}
+  for i = 1, #packed, 3 do letters[#letters + 1] = lettersFor(packed:byte(i, i + 2)) end
+  return table.concat(letters)
+end
+
 local function dictionary(previous)
   local text = previous:sub(-MAX_DICTIONARY)
   return LibDeflate:CreateDictionary(text, #text, LibDeflate:Adler32(text))

@@ -42,6 +42,7 @@ local TABS = {
   { key = "roster", label = "Roster", module = ns.RosterTab },
   { key = "feed", label = "Feed", module = ns.FeedTab, badge = function(core) return core:unseen() end },
   { key = "playtimes", label = "Play Times", module = ns.PlayTimesTab },
+  { key = "story", label = "Our story", module = ns.StoryTab },
   { key = "trophies", startsGroup = true, label = "Trophies", module = ns.TrophiesTab },
   { key = "spares", label = "Spares", module = ns.SparesTab, badge = function(core) return core:unseenSpares() end },
   { key = "professions", label = "Professions", module = ns.ProfessionsTab },

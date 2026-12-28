@@ -96,6 +96,8 @@ stds.wow = {
     "OpenWorldMap",
     "ShowUIPanel",
     "UnitIsAFK",
+    "IsControlKeyDown",
+    "IsMetaKeyDown",
     "IsShiftKeyDown",
     "IsMouseButtonDown",
     "IsInInstance",

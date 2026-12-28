@@ -18,6 +18,7 @@ local ENTRIES = {
   { name = "feed", group = "tab", forms = { form("", "open the Feed tab") } },
   { name = "trophies", group = "tab", aliases = { "goals" }, forms = { form("", "open the Trophies tab") } },
   { name = "playtimes", group = "tab", aliases = { "play", "when" }, forms = { form("", "open the Play Times tab") } },
+  { name = "story", group = "tab", forms = { form("", "open Our story, with the link to bffcamp.com") } },
   { name = "spares", group = "tab", forms = {
     form("", "open the Spares tab"),
     form("add <item>", "put up an item from your bags as a Spare: shift-click it in after add",

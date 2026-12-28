@@ -73,6 +73,10 @@ A heatmap of the hours each friend usually plays, in your own time zone, so you 
 
 ![When everyone plays](https://raw.githubusercontent.com/Shtian/bff-wow/main/docs/gallery/out/08-when.png)
 
+### Our story
+
+BFF keeps a diary of where your crew went and what you did together. Copy the link from Our story and watch it unfold on a map, day by day, at [bffcamp.com](https://bffcamp.com). Your crew's fire burns on the globe there, among everyone else's. The addon never contacts the site: nothing leaves your computer unless you open the link.
+
 ### Dungeons together
 
 See which friends are close to your level, and the dungeons you can run together. Click a friend to see the dungeons that fit you both.

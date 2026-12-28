@@ -410,6 +410,10 @@ function commands.playtimes()
   ns.Panel.showPlayTimes(nil)
 end
 
+function commands.story()
+  ns.Panel.show("story")
+end
+
 function commands.professions()
   ns.Panel.show("professions")
 end
