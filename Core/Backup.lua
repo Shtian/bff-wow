@@ -319,19 +319,14 @@ local function heldSlot(db, entry, key, code, me)
       if tableOr(tableOr(db.crews[id]).crew).code == code then return id end
     end
   end
-  local unplaced
   for id, slot in pairs(db.crews) do
     slot = tableOr(slot)
-    if tableOr(slot.crew).code == code then
-      local isUnplaced = slot.ruleset == nil
-      if isUnplaced ~= (entry == nil) and isYours(slot, me) then
-        if entry then ns.Slots.placeIn(db, entry, key, id) end
-        return id
-      end
-      if isUnplaced and not entry then unplaced = id end
+    if tableOr(slot.crew).code == code and (not entry or slot.ruleset == nil) and isYours(slot, me) then
+      if entry then ns.Slots.placeIn(db, entry, key, id) end
+      return id
     end
   end
-  return unplaced
+  return nil
 end
 
 local function newSlot(db, entry, key, saved, code, memberId, random)

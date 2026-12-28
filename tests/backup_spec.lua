@@ -418,6 +418,7 @@ describe("Import a backup", function()
     local net, clients, ns = playedCrew()
     local ann, bob, cat = unpack(clients)
     local code = ann.core:crew().code
+    local older = backupOf(ns, ann)
     claimed(net, ann, bob, 19019, "Item-old")
     local text, oldId = backupOf(ns, ann), ann.memberId
     bob:logout()
@@ -433,7 +434,7 @@ describe("Import a backup", function()
     return net, ann, text, {
       items = { ["19019"] = "Item-old", ["18832"] = "Item-new" },
       winners = { ["19019"] = bob.memberId, ["18832"] = dan.memberId },
-    }, bob
+    }, bob, older
   end
 
   it("keeps the bag item and the winner with their Spare when both sides used the same number", function()
@@ -450,12 +451,13 @@ describe("Import a backup", function()
   end)
 
   it("keeps them too in a Crew you aren't in at the moment", function()
-    local net, ann, text, both, bob = claimedTwice()
+    local net, ann, text, both, bob, older = claimedTwice()
     local first = ann.core:crews().list[1].id
     assert(ann.core:startCrew("Ann"))
     ann:relink()
     net:run(SETTLED)
-    for _ = 1, 2 do import(net, ann, text) end
+    import(net, ann, text)
+    import(net, ann, older)
     assert(ann.core:switchCrew(first))
     ann:relink()
     net:run(SETTLED + 70)
@@ -509,6 +511,20 @@ describe("Import a backup", function()
     assert.equal(1, #contentOf(ann).crews)
     assert.is_nil(ann.core:elsewhere().ask)
     assert.same({ 471, 1132 }, raresOf(ann, ann.memberId))
+  end)
+
+  it("keeps two Crews with one code apart when neither has a Ruleset", function()
+    local net, clients, ns = playedCrew()
+    local ann = clients[1]
+    local content = contentOf(ann)
+    content.crews[1].ruleset = nil
+    local other = json.decode(json.encode(content.crews[1]))
+    other.me.id, other.me.main = "someoneelse", "Player-9-Ann"
+    other.me.characters = { { guid = "Player-9-Ann", name = "Ann", level = 12 } }
+    content.crews[2] = other
+    wipe(net, ann)
+    import(net, ann, packed(ns, content))
+    assert.equal(2, #contentOf(ann).crews)
   end)
 
   it("finds a Crew here that isn't placed on a Ruleset yet", function()

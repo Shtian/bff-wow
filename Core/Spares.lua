@@ -468,7 +468,7 @@ local function fill(into, from)
   return into
 end
 
-local function takeBackNow(db, from)
+local function takeBackInto(db, from)
   db.spareItems = db.spareItems or {}
   for character, list in pairs(from.spareItems) do
     db.spareItems[character] = fill(db.spareItems[character] or {}, list)
@@ -478,9 +478,10 @@ local function takeBackNow(db, from)
 end
 
 function Spares.takeBack(db, from, onceYouAre)
-  if not onceYouAre then return takeBackNow(db, from) end
+  if not onceYouAre then return takeBackInto(db, from) end
   db.sparesOf = db.sparesOf or {}
-  db.sparesOf[onceYouAre] = from
+  db.sparesOf[onceYouAre] = db.sparesOf[onceYouAre] or {}
+  takeBackInto(db.sparesOf[onceYouAre], from)
 end
 
 function Spares:becameOneMember(folded)
@@ -491,7 +492,7 @@ function Spares:becameOneMember(folded)
     if from then
       db.sparesOf[id] = nil
       if id == folded.goes then Spares.renumber(from, folded.tombstone and folded.tombstone.moved or {}) end
-      takeBackNow(db, from)
+      takeBackInto(db, from)
     end
   end
 end
