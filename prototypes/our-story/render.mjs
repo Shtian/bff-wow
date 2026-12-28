@@ -12,7 +12,7 @@ const swap = (text, from, to) => { if (!text.includes(from)) throw new Error("re
 let source = readFileSync(join(panel, "render.mjs"), "utf8");
 source = swap(source, `import { execFileSync } from "node:child_process";`, `import { execFileSync, execFile } from "node:child_process";\nimport { promisify } from "node:util";`);
 source = source.replace(/const runScenes = \(\) => \{[\s\S]*?\n {2}\};\n {2}let data = runScenes\(\);/, () => `const runScenes = async () => {
-    const all = await Promise.all(["G", "W", "I"].map(async (v) => {
+    const all = await Promise.all(["G", "N", "W", "I"].map(async (v) => {
       const file = join(build, "story-" + v + ".json");
       await promisify(execFile)("luajit", ["prototypes/our-story/scenes.lua", file], { cwd: root, env: { ...process.env, VARIANT: v }, maxBuffer: 1e8 });
       return JSON.parse(readFileSync(file, "utf8"));

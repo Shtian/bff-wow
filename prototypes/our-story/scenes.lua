@@ -5,27 +5,84 @@ local VARIANT = os.getenv("VARIANT")
 local function build(env)
   local ns, Wow, TO_UI = env.ns, env.Wow, env.TO_UI
   local proto = assert(loadfile("prototypes/our-story/story.lua"))()(ns, kit)
+  kit.drawPlate = proto.plate
   local function hotspot(find, to)
     return function()
       local b = Wow.boxOf(find())
       return { { x = b.x, y = b.y, w = b.w, h = b.h, to = to } }
     end
   end
-  if VARIANT == "W" then
+  local scenes = {}
+  local function popup(id, summary, draw, to)
     local button
-    return { {
-      id = VARIANT, scenery = "away.jpg", cover = { 740, 228, 440, 384 },
+    scenes[#scenes + 1] = {
+      id = id, scenery = "away.jpg", cover = { 740, 228, 440, 384 },
       setup = function()
         ns.Panel.hide()
-        ns.Away.show(env.recorded.away)
-        button = proto.away(VARIANT)
+        ns.Away.show(summary)
+        button = draw(_G.BFFAway)
         env.at(_G.BFFAway, 960, 440)
       end,
       frames = function() return { _G.BFFAway } end,
-      hot = hotspot(function() return button end, "page"),
-    } }
+      hot = hotspot(function() return button end, to or "page"),
+    }
   end
-  local scenes = {}
+  if VARIANT == "W" then
+    for _, line in ipairs({
+      { "Wweek", "Our story has its first week in it" },
+      { "Wclear", "Your first clear of The Deadmines is in Our story" },
+      { "Whundred", "100 days together, all in Our story" },
+      { "Wyear", "A year ago, Our story began" },
+      { "Wnew", "Our story has 12 new days to read" },
+    }) do
+      popup(line[1], env.recorded.away, function(away) return proto.away.line(away, line[2]) end)
+    end
+    return scenes
+  end
+  if VARIANT == "N" then
+    local update = { title = "BFF UPDATED TO 3.2.0", more = "4 more changes", lines = { proto.headline.title, proto.headline.short } }
+    local alone = { date = "28 Dec", update = update, stories = { total = 0, cards = {}, rows = {}, pageSize = 4, updateScene = { scene = "quiet" } } }
+    local both = setmetatable({ update = update }, { __index = env.recorded.away })
+    popup("Nboth", both, function(away) return proto.away.withNews(away) end)
+    popup("Nalone", alone, function(away) return proto.away.updateOnly(away) end)
+    local function entries(...)
+      local list = {}
+      for i, each in ipairs({ ... }) do list[i] = { kind = each[1], kindName = each[1], title = each[2], detail = each[3] } end
+      return list
+    end
+    local view = {
+      headline = true, title = "Updated to 3.2.0", line = "5 changes since 3.1.0",
+      releases = {
+        { version = "3.2.0", date = "28 Dec", new = true, entries = entries(
+          { "minor", "Import a backup", "Had BFF on another computer? Bring your Crews, your Diary and your settings back in Settings." },
+          { "minor", "Sample change", "The other changes in the release are listed here, as today." },
+          { "patch", "Sample fix", "A smaller one." }) },
+        { version = "3.1.0", date = "21 Dec", entries = entries({ "minor", "An older change" }, { "patch", "An older fix" }) },
+      },
+    }
+    local function panel(id, tab, badge, dot, find, to)
+      scenes[#scenes + 1] = {
+        id = id, scenery = "roster.jpg",
+        setup = function()
+          if _G.BFFAway then _G.BFFAway:Hide() end
+          kit.badge, kit.dot = badge, dot
+          ns.core.whatsNew = function() return view end
+          ns.core.openWhatsNew = function() end
+          ns.core.hasNewChanges = function() return tab ~= "whatsnew" and badge ~= nil end
+          ns.core:setPanelPlace(895 * TO_UI, 583 * TO_UI, 602 * TO_UI, Wow.SCREEN_H - 78 * TO_UI)
+          ns.Panel.show(tab)
+          ns.Panel.versionLabel:SetText("3.2.0")
+          ns.Panel.refresh()
+        end,
+        frames = function() return { _G.BFFPanel } end,
+        hot = hotspot(find, to or "page"),
+      }
+    end
+    panel("Nbadge", "roster", "New", false, function() return kit.storyButton end)
+    panel("Npage", "whatsnew", "New", false, function() return kit.next end)
+    panel("Ndot", "roster", nil, true, function() return kit.storyButton end)
+    return scenes
+  end
   if VARIANT == "I" then
     local function add(id, show, to, after)
       scenes[#scenes + 1] = {
@@ -119,6 +176,11 @@ end
 local extras = {]])
     end), "@" .. path)
   end
+  if path == "UI/WhatsNewTab.lua" then
+    return loadstring(patched(path, function(text)
+      return swap(text, "  local y = -INSET\n", "  local y = -INSET\n  if data and data.headline then y = PROTO_KIT.drawPlate(view.content, y, inner) end\n")
+    end), "@" .. path)
+  end
   if path ~= "UI/Panel.lua" then return loadfile(path) end
   return loadstring(patched(path, function(text)
     text = swap(text, "  setup.codeError:SetWidth(SETUP_COLUMN)\n", [[
@@ -131,8 +193,18 @@ local extras = {]])
   import:SetSize(import.label:GetStringWidth() + 16, 22)
   PROTO_KIT.firstImport = import
 ]])
+    text = swap(text, "  version.label:SetText(ns.VERSION)\n", "  version.label:SetText(ns.VERSION)\n  Panel.versionLabel = version.label\n")
+    text = swap(text, "      button.badge:SetShown(count > 0 and tab ~= entry.key)\n", [[
+      button.badge:SetShown((count == "New" or count ~= "" and count > 0) and tab ~= entry.key)
+      if entry.key == "story" then
+        PROTO_KIT.storyButton = button
+        button.dot = button.dot or Skin.unreadDot(button)
+        button.dot:SetPoint("RIGHT", -14, 0)
+        button.dot:SetShown(PROTO_KIT.dot == true)
+      end
+]])
     return swap(text, '  { key = "trophies", startsGroup = true,',
-      '  { key = "story", label = "Our story", module = PROTO_STORY },\n  { key = "trophies", startsGroup = true,')
+      '  { key = "story", label = "Our story", module = PROTO_STORY, badge = function() return PROTO_KIT.badge or "" end },\n  { key = "trophies", startsGroup = true,')
   end), "@" .. path)
 end
 local late = {}

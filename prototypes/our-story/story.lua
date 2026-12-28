@@ -340,10 +340,68 @@ return function(ns, kit)
     return f
   end
 
-  local AWAY = {}
+  local function globeWithFire(parent, unit)
+    local globe = picture(parent, "StoryGlobe", 146, 146, unit)
+    lightFire(globe, 73, 73, 64, unit)
+    return globe
+  end
 
-  function AWAY.W(away)
-    local line = CreateFrame("Button", nil, away)
+  local HEADLINE = {
+    over = "NEW IN BFF 3.2.0", title = "Your Crew has a story now",
+    text = "Watch it unfold on a map, day by day, and light your Crew's fire on the globe.",
+    short = "Watch it on a map, day by day, at bffcamp.com.",
+  }
+
+  local function headlineText(parent, x, width, height, withButton)
+    local items = {
+      { Skin.label(parent, "section", GOLD) },
+      { para(parent, "story", WARM, HEADLINE.title, width), gap = 8 },
+      { para(parent, "text", TEXT, HEADLINE.text, width), gap = 5 },
+    }
+    items[1][1]:SetText(HEADLINE.over)
+    if withButton then
+      local open = Skin.button(parent, "Open Our story", function() end)
+      open:SetPrimary(true)
+      items[4] = { open, gap = 11 }
+      kit.next = open
+    end
+    local tall = 0
+    for _, item in ipairs(items) do tall = tall + (item.gap or 0) + heightOf(item[1]) end
+    stack(parent, x, -(height - tall) / 2, items)
+  end
+
+  local whatsNew = {}
+  function whatsNew.plate(parent, y, width)
+    local HEIGHT = 158
+    local plate = kit.plate
+    if not plate then
+      plate = CreateFrame("Frame", nil, parent)
+      Skin.litWash(plate, Skin.LIT_PLATE_FROM, Skin.LIT_PLATE_TO)
+      for _, side in ipairs({ "BOTTOM", "LEFT", "RIGHT" }) do Skin.edge(plate, side, Skin.LIT_PLATE_EDGE) end
+      Skin.edge(plate, "TOP", Skin.LIT_PLATE_TOP)
+      globeWithFire(plate, 1):SetPoint("RIGHT", -10, 0)
+      headlineText(plate, 14, width - 146 - 38, HEIGHT, true)
+      kit.plate = plate
+    end
+    plate:ClearAllPoints()
+    plate:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, y)
+    plate:SetSize(width, HEIGHT)
+    plate:Show()
+    return y - HEIGHT - 14
+  end
+
+  local AWAY = {}
+  local function onTop(away)
+    if kit.over then kit.over:Hide() end
+    kit.over = CreateFrame("Frame", nil, away)
+    kit.over:SetAllPoints()
+    kit.over:SetFrameLevel(away:GetFrameLevel() + 20)
+    return kit.over
+  end
+
+  function AWAY.line(away, words)
+    local over = onTop(away)
+    local line = CreateFrame("Button", nil, over)
     line:SetHeight(40)
     line:SetPoint("BOTTOMLEFT", 14, 50)
     line:SetPoint("BOTTOMRIGHT", -14, 50)
@@ -351,7 +409,7 @@ return function(ns, kit)
     pixels(line, BOOK, BOOK_COLORS, 1.4):SetPoint("LEFT", 0, 0)
     local label = Skin.label(line, "body", TEXT)
     label:SetPoint("LEFT", 32, 0)
-    label:SetText("Our story has 8 new days to read")
+    label:SetText(words)
     local action = Skin.label(line, "text", WARM)
     action:SetPoint("RIGHT", -4, 0)
     action:SetText("Read it")
@@ -359,5 +417,35 @@ return function(ns, kit)
     return line
   end
 
-  return { import = IMPORT, away = function(name) return AWAY[name](_G.BFFAway) end }
+  function AWAY.updateOnly(away)
+    local over = onTop(away)
+    away.hero:Hide()
+    local hero = CreateFrame("Frame", nil, over)
+    hero:SetPoint("TOPLEFT", 1, -Skin.HEADER_HEIGHT)
+    hero:SetSize(480, 164)
+    Skin.fill(hero, Skin.WINDOW)
+    globeWithFire(hero, 1):SetPoint("RIGHT", -16, 0)
+    headlineText(hero, 18, 280, 164)
+    away.open:SetText("Open Our story")
+    local more = Skin.button(over, "What's new", function() end)
+    more:SetPoint("RIGHT", away.open, "LEFT", -8, 0)
+    for _, child in ipairs({ away:GetChildren() }) do
+      if child ~= away.open and child.label and child.label:GetText() == "Dismiss" then
+        child:ClearAllPoints()
+        child:SetPoint("RIGHT", more, "LEFT", -8, 0)
+      end
+    end
+    return away.open
+  end
+
+  function AWAY.withNews(away)
+    onTop(away)
+    local open = Skin.button(kit.over, "Open Our story", function() end)
+    open.label:SetFontObject(Skin.fonts.small)
+    open:SetSize(open.label:GetStringWidth() + 16, 20)
+    open:SetPoint("RIGHT", away.whatsNew, "LEFT", -8, 0)
+    return open
+  end
+
+  return { import = IMPORT, away = AWAY, headline = HEADLINE, plate = whatsNew.plate }
 end

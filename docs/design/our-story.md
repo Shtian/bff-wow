@@ -1,6 +1,6 @@
 # Our story
 
-**Status:** draft, not built. It gets its own page, a line in While you were away, and **Import a backup** in Settings (2026-12-28). Making the link and importing a backup are both proven with the site's own code ([below](#what-has-been-tried)), and copying and pasting up to 150,000 characters works in game.
+**Status:** draft, not built. It gets its own page, a badge and a headline when it's new, a line in While you were away now and then, and **Import a backup** in Settings (2026-12-28). Making the link and importing a backup are both proven with the site's own code ([below](#what-has-been-tried)), and copying and pasting up to 150,000 characters works in game.
 
 **The site's side** is built and live: `Shtian/bff-wow-web`. Where its docs and its code differ, this follows the code (`src/logic/export.ts`, `people.ts`, `diary.ts` in `prototypes/stack`).
 
@@ -121,11 +121,51 @@ A list of days, bars for each day, a map that plays in the panel, a book, and sm
 
 **The facts** come from the Diary of the Crew you're playing with: days written down, the first of them, different zones, clears, and Members in the Crew.
 
-**The line in While you were away:** "Our story has 8 new days to read", with **Read it**, which opens the page. "New" means since the link was last made: BFF can't know what was read on the site.
+## How players hear about it
 
-- At most every two weeks, and only when the Diary has new days since the link was last made.
-- Before the first time: once, when the Diary has seven days. "Our story has its first week in it."
-- Never the only thing in the popup. It doesn't open it by itself.
+Proposed 2026-12-28, drawn in the prototype under **When it's new** and **Reminders**. It is told once when it arrives, and after that only when something worth reading has happened.
+
+### When it arrives
+
+**A headline in What's new.** For the release that brings it, a lit plate with the globe is above "Updated to 3.2.0": "Your Crew has a story now", one sentence, and **Open Our story**. It is there while the release is new on that visit. After that the change is a row like any other.
+
+**While you were away** says the same thing, once per update as today:
+
+- With no other news, the globe takes the place of the fireside picture, and the gold button is **Open Our story**. **What's new** is beside it.
+- With other news, it is the first line of the update's band, with a small **Open Our story** next to **What's new**.
+
+The headline belongs to the change whose title starts with "Our story:" in the bump file, so nothing odd shows in `CHANGELOG.md` or on Discord. `WhatsNew.HEADLINES` has the words, the picture and the page it opens, and a later feature can have one too. One headline at a time, the newest. Someone who jumps over the release still gets it, as long as it is among the newest 8 releases.
+
+**A New badge in the menu,** on **Our story**. It goes away for good when the page is opened, or 14 days after it first showed. A fresh install doesn't get it, since everything is new then. Neither does someone without a Crew, until they have one.
+
+### After that
+
+One row in While you were away, with a book and **Read it**, which opens the page. The first of these that is true is used:
+
+| When | Words |
+|---|---|
+| The Crew's Diary began a year ago, or two, or more | A year ago, Our story began |
+| The Diary has 30 days, 100, 200, and so on | 100 days together, all in Our story |
+| The Crew's first clear of a dungeon, and you were in it | Your first clear of The Deadmines is in Our story |
+| The Diary has seven days, and the page was never opened | Our story has its first week in it |
+| 10 new days in the Diary since the page was opened, or 10 in all if it never was, and 30 days since the last row | Our story has 12 new days to read |
+
+While the row's news is unread, **Our story** in the menu has the Unread dot. It goes away like the badge: when the page is opened, or after 14 days.
+
+**What keeps it from nagging:**
+
+- At most one row every 14 days, for all Crews together. The headline counts as one.
+- Something counts only if it happened after the last row and after the page was last opened, and at most 14 days ago. So nothing is said twice, and nothing old is dug up.
+- After two rows in a row without opening the page, only years and whole hundreds are said. Opening it starts over.
+- Never the only thing in the popup, and it doesn't open it by itself. It waits for the next one, up to the 14 days.
+- With the popup turned off, or **Keep a Diary** off, there is no row and no dot.
+- No toast, no sound and no chat line.
+
+"New" means since the page was opened, which is when the link is made. BFF can't know what was read on the site.
+
+**One place where it helps to say it at once:** the question before **Delete Diary** in Settings gets "To keep a copy, open Our story and save a backup first." Leaving a Crew doesn't need it, since a Crew you've left is still in the link.
+
+**Not used:** "your fire is burning down". The site keeps a saved Crew's fire, and BFF can't know if yours is saved, so it would often be wrong. A toast after a dungeon was dropped too: the group is still playing then.
 
 ## Import a backup
 
@@ -189,7 +229,8 @@ Importing the same backup twice changes nothing.
 - **`UI/ImportBackup.lua`** draws the three steps.
 - **`Comm/Payload.lua`** gets `fromBackup(text)`, which gives the JSON or one of `notABackup`, `tooNew` and `damaged`. It takes both kinds of base64. It also gets `forAddress(text)`: LibDeflate's `CompressDeflate`, then base64. BFF already ships LibDeflate, and tests can run it.
 - **`UI/StoryTab.lua`** draws the page. It shows "One moment." and makes the link on the next frame.
-- **Saved:** `storyShownAt` and `storyRemindedAt` in the Crew's slot.
+- **`Core/StoryNews.lua`,** pure: which row to say, if any, from the Diary, the clears, the time and what is saved. Core asks it in `awaySummary`, after the other news and only when there is some. `storyMark()` gives the menu `"new"`, `"unread"` or nothing.
+- **Saved,** for the whole account since one link has every Crew: `db.story = { openedAt, saidAt, ignored, badgeAt, badgeDone }`. No list of what was said is needed. `badgeDone` is set from the start on a fresh install.
 - **`/bff story`** opens it.
 
 **Not the client's own JSON.** Forever has `C_EncodingUtil` with JSON, deflate and Base64, which answers the site's open question. But its `SerializeJSON` may fail on tables with numbers for names, and offline tests can't run it. Its `CompressString` is the way out if LibDeflate turns out to be slow in game.
@@ -205,7 +246,8 @@ Importing the same backup twice changes nothing.
 7. A Removed Member's Characters aren't anywhere but in `removed`.
 8. Broken saved data is skipped and never an error.
 9. The messages sent are the same whether or not the link is made.
-10. The line in While you were away follows its rules.
+10. The row in While you were away: each of the five, the order between them, 14 days between two, two unopened in a row, a thing that happens inside the 14 days, never alone, and nothing with the popup or the Diary off.
+    The badge: gone when opened, gone after 14 days, not on a fresh install. The headline: only for its own release, once in the popup, and the row waits 14 days after it.
 
 For the import:
 
@@ -263,6 +305,6 @@ Then read one real link on the site's dev deployment before the release, and don
 
 1. **The page and the link,** `minor`. Core, tests, the page, `/bff story`, the changed words, **Our story** in `CONTEXT.md`.
 2. **Import a backup,** `minor`, in the same release as the page. The site and the page both promise it.
-3. **The line in While you were away,** `minor`.
+3. **The headline, the New badge and the rows in While you were away,** `minor`, in the same release too. The headline only works in the release that brings the page.
 
 **Not in this:** writing memories in BFF, and a fire link, which the site no longer needs from BFF.
