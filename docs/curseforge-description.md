@@ -2,7 +2,7 @@
 
 BFF is for a small group of friends who don't always play at the same time. It shows everyone's characters, levels and whereabouts, tells you what your friends did while you were away, and can keep a little campfire on screen with every friend who's online. No server, no account, and no shared guild needed.
 
-**New: [bffcamp.com](https://bffcamp.com).** Watch your crew's story unfold on a map, day by day, and light your crew's fire on the globe. Copy the link from **Our story** in BFF to get there. It's optional, and nothing leaves your computer unless you open the link.
+**New in v3.2.0: [bffcamp.com](https://bffcamp.com).** Watch your crew's story unfold on a map, day by day, and light your crew's fire on the globe. Copy the link from **Our story** in BFF to get there. It's optional, and nothing leaves your computer unless you open the link.
 
 ## Get started
 
