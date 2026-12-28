@@ -94,12 +94,13 @@ The page is drawn with the addon's own code in `prototypes/our-story`: `node pro
 |---|---|
 | Headline | 18 days together |
 | Under it | 14 zones, 6 dungeon clears and 5 friends |
+| Above the list | On **bffcamp.com** you can |
 | **Light your Crew's fire** | It burns among other Crews' on the globe. Visit theirs, and leave a log to say hello. |
 | **Play the story** | Watch it unfold on a map, day by day. |
 | **Add memories** | Log in to write about the best evenings together. |
 | **Keep a backup** | Log in to save one. You can import it in Settings. |
 
-The smallest panel has shorter lines, so all four fit above the link.
+The small panel has shorter lines, and so does any panel where the long ones don't fit, as when Keep a Diary is off. All four are always above the link.
 
 A list of days, bars for each day, a map that plays in the panel, a book, and small fires for other Crews were tried and dropped.
 
@@ -114,7 +115,7 @@ A list of days, bars for each day, a map that plays in the panel, a book, and sm
 
 **The fire** is in the zone the Crew has the most days in, the same rule as the site's. The zone's place on the globe is worked out from the site's map. BFF doesn't know where other Crews are.
 
-**The globe turns into place** each time the page opens, as on the site: from the open sea behind it, slowing down over 2.4 seconds. Then the fire lights. After that it stands still, and it doesn't turn again when the panel is resized or redrawn. It is one picture of 1024 × 1024 with 48 frames, made by `art.mjs`. Everything else on the page is there from the start, so nobody waits to copy the link. Decided 2026-12-28.
+**The globe turns into place** each time the page opens, as on the site: from the open sea behind it, slowing down over 2.4 seconds. Then the fire lights. After that only the whirlpool in the sea turns, slowly, as on the site. The globe doesn't turn again when the panel is resized or redrawn. It is one picture of 1024 × 1024 with 48 frames of the globe and 24 of the whirlpool, made by `art.mjs`. Everything else on the page is there from the start, so nobody waits to copy the link. Decided 2026-12-28.
 
 **The line in While you were away** is one more row, with a book. A band with a button, and a quiet link in the footer, were tried and dropped.
 

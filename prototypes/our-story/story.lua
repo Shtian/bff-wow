@@ -152,7 +152,29 @@ return function(ns, kit)
     local left, top = (frame % SPIN.across) * SPIN.cell, math.floor(frame / SPIN.across) * SPIN.cell
     art.texture:SetTexCoord(left / SPIN.side, (left + SPIN.cell) / SPIN.side, top / SPIN.side, (top + SPIN.cell) / SPIN.side)
   end
-  local function spinIn(art, fire)
+  local POOL = { x = 62, y = 59, side = 28, across = 5, frames = 24, takes = 4.5, corner = 6 * SPIN.cell }
+  local function whirl(art, unit)
+    local pool = art:CreateTexture(nil, "ARTWORK", nil, 1)
+    pool:SetTexture(ART .. SPIN.name, "CLAMP", "CLAMP", "NEAREST")
+    pool:SetPoint("TOPLEFT", POOL.x * unit, -POOL.y * unit)
+    pool:SetSize(POOL.side * unit, POOL.side * unit)
+    pool:Hide()
+    local passed, shown = 0, nil
+    return function(elapsed)
+      passed = (passed + elapsed) % POOL.takes
+      local frame = math.floor(passed / POOL.takes * POOL.frames)
+      if frame == shown then return end
+      shown = frame
+      local left, top = POOL.corner + (frame % POOL.across) * POOL.side, POOL.corner + math.floor(frame / POOL.across) * POOL.side
+      pool:SetTexCoord(left / SPIN.side, (left + POOL.side) / SPIN.side, top / SPIN.side, (top + POOL.side) / SPIN.side)
+      pool:Show()
+    end
+  end
+  local function comeAlive(art, fire, turnPool, spins)
+    if not spins then
+      art:SetScript("OnUpdate", function(_, elapsed) turnPool(elapsed) end)
+      return
+    end
     local passed, shown = 0, 0
     showFrame(art, 0)
     fire:SetAlpha(0)
@@ -163,8 +185,8 @@ return function(ns, kit)
         shown = frame
         showFrame(art, frame)
       end
+      if passed >= SPIN.takes then turnPool(elapsed) end
       fire:SetAlpha(math.max(0, math.min(1, (passed - SPIN.takes) / SPIN.lights)))
-      if passed >= SPIN.takes + SPIN.lights then art:SetScript("OnUpdate", nil) end
     end)
   end
 
@@ -201,24 +223,32 @@ return function(ns, kit)
       { CHEST, CHEST_COLORS, "Keep a backup", "Log in to save one. You can import it in Settings.", "Log in to save one." },
     },
   }
-  local function pitch(frame, words, x, room, width)
-    local tight = room < 270
+  local pitch
+  function pitch(parent, words, x, room, width, isShort)
+    local tight = isShort or room < 270
+    local frame = CreateFrame("Frame", nil, parent)
+    frame:SetAllPoints()
     local items = {
       { para(frame, "story", GOLD, kit.title or words.title, width) },
       { para(frame, "text", TEXT, kit.facts or words.facts, width), gap = 3 },
+      { para(frame, "text", TEXT, "On |cffffd14abffcamp.com|r you can", width), gap = tight and 8 or 14 },
     }
     for i, perk in ipairs(words.perks) do
       local row = CreateFrame("Frame", nil, frame)
       pixels(row, perk[1], perk[2], 1.6):SetPoint("TOPLEFT", 0, -1)
       local name = para(row, "body", WARM, perk[3], width - 32)
       name:SetPoint("TOPLEFT", 32, 0)
-      local text = para(row, "text", MUTED, width < 280 and perk[5] or perk[4], width - 32)
+      local text = para(row, "text", MUTED, (isShort or width < 280) and perk[5] or perk[4], width - 32)
       text:SetPoint("TOPLEFT", 32, -name:GetStringHeight() - 2)
       row:SetSize(width, name:GetStringHeight() + 2 + text:GetStringHeight())
-      items[#items + 1] = { row, gap = i == 1 and (tight and 12 or 18) or tight and 8 or 12 }
+      items[#items + 1] = { row, gap = i == 1 and (tight and 6 or 9) or tight and 7 or 11 }
     end
     local tall = 0
     for _, item in ipairs(items) do tall = tall + (item.gap or 0) + heightOf(item[1]) end
+    if tall > room - 16 and not isShort then
+      frame:Hide()
+      return pitch(parent, words, x, room, width, true)
+    end
     stack(frame, x, -math.max(8, (room - tall) / 2), items)
   end
 
@@ -228,8 +258,10 @@ return function(ns, kit)
     local globe = picture(frame, kit.live and SPIN.name or "StoryGlobe", 146, 146, unit)
     globe:SetPoint("TOPRIGHT", -8, -(room - 146 * unit) / 2)
     local fire = lightFire(globe, 73, 73, 64, unit)
-    if kit.live then showFrame(globe, SPIN.frames - 1) end
-    if kit.spins then spinIn(globe, fire) end
+    if kit.live then
+      showFrame(globe, SPIN.frames - 1)
+      comeAlive(globe, fire, whirl(globe, unit), kit.spins)
+    end
     pitch(frame, WORDS, 16, room, math.min(350, page.width - 146 * unit - 34))
   end
 
