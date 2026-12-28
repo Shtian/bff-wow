@@ -315,7 +315,7 @@ local function restoreCrew(ns, db, saved, now, random)
   slot.questMarks = filled(slot.questMarks, numbered(saved.questMarks, 2))
   slot.spareItems = filledByCharacter(slot.spareItems, saved.spareItems)
   for _, field in ipairs({ "givenNames", "spareWinners" }) do slot[field] = filled(slot[field], numbered(saved[field], 1)) end
-  slot.nextSpare = math.max(slot.nextSpare or 1, saved.nextSpare or 1, highestSpare(me) + 1)
+  slot.nextSpare = math.max(slot.nextSpare or 1, saved.nextSpare or 1, highestSpare(me) + 1, highestSpare(slot.records[slot.memberId]) + 1)
   if not saved.left and indexOf(entry.crews, id) then
     for guid in pairs(tableOr(saved.characters)) do entry.lastUsed[guid] = entry.lastUsed[guid] or id end
   end
