@@ -77,6 +77,8 @@ A heatmap of the hours each friend usually plays, in your own time zone, so you 
 
 BFF keeps a diary of where your crew went and what you did together. Copy the link from Our story and watch it unfold on a map, day by day, at [bffcamp.com](https://bffcamp.com). Your crew's fire burns on the globe there, among everyone else's. The addon never contacts the site: nothing leaves your computer unless you open the link.
 
+Save your story there and you have a backup too: import it in Settings to get your crews, diary and settings back on a new computer.
+
 ### Dungeons together
 
 See which friends are close to your level, and the dungeons you can run together. Click a friend to see the dungeons that fit you both.

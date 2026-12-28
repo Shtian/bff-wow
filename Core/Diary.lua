@@ -349,6 +349,7 @@ function Diary:memberRemoved(id, record)
     if isHeld(self, guid) then theirs[guid] = nil end
   end
   forget(self, theirs)
+  return theirs
 end
 
 local function mainsOf(self, members)

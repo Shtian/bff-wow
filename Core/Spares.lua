@@ -454,13 +454,16 @@ local function moved(list, renumbered)
   return result
 end
 
+function Spares.renumber(db, renumbered)
+  if not next(renumbered) then return end
+  for character, list in pairs(db.spareItems or {}) do db.spareItems[character] = moved(list, renumbered) end
+  db.spareWinners = moved(db.spareWinners or {}, renumbered)
+  db.givenNames = moved(db.givenNames or {}, renumbered)
+end
+
 function Spares:ownTakenIn(renumbered)
   local db = self.db
-  if next(renumbered) then
-    for character, list in pairs(db.spareItems or {}) do db.spareItems[character] = moved(list, renumbered) end
-    db.spareWinners = moved(db.spareWinners, renumbered)
-    db.givenNames = moved(db.givenNames, renumbered)
-  end
+  Spares.renumber(db, renumbered)
   local own = self.ledger:own()
   db.nextSpare = Rules.nextId(own.spares, db.nextSpare)
   forgetItems(self)

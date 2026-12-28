@@ -63,6 +63,11 @@ function Text.shortDate(time, utcOffset)
   return shortDate(day, month)
 end
 
+function Text.longDate(time, utcOffset)
+  local _, day, month, year = localDate(time, utcOffset)
+  return ("%d %s %d"):format(day, MONTHS[month], year)
+end
+
 function Text.dateRange(first, last, utcOffset)
   local _, startDay, startMonth, startYear = localDate(first, utcOffset)
   local _, endDay, endMonth, endYear = localDate(last, utcOffset)

@@ -429,18 +429,21 @@ end
 local function confirmDeleteDiary()
   ns.Dialog.show({
     title = "Delete Diary",
-    text = "Delete the Diary of every Crew on this computer? It can't be brought back.",
+    text = "Delete the Diary of every Crew on this computer? It can't be brought back. "
+      .. "To keep a copy, open Our story and save a backup first.",
     accept = "Delete Diary",
     onAccept = function() core:deleteDiary() end,
   })
 end
 
-local function createDeleteDiary()
+local function createDiaryRows()
+  local import = createRow("Import a backup from bffcamp.com")
+  placeControl(import, smallButton(import, "Import a backup", ns.ImportBackup.show))
   local row = createRow("Delete the Diary of every Crew")
   placeControl(row, smallButton(row, "Delete Diary", confirmDeleteDiary))
-  return row
+  return import, row
 end
-local extras = { paused = createLeave, diary = createDeleteDiary }
+local extras = { paused = createLeave, diary = createDiaryRows }
 
 local FIND_HELP = {
   "Sometimes the game breaks BFF's hidden channel, and your Crew moves on to a new one. "

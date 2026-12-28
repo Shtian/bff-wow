@@ -60,6 +60,7 @@ Core/Pocket.lua
 Core/Slots.lua
 Core/Globe.lua
 Core/Story.lua
+Core/Backup.lua
 Core/Compact.lua
 Core/SplitCrew.lua
 Core/Traffic.lua
@@ -102,6 +103,7 @@ UI/DungeonsTab.lua
 UI/QuestsTab.lua
 UI/CatchesTab.lua
 UI/WhatsNewTab.lua
+UI/ImportBackup.lua
 UI/CrewMenu.lua
 UI/SettingsTab.lua
 UI/Panel.lua

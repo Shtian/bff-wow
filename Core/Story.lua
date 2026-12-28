@@ -398,7 +398,7 @@ function Story.link(db, options)
   return { text = link, crews = kept, left = left, dropped = dropped }
 end
 
-local function daysAndZones(diary)
+function Story.daysAndZones(diary)
   local days, zones, zoneCount = {}, {}, 0
   for _, byDay in pairs(diary.zones) do
     for day, visited in pairs(byDay) do
@@ -451,7 +451,7 @@ function Story.facts(diary, ledger)
   for id, record in ledger:records() do
     if id ~= ledger:memberId() and not record.left and not ledger:isYou(record) then friends = friends + 1 end
   end
-  local days, zones = daysAndZones(diary)
+  local days, zones = Story.daysAndZones(diary)
   return {
     days = days, zones = zones, clears = #diary.clears, friends = friends,
     fire = friends > 0 and ns.Globe.spot(homeIn(diary.zones)) or nil,

@@ -354,7 +354,7 @@ end
 function CrewSession:removeMember(id)
   local record = self.ledger:record(id)
   if not self.ledger:remove(id) then return false end
-  self.diary:memberRemoved(id, record)
+  self.ledger:noteRemovedCharacters(id, self.diary:memberRemoved(id, record))
   self.gossip:forget(id)
   self.feed:dropMember(id)
   self.spares:memberRemoved()

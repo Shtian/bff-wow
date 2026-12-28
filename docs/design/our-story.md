@@ -1,6 +1,6 @@
 # Our story
 
-**Status:** the page and the link are built. **Import a backup**, the badge, the headline and the reminders aren't yet. It gets its own page, a badge and a headline when it's new, a line in While you were away now and then, and **Import a backup** in Settings (2026-12-28). Making the link and importing a backup are both proven with the site's own code ([below](#what-has-been-tried)), and copying and pasting up to 150,000 characters works in game.
+**Status:** the page, the link and **Import a backup** are built. The badge, the headline and the reminders aren't yet. It gets its own page, a badge and a headline when it's new, a line in While you were away now and then, and **Import a backup** in Settings (2026-12-28). Making the link and importing a backup are both proven with the site's own code ([below](#what-has-been-tried)), and copying and pasting up to 150,000 characters works in game.
 
 **The site's side** is built and live: `Shtian/bff-wow-web`. Where its docs and its code differ, this follows the code (`src/logic/export.ts`, `people.ts`, `diary.ts` in `prototypes/stack`).
 
@@ -188,14 +188,14 @@ The site keeps your last three exports, for you only, and gives one back as text
 - **With no Crew saved at all,** as on a fresh install, it is the third way in, under Start and Join: "HAD BFF BEFORE?", a button **Import a backup**, and "Brings back your Crews, Diary and settings from bffcamp.com."
 - **With a Crew on another Character,** it is a quiet link, "Had BFF before? Import a backup". That Crew is offered first.
 
-The chat line at login without a Crew gets it too: "type /bff to start or join a Crew, or import a backup."
+The chat line at login without a Crew gets it too: "type /bff to start or join a Crew, or import a backup." BFF doesn't open by itself on a fresh install: that line and the minimap button are enough. Decided 2026-12-28.
 
 | Step | Words |
 |---|---|
 | Paste | Copy your backup from your account on bffcamp.com, then press Ctrl+V here. |
-| Check | Your backup from 27 November 2026 has: a Crew on Normal, with 18 days in its Diary. Old guild, a Crew you left. The settings you had changed. |
+| Check | Your backup from 27 November 2026 has: a Crew on Normal, with 18 days in its Diary. Old guild, a Crew on Normal you left. The settings you had changed. |
 | | It adds to what BFF has here and replaces nothing. Anything newer your friends have is kept too. |
-| Done | Welcome back. Your Crews, your Diary and your settings are back. Friends show up when they're online. With **Open Our story**. |
+| Done | Welcome back. Your Crews, your Diary and your settings are back. Friends show up when they're online. With **Open Our story**. If this Character isn't in any of the Crews, it says so, with **Open BFF**. |
 
 The check doesn't use the friends' names a backup may hold in the Feed, so a Crew without a label is "A Crew on Normal".
 
@@ -217,7 +217,7 @@ It changes the saved data, and then BFF starts over as after a login. So the rul
 
 1. **Which Crew:** same Ruleset and same code. One you don't have is added, and you rejoin it by its code. One you had left stays left.
 2. **All or nothing.** Everything is checked and merged in a copy of the saved data, which replaces it only when every Crew went well. The site keeps fields it doesn't know as they are, so a backup can hold anything: `me` and the records in `diary.left` go through the same check as a record from a friend, and the rest is checked field by field. One bad Crew gives `damaged` and changes nothing.
-3. **You:** the backup's Member id is taken back. If you already have a record with that id, the two are merged as with a friend's copy, and yours keeps its version.
+3. **You:** the backup's Member id is taken back. If you already have a record with that id, the two are merged as with a friend's copy, and yours keeps its version. If you had left the Crew as the backup's Member and joined again as someone new, you stay the new one, and what you did is added to it.
 4. **If you had joined as someone new,** the two become one **at once**, by asking for it right after the import. Without that it waits for a friend to be online.
 5. **The Diary** is merged with `Diary.merge`. Trophies keep the earliest date.
 6. **Removed Members:** what you chose here wins. A Member Removed in the backup but in the Crew here stays. The Diary of someone Removed here must not come back with the backup, but `removed` only has an id and a name, and the Diary goes by Character. So Remove notes the Characters' GUIDs in `removed[id].guids` from now on, and the import leaves those out of zones, milestones, clears, `left` and `former` before `Diary.merge`. For someone Removed before that, `diary.left[id]` and the `former` entries with that id are still left out, and the GUIDs in them are used the same way. Only if the backup has neither can their days come back, without a name.
@@ -241,8 +241,8 @@ Importing the same backup twice changes nothing.
 - **`Core/Story.lua`,** pure. `Story.content(db, options)` makes the table, `Story.text(content)` the JSON and `Story.link(db, options)` the link within the limits. **`Core/Json.lua`** is its small JSON writer, where a list is marked as one, for rules 4 and 5. **`Core/Globe.lua`** has the site's place for each zone map.
 - **Core's interface:** `story()` gives `{ text, crews, left, dropped }`, `storyFacts()` the facts, and `storyShown()` (with the reminders) notes that the page was opened. It starts from `self.account`, with the active slot first.
 - **Settings** are those that differ from their default, by `SETTINGS` in Core, so a new setting comes along by itself. `paused` and the four window places are skipped.
-- **`Core/Backup.lua`,** pure. `Backup.read(json)` gives the content or `damaged`, `Backup.summary(content)` what the check shows, and `Backup.into(db, content)` changes the saved data. It has its own small JSON reader, with a limit on depth.
-- **Core's command** `importBackup(content)` runs it, starts the session over and calls `recogniseYou()`.
+- **`Core/Backup.lua`,** pure. `Backup.read(text)` gives the content or what is wrong with it, `Backup.summary(content)` what the check shows, and `Backup.into(db, content, random)` changes the saved data. `Json.read` reads the JSON, with a limit on depth.
+- **Core's interface:** `readBackup(text)` gives `{ title, lines, question }` for the check, or a reason. `importBackup(backup)` runs it, starts the session over and calls `recogniseYou()`, and gives `{ inCrew }`. `importOffer()` says how the first screen offers it: `"section"` or `"link"`.
 - **`UI/ImportBackup.lua`** draws the three steps.
 - **`Comm/Payload.lua`** gets `fromBackup(text)`, which gives the JSON or one of `notABackup`, `tooNew` and `damaged`. It takes both kinds of base64. It also gets `forAddress(text)`: LibDeflate's `CompressDeflate`, then base64. BFF already ships LibDeflate, and tests can run it.
 - **`UI/StoryTab.lua`** draws the page. It shows "One moment." and makes the link on the next frame.

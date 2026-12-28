@@ -67,6 +67,11 @@ local MESSAGES = {
   crewChatBff = "That name looks like BFF's own hidden channel. Pick another name.",
   crewChatCase = "The game sees that as the same channel. Pick a new name, not just new capitals.",
   crewChatPassword = "A channel password is up to 16 characters.",
+  notABackup = "This isn't a backup from bffcamp.com.",
+  damaged = "Part of this backup is missing. Copy it again with the Copy button on the site.",
+  tooNew = "This backup is from a newer BFF. Update BFF first.",
+  importLockdown = "Can't import a backup right now. The game blocks addon messages in combat and instances.",
+  importLeaving = "Can't import a backup until your leave finishes.",
 }
 ns.MESSAGES = MESSAGES
 
@@ -270,7 +275,7 @@ local function start(isInitialLogin)
     elseif card.hint then
       say(card.hint .. " Type /bff to open BFF.")
     else
-      say("type /bff to start or join a Crew.")
+      say("type /bff to start or join a Crew, or import a backup.")
     end
   end
 end
