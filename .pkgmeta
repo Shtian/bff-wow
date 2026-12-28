@@ -49,6 +49,7 @@ ignore:
   - Dev
   - scripts
   - docs
+  - prototypes
   - AGENTS.md
   - CLAUDE.md
   - CONTEXT.md
