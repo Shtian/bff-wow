@@ -8,7 +8,7 @@ BFF writes down, day by day, where the Crew's Characters went, what they reached
 
 ## Why now
 
-BFF is built to show what's going on, so most of it is replaced or deleted. What is gone can't be worked out later. Nothing in the addon shows the Diary yet. It is collected first, since every day without it is lost.
+BFF is built to show what's going on, so most of it is replaced or deleted. What is gone can't be worked out later. It was collected first, since every day without it is lost. [Our story](our-story.md) is what shows it.
 
 | What | Kept for good today? | Diary |
 |---|---|---|
@@ -73,7 +73,7 @@ In the Crew's slot, as `diary`. Each Crew's data stays apart, and deleting a lef
 
 ## Privacy and control
 
-- It holds only what friends already share with you, but it keeps it, so BFF says so: a **Keep a Diary** setting under Sharing, on by default, with the label "Keep a Diary: where you and your Crew went and what you did, day by day. Stays on this computer"
+- It holds only what friends already share with you, but it keeps it, so BFF says so: a **Keep a Diary** setting under Sharing, on by default, with the label "Keep a Diary: where you and your Crew went and what you did, day by day. It stays on this computer until you open Our story"
 - **Delete Diary** beside it asks to confirm, then deletes the Diary of every Crew.
 - Turning it off stops collecting and keeps what is there.
 - **Removing a Member** deletes their zones and milestones and takes them out of the clears, except a Character someone else still in the Crew also has (you, if you Removed your own duplicate). Re-adding them starts anew, from the spots in the record they share then.
@@ -113,7 +113,7 @@ Through Core on FakeNet, reading `counts()` and the saved Diary through one read
 
 ## Building it
 
-One change, `minor`: everything above. An export, and anything that shows the Diary, come later.
+One change, `minor`: everything above. What shows it came later: [Our story](our-story.md).
 
 ## Decided
 
