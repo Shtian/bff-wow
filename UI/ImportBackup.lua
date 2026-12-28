@@ -130,6 +130,7 @@ local function readPasted()
   local shown, collected = frame.box:GetText(), table.concat(paste.characters)
   local isCut = #collected <= #shown and paste.longest > 0 and #shown >= paste.longest - 1
   if isCut then
+    backup = nil
     startPaste(0)
     frame.box:SetText("")
     return drawPaste(ONCE_MORE)
