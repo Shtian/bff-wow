@@ -39,6 +39,24 @@ local function build(env)
     end
     return scenes
   end
+  if VARIANT == "B" then
+    for _, style in ipairs({ "square", "solid", "soft", "line", "text", "dot", "spark" }) do
+      scenes[#scenes + 1] = {
+        id = "B" .. style, scenery = "roster.jpg",
+        setup = function()
+          kit.badge = "New"
+          kit.drawBadge = function(button, text) proto.badge(button, style, text) end
+          ns.core.unseen = function() return 3 end
+          ns.core:setPanelPlace(895 * TO_UI, 583 * TO_UI, 602 * TO_UI, Wow.SCREEN_H - 78 * TO_UI)
+          ns.Panel.show("roster")
+          ns.Panel.refresh()
+        end,
+        frames = function() return { _G.BFFPanel } end,
+        hot = function() return {} end,
+      }
+    end
+    return scenes
+  end
   if VARIANT == "N" then
     local update = { title = "BFF UPDATED TO 3.2.0", more = "4 more changes", lines = { proto.headline.title, proto.headline.short } }
     local alone = { date = "28 Dec", update = update, stories = { total = 0, cards = {}, rows = {}, pageSize = 4, updateScene = { scene = "quiet" } } }
@@ -196,6 +214,10 @@ local extras = {]])
     text = swap(text, "  version.label:SetText(ns.VERSION)\n", "  version.label:SetText(ns.VERSION)\n  Panel.versionLabel = version.label\n")
     text = swap(text, "      button.badge:SetShown(count > 0 and tab ~= entry.key)\n", [[
       button.badge:SetShown((count == "New" or count ~= "" and count > 0) and tab ~= entry.key)
+      if PROTO_KIT.drawBadge and button.badge:IsShown() then
+        button.badge:Hide()
+        PROTO_KIT.drawBadge(button, count)
+      end
       if entry.key == "story" then
         PROTO_KIT.storyButton = button
         button.dot = button.dot or Skin.unreadDot(button)

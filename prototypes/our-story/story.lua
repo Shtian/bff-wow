@@ -447,5 +447,60 @@ return function(ns, kit)
     return open
   end
 
-  return { import = IMPORT, away = AWAY, headline = HEADLINE, plate = whatsNew.plate }
+  local NIGHT = { 0.043, 0.039, 0.055 }
+  local function pill(parent, color, inset, layer)
+    local height = parent:GetHeight() - 2 * inset
+    for _, side in ipairs({ "LEFT", "RIGHT" }) do
+      local cap = Skin.fill(parent, color, layer)
+      cap:ClearAllPoints()
+      cap:SetSize(height, height)
+      cap:SetPoint(side, side == "LEFT" and inset or -inset, 0)
+      Skin.round(parent, cap)
+    end
+    local middle = Skin.fill(parent, color, layer)
+    middle:ClearAllPoints()
+    middle:SetPoint("TOPLEFT", inset + height / 2, -inset)
+    middle:SetPoint("BOTTOMRIGHT", -inset - height / 2, inset)
+  end
+  local SPARK = { "...g...", "...g...", "..ggg..", "ggggggg", "..ggg..", "...g...", "...g..." }
+  local INK = { 0.1, 0.08, 0 }
+  local STYLES = {
+    square = { ink = INK, height = 14, pad = 8, draw = function(tag) Skin.fill(tag, GOLD) end },
+    solid = { ink = INK, height = 16, pad = 14, draw = function(tag) pill(tag, GOLD, 0) end },
+    soft = { ink = GOLD, height = 16, pad = 14, draw = function(tag) pill(tag, { 0.25, 0.2, 0.09 }, 0) end },
+    line = { ink = GOLD, height = 16, pad = 14, draw = function(tag)
+      pill(tag, { 0.62, 0.5, 0.18 }, 0, "BACKGROUND")
+      pill(tag, NIGHT, 1, "BORDER")
+    end },
+    text = { ink = GOLD, height = 16, pad = 0, draw = function() end },
+    dot = { ink = WARM, height = 16, pad = 22, shift = 5, draw = function(tag)
+      pill(tag, { 0.16, 0.15, 0.17 }, 0)
+      Skin.unreadDot(tag):SetPoint("LEFT", 7, 0)
+    end },
+    spark = { spark = true },
+  }
+  local function badge(button, name, text)
+    local style = STYLES[name]
+    button.tags = button.tags or {}
+    for _, tag in pairs(button.tags) do tag:Hide() end
+    local tag = button.tags[name]
+    if not tag then
+      if style.spark and text == "New" then
+        tag = pixels(button, SPARK, { g = GOLD }, 1.5)
+      else
+        style = style.spark and STYLES.text or style
+        tag = CreateFrame("Frame", nil, button)
+        local label = Skin.label(tag, "tiny", style.ink)
+        label:SetText(text)
+        tag:SetSize(math.max(style.height, label:GetStringWidth() + style.pad), style.height)
+        style.draw(tag)
+        label:SetPoint("CENTER", style.shift or 0, 0)
+      end
+      tag:SetPoint("RIGHT", -10, 0)
+      button.tags[name] = tag
+    end
+    tag:Show()
+  end
+
+  return { badge = badge, import = IMPORT, away = AWAY, headline = HEADLINE, plate = whatsNew.plate }
 end
