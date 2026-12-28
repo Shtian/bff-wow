@@ -87,6 +87,10 @@ _Avoid_: History, log, travel log, journal, Feed (which forgets after 30 days)
 A Crew's Diary, Trophies and Members as a story on bffcamp.com, day by day on a map. BFF gives a link with all of it in, for every Crew you have on that computer. BFF itself never contacts the site.
 _Avoid_: Export, share link, upload
 
+**Backup**:
+A copy of what BFF has saved, kept on bffcamp.com by someone who saved Our story there. **Import a backup** adds it to what BFF has.
+_Avoid_: Restore, export, save file
+
 **New (Feed entry)**:
 A Feed entry, or a Reaction to your own, that was unseen when you opened the Feed, or that arrived while it was open and was still unseen when it redrew. It stays New until you leave the Feed (the end of that **Feed visit**), though opening the Feed is what makes it seen. One a Live event already showed is never New.
 _Avoid_: Fresh, unread

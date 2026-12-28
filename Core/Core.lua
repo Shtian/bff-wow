@@ -1705,6 +1705,12 @@ local function hintFor(crews, world)
     SEPARATE:format(world), where:format(ns.Text.list(places)))
 end
 
+function Core:importOffer()
+  local crews = self:crews()
+  local isFirstTime = #crews.list == 0 and #crews.left == 0 and #self.slots:elsewhere().crews == 0 and not self.slots:waiting()
+  return isFirstTime and "section" or "link"
+end
+
 function Core:elsewhere()
   local found = self.slots:elsewhere()
   local world = worldWord(self)
@@ -1895,7 +1901,49 @@ function Core:startFresh()
   end)
 end
 
-local stepOut, switchBlocked
+local stepOut, switchBlocked, characterNameOf
+
+local function takeSettings(self, saved)
+  local defaults = {}
+  for _, setting in ipairs(SETTINGS) do
+    local value, default = saved[setting.key], settingIn(defaults, setting.key)
+    local isYours = setting.stays or settingIn(self.account, setting.key) ~= default
+    if not isYours and type(value) == type(default) then self:setSetting(setting.key, value) end
+  end
+end
+
+local IMPORT_BLOCKED = { lockdown = "importLockdown", leaving = "importLeaving" }
+
+function Core:readBackup(pasted)
+  local content, reason = ns.Backup.read(pasted)
+  if not content then return nil, reason end
+  local isYours = not guidOf(self) or ns.Backup.holds(content, guidOf(self))
+  return {
+    content = content,
+    title = ("Your backup from %s has:"):format(ns.Text.longDate(content.at, self.utcOffset)),
+    lines = ns.Backup.summary(content),
+    question = not isYours
+      and ("%s isn't in this backup. Don't import it if this is another WoW account."):format(characterNameOf(self)) or nil,
+  }
+end
+
+function Core:importBackup(backup)
+  local blocked = switchBlocked(self)
+  if blocked then return nil, IMPORT_BLOCKED[blocked] end
+  local restored, reason = ns.Backup.into(self.account, backup.content, self.random)
+  if not restored then return nil, reason end
+  self.slots = ns.Slots.open(self.account, self.facts, self.random, self.now)
+  local id = self.slots.openedId
+  if self.slots:slot(id).crew then self.slots:moveIntoCrew(id) end
+  switchSlot(self, id)
+  self.session:imported()
+  self:raiseGeneration(true)
+  self.doings:clear()
+  traceRuleset(self, "imported a backup")
+  takeSettings(self, type(backup.content.settings) == "table" and backup.content.settings or {})
+  self.listener("crewChanged")
+  return { inCrew = self.session.slot.crew ~= nil }
+end
 
 local function joinWaiting(self, id, name)
   local blocked = self.session.slot.crew and switchBlocked(self)
@@ -1993,7 +2041,7 @@ local function crewRow(self, id, locked)
   }
 end
 
-local function characterNameOf(self)
+function characterNameOf(self)
   local name = type(self.character) == "table" and self.character.name
   return type(name) == "string" and name or "this Character"
 end

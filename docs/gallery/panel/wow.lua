@@ -926,7 +926,7 @@ function EditBox:SetTextInsets(l, r)
 end
 function EditBox:HasFocus() return false end
 for _, name in ipairs({ "ClearFocus", "SetFocus", "HighlightText", "SetAutoFocus", "SetHighlightColor", "SetMultiLine",
-  "SetMaxLetters", "SetCursorPosition", "SetNumeric", "SetBlinkSpeed", "Insert", "SetCountInvisibleLetters",
+  "SetMaxLetters", "SetMaxBytes", "SetCursorPosition", "SetNumeric", "SetBlinkSpeed", "Insert", "SetCountInvisibleLetters",
   "SetHistoryLines", "AddHistoryLine", "SetSpacing" }) do
   EditBox[name] = noop
 end

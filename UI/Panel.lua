@@ -25,6 +25,7 @@ local SETUP_WIDTH = 320
 local SETUP_COLUMN = 150
 local SETUP_COLUMNS_Y = -72
 local SETUP_Y = 10
+local IMPORT_LIFT = 38
 local CARD_GAP = 24
 local CARD_LINE_GAP = 8
 local CARD_BUTTON_GAP = 10
@@ -463,6 +464,32 @@ local function createSetup()
   setup.codeError = Skin.label(setup, "small", ERROR)
   setup.codeError:SetPoint("TOPLEFT", setup.join, "BOTTOMLEFT", 0, -4)
   setup.codeError:SetWidth(SETUP_COLUMN)
+
+  local section = CreateFrame("Frame", nil, setup)
+  section:SetPoint("TOPLEFT", setup, "BOTTOMLEFT", 0, -2)
+  section:SetSize(SETUP_WIDTH, 84)
+  Skin.edge(section, "TOP", Skin.LINE)
+  local importLabel = Skin.label(section, "label", DIM)
+  importLabel:SetPoint("TOPLEFT", 0, -14)
+  importLabel:SetText("HAD BFF BEFORE?")
+  local import = Skin.button(section, "Import a backup", ns.ImportBackup.show)
+  import:SetWidth(SETUP_WIDTH)
+  import:SetPoint("TOPLEFT", importLabel, "BOTTOMLEFT", 0, -6)
+  local importText = Skin.label(section, "small", MUTED)
+  importText:SetPoint("TOPLEFT", import, "BOTTOMLEFT", 0, -6)
+  importText:SetText("Brings back your Crews, Diary and settings from bffcamp.com.")
+  setup.importSection = section
+
+  local link = CreateFrame("Button", nil, setup)
+  link:SetPoint("TOP", setup, "BOTTOM", 0, -6)
+  link.label = Skin.label(link, "text", MUTED)
+  link.label:SetPoint("CENTER")
+  link.label:SetText("Had BFF before? " .. Skin.hex(Skin.WARM) .. "Import a backup|r")
+  link:SetSize(link.label:GetStringWidth() + 16, 22)
+  link:SetScript("OnClick", ns.ImportBackup.show)
+  link:SetScript("OnEnter", function(self) Skin.color(self.label, Skin.WARM) end)
+  link:SetScript("OnLeave", function(self) Skin.color(self.label, MUTED) end)
+  setup.importLink = link
 end
 
 local function answer(command)
@@ -610,7 +637,10 @@ local function showSetup()
   end
   local cardHeight = drawCard()
   setup:ClearAllPoints()
-  setup:SetPoint("CENTER", 0, SETUP_Y - cardHeight / 2)
+  local isSection = core:importOffer() == "section"
+  setup.importSection:SetShown(isSection)
+  setup.importLink:SetShown(not isSection)
+  setup:SetPoint("CENTER", 0, SETUP_Y - cardHeight / 2 + (isSection and IMPORT_LIFT or 0))
   card:ClearAllPoints()
   card:SetPoint("BOTTOM", setup, "TOP", 0, CARD_GAP)
   setup:Show()

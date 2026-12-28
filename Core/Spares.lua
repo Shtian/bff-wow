@@ -454,13 +454,52 @@ local function moved(list, renumbered)
   return result
 end
 
+function Spares.renumber(db, renumbered)
+  if not next(renumbered) then return end
+  for character, list in pairs(db.spareItems or {}) do db.spareItems[character] = moved(list, renumbered) end
+  db.spareWinners = moved(db.spareWinners or {}, renumbered)
+  db.givenNames = moved(db.givenNames or {}, renumbered)
+end
+
+local function fill(into, from)
+  for key, value in pairs(from) do
+    if into[key] == nil then into[key] = value end
+  end
+  return into
+end
+
+local function takeBackInto(db, from)
+  db.spareItems = db.spareItems or {}
+  for character, list in pairs(from.spareItems) do
+    db.spareItems[character] = fill(db.spareItems[character] or {}, list)
+  end
+  db.givenNames = fill(db.givenNames or {}, from.givenNames)
+  db.spareWinners = fill(db.spareWinners or {}, from.spareWinners)
+end
+
+function Spares.takeBack(db, from, onceYouAre)
+  if not onceYouAre then return takeBackInto(db, from) end
+  db.sparesOf = db.sparesOf or {}
+  db.sparesOf[onceYouAre] = db.sparesOf[onceYouAre] or {}
+  takeBackInto(db.sparesOf[onceYouAre], from)
+end
+
+function Spares:becameOneMember(folded)
+  self:ownTakenIn(folded.renumbered)
+  local db = self.db
+  for _, id in ipairs({ folded.stays, folded.goes }) do
+    local from = db.sparesOf and db.sparesOf[id]
+    if from then
+      db.sparesOf[id] = nil
+      if id == folded.goes then Spares.renumber(from, folded.tombstone and folded.tombstone.moved or {}) end
+      takeBackInto(db, from)
+    end
+  end
+end
+
 function Spares:ownTakenIn(renumbered)
   local db = self.db
-  if next(renumbered) then
-    for character, list in pairs(db.spareItems or {}) do db.spareItems[character] = moved(list, renumbered) end
-    db.spareWinners = moved(db.spareWinners, renumbered)
-    db.givenNames = moved(db.givenNames, renumbered)
-  end
+  Spares.renumber(db, renumbered)
   local own = self.ledger:own()
   db.nextSpare = Rules.nextId(own.spares, db.nextSpare)
   forgetItems(self)

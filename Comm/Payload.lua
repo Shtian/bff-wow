@@ -70,6 +70,34 @@ function Payload.forAddress(text)
   return table.concat(letters)
 end
 
+local BACKUP_FORMAT = 1
+local DIGITS = {}
+for i = 1, 64 do DIGITS[ADDRESS_LETTERS:byte(i)] = i - 1 end
+DIGITS[("+"):byte()], DIGITS[("/"):byte()] = DIGITS[("-"):byte()], DIGITS[("_"):byte()]
+
+local function fromLetters(letters)
+  local bytes, held, bits = {}, 0, 0
+  for i = 1, #letters do
+    held, bits = held * 64 + DIGITS[letters:byte(i)], bits + 6
+    if bits >= 8 then
+      bits = bits - 8
+      bytes[#bytes + 1] = string.char(math.floor(held / 2 ^ bits))
+      held = held % 2 ^ bits
+    end
+  end
+  return table.concat(bytes)
+end
+
+function Payload.fromBackup(pasted)
+  local text = pasted:gsub("%s+", ""):gsub("^%a+://[^#]*#", "")
+  local format, letters = text:match("^BFF(%d+):([%w%+/%-_]*)=*$")
+  if not format then return nil, text:find("^BFF%d+:") and "damaged" or "notABackup" end
+  if tonumber(format) > BACKUP_FORMAT then return nil, "tooNew" end
+  local ok, json, unread = pcall(function() return LibDeflate:DecompressDeflate(fromLetters(letters)) end)
+  if not ok or not json or unread > 0 then return nil, "damaged" end
+  return json
+end
+
 local function dictionary(previous)
   local text = previous:sub(-MAX_DICTIONARY)
   return LibDeflate:CreateDictionary(text, #text, LibDeflate:Adler32(text))

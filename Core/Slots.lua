@@ -193,6 +193,38 @@ local function shaped(db, entry)
   return entry
 end
 
+local function sharesServerId(entry, serverIds)
+  for _, serverId in ipairs(serverIds) do
+    if holds(entry.serverIds, serverId) then return true end
+  end
+  return false
+end
+
+function Slots.entryFor(db, raw, serverIds)
+  local facts = Slots.facts(raw)
+  if not (facts.realmName or facts.recordId) then return nil end
+  local key = otherEntry(db.rulesets, nil, facts.faction, function(entry) return sharesServerId(entry, serverIds) end)
+    or keyOf(facts)
+  local entry = tableOr(db.rulesets[key])
+  db.rulesets[key] = entry
+  for _, field in ipairs({ "name", "realmName", "recordId", "faction" }) do
+    if entry[field] == nil then entry[field] = facts[field] end
+  end
+  if type(entry.crews) ~= "table" and entry.active == nil then entry.crews = {} end
+  entry.serverIds = tableOr(entry.serverIds)
+  for _, serverId in ipairs(serverIds) do append(entry.serverIds, serverId) end
+  return shaped(db, entry), key
+end
+
+function Slots.newId(crews, random)
+  return newSlotId(crews, random)
+end
+
+function Slots.placeIn(db, entry, key, id)
+  append(db.crews[id].crew.left and entry.left or entry.crews, id)
+  db.crews[id].ruleset = key
+end
+
 local function shapeAll(db)
   for _, entry in pairs(db.rulesets) do
     if type(entry) == "table" then shaped(db, entry) end
@@ -458,9 +490,13 @@ function Entry:leave(id)
   return blankId, blank
 end
 
+function Entry:moveIntoCrew(id)
+  keepDiary(self.db.crews[id], dropBlank(self.db, self.entry))
+end
+
 function Entry:rejoin(id, guid)
   if not remove(self.entry.left, id) then return nil end
-  keepDiary(self.db.crews[id], dropBlank(self.db, self.entry))
+  self:moveIntoCrew(id)
   append(self.entry.crews, id)
   return self:use(id, guid)
 end

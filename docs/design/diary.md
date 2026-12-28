@@ -74,9 +74,9 @@ In the Crew's slot, as `diary`. Each Crew's data stays apart, and deleting a lef
 ## Privacy and control
 
 - It holds only what friends already share with you, but it keeps it, so BFF says so: a **Keep a Diary** setting under Sharing, on by default, with the label "Keep a Diary: where you and your Crew went and what you did, day by day. It stays on this computer until you open Our story"
-- **Delete Diary** beside it asks to confirm, then deletes the Diary of every Crew.
+- **Delete Diary** beside it asks to confirm, and says how to keep a copy first, then deletes the Diary of every Crew.
 - Turning it off stops collecting and keeps what is there.
-- **Removing a Member** deletes their zones and milestones and takes them out of the clears, except a Character someone else still in the Crew also has (you, if you Removed your own duplicate). Re-adding them starts anew, from the spots in the record they share then.
+- **Removing a Member** deletes their zones and milestones and takes them out of the clears, and notes their Characters' GUIDs in `removed[id].guids` so that [a backup](our-story.md#import-a-backup) doesn't bring them back, except a Character someone else still in the Crew also has (you, if you Removed your own duplicate). Re-adding them starts anew, from the spots in the record they share then.
 - **A Member who leaves** stays in the Diary, with their last record. The Roster, Camp and goals still stop showing them, as today.
 - **Appear offline** sends nothing, so friends write nothing until you resume. Then they get your latest spot, and what the Feed makes of the change.
 

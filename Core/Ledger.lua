@@ -392,6 +392,10 @@ function Ledger:remove(id)
   return true
 end
 
+function Ledger:noteRemovedCharacters(id, guids)
+  self.db.removed[id].guids = guids
+end
+
 function Ledger:readd(id)
   if not self.db.removed[id] then return false end
   self.db.removed[id] = nil
@@ -650,6 +654,10 @@ local function leftWhereYouMoved(self)
     self.db.movedTo = record.now
   end
   return false
+end
+
+function Ledger:mayHaveLeft()
+  return self.db.leftElsewhereAt ~= nil
 end
 
 function Ledger:leftElsewhere()

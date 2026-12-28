@@ -75,7 +75,7 @@ Each Crew has its own Member id (ADR 0009). Leaving and rejoining the same Crew 
 
 ## First run
 
-1. **On first login** with BFF installed and no Crew, BFF prints one chat line: "BFF: type /bff to start or join a Crew." Nothing is sent and no channel is joined.
+1. **On first login** with BFF installed and no Crew, BFF prints one chat line: "BFF: type /bff to start or join a Crew, or import a backup." Nothing is sent and no channel is joined.
 2. **Opening the panel** (`/bff`, key binding or minimap button) without a Crew shows a setup view instead of the roster:
    - **Display name:** prefilled with the current Character's first name (Forever Characters can also have a last name), which the Member can change. 2–16 characters, counted as UTF-8 characters rather than bytes. Display names don't have to be unique; Members are told apart by id. (The BattleTag was considered as the default and not taken: it would be published without the Member choosing it.)
    - **Start a Crew:** generates a code and joins it.
