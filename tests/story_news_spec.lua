@@ -314,13 +314,15 @@ describe("The row about Our story in While you were away", function()
     for _, days in ipairs({ 9, 365 }) do
       local net, ann, bob = crew()
       local content = { at = net.clock, crews = { {
-        code = ann.core:crew().code, me = { id = "oldann", version = 1, characters = {} },
+        code = ann.core:crew().code,
+        me = { id = "oldann", version = 1, characters = { { guid = "Player-0-Ann", name = "Ann", level = 10 } } },
         ruleset = {}, diary = { zones = { ["Player-0-Ann"] = {} } },
       } } }
       for day = 1, days do content.crews[1].diary.zones["Player-0-Ann"][tostring(20800 - day)] = "1429:10" end
       assert(ann.core:importBackup({ content = content }))
       ann:relink()
       net:run(SETTLED + 70)
+      assert.truthy(ann.core:storyFacts().title:find(days, 1, true), ann.core:storyFacts().title)
       assert.is_nil(rowAfterNews(net, ann, bob), days .. " days")
     end
   end)
