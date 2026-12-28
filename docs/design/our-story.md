@@ -149,7 +149,7 @@ One row in While you were away, with a book and **Read it**, which opens the pag
 | It's at most 14 days since the date the Crew's Diary began, a year ago or more, and that year isn't said | A year ago, Our story began |
 | The Diary has passed 30 days, 100, 200 and so on since **the mark**, by less than 14 | 100 days together, all in Our story |
 | The Crew's first clear of a dungeon was yours, at most 14 days ago | Your first clear of The Deadmines is in Our story |
-| The Diary has 7 to 13 days, and the page was never opened | Our story has its first week in it |
+| The Diary has 7 to 13 days, **the mark** is under 7, and the page was never opened | Our story has its first week in it |
 | 10 days or more since **the mark**, and 30 days since the last row | Our story has 12 new days to read |
 
 They are about the Crew you're playing with.
@@ -158,9 +158,9 @@ They are about the Crew you're playing with.
 
 - **Opening the page** sets the mark for every Crew, and the years so far as said, since the link has them all. **A row** sets it for its own Crew only.
 - **An imported backup** sets the mark to the count after the import, and the years so far as said. Old history coming back isn't news.
-- **Delete Diary** sets it to 0 and forgets the years and the clears.
+- **Delete Diary** sets it to 0, forgets the years and the clears, and takes the dot away. The 14 days since the last row still count.
 
-**Your first clear** is noted as it happens: BFF records a clear with you in it, and the Crew has none of that dungeon. What Goals keeps can't tell, since it adds everyone from later runs to the first one, and the Diary can't tell two runs on one day apart. If a friend's earlier clear arrives before the row is said, the note is dropped. So it is when the page is opened, when it is said, and after 14 days.
+**Your first clear** is noted as it happens: BFF writes a clear with you in it in the Diary, and the Crew has none of that dungeon. With Keep a Diary off nothing is noted, since the story won't have it. What Goals keeps can't tell, since it adds everyone from later runs to the first one, and the Diary can't tell two runs on one day apart. Each dungeon has its own note, and the row uses the newest. If a friend's earlier clear of the same dungeon arrives before the row is said, that note is dropped. All of them are dropped when the page is opened and when one is said, and each after 14 days.
 
 While the row's news is unread, **Our story** in the menu has the Unread dot, alone and without the pill. It goes away like the badge: when the page is opened, or after 14 days.
 
@@ -242,7 +242,7 @@ Importing the same backup twice changes nothing.
 - **`Comm/Payload.lua`** gets `fromBackup(text)`, which gives the JSON or one of `notABackup`, `tooNew` and `damaged`. It takes both kinds of base64. It also gets `forAddress(text)`: LibDeflate's `CompressDeflate`, then base64. BFF already ships LibDeflate, and tests can run it.
 - **`UI/StoryTab.lua`** draws the page. It shows "One moment." and makes the link on the next frame.
 - **`Core/StoryNews.lua`,** pure: which row to say, if any, from the Diary, the clears, the time and what is saved. Core asks it in `awaySummary`, after the other news and only when there is some. `storyMark()` gives the menu `"new"`, `"unread"` or nothing.
-- **Saved,** for the whole account since one link has every Crew: `db.story = { openedAt, saidAt, rowAt, ignored, badgeAt, badgeDone }`, where `saidAt` is the last row or headline and `rowAt` the last row, which the dot goes by. `badgeDone` is set from the start on a fresh install. In each Crew's slot, `story = { mark, years, firstClear = { name, time } }`. And `db.headlineTold`. None of it goes in the link.
+- **Saved,** for the whole account since one link has every Crew: `db.story = { openedAt, saidAt, rowAt, ignored, badgeAt, badgeDone }`, where `saidAt` is the last row or headline and `rowAt` the last row, which the dot goes by. `badgeDone` is set from the start on a fresh install. In each Crew's slot, `story = { mark, years, firstClears = { [name] = time } }`. And `db.headlineTold`. None of it goes in the link.
 - **`/bff story`** opens it.
 
 **Not the client's own JSON.** Forever has `C_EncodingUtil` with JSON, deflate and Base64, which answers the site's open question. But its `SerializeJSON` may fail on tables with numbers for names, and offline tests can't run it. Its `CompressString` is the way out if LibDeflate turns out to be slow in game.
@@ -264,7 +264,9 @@ Importing the same backup twice changes nothing.
     - Playing every day for 30 days after a row gives the next one, with the right count. Ten days long ago and one today counts as 11.
     - Opening the page before and after the day that makes seven, on the same day.
     - A first clear with you, one without you that you repeat the same day and the day after, and a friend's earlier one that arrives late.
-    - A Diary that is imported, and one that is deleted and starts again.
+    - Two first clears before the next popup, where a friend's earlier one takes away the newest. A first clear with the Diary off, turned on again before the popup.
+    - The first week said once, also when the Diary has only nine days two weeks later.
+    - A Diary of nine days that is imported, and one that is deleted while the dot shows and starts again.
     The badge: gone when opened, gone after 14 days, not on a fresh install.
     The headline: said once over two updates without opening What's new, also with the popup off. The row waits 14 days after it.
 
