@@ -198,27 +198,28 @@ local function stack(parent, items, x, y)
 end
 
 local function footItems(width, facts)
-  local items = {}
+  local items, isUsed = {}, {}
   local function add(item, gap)
-    item:Show()
+    isUsed[item] = true
     item:SetWidth(width)
     items[#items + 1] = { item, gap = #items > 0 and gap or 0 }
   end
-  for _, item in ipairs({ view.diaryOff, view.hint, view.box, view.crews, view.notes }) do item:Hide() end
   if not facts.keepsDiary then
     view.diaryOff.text:SetWidth(width - TURN_ON_WIDTH - INSET)
     view.diaryOff:SetHeight(math.max(TURN_ON_HEIGHT, view.diaryOff.text:GetStringHeight()))
     add(view.diaryOff, 0)
   end
   add(view.hint, 6)
-  if not link.text and link.isMade then return items end
-  add(view.box, 6)
-  if link.crewsText then
-    view.crews:SetText(link.crewsText)
-    add(view.crews, 7)
+  if link.text or not link.isMade then
+    add(view.box, 6)
+    if link.crewsText then
+      view.crews:SetText(link.crewsText)
+      add(view.crews, 7)
+    end
+    view.notes:SetText(facts.alone and WARNING or WARNING .. " " .. FIRE)
+    add(view.notes, link.crewsText and 3 or 7)
   end
-  view.notes:SetText(facts.alone and WARNING or WARNING .. " " .. FIRE)
-  add(view.notes, link.crewsText and 3 or 7)
+  for _, item in ipairs({ view.diaryOff, view.hint, view.box, view.crews, view.notes }) do item:SetShown(isUsed[item] == true) end
   return items
 end
 

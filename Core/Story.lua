@@ -15,6 +15,7 @@ local MAX_CHARACTERS = 60
 local MAX_PROFESSIONS = 20
 local LATEST_TIME = 99999999999
 local NEVER = 0
+local MADE_UP_ID = "ex-"
 
 local function tableOr(value)
   return type(value) == "table" and value or {}
@@ -48,9 +49,17 @@ end
 local function yes(value) return value == true end
 
 local isKey = matching("^%a+$", 1, 24)
-local isMemberId = matching("^[a-z0-9%-]+$", 4, 40)
+local isWrittenAsId = matching("^[a-z0-9%-]+$", 4, 40)
 local isGuid = matching("^Player%-[%w_%-]+$", 8, 67)
 local isTime = between(0, LATEST_TIME)
+local isNumber = between(-LATEST_TIME, LATEST_TIME)
+local isShortText = text(200)
+
+local function isMemberId(value)
+  return isWrittenAsId(value) and value:sub(1, #MADE_UP_ID) ~= MADE_UP_ID
+end
+
+local function isNumberOrText(value) return isNumber(value) or isShortText(value) end
 
 local MEMBER = {
   displayName = text(60), main = text(80), joinedAt = isTime, left = yes, legacyPoints = whole(0, 1000000), bff = text(20),
@@ -61,6 +70,9 @@ local CHARACTER = {
   deaths = whole(0, 1000000),
 }
 local PROFESSION = { id = whole(1, 99999), k = whole(0, 9999), m = whole(0, 9999) }
+local FIRST = { t = isTime, d = isNumber, n = isNumberOrText, z = isShortText, s = isShortText, m = isNumber }
+local CLEAR = { t = isTime, d = isNumber }
+local RARE_KILL = { time = isTime, memberId = isWrittenAsId, quiet = yes, seen = isTime }
 local RULESET = { name = text(40), faction = isKey }
 
 local ONLY_OWN_OF_CHARACTER = { "lastPlayed", "zone", "mapId", "x", "y", "instance" }
@@ -145,10 +157,9 @@ local function charactersOf(record, isOwn)
   return list(inOrder(kept, "guid"))
 end
 
-local function withName(entry, field, guid, names)
-  local made = {}
-  for key, value in pairs(entry) do made[key] = value end
-  made[field], made.g = names[guid], guid
+local function withName(entry, shape, field, guid, names)
+  local made = fitting(entry, shape)
+  if isGuid(guid) then made[field], made.g = names[guid], guid end
   return made
 end
 
@@ -157,12 +168,14 @@ local function memberOf(record, crew, isOwn)
   made.id = record.id
   made.look = fitting(tableOr(record.look), LOOK)
   made.characters = charactersOf(record, isOwn)
-  local function named(entry) return withName(entry, "c", entry.c, crew.names) end
+  local function named(entry) return withName(entry, FIRST, "c", entry.c, crew.names) end
   made.catches, made.rares = mapped(record.catches, named), mapped(record.rares, named)
   made.clears = mapped(record.clears, function(clear)
     local party = {}
     for i, id in ipairs(tableOr(clear.m)) do party[i] = crew.ledger:resolve(id) end
-    return { t = clear.t, d = clear.d, m = list(party) }
+    local kept = fitting(clear, CLEAR)
+    kept.m = list(party)
+    return kept
   end)
   return made
 end
@@ -226,6 +239,10 @@ local function diaryOf(crew)
   }
 end
 
+local function isRemoved(crew, id)
+  return crew.ledger:isRemoved(crew.ledger:resolve(id))
+end
+
 local function goalsOf(crew)
   local goals = tableOr(crew.slot.goals)
   return {
@@ -236,21 +253,36 @@ local function goalsOf(crew)
       return { time = clear.time, quiet = clear.quiet, members = members }
     end),
     rareKills = mapped(goals.rareKills, function(kill)
-      local isRemoved = crew.ledger:isRemoved(crew.ledger:resolve(kill.memberId))
-      return withName(kill, "character", not isRemoved and kill.character or nil, crew.names)
+      return withName(kill, RARE_KILL, "character", not isRemoved(crew, kill.memberId) and kill.character or nil, crew.names)
     end),
   }
 end
 
-local function feedOf(slot)
+local function reactionsOf(crew, entry)
+  local kept = {}
+  for _, reaction in ipairs(tableOr(entry.reactions)) do
+    if not isRemoved(crew, tableOr(reaction).by) then kept[#kept + 1] = reaction end
+  end
+  return list(kept)
+end
+
+local function feedOf(crew)
   local entries = {}
-  for i, entry in ipairs(tableOr(slot.feed)) do
+  for i, entry in ipairs(tableOr(crew.slot.feed)) do
     local made = {}
     for field, value in pairs(tableOr(entry)) do made[field] = value end
-    made.reactions = list(tableOr(made.reactions))
+    made.reactions = reactionsOf(crew, made)
     entries[i] = made
   end
   return list(entries)
+end
+
+local function joinsOf(crew)
+  local kept = {}
+  for id, time in pairs(tableOr(crew.slot.feedJoins)) do
+    if not isRemoved(crew, id) then kept[id] = time end
+  end
+  return kept
 end
 
 local function playedBy(id, ruleset)
@@ -281,7 +313,7 @@ local function crewContent(source)
     me = youIn(crew), friends = friendsOf(crew),
     removed = mapped(slot.removed, function(who) return { displayName = who.displayName } end),
     diary = diaryOf(crew), goals = goalsOf(crew),
-    feed = feedOf(slot), feedJoins = slot.feedJoins, removedAlts = slot.removedAlts,
+    feed = feedOf(crew), feedJoins = joinsOf(crew), removedAlts = slot.removedAlts,
     playTimes = slot.playTimes, questMarks = slot.questMarks,
     spareItems = slot.spareItems, nextSpare = slot.nextSpare,
     givenNames = slot.givenNames, spareWinners = slot.spareWinners,

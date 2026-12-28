@@ -203,10 +203,20 @@ describe("The link to Our story", function()
   it("has nothing but the name of someone you Removed", function()
     local net, clients = playedCrew()
     local ann, bob = clients[1], clients[2]
+    local slot = ann.db.crews[ann.core.session.id]
+    slot.feed[#slot.feed + 1] = {
+      kind = "ding", time = NOON, memberId = ann.memberId, own = true, level = 11,
+      reactions = { { by = bob.memberId, n = 1, time = NOON }, { by = "someone", n = 1, time = NOON } },
+    }
+    slot.feedJoins[bob.memberId] = NOON
     assert(ann.core:removeMember(bob.memberId))
     net:run(SETTLED)
     local json, story = jsonOf(ann), storyOf(ann)
     assert.is_nil(json:find("Player-1-Bob", 1, true))
+    local reactions = story.crews[1].feed[#story.crews[1].feed].reactions
+    assert.equal(1, #reactions)
+    assert.equal("someone", reactions[1].by)
+    assert.is_nil((story.crews[1].feedJoins or {})[bob.memberId])
     assert.same({ displayName = "Bob" }, story.crews[1].removed[bob.memberId])
     assert.is_nil(friendIn(story, bob.memberId))
   end)
@@ -230,11 +240,12 @@ describe("The link to Our story", function()
     ann.db.crews.broken = 5
     ann.db.crews.nobody = { crew = { code = "AAAA-BBBB" }, memberId = "nobody" }
     slot.records.wrong = "a"
+    slot.records["ex-bob"] = { id = "ex-bob", version = 1, characters = {} }
     slot.records.other = { id = "another", version = 1, characters = {} }
     slot.records[bob.memberId].look = { hat = "not a key", pet = "cat" }
     slot.records[bob.memberId].characters.bad = 7
     slot.records[bob.memberId].characters["Player-1-Bob"].sex = 77
-    slot.records[bob.memberId].catches = { [6289] = "caught", [6291] = { t = NOON } }
+    slot.records[bob.memberId].catches = { [6289] = "caught", [6291] = { t = NOON, money = 500, z = {} } }
     slot.label = ("x"):rep(61)
     slot.goals.rareKills = { [1132] = false }
     slot.diary = { zones = 4, clears = { 1 }, left = { x = 1 } }
