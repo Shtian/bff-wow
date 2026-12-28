@@ -92,6 +92,28 @@
 
 
 
+
+## 3.2.0
+<sub>2026-12-28</sub>
+
+- *(minor)*
+  Our story: your Crew's days together, on a map at bffcamp.com
+
+  A new page in the menu gives you a link to copy. Paste it into your browser to watch where your Crew went and what you did, day by day, and to light your Crew's fire on the globe. BFF never contacts the site itself: nothing leaves your computer until you open the link.
+- *(minor)*
+  Import a backup from bffcamp.com to get your Crews back
+
+  New computer, or lost your BFF data? Save a backup of your Crew's story on bffcamp.com, and bring it back under Settings, or on the first screen after a fresh install. Your Crews, Diary, trophies and settings come back. It only adds: nothing you have now is replaced.
+- *(minor)*
+  While you were away tells you when Our story has something new
+
+  Your first clear of a dungeon, 100 days together, or a year since it all began: now and then the popup has a line that opens Our story. At most one every two weeks, and only when there is other news.
+- *(patch)* Internal: Design prototypes are no longer part of the download.
+- *(patch)*
+  The counts on Feed and Spares are easier on the eye
+
+  They're a small dark pill with a gold dot now, instead of a gold square.
+
 ## 3.1.0
 <sub>2026-12-25</sub>
 
