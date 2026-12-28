@@ -37,10 +37,10 @@ try { execFileSync("node", [patched], { cwd: root, stdio: "inherit" }); } finall
 
 const shots = JSON.parse(readFileSync(join(out, "meta.json"), "utf8"));
 if (badges) {
-  const names = { Bsquare: "Now", Bsolid: "A. Gold pill", Bsoft: "B. Soft pill", Bline: "C. Outline", Btext: "D. Just the word", Bdot: "E. Dot and word", Bspark: "F. Spark, no word" };
+  const names = { Bsquare: "Now", Bsolid: "A. Gold pill", Bsoft: "B. Soft pill", Bline: "C. Outline", Btext: "D. Just the word", Bdot: "E. Dot and word", Bspark: "F. Spark, no word", Srest: "New", Shover: "Mouse over it", Sselected: "Page open", Safter: "After that", Slater: "Later, with a reminder" };
   const { chromium } = await import("playwright");
   const browser = await chromium.launch(), page = await browser.newPage();
-  const cells = [];
+  const cells = { B: [], S: [] };
   for (const shot of shots) {
     const src = "data:image/jpeg;base64," + readFileSync(join(out, `${shot.id}.jpg`)).toString("base64");
     const crop = await page.evaluate(async ([src, w]) => {
@@ -50,10 +50,10 @@ if (badges) {
       c.getContext("2d").drawImage(img, 27 * k, 172 * k, c.width, c.height, 0, 0, c.width, c.height);
       return c.toDataURL("image/png");
     }, [src, shot.w]);
-    cells.push(`<figure><figcaption>${names[shot.id]}</figcaption><img alt="${names[shot.id]}" src="${crop}"></figure>`);
+    cells[shot.id[0]].push(`<figure><figcaption>${names[shot.id]}</figcaption><img alt="${names[shot.id]}" src="${crop}"></figure>`);
   }
   await browser.close();
-  writeFileSync(join(out, "badges.html"), `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>PROTOTYPE: the New badge</title><style>body{margin:0;font:15px/1.4 system-ui,sans-serif;color:var(--foreground,#e8e6e3)}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(166px,1fr));gap:20px 14px}figure{margin:0}figcaption{margin:0 0 6px;font-weight:600}img{display:block;width:100%;border-radius:6px}</style></head><body><main>${cells.join("")}</main></body></html>`);
+  for (const [key, name] of [["B", "badges"], ["S", "badge-states"]]) writeFileSync(join(out, `${name}.html`), `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>PROTOTYPE: the New badge</title><style>body{margin:0;font:15px/1.4 system-ui,sans-serif;color:var(--foreground,#e8e6e3)}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(166px,1fr));gap:20px 14px}figure{margin:0}figcaption{margin:0 0 6px;font-weight:600}img{display:block;width:100%;border-radius:6px}</style></head><body><main>${cells[key].join("")}</main></body></html>`);
   console.log("wrote " + join(out, "badges.html"));
   process.exit();
 }

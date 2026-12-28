@@ -55,6 +55,23 @@ local function build(env)
         hot = function() return {} end,
       }
     end
+    for _, state in ipairs({ { "rest" }, { "hover", hover = true }, { "selected", tab = "story" }, { "after", opened = true }, { "later", opened = true, dot = true } }) do
+      scenes[#scenes + 1] = {
+        id = "S" .. state[1], scenery = "roster.jpg",
+        setup = function()
+          kit.badge, kit.dot, kit.state = not state.opened and "New" or nil, state.dot, "ready"
+          kit.drawBadge = function(button, text) proto.badge(button, "dot", text) end
+          ns.core.unseen = function() return 3 end
+          ns.Panel.show(state.tab or "roster")
+          ns.Panel.refresh()
+          local button = kit.storyButton
+          button.hovered = button.hovered or ns.Skin.chip(button, ns.Skin.CHIP_HOVER, 6, 2, 2)
+          button.hovered:SetShown(state.hover == true)
+        end,
+        frames = function() return { _G.BFFPanel } end,
+        hot = function() return {} end,
+      }
+    end
     return scenes
   end
   if VARIANT == "N" then
@@ -214,6 +231,7 @@ local extras = {]])
     text = swap(text, "  version.label:SetText(ns.VERSION)\n", "  version.label:SetText(ns.VERSION)\n  Panel.versionLabel = version.label\n")
     text = swap(text, "      button.badge:SetShown(count > 0 and tab ~= entry.key)\n", [[
       button.badge:SetShown((count == "New" or count ~= "" and count > 0) and tab ~= entry.key)
+      for _, tag in pairs(button.tags or {}) do tag:Hide() end
       if PROTO_KIT.drawBadge and button.badge:IsShown() then
         button.badge:Hide()
         PROTO_KIT.drawBadge(button, count)
