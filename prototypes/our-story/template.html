@@ -32,7 +32,7 @@ const VARIANTS = {
   G: { group: "", name: "Our story", lead: "The page in the menu.", steps: { Gready: "Ready", Gcopied: "After Ctrl+C", Goff: "Diary is off", Gsmall: "Smallest panel" }, good: "", bad: "" },
   N: { group: "", name: "When it's new", lead: "After the update, the menu entry has a badge and What's new has its own headline.", steps: { Nbadge: "Badge in the menu", Nalone: "Popup, only the update", Nboth: "Popup, with news", Npage: "What's new", Ndot: "Later: a dot" }, good: "", bad: "" },
   W: { group: "", name: "Reminders", lead: "One row in While you were away, at most every two weeks.", steps: { Wweek: "First week", Wclear: "First dungeon clear", Whundred: "100 days", Wyear: "A year", Wnew: "New days" }, good: "", bad: "" },
-  I: { group: "", name: "Import a backup", lead: "In Settings, and on the first page for someone without a Crew.", steps: { Isettings: "Settings", Ipaste: "Paste", Icheck: "What's in it", Idone: "Done", Ibroken: "Part is missing", Ifirst: "No Crew yet" }, good: "", bad: "" },
+  I: { group: "", name: "Import a backup", lead: "In Settings, and on the first page for someone without a Crew.", steps: { Ifirst: "Fresh install", Isettings: "Settings", Ipaste: "Paste", Icheck: "What's in it", Idone: "Done", Ibroken: "Part is missing", Iother: "New character" }, good: "", bad: "" },
 };
 const $ = (id) => document.getElementById(id), keys = Object.keys(VARIANTS);
 const params = new URLSearchParams(location.search); let variant = VARIANTS[params.get("variant")] ? params.get("variant") : "G", step, page = "G";

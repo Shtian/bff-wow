@@ -145,12 +145,23 @@ local function build(env)
     add("Ibroken", function() settings() return proto.import.paste(true) end, "Ipaste")
     add("Icheck", function() settings() return proto.import.check() end, "Idone")
     add("Idone", function() settings() return proto.import.done() end, "page")
-    add("Ifirst", function()
-      ns.core.session.slot.crew = nil
-      ns.Panel.show("roster")
-      ns.Panel.refresh()
-      kit.next = kit.firstImport
-    end, "Ipaste")
+    local function noCrew(fresh)
+      return function()
+        ns.core.session.slot.crew = nil
+        if fresh then
+          ns.core.elsewhere = function() return {} end
+          ns.core.crews = function() return {} end
+        end
+        kit.fresh, kit.lift = fresh, fresh and 38 or 0
+        ns.Panel.show("roster")
+        ns.Panel.refresh()
+        kit.restore:SetShown(fresh)
+        kit.firstImport:SetShown(not fresh)
+        kit.next = fresh and kit.restoreButton or kit.firstImport
+      end
+    end
+    add("Iother", noCrew(false), "Ipaste")
+    add("Ifirst", noCrew(true), "Ipaste")
     return scenes
   end
   local SPOTS = { ready = { 602, 78, 895, 583 }, small = { 760, 78, 644, 644 } }
@@ -228,7 +239,22 @@ local extras = {]])
   import.label:SetText("Had BFF before? |cfffff2d1Import a backup|r")
   import:SetSize(import.label:GetStringWidth() + 16, 22)
   PROTO_KIT.firstImport = import
+  local restore = CreateFrame("Frame", nil, setup)
+  restore:SetPoint("TOPLEFT", setup, "BOTTOMLEFT", 0, -2)
+  restore:SetSize(SETUP_WIDTH, 84)
+  Skin.edge(restore, "TOP", Skin.LINE)
+  local restoreLabel = Skin.label(restore, "label", DIM)
+  restoreLabel:SetPoint("TOPLEFT", 0, -14)
+  restoreLabel:SetText("HAD BFF BEFORE?")
+  local restoreButton = Skin.button(restore, "Import a backup", function() end)
+  restoreButton:SetWidth(SETUP_WIDTH)
+  restoreButton:SetPoint("TOPLEFT", restoreLabel, "BOTTOMLEFT", 0, -6)
+  local restoreText = Skin.label(restore, "small", MUTED)
+  restoreText:SetPoint("TOPLEFT", restoreButton, "BOTTOMLEFT", 0, -6)
+  restoreText:SetText("Brings back your Crews, Diary and settings from bffcamp.com.")
+  PROTO_KIT.restore, PROTO_KIT.restoreButton = restore, restoreButton
 ]])
+    text = swap(text, "SETUP_Y - cardHeight / 2)", "SETUP_Y - cardHeight / 2 + (PROTO_KIT.lift or 0))")
     text = swap(text, "  version.label:SetText(ns.VERSION)\n", "  version.label:SetText(ns.VERSION)\n  Panel.versionLabel = version.label\n")
     text = swap(text, "      button.badge:SetShown(count > 0 and tab ~= entry.key)\n", [[
       button.badge:SetShown((count == "New" or count ~= "" and count > 0) and tab ~= entry.key)

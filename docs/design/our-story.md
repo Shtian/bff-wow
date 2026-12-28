@@ -183,7 +183,12 @@ While the row's news is unread, **Our story** in the menu has the Unread dot, al
 
 The site keeps your last three exports, for you only, and gives one back as text to copy: `BFF1:<data>`. It is the link's content without `friends`, the records of those in the Crew now. Names can still be in `removed`, `diary.left` and the Feed. The site already tells people to go to **Settings** and press **Import a backup**.
 
-**Where:** a row in Settings, "Import a backup from bffcamp.com", above Delete the Diary. Also a quiet link on the page you see without a Crew, "Had BFF before? Import a backup", since that is where someone with a wiped disk lands.
+**Where:** a row in Settings, "Import a backup from bffcamp.com", above Delete the Diary. And on the page you see without a Crew, since that is where someone with a wiped disk lands:
+
+- **With no Crew saved at all,** as on a fresh install, it is the third way in, under Start and Join: "HAD BFF BEFORE?", a button **Import a backup**, and "Brings back your Crews, Diary and settings from bffcamp.com."
+- **With a Crew on another Character,** it is a quiet link, "Had BFF before? Import a backup". That Crew is offered first.
+
+The chat line at login without a Crew gets it too: "type /bff to start or join a Crew, or import a backup."
 
 | Step | Words |
 |---|---|
