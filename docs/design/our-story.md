@@ -1,6 +1,6 @@
 # Our story
 
-**Status:** draft, not built. It gets its own page, a line in While you were away, and **Import a backup** in Settings (2026-12-28). Making the link and importing a backup are both proven with the site's own code ([below](#what-has-been-tried)), and copying and pasting up to 100,000 characters works in game.
+**Status:** draft, not built. It gets its own page, a line in While you were away, and **Import a backup** in Settings (2026-12-28). Making the link and importing a backup are both proven with the site's own code ([below](#what-has-been-tried)), and copying and pasting up to 150,000 characters works in game.
 
 **The site's side** is built and live: `Shtian/bff-wow-web`. Where its docs and its code differ, this follows the code (`src/logic/export.ts`, `people.ts`, `diary.ts` in `prototypes/stack`).
 
@@ -147,7 +147,7 @@ The check doesn't use the friends' names a backup may hold in the Feed, so a Cre
 | The Character you're on isn't in it | Asks before going on: "Fenwick isn't in this backup. Don't import it if this is another WoW account." Two accounts with the same backup would be the same Member. |
 | In combat or an instance | Blocked, like changing Crew. |
 
-**The box holds only the start of what is pasted.** The game works through pasted text one character at a time, and each takes longer the more the box holds: 40,000 characters stopped it for about 2 seconds and 100,000 for 13, on an M2 Mac. So the box gets `SetMaxBytes(2048)`, and `OnChar` collects every character in a table until a frame passes without a new one. Then the box shows "Backup pasted, 38,000 characters". Baganator and EllesmereUI import this way on Forever. If the box is full but nothing more was collected, the limit is lifted and the player is asked to paste once more.
+**The box holds only the start of what is pasted.** The game works through pasted text one character at a time, and each takes longer the more the box holds: 40,000 characters stopped it for about 2 seconds and 100,000 for 13, on an M2 Mac. So the box gets `SetMaxBytes(2048)`, and `OnChar` collects every character in a table until a frame passes without a new one. Then the box shows "Backup pasted, 38,000 characters". The same 100,000 then took 0.7 seconds. Baganator and EllesmereUI import this way on Forever. If the box is full but nothing more was collected, the limit is lifted and the player is asked to paste once more.
 
 The link from Our story can be pasted too. Its friends are ignored.
 
@@ -243,13 +243,14 @@ These decide if the boxes work as drawn. A small test addon answers them in five
 
 **Tried 2026-12-28** on an M2 Mac. Everything was copied and pasted whole, and the box sees Cmd+C and Cmd+V:
 
-| Characters | Showing and selecting | Pasting into a plain box, with the game standing still |
-|---|---|---|
-| 6,000 | under 0.001 s | 0.05 s |
-| 40,000 | under 0.001 s | 2.1 s |
-| 100,000 | 0.002 s | 13.1 s |
+| Characters | Showing and selecting | Pasting into a plain box | Pasting into the box that holds the start |
+|---|---|---|---|
+| 6,000 | under 0.001 s | 0.05 s | 0.05 s |
+| 40,000 | under 0.001 s | 2.1 s | 0.3 s |
+| 100,000 | 0.002 s | 13.1 s | 0.7 s |
+| 150,000 | 0.003 s | not tried | 1.1 s |
 
-So the page can show its link in a plain box, and only the import needs the box that holds the start. Left to try: that box, 150,000 and 500,000, and a real link.
+The game stands still while it pastes. So the page can show its link in a plain box, and the import uses the other one. Left to try: how long a real link takes to make, and 500,000 characters, which no Crew is near.
 
 Then read one real link on the site's dev deployment before the release, and don't commit it.
 
