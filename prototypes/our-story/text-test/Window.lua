@@ -3,6 +3,7 @@ local _, ns = ...
 local SIZES = { 6000, 40000, 100000, 150000, 500000 }
 local WIDTH, INSET = 620, 16
 local SETTLED_AFTER = 1
+local GIVE_UP_AFTER = 15
 local SHORT_BOX_BYTES = 2500
 local LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
@@ -47,8 +48,8 @@ local function say(text)
   results:SetText(table.concat(lines, "\n"))
 end
 
-local function startWatch(finish)
-  watch = { started = GetTimePreciseSec(), last = GetTimePreciseSec(), frame = GetTimePreciseSec(), longest = 0, finish = finish }
+local function startWatch(finish, patience)
+  watch = { patience = patience, started = GetTimePreciseSec(), last = GetTimePreciseSec(), frame = GetTimePreciseSec(), longest = 0, finish = finish }
 end
 
 local function onUpdate()
@@ -56,7 +57,7 @@ local function onUpdate()
   local now = GetTimePreciseSec()
   watch.longest, watch.frame = math.max(watch.longest, now - watch.frame), now
   if watch.changed and now - watch.last < SETTLED_AFTER then return end
-  if not watch.changed and now - watch.started < SETTLED_AFTER then return end
+  if not watch.changed and now - watch.started < watch.patience then return end
   local done = watch
   watch = nil
   done.finish(done)
@@ -120,9 +121,9 @@ local function fill(text, about)
   local held = #copyBox:GetText()
   expected = text
   startWatch(function(done)
-    save({ step = "show", size = #text, held = held, took = took, longest = done.longest })
+    save({ step = "show", size = #text, held = held, took = done.sawKey and took or nil, longest = done.longest })
     say(("%s%s characters shown. The box holds %s. Longest stop: %.2f s"):format(about or "", commas(#text), held == #text and "all" or commas(held), math.max(took, done.longest)))
-  end)
+  end, SETTLED_AFTER)
 end
 
 local function makeMyLink()
@@ -140,25 +141,28 @@ local function makeMyLink()
 end
 
 local function checkPaste(done)
+  if not done.changed then
+    save({ step = "paste", size = #expected, got = 0, whole = false, longest = done.longest, shortBox = done.collected ~= nil, sawKey = done.sawKey == true })
+    return say(("|cffff6666Nothing arrived in %d seconds.|r Longest stop: %.2f s. Click outside and in again to retry."):format(GIVE_UP_AFTER, done.longest))
+  end
   local got = done.collected and table.concat(done.collected) or pasteBox:GetText()
   local whole = got == expected
   local took = (done.changed and done.last or GetTimePreciseSec()) - done.started
   local result = {
-    step = "paste", size = #expected, got = #got, whole = whole, took = took, longest = done.longest,
+    step = "paste", size = #expected, got = #got, whole = whole, took = done.sawKey and took or nil, longest = done.longest,
     shortBox = done.collected ~= nil, sawKey = done.sawKey == true, differsAt = not whole and firstDifference(expected, got) or nil,
   }
   save(result)
   local how = result.shortBox and "Short box" or "Plain box"
   if whole then
-    say(("|cff66dd66%s: all %s characters arrived.|r %.2f s, longest stop %.2f s"):format(how, commas(#got), took, done.longest))
+    say(("|cff66dd66%s: all %s characters arrived.|r Longest stop: %.2f s"):format(how, commas(#got), done.longest))
   else
     say(("|cffff6666%s: %s of %s characters arrived,|r different from character %s"):format(how, commas(#got), commas(#expected), commas(result.differsAt)))
   end
 end
 
-local function pasteStarted(sawKey)
-  startWatch(checkPaste)
-  watch.sawKey = sawKey
+local function waitForPaste()
+  startWatch(checkPaste, GIVE_UP_AFTER)
   watch.collected = shortBox and {} or nil
 end
 
@@ -178,18 +182,24 @@ local function setUpBoxes()
   pasteBox:SetScript("OnKeyDown", function(self, key)
     if key == "V" and withCommand() and expected then
       self:SetText("")
-      pasteStarted(true)
+      waitForPaste()
+      watch.sawKey = true
     end
+  end)
+  pasteBox:SetScript("OnEditFocusGained", function(self)
+    if not expected then return end
+    self:SetText("")
+    waitForPaste()
   end)
   pasteBox:SetScript("OnChar", function(_, char)
     if not expected then return end
-    if not watch or watch.finish ~= checkPaste then pasteStarted(false) end
+    if not watch or watch.finish ~= checkPaste then waitForPaste() end
     watch.changed, watch.last = true, GetTimePreciseSec()
     if watch.collected then watch.collected[#watch.collected + 1] = char end
   end)
   pasteBox:SetScript("OnTextChanged", function(_, byUser)
     if not byUser or not expected then return end
-    if not watch or watch.finish ~= checkPaste then pasteStarted(false) end
+    if not watch or watch.finish ~= checkPaste then waitForPaste() end
     watch.changed, watch.last = true, GetTimePreciseSec()
   end)
 end

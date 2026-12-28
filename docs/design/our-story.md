@@ -28,7 +28,7 @@ An addon can't open a browser or write to the clipboard, so copying is as short 
 | While it's being made | One moment. |
 | **Keep a Diary** is off | Keep a Diary is off, so new days aren't written down. The story has what came before. With a button that turns it on. |
 | More than one Crew | It has all 3 of your Crews in it, also one you've left. This one comes first. |
-| Nobody else in the Crew | Your story starts here. It gets better with friends in it, and every day you play. |
+| Nobody else in the Crew | Your story starts here. It gets better with friends in it, and every day you play. **Light your Crew's fire** then says "It takes two. Invite a friend, and yours burns on the globe too.", and the line about lighting it isn't shown. The site lights no fire for one Member. |
 
 "Copied" means the keys were pressed in the box. The game doesn't tell an addon more than that.
 
@@ -62,7 +62,19 @@ Measured on made-up Crews, with every Character playing every other day:
 | The same, a year | 51,000 |
 | 10 Members with 3 Characters each, a year | 133,000 |
 
-Chrome cuts a pasted link at 512,000 characters, and the site takes 700,000. So **one link can hold everything for years,** and "only what's new" isn't needed. Over 500,000, Crews you've left are dropped, oldest first, and the page says so.
+Chrome cuts a pasted link at 512,000 characters, and the site takes 700,000. So **one link can hold everything for years,** and "only what's new" isn't needed.
+
+The site refuses a whole link that is over any of its limits, so BFF checks them first and stays below:
+
+| Limit | The site's | BFF stops at |
+|---|---|---|
+| Characters in the link | 700,000 | 500,000, for Chrome |
+| JSON before it's packed | 4,000,000 bytes | 3,500,000 |
+| Crews | 20 | 20 |
+| Friends in a Crew, also those who left | 100 | 100: those who left go first, oldest first |
+| Characters of a Member | 60 | 60: last played first |
+
+If it's too much, Crews you've left are dropped first, oldest first, then the others until only the one you're playing with is there. The page says which. If that one alone is too big, there is no link, and the page says "Your story has grown too big for a link." It should take decades, but must not be a link the site refuses.
 
 ## No new traffic
 
@@ -114,7 +126,7 @@ A list of days, bars for each day, a map that plays in the panel, a book, and sm
 
 ## Import a backup
 
-The site keeps your last three exports, for you only, and gives one back as text to copy: `BFF1:<data>`. It is the link's content without `friends`. The site already tells people to go to **Settings** and press **Import a backup**.
+The site keeps your last three exports, for you only, and gives one back as text to copy: `BFF1:<data>`. It is the link's content without `friends`, the records of those in the Crew now. Names can still be in `removed`, `diary.left` and the Feed. The site already tells people to go to **Settings** and press **Import a backup**.
 
 **Where:** a row in Settings, "Import a backup from bffcamp.com", above Delete the Diary. Also a quiet link on the page you see without a Crew, "Had BFF before? Import a backup", since that is where someone with a wiped disk lands.
 
@@ -125,7 +137,7 @@ The site keeps your last three exports, for you only, and gives one back as text
 | | It adds to what BFF has here and replaces nothing. Anything newer your friends have is kept too. |
 | Done | Welcome back. Your Crews, your Diary and your settings are back. Friends show up when they're online. With **Open Our story**. |
 
-A backup has no friends' names, so a Crew without a label is "A Crew on Normal".
+The check doesn't use the friends' names a backup may hold in the Feed, so a Crew without a label is "A Crew on Normal".
 
 | When it can't | Words |
 |---|---|
@@ -142,14 +154,17 @@ The link from Our story can be pasted too. Its friends are ignored.
 It changes the saved data, and then BFF starts over as after a login. So the rules for listening before writing ([several-installs.md](several-installs.md), ADR 0014) protect what is newer among your friends.
 
 1. **Which Crew:** same Ruleset and same code. One you don't have is added, and you rejoin it by its code. One you had left stays left.
-2. **You:** the backup's Member id is taken back. If you already have a record with that id, the two are merged as with a friend's copy, and yours keeps its version.
-3. **If you had joined as someone new,** the two become one **at once**, by asking for it right after the import. Without that it waits for a friend to be online.
-4. **The Diary** is merged with `Diary.merge`. Trophies keep the earliest date.
-5. **Label, removed Members, Together marks, Spare details** only fill what is empty. `nextSpare` is the highest number seen.
-6. **The Feed and Play times** only come along for a Crew you didn't have.
-7. **Settings** only change if they're still at their default.
-8. **Which Character uses which Crew** is filled in where BFF has no answer.
-9. **Numbers used as names** are text in JSON. They become numbers again field by field, never for Member ids, which can be all digits.
+2. **All or nothing.** Everything is checked and merged in a copy of the saved data, which replaces it only when every Crew went well. The site keeps fields it doesn't know as they are, so a backup can hold anything: `me` and the records in `diary.left` go through the same check as a record from a friend, and the rest is checked field by field. One bad Crew gives `damaged` and changes nothing.
+3. **You:** the backup's Member id is taken back. If you already have a record with that id, the two are merged as with a friend's copy, and yours keeps its version.
+4. **If you had joined as someone new,** the two become one **at once**, by asking for it right after the import. Without that it waits for a friend to be online.
+5. **The Diary** is merged with `Diary.merge`. Trophies keep the earliest date.
+6. **Removed Members:** what you chose here wins. A Member Removed in the backup but in the Crew here stays. The Diary of someone Removed here must not come back with the backup, but `removed` only has an id and a name, and the Diary goes by Character. So Remove notes the Characters' GUIDs in `removed[id].guids` from now on, and the import leaves those out of zones, milestones, clears, `left` and `former` before `Diary.merge`. For someone Removed before that, their days can come back unnamed.
+7. **Label and Together marks** only fill what is empty.
+8. **Spares:** if both sides used the same number for different items, `OwnCopies.merge` gives yours a new one. `spareItems`, `spareWinners` and `givenNames` must follow it, as in `Spares:ownTakenIn`, before the backup's fill the gaps. If you had joined as someone new, they are filled in after the two have become one. `nextSpare` is the highest number seen. A Spare or Claim withdrawn since the backup may come back once, as between two computers.
+9. **The Feed and Play times** only come along for a Crew you didn't have.
+10. **Settings** only change if they're still at their default.
+11. **Which Character uses which Crew** is filled in where BFF has no answer.
+12. **Numbers used as names** are text in JSON. They become numbers again field by field, never for Member ids, which can be all digits.
 
 Importing the same backup twice changes nothing.
 
@@ -197,12 +212,17 @@ For the import:
 16. Damaged, cut short, too new and not a backup each give their own answer, and change nothing.
 17. A setting you've changed stays as it is.
 18. A backup without the current Character asks first.
+19. A damaged second Crew changes nothing in the first.
+20. Two different Spares with the same number keep their own bag item and winner.
+21. A Member Removed in the backup but here now stays. One Removed here stays away, also from the Diary.
+
+And for the link: over each limit above, it is still one the site takes, or there is none.
 
 ## What has been tried
 
 `prototypes/our-story/export.lua` makes the link from saved data. On a Crew played by BFF's own code, with a Member who left, the site's `readExport` took it, and the story was the same as from the site's stand-in (`tools/bff-buttons.html`). The four sizes above were read too.
 
-`prototypes/our-story/import.lua` reads a backup back. `import_try.lua` makes a link, runs it through the site's own code for reading an export and making a backup, wipes BFF and imports it. Its seven cases cover 11–16 above and pass, with BFF's own sessions talking to each other. It does Crews, not yet settings (17) or the question about the Character (18). To run it: `BFF_WEB=<checkout of the site> busted prototypes/our-story/import_try.lua`.
+`prototypes/our-story/import.lua` reads a backup back. `import_try.lua` makes a link, runs it through the site's own code for reading an export and making a backup, wipes BFF and imports it. Its ten cases cover 11–16, 19, 20 and the first half of 21 above and pass, with BFF's own sessions talking to each other. It does Crews, not yet settings (17) the question about the Character (18), or the Diary of someone Removed (21). To run it: `BFF_WEB=<checkout of the site> busted prototypes/our-story/import_try.lua`.
 
 The backup of the year with 5 Members is 38,000 characters, and a very big one 100,000. Reading that took 0.05 seconds outside the game.
 

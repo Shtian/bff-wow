@@ -88,7 +88,7 @@ describe("Importing a backup", function()
     local id, code = ann.memberId, ann.core:crew().code
     local text = backup(net, ann)
     others[1]:logout()
-    assert.same({ new = 1, merged = 0, skipped = 0 }, import(net, ann, text, ns, true))
+    assert.same({ new = 1, merged = 0 }, import(net, ann, text, ns, true))
     local after = ann.core.session.slot
     assert.equal(id, ann.memberId)
     assert.equal(code, ann.core:crew().code)
@@ -133,7 +133,7 @@ describe("Importing a backup", function()
     net:run(SETTLED)
     slay(net, ann, 333)
     assert.is_not.equal(id, ann.memberId)
-    assert.same({ new = 0, merged = 1, skipped = 0 }, import(net, ann, text, ns))
+    assert.same({ new = 0, merged = 1 }, import(net, ann, text, ns))
     assert.equal(id, ann.memberId)
     assert.same({ 111, 333 }, raresOf(own(ann)))
     others[1]:login()
@@ -151,7 +151,7 @@ describe("Importing a backup", function()
     local text = backup(net, ann)
     slay(net, ann, 222)
     local before = copied(own(ann))
-    for _ = 1, 2 do assert.same({ new = 0, merged = 1, skipped = 0 }, import(net, ann, text, ns)) end
+    for _ = 1, 2 do assert.same({ new = 0, merged = 1 }, import(net, ann, text, ns)) end
     local after = own(ann)
     for _, field in ipairs({ "id", "rares", "catches", "joinedAt", "spares", "displayName" }) do
       assert.same(before[field], after[field], field)
@@ -184,6 +184,42 @@ describe("Importing a backup", function()
     assert.equal(1, #db.rulesets["realm:Forever Normal:Alliance"].crews)
     assert.equal(1, #db.rulesets["realm:Forever Normal:Alliance"].left)
     assert.equal(1, #db.rulesets["realm:Forever PvP:Alliance"].crews)
+  end)
+
+  it("changes nothing at all when the second Crew is damaged", function()
+    local net, ann, _, ns = crew()
+    local content = assert(Import.read(backup(net, ann)))
+    content.crews[2] = copied(content.crews[1])
+    content.crews[2].me = { id = "x", characters = 7, rares = "no" }
+    content.crews[2].code = "nonsense"
+    local before = copied(ann.db)
+    assert.same({ nil, "damaged" }, { Import.into(ns, ann.db, content, net.clock, ann.random) })
+    assert.same(before, ann.db)
+  end)
+
+  it("keeps bag items with their Spares when both sides used the same number", function()
+    local net, ann, _, ns = crew()
+    local content = assert(Import.read(backup(net, ann)))
+    local saved, slot, guid = content.crews[1], ann.core.session.slot, "Player-0-Ann"
+    saved.me.spares = { ns.SpareRules.item(1, "19019", 20, net.clock - 50) }
+    saved.spareItems = { [guid] = { ["1"] = "Item-old" } }
+    slot.records[slot.memberId].spares = { ns.SpareRules.item(1, "18832", 20, net.clock - 20) }
+    slot.spareItems = { [guid] = { [1] = "Item-new" } }
+    assert(Import.into(ns, ann.db, content, net.clock, ann.random))
+    local after = ann.db.crews[next(ann.db.crews)]
+    assert.same({ "Item-old", "Item-new" }, after.spareItems[guid])
+    assert.equal(net.clock - 50, after.records[after.memberId].spares[1].t)
+    assert.equal(3, after.nextSpare)
+  end)
+
+  it("keeps a Member who was Removed in the backup but is back now", function()
+    local net, ann, others, ns = crew()
+    local content = assert(Import.read(backup(net, ann)))
+    content.crews[1].removed = { [others[1].memberId] = { displayName = "Bob" }, gone = { displayName = "Cid" } }
+    assert(Import.into(ns, ann.db, content, net.clock, ann.random))
+    local after = ann.db.crews[next(ann.db.crews)]
+    assert.is_nil(after.removed[others[1].memberId])
+    assert.same({ displayName = "Cid" }, after.removed.gone)
   end)
 
   it("says what is wrong with a text it can't use", function()

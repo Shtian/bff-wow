@@ -244,6 +244,24 @@ local function highestSpare(record)
   return highest
 end
 
+local function renamed(list, renumbered)
+  local made = {}
+  for id, value in pairs(tableOr(list)) do made[renumbered[id] or id] = value end
+  return made
+end
+
+local function renumberSpares(slot, renumbered)
+  if not next(tableOr(renumbered)) then return end
+  for guid, list in pairs(tableOr(slot.spareItems)) do slot.spareItems[guid] = renamed(list, renumbered) end
+  slot.spareWinners, slot.givenNames = renamed(slot.spareWinners, renumbered), renamed(slot.givenNames, renumbered)
+end
+
+local function filledByCharacter(into, from)
+  into = tableOr(into)
+  for guid, list in pairs(tableOr(from)) do into[guid] = filled(into[guid], numbered(list, 1)) end
+  return into
+end
+
 local function mergeYou(ns, slot, me, now)
   local ledger = ns.Ledger.of(slot, function() return now end)
   local own = slot.records[slot.memberId]
@@ -251,7 +269,8 @@ local function mergeYou(ns, slot, me, now)
     slot.records[me.id], slot.memberId = me, me.id
   elseif ledger:resolve(me.id) == slot.memberId then
     me.id = slot.memberId
-    local merged = ns.OwnCopies.merge(own, me)
+    local merged, renumbered = ns.OwnCopies.merge(own, me)
+    renumberSpares(slot, renumbered)
     merged.after, merged.version, merged.left = own.after, own.version, own.left
     slot.records[slot.memberId] = merged
   elseif me.version > ledger:version(me.id) then
@@ -290,9 +309,12 @@ local function restoreCrew(ns, db, saved, now, random)
     slot.goals.clears = filled(slot.goals.clears, goals.clears)
   end
   slot.label = slot.label or saved.label
-  slot.removed = filled(slot.removed, saved.removed)
+  for memberId, who in pairs(tableOr(saved.removed)) do
+    if not slot.records[memberId] then slot.removed[memberId] = slot.removed[memberId] or who end
+  end
   slot.questMarks = filled(slot.questMarks, numbered(saved.questMarks, 2))
-  for _, field in ipairs({ "spareItems", "givenNames", "spareWinners" }) do slot[field] = filled(slot[field], numbered(saved[field], 1)) end
+  slot.spareItems = filledByCharacter(slot.spareItems, saved.spareItems)
+  for _, field in ipairs({ "givenNames", "spareWinners" }) do slot[field] = filled(slot[field], numbered(saved[field], 1)) end
   slot.nextSpare = math.max(slot.nextSpare or 1, saved.nextSpare or 1, highestSpare(me) + 1)
   if not saved.left and indexOf(entry.crews, id) then
     for guid in pairs(tableOr(saved.characters)) do entry.lastUsed[guid] = entry.lastUsed[guid] or id end
@@ -314,13 +336,18 @@ function Import.summary(content)
 end
 
 function Import.into(ns, db, content, now, random)
-  db.crews, db.rulesets = tableOr(db.crews), tableOr(db.rulesets)
-  local result = { new = 0, merged = 0, skipped = 0 }
-  for _, saved in ipairs(content.crews) do
-    local id, isNew = restoreCrew(ns, db, saved, now, random)
-    local outcome = not id and "skipped" or isNew and "new" or "merged"
-    result[outcome] = result[outcome] + 1
-  end
+  local changed = ns.Ledger.copied(db)
+  changed.crews, changed.rulesets = tableOr(changed.crews), tableOr(changed.rulesets)
+  local result = { new = 0, merged = 0 }
+  local ok = pcall(function()
+    for _, saved in ipairs(ns.Ledger.copied(content.crews)) do
+      local id, isNew = restoreCrew(ns, changed, saved, now, random)
+      local outcome = id and (isNew and "new" or "merged") or fail()
+      result[outcome] = result[outcome] + 1
+    end
+  end)
+  if not ok then return nil, "damaged" end
+  for key, value in pairs(changed) do db[key] = value end
   return result
 end
 
