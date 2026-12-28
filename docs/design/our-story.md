@@ -129,12 +129,12 @@ Decided 2026-12-28, drawn in the prototype under **When it's new** and **Reminde
 
 **A headline in What's new.** For the release that brings it, a lit plate with the globe is above "Updated to 3.2.0": "Your Crew has a story now", one sentence, and **Open Our story**. It is there while the release is new on that visit. After that the change is a row like any other.
 
-**While you were away** says the same thing, once per update as today:
+**While you were away** says the same thing, once:
 
 - With no other news, the globe takes the place of the fireside picture, and the gold button is **Open Our story**. **What's new** is beside it.
 - With other news, it is the first line of the update's band, with a small **Open Our story** next to **What's new**.
 
-The headline belongs to the change whose title starts with "Our story:" in the bump file, so nothing odd shows in `CHANGELOG.md` or on Discord. `WhatsNew.HEADLINES` has the words, the picture and the page it opens, and a later feature can have one too. One headline at a time, the newest. Someone who jumps over the release still gets it, as long as it is among the newest 8 releases.
+The headline belongs to the change whose title starts with "Our story:" in the bump file, so nothing odd shows in `CHANGELOG.md` or on Discord. `WhatsNew.HEADLINES` has the words, the picture and the page it opens, and a later feature can have one too. One headline at a time, the newest. `db.headlineTold` keeps which one the popup has said, apart from `changesTold`: someone who closes the popup and gets a small update the next day sees that update's own line, not the headline again. With the popup turned off it counts as said. Someone who jumps over the release still gets it, as long as it is among the newest 8 releases.
 
 **A New badge in the menu,** on **Our story**. It goes away for good when the page is opened, or 14 days after it first showed. A fresh install doesn't get it, since everything is new then. Neither does someone without a Crew, until they have one.
 
@@ -146,24 +146,34 @@ One row in While you were away, with a book and **Read it**, which opens the pag
 
 | When | Words |
 |---|---|
-| The Crew's Diary began a year ago, or two, or more | A year ago, Our story began |
-| The Diary has 30 days, 100, 200, and so on | 100 days together, all in Our story |
-| The Crew's first clear of a dungeon, and you were in it | Your first clear of The Deadmines is in Our story |
-| The Diary has seven days, and the page was never opened | Our story has its first week in it |
-| 10 new days in the Diary since the page was opened, or 10 in all if it never was, and 30 days since the last row | Our story has 12 new days to read |
+| It's at most 14 days since the date the Crew's Diary began, a year ago or more, and that year isn't said | A year ago, Our story began |
+| The Diary has passed 30 days, 100, 200 and so on since **the mark**, by less than 14 | 100 days together, all in Our story |
+| The Crew's first clear of a dungeon was yours, at most 14 days ago | Your first clear of The Deadmines is in Our story |
+| The Diary has 7 to 13 days, and the page was never opened | Our story has its first week in it |
+| 10 days or more since **the mark**, and 30 days since the last row | Our story has 12 new days to read |
+
+They are about the Crew you're playing with.
+
+**The mark** is how many days that Crew's Diary had when the page was last opened or a row was last said. BFF compares counts, not dates: the Diary only knows which day something was, so "after I opened the page this morning" can't be read from it. The mark starts at 0, so someone with 52 days who never opened the page is told of 52.
+
+- **Opening the page** sets the mark for every Crew, and the years so far as said, since the link has them all. **A row** sets it for its own Crew only.
+- **An imported backup** sets the mark to the count after the import, and the years so far as said. Old history coming back isn't news.
+- **Delete Diary** sets it to 0 and forgets the years and the clears.
+
+**Your first clear** is noted as it happens: BFF records a clear with you in it, and the Crew has none of that dungeon. What Goals keeps can't tell, since it adds everyone from later runs to the first one, and the Diary can't tell two runs on one day apart. If a friend's earlier clear arrives before the row is said, the note is dropped. So it is when the page is opened, when it is said, and after 14 days.
 
 While the row's news is unread, **Our story** in the menu has the Unread dot, alone and without the pill. It goes away like the badge: when the page is opened, or after 14 days.
 
 **What keeps it from nagging:**
 
-- At most one row every 14 days, for all Crews together. The headline counts as one.
-- Something counts only if it happened after the last row and after the page was last opened, and at most 14 days ago. So nothing is said twice, and nothing old is dug up.
+- At most one row every 14 days, for all Crews together. The headline counts as one, from when the popup says it.
+- Nothing is said twice, and nothing old is dug up: the mark moves, and years, round numbers and clears go stale.
 - After two rows in a row without opening the page, only years and whole hundreds are said. Opening it starts over.
-- Never the only thing in the popup, and it doesn't open it by itself. It waits for the next one, up to the 14 days.
+- Never the only thing in the popup, and it doesn't open it by itself. It waits for the next one.
 - With the popup turned off, or **Keep a Diary** off, there is no row and no dot.
 - No toast, no sound and no chat line.
 
-"New" means since the page was opened, which is when the link is made. BFF can't know what was read on the site.
+"New" means since the page was opened, which is when the link is made, or since the last row. BFF can't know what was read on the site.
 
 **One place where it helps to say it at once:** the question before **Delete Diary** in Settings gets "To keep a copy, open Our story and save a backup first." Leaving a Crew doesn't need it, since a Crew you've left is still in the link.
 
@@ -232,7 +242,7 @@ Importing the same backup twice changes nothing.
 - **`Comm/Payload.lua`** gets `fromBackup(text)`, which gives the JSON or one of `notABackup`, `tooNew` and `damaged`. It takes both kinds of base64. It also gets `forAddress(text)`: LibDeflate's `CompressDeflate`, then base64. BFF already ships LibDeflate, and tests can run it.
 - **`UI/StoryTab.lua`** draws the page. It shows "One moment." and makes the link on the next frame.
 - **`Core/StoryNews.lua`,** pure: which row to say, if any, from the Diary, the clears, the time and what is saved. Core asks it in `awaySummary`, after the other news and only when there is some. `storyMark()` gives the menu `"new"`, `"unread"` or nothing.
-- **Saved,** for the whole account since one link has every Crew: `db.story = { openedAt, saidAt, ignored, badgeAt, badgeDone }`. No list of what was said is needed. `badgeDone` is set from the start on a fresh install.
+- **Saved,** for the whole account since one link has every Crew: `db.story = { openedAt, saidAt, rowAt, ignored, badgeAt, badgeDone }`, where `saidAt` is the last row or headline and `rowAt` the last row, which the dot goes by. `badgeDone` is set from the start on a fresh install. In each Crew's slot, `story = { mark, years, firstClear = { name, time } }`. And `db.headlineTold`. None of it goes in the link.
 - **`/bff story`** opens it.
 
 **Not the client's own JSON.** Forever has `C_EncodingUtil` with JSON, deflate and Base64, which answers the site's open question. But its `SerializeJSON` may fail on tables with numbers for names, and offline tests can't run it. Its `CompressString` is the way out if LibDeflate turns out to be slow in game.
@@ -248,8 +258,15 @@ Importing the same backup twice changes nothing.
 7. A Removed Member's Characters aren't anywhere but in `removed`.
 8. Broken saved data is skipped and never an error.
 9. The messages sent are the same whether or not the link is made.
-10. The row in While you were away: each of the five, the order between them, 14 days between two, two unopened in a row, a thing that happens inside the 14 days, never alone, and nothing with the popup or the Diary off.
-    The badge: gone when opened, gone after 14 days, not on a fresh install. The headline: only for its own release, once in the popup, and the row waits 14 days after it.
+10. The row in While you were away:
+    - Each of the five, and the order between them. Never alone, and nothing with the popup or the Diary off.
+    - 14 days between two, also in two Crews. Two unopened in a row, then only years and hundreds.
+    - Playing every day for 30 days after a row gives the next one, with the right count. Ten days long ago and one today counts as 11.
+    - Opening the page before and after the day that makes seven, on the same day.
+    - A first clear with you, one without you that you repeat the same day and the day after, and a friend's earlier one that arrives late.
+    - A Diary that is imported, and one that is deleted and starts again.
+    The badge: gone when opened, gone after 14 days, not on a fresh install.
+    The headline: said once over two updates without opening What's new, also with the popup off. The row waits 14 days after it.
 
 For the import:
 

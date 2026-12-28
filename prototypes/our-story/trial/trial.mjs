@@ -3,14 +3,27 @@
 //   node prototypes/our-story/trial/trial.mjs install <_forever_ folder>   backs up BFF and its saved data, then swaps BFF for the trial
 //   node prototypes/our-story/trial/trial.mjs restore <_forever_ folder>   puts the real BFF back, and leaves the saved data alone
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const [, , action, game] = process.argv, here = dirname(fileURLToPath(import.meta.url)), story = join(here, "..");
 const live = join(game ?? "", "Interface/AddOns/BFF"), kept = join(game ?? "", "BFF-before-trial"), out = join(story, "build-addon/BFF"), mark = "StoryTrial";
-if (!["build", "install", "restore"].includes(action) || !existsSync(join(live, "BFF.toc"))) throw new Error("Use: trial.mjs build|install|restore <_forever_ folder with BFF in it>");
+const next = join(game ?? "", "BFF-trial-next"), old = join(game ?? "", "BFF-trial-old");
+if (!["build", "install", "restore"].includes(action) || !existsSync(join(action === "restore" ? join(kept, "BFF") : live, "BFF.toc"))) throw new Error("Use: trial.mjs build|install|restore <_forever_ folder with BFF in it>. If BFF is gone from AddOns, restore puts it back from BFF-before-trial.");
 const isTrial = (folder) => existsSync(join(folder, mark));
+
+function refuseLinks(folder) {
+  const links = [folder, ...readdirSync(folder, { recursive: true }).map((name) => join(folder, name))].filter((path) => lstatSync(path).isSymbolicLink());
+  if (links.length) throw new Error(`${links[0]} is a link to somewhere else, such as a checkout, so nothing was changed.`);
+}
+/** Puts `from` where BFF is loaded from, and what was there in `to`. If the second step fails, the first is undone. */
+function trade(from, to) {
+  const had = existsSync(live);
+  if (had) renameSync(live, to);
+  try { renameSync(from, live); } catch (error) { if (had) renameSync(to, live); throw error; }
+}
+const clear = (folder) => { if (!existsSync(folder)) return; if (!isTrial(folder)) throw new Error(`${folder} isn't the trial. Look in it and move it away first.`); rmSync(folder, { recursive: true }); };
 
 function swap(file, from, to) {
   const path = join(out, file), text = readFileSync(path, "utf8");
@@ -24,6 +37,8 @@ function globe(to) {
 }
 function build() {
   const from = isTrial(live) ? join(kept, "BFF") : live;
+  if (existsSync(live)) refuseLinks(live);
+  refuseLinks(from);
   rmSync(out, { recursive: true, force: true });
   cpSync(from, out, { recursive: true });
   mkdirSync(join(out, mark));
@@ -40,6 +55,9 @@ function build() {
 if (action === "build") { build(); console.log("wrote " + out); }
 if (action === "install") {
   build();
+  clear(next);
+  clear(old);
+  cpSync(out, next, { recursive: true });
   if (!isTrial(live)) {
     if (existsSync(kept)) throw new Error(`${kept} is already there. Look in it and move it away first.`);
     mkdirSync(kept);
@@ -48,15 +66,19 @@ if (action === "install") {
       const saved = join(accounts, account, "SavedVariables");
       for (const file of existsSync(saved) ? readdirSync(saved).filter((name) => /^BFF\.lua(\.bak)?$/.test(name)) : []) cpSync(join(saved, file), join(kept, "SavedVariables", account, file));
     }
-    renameSync(live, join(kept, "BFF"));
-  } else rmSync(live, { recursive: true });
-  cpSync(out, live, { recursive: true });
+    trade(next, join(kept, "BFF"));
+  } else {
+    trade(next, old);
+    clear(old);
+  }
   console.log(`The trial is in. The real BFF and a copy of its saved data are in ${kept}`);
 }
 if (action === "restore") {
-  if (!isTrial(live)) throw new Error("The BFF that is installed isn't the trial, so nothing was changed.");
+  if (existsSync(live) && !isTrial(live)) throw new Error("The BFF that is installed isn't the trial, so nothing was changed.");
   if (!existsSync(join(kept, "BFF/BFF.toc"))) throw new Error(`There is no real BFF in ${kept}. Install it again from CurseForge.`);
-  rmSync(live, { recursive: true });
-  renameSync(join(kept, "BFF"), live);
+  clear(old);
+  trade(join(kept, "BFF"), old);
+  clear(old);
+  clear(next);
   console.log(`The real BFF is back. ${kept} still has the copy of your saved data from before the trial. Delete it when you're sure.`);
 }
