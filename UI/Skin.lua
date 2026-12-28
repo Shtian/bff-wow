@@ -615,6 +615,76 @@ function Skin.unreadDot(parent)
   return dot
 end
 
+local PILL = { 0.16, 0.15, 0.17 }
+local PILL_HEIGHT = 16
+local PILL_PADDING = 22
+local PILL_DOT_LEFT = 7
+local PILL_LABEL_SHIFT = 5
+
+local function roundEnds(frame, height, layer)
+  local parts = {}
+  local function part()
+    local texture = frame:CreateTexture(nil, layer)
+    texture:SetColorTexture(1, 1, 1, 1)
+    parts[#parts + 1] = texture
+    return texture
+  end
+  -- WoW: textures have no corner radius.
+  for _, side in ipairs({ "LEFT", "RIGHT" }) do
+    local cap = part()
+    cap:SetSize(height, height)
+    cap:SetPoint(side)
+    Skin.round(frame, cap)
+  end
+  local middle = part()
+  middle:SetPoint("TOPLEFT", height / 2, 0)
+  middle:SetPoint("BOTTOMRIGHT", -height / 2, 0)
+  return parts
+end
+
+function Skin.newsPill(parent)
+  local pill = CreateFrame("Frame", nil, parent)
+  pill:SetHeight(PILL_HEIGHT)
+  local parts = roundEnds(pill, PILL_HEIGHT, "BACKGROUND")
+  for _, texture in ipairs(parts) do Skin.color(texture, PILL) end
+  local dot = Skin.unreadDot(pill)
+  local label = Skin.label(pill, "tiny", Skin.WARM)
+  label:SetPoint("CENTER", PILL_LABEL_SHIFT, 0)
+  function pill:SetNews(text)
+    self:SetShown(text ~= nil)
+    if not text then return end
+    local isDotAlone = text == ""
+    label:SetText(text)
+    for _, texture in ipairs(parts) do texture:SetShown(not isDotAlone) end
+    dot:ClearAllPoints()
+    dot:SetPoint("LEFT", isDotAlone and (PILL_HEIGHT - Skin.UNREAD_DOT) / 2 or PILL_DOT_LEFT, 0)
+    self:SetWidth(isDotAlone and PILL_HEIGHT or label:GetStringWidth() + PILL_PADDING)
+  end
+  return pill
+end
+
+local function drawPixelRow(art, y, row, colors, unit)
+  local from = 1
+  while from <= #row do
+    local key, to = row:sub(from, from), from
+    while row:sub(to + 1, to + 1) == key do to = to + 1 end
+    if colors[key] then
+      local bit = art:CreateTexture(nil, "ARTWORK")
+      bit:SetColorTexture(unpack(colors[key]))
+      bit:SetPoint("TOPLEFT", (from - 1) * unit, -y * unit)
+      bit:SetSize((to - from + 1) * unit, unit)
+    end
+    from = to + 1
+  end
+end
+
+function Skin.pixelArt(parent, rows, colors, unit)
+  local art = CreateFrame("Frame", nil, parent)
+  art:SetSize(#rows[1] * unit, #rows * unit)
+  for i, row in ipairs(rows) do drawPixelRow(art, i - 1, row, colors, unit) end
+  return art
+end
+
 local FOREVER_MARK = "Interface\\AddOns\\BFF\\Media\\Forever"
 local FOREVER_MARK_WIDTH = 18
 local FOREVER_MARK_HEIGHT = 9
@@ -705,23 +775,7 @@ local SWITCH_SLIDE = 0.12
 function Skin.switch(parent)
   local switch = CreateFrame("Frame", nil, parent)
   switch:SetSize(SWITCH_WIDTH, SWITCH_HEIGHT)
-  local track = {}
-  local function part()
-    local texture = switch:CreateTexture(nil, "ARTWORK")
-    texture:SetColorTexture(1, 1, 1, 1)
-    track[#track + 1] = texture
-    return texture
-  end
-  -- WoW: textures have no corner radius.
-  for _, side in ipairs({ "LEFT", "RIGHT" }) do
-    local cap = part()
-    cap:SetSize(SWITCH_HEIGHT, SWITCH_HEIGHT)
-    cap:SetPoint(side)
-    Skin.round(switch, cap)
-  end
-  local middle = part()
-  middle:SetPoint("TOPLEFT", SWITCH_HEIGHT / 2, 0)
-  middle:SetPoint("BOTTOMRIGHT", -SWITCH_HEIGHT / 2, 0)
+  local track = roundEnds(switch, SWITCH_HEIGHT, "ARTWORK")
   local knob = switch:CreateTexture(nil, "OVERLAY")
   knob:SetColorTexture(1, 1, 1, 1)
   knob:SetSize(KNOB, KNOB)

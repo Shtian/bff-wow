@@ -16,6 +16,8 @@ local MARK_ROOM = 16
 local PLATE_PAD_X = 12
 local PLATE_PAD_Y = 10
 local PLATE_GAP = 8
+local HEADLINE_HEIGHT = 158
+local HEADLINE_GAP = 14
 local SECTION = 26
 local RELEASE_GAP = 10
 local ENTRY_PAD = 5
@@ -28,7 +30,7 @@ local DETAIL_LINES = 2
 local core
 local view
 local redraw
-local head, plate, older
+local head, plate, headlinePlate, older
 local sections, entries = {}, {}
 local expanded = {}
 
@@ -40,11 +42,27 @@ local function createHead()
   head.line:SetWordWrap(true)
 end
 
+local function light(frame)
+  Skin.litWash(frame, Skin.LIT_PLATE_FROM, Skin.LIT_PLATE_TO)
+  for _, side in ipairs({ "BOTTOM", "LEFT", "RIGHT" }) do Skin.edge(frame, side, Skin.LIT_PLATE_EDGE) end
+  Skin.edge(frame, "TOP", Skin.LIT_PLATE_TOP)
+end
+
+local function drawHeadline(headline, y, width)
+  if not headlinePlate then
+    headlinePlate = ns.Headline.new(view.content, { left = 14, right = 10, hasButton = true })
+    light(headlinePlate)
+  end
+  headlinePlate:Draw(headline, width, HEADLINE_HEIGHT)
+  headlinePlate:ClearAllPoints()
+  headlinePlate:SetPoint("TOPLEFT", view.content, "TOPLEFT", INSET, y)
+  headlinePlate:Show()
+  return y - HEADLINE_HEIGHT - HEADLINE_GAP
+end
+
 local function createPlate()
   plate = CreateFrame("Frame", nil, view.content)
-  Skin.litWash(plate, Skin.LIT_PLATE_FROM, Skin.LIT_PLATE_TO)
-  for _, side in ipairs({ "BOTTOM", "LEFT", "RIGHT" }) do Skin.edge(plate, side, Skin.LIT_PLATE_EDGE) end
-  Skin.edge(plate, "TOP", Skin.LIT_PLATE_TOP)
+  light(plate)
   plate.title = Skin.label(plate, "heading", TEXT)
   plate.title:SetPoint("TOPLEFT", PLATE_PAD_X, -PLATE_PAD_Y)
   plate.title:SetText("Make sure the whole Crew updates too")
@@ -180,6 +198,9 @@ function WhatsNewTab.draw(page)
   head:SetShown(data ~= nil)
   local inner = width - 2 * INSET
   local y = -INSET
+
+  if headlinePlate then headlinePlate:Hide() end
+  if data and data.headline then y = drawHeadline(data.headline, y, inner) end
 
   head:ClearAllPoints()
   head:SetPoint("TOPLEFT", view.content, "TOPLEFT", INSET, y)

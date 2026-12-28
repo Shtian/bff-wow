@@ -412,6 +412,7 @@ local function restoreCrew(db, saved, random)
       if entry.lastUsed[guid] == nil then entry.lastUsed[guid] = id end
     end
   end
+  return id
 end
 
 function Backup.read(pasted)
@@ -453,10 +454,11 @@ end
 function Backup.into(db, content, random)
   local copied = ns.Ledger.copied
   local changed = { crews = copied(tableOr(db.crews)), rulesets = copied(tableOr(db.rulesets)) }
+  local ids = {}
   local ok = pcall(function()
-    for _, saved in ipairs(copied(content.crews)) do restoreCrew(changed, saved, random) end
+    for _, saved in ipairs(copied(content.crews)) do ids[#ids + 1] = restoreCrew(changed, saved, random) end
   end)
   if not ok then return nil, "damaged" end
   db.crews, db.rulesets = changed.crews, changed.rulesets
-  return true
+  return ids
 end

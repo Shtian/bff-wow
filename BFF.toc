@@ -60,6 +60,7 @@ Core/Pocket.lua
 Core/Slots.lua
 Core/Globe.lua
 Core/Story.lua
+Core/StoryNews.lua
 Core/Backup.lua
 Core/Compact.lua
 Core/SplitCrew.lua
@@ -102,6 +103,7 @@ UI/ProfessionsTab.lua
 UI/DungeonsTab.lua
 UI/QuestsTab.lua
 UI/CatchesTab.lua
+UI/Headline.lua
 UI/WhatsNewTab.lua
 UI/ImportBackup.lua
 UI/CrewMenu.lua

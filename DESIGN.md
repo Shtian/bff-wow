@@ -180,11 +180,12 @@ components:
     textColor: "{colors.ash-text}"
     typography: "{typography.small}"
     height: "14px"
-  badge-unseen:
-    backgroundColor: "{colors.ember-gold}"
-    textColor: "{colors.on-gold}"
+  news-pill:
+    backgroundColor: "#29262b"
+    textColor: "{colors.firelight-cream}"
     typography: "{typography.tiny}"
-    height: "14px"
+    rounded: "8px"
+    height: "16px"
   toast:
     backgroundColor: "{colors.night-window}"
     textColor: "{colors.ash-text}"
@@ -341,7 +342,8 @@ Quiet and flat. Components are faint fills and hairlines, so the content and the
 
 ### Chips
 - **Navigation chip:** the selected tab gets a 13% cream chip (`Skin.CHIP`, also the selected chip in Quests and Settings) and the hovered one a 4% chip, inset 6px×2px with 2px stepped corners.
-- **Badge:** a 14px-high plate at 8% cream with Small text, for levels. At least as wide as it is tall, and hidden when there's no value (no "-"). Unseen counts on tabs use a gold plate with near-black Tiny text. The minimap button's online count sits on a Night Window plate with Ash Tiny text, off the icon's rings.
+- **Badge:** a 14px-high plate at 8% cream with Small text, for levels. At least as wide as it is tall, and hidden when there's no value (no "-"). The minimap button's online count sits on a Night Window plate with Ash Tiny text, off the icon's rings.
+- **News pill:** what's new on a tab in the sidebar (`Skin.newsPill`): a dark, 16px-high, round-ended pill with the Unread dot at its left and a word or a number in Firelight Cream Tiny text. "New" on a new page, the unseen count on Feed and Spares. With no word the dot stands alone, without the pill: Our story has something unread. Hidden while its page is open, so it's never on a selected entry.
 
 ### Cards / Containers
 - **Window:** Night Window at 97%, 1px Border all round, a 30px Header Plate with a Hairline under it, a gold Friz title 12px in, and close and status on the right (the panel leads with the Forever mark, shortens the title to BFF when space is tight and separates the status from the controls with a short vertical rule). Movable, closes on Escape.
@@ -366,7 +368,7 @@ A trophy for a Crew goal rung reached, on the Trophies tab: the track's icon (a 
 
 ### Navigation
 - **Version label:** the addon's version under Settings, Tiny Dusk Dim on an 18px row with the same Firelight Cream selection as the tabs. It opens What's new.
-- **Sidebar tabs:** 30px rows in a 124px sidebar at 30% warm near-black, shorter in a window too short for them all (the minimum size with the Camp's band), so Settings stays clear. Roster, Feed and Play Times sit together at the top. Thin inset rules mark the start of the gameplay tabs at Trophies and the Settings footer. Body labels use Smoke Muted, changing to Firelight Cream on a 13% cream wash for the selected tab. The Feed and Spares tabs show a gold unseen-count badge at their right when another tab is open.
+- **Sidebar tabs:** 30px rows in a 124px sidebar at 30% warm near-black, shorter in a window too short for them all (the minimum size with the Camp's band), so Settings stays clear. Roster, Feed and Play Times sit together at the top. Thin inset rules mark the start of the gameplay tabs at Trophies and the Settings footer. Body labels use Smoke Muted, changing to Firelight Cream on a 13% cream wash for the selected tab. The Feed, Our story and Spares tabs show a News pill at their right when another tab is open.
 
 ### Feed picture (signature)
 A small pixel glyph in the Camp's art on an opaque Night Window back, one per kind of news (`Media/FeedGlyphs.tga`, `Skin.FEED_GLYPHS`): a green arrow for a ding, a gold star for max level, a gold cup for a goal or a clear, a bone skull for a death, a Camp figure's head and shoulders with a spark for a new Character, two Camp figures (blue and gold) for joining, a grey figure walking off with a pack for leaving, a tied sack for a Spare given or claimed, a sealed letter for one sent, an open book for profession news, whatever the profession (a spark over it once maxed). A glyph is at most 11×11 art pixels outlined in the art's black, drawn at a whole number of screen pixels per art pixel (2 UI units, rounded to whole screen pixels) with square texels, centred in the 26px square, with no edge. It replaced full-colour spell icons, which each brought their own palette and bevel and made the timeline busy. A rare find keeps its item's game icon, with the faded 1px edge in its quality colour (Catch Colours Rule), since the picture is the item. Used on the Feed's timeline, where the line runs through the pictures' centres (16% cream at the newest entry, fading to 3% at the oldest), and on toasts. What's new draws one at 18px per change for its kind: a battle shout on gold for a big change, a gift on green for a new feature, a wrench on grey for a small change or fix.
@@ -383,8 +385,11 @@ The heading and Show menu share a row above the heatmap. The grid has a 3px extr
 ### Feed layout
 The event sits beside its picture in Body, switching to Text below 400px of list width. A right-aligned column of Small timestamps sits beside the Reaction buttons. When someone reacts, their names appear below the event with the Reaction glyph. Events and names wrap, and the timeline grows with the row. Later days have 10px of extra space above the heading.
 
+### Headline
+The one new feature of a release worth opening at once (`UI/Headline.lua`): over it "NEW IN BFF 3.2.0" as a Section label in gold, a Story-size title in Firelight Cream, a sentence in Text, and the globe at the right, still, with the Crew's fire. On What's new it's a 158px lit plate with a gold button; in While you were away it takes the place of the fireside picture and the popup's gold button opens the page. The globe goes when the text would have less than 200px.
+
 ### Unread dot
-A 6px Ember Gold dot in the 12px margin left of a Feed picture, level with its centre, on each New entry. It's the only mark on the row: the count lives on the sidebar's badge, and a divider wouldn't work because a Reaction can make an older entry New.
+A 6px Ember Gold dot in the 12px margin left of a Feed picture, level with its centre, on each New entry. It's the only mark on the row: the count lives on the sidebar's News pill, and a divider wouldn't work because a Reaction can make an older entry New.
 
 What's new uses the same dot: in the margin left of the sidebar's version label while there are changes you haven't seen (never pulsing, and no NEW tag beside it), and in place of the spark beside each release that's new on this visit. Releases already seen show titles only, in Smoke Muted, with a Firelight Cream "+" on each change a click opens.
 

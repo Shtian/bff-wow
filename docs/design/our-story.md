@@ -1,6 +1,6 @@
 # Our story
 
-**Status:** the page, the link and **Import a backup** are built. The badge, the headline and the reminders aren't yet. It gets its own page, a badge and a headline when it's new, a line in While you were away now and then, and **Import a backup** in Settings (2026-12-28). Making the link and importing a backup are both proven with the site's own code ([below](#what-has-been-tried)), and copying and pasting up to 150,000 characters works in game.
+**Status:** all of it is built. It gets its own page, a badge and a headline when it's new, a line in While you were away now and then, and **Import a backup** in Settings (2026-12-28). Making the link and importing a backup are both proven with the site's own code ([below](#what-has-been-tried)), and copying and pasting up to 150,000 characters works in game.
 
 **The site's side** is built and live: `Shtian/bff-wow-web`. Where its docs and its code differ, this follows the code (`src/logic/export.ts`, `people.ts`, `diary.ts` in `prototypes/stack`).
 
@@ -134,7 +134,7 @@ Decided 2026-12-28, drawn in the prototype under **When it's new** and **Reminde
 - With no other news, the globe takes the place of the fireside picture, and the gold button is **Open Our story**. **What's new** is beside it.
 - With other news, it is the first line of the update's band, with a small **Open Our story** next to **What's new**.
 
-The headline belongs to the change whose title starts with "Our story:" in the bump file, so nothing odd shows in `CHANGELOG.md` or on Discord. `WhatsNew.HEADLINES` has the words, the picture and the page it opens, and a later feature can have one too. One headline at a time, the newest. `db.headlineTold` keeps which one the popup has said, apart from `changesTold`: someone who closes the popup and gets a small update the next day sees that update's own line, not the headline again. With the popup turned off it counts as said. Someone who jumps over the release still gets it, as long as it is among the newest 8 releases.
+The headline belongs to the change whose title starts with "Our story:" in the bump file, so nothing odd shows in `CHANGELOG.md` or on Discord. `WhatsNew.HEADLINES` has the words and the page it opens, and a later feature can have one too. One headline at a time, the newest. `db.headlineTold` keeps which one the popup has said, apart from `changesTold`: someone who closes the popup and gets a small update the next day sees that update's own line, not the headline again. With the popup turned off it counts as said. Someone who jumps over the release still gets it, as long as it is among the newest 8 releases.
 
 **A New badge in the menu,** on **Our story**. It goes away for good when the page is opened, or 14 days after it first showed. A fresh install doesn't get it, since everything is new then. Neither does someone without a Crew, until they have one.
 
@@ -158,9 +158,9 @@ They are about the Crew you're playing with.
 
 - **Opening the page** sets the mark for every Crew, and the years so far as said, since the link has them all. **A row** sets it for its own Crew only.
 - **An imported backup** sets the mark to the count after the import, and the years so far as said. Old history coming back isn't news.
-- **Delete Diary** sets it to 0, forgets the years and the clears, and takes the dot away. The 14 days since the last row still count.
+- **Delete Diary** sets it to 0, forgets the years and the clears, and takes the dot away. The 14 and 30 days since the last row still count.
 
-**Your first clear** is noted as it happens: BFF writes a clear with you in it in the Diary, and the Crew has none of that dungeon. With Keep a Diary off nothing is noted, since the story won't have it. What Goals keeps can't tell, since it adds everyone from later runs to the first one, and the Diary can't tell two runs on one day apart. Each dungeon has its own note, and the row uses the newest. If a friend's earlier clear of the same dungeon arrives before the row is said, that note is dropped. All of them are dropped when the page is opened and when one is said, and each after 14 days.
+**Your first clear** is noted as it happens: BFF writes a clear with you in it in the Diary, and the Crew has none of that dungeon. With Keep a Diary off nothing is noted, since the story won't have it. What Goals keeps can't tell, since it adds everyone from later runs to the first one, and the Diary can't tell two runs on one day apart. Each dungeon has its own note, and the row uses the newest. If a friend's earlier clear of the same dungeon arrives before the row is said, that note is dropped. A clear less than 10 minutes earlier is the same run, on a friend's clock. All of them are dropped when the page is opened and when one is said, and each after 14 days.
 
 While the row's news is unread, **Our story** in the menu has the Unread dot, alone and without the pill. It goes away like the badge: when the page is opened, or after 14 days.
 
@@ -246,8 +246,8 @@ Importing the same backup twice changes nothing.
 - **`UI/ImportBackup.lua`** draws the three steps.
 - **`Comm/Payload.lua`** gets `fromBackup(text)`, which gives the JSON or one of `notABackup`, `tooNew` and `damaged`. It takes both kinds of base64. It also gets `forAddress(text)`: LibDeflate's `CompressDeflate`, then base64. BFF already ships LibDeflate, and tests can run it.
 - **`UI/StoryTab.lua`** draws the page. It shows "One moment." and makes the link on the next frame.
-- **`Core/StoryNews.lua`,** pure: which row to say, if any, from the Diary, the clears, the time and what is saved. Core asks it in `awaySummary`, after the other news and only when there is some. `storyMark()` gives the menu `"new"`, `"unread"` or nothing.
-- **Saved,** for the whole account since one link has every Crew: `db.story = { openedAt, saidAt, rowAt, ignored, badgeAt, badgeDone }`, where `saidAt` is the last row or headline and `rowAt` the last row, which the dot goes by. `badgeDone` is set from the start on a fresh install. In each Crew's slot, `story = { mark, years, firstClears = { [name] = time } }`. And `db.headlineTold`. None of it goes in the link.
+- **`Core/StoryNews.lua`,** pure: which row to say, if any, from the Diary, the clears, the time and what is saved. Core asks it in `awaySummary`, after the other news and only when there is some, and gives it as `summary.story`. `storyMark()` gives the menu `"new"`, `"unread"` or nothing.
+- **Saved,** for the whole account since one link has every Crew: `db.story = { openedAt, readAt, saidAt, rowAt, ignored, badgeAt, badgeDone }`, where `saidAt` is the last row or headline `rowAt` the last row, and `readAt` when the page was opened or the Diary deleted. The dot shows while `rowAt` is after `readAt`. `badgeDone` is set from the start on a fresh install. In each Crew's slot, `story = { mark, years, firstClears = { [name] = time } }`. And `db.headlineTold`. None of it goes in the link.
 - **`/bff story`** opens it.
 
 **Not the client's own JSON.** Forever has `C_EncodingUtil` with JSON, deflate and Base64, which answers the site's open question. But its `SerializeJSON` may fail on tables with numbers for names, and offline tests can't run it. Its `CompressString` is the way out if LibDeflate turns out to be slow in game.

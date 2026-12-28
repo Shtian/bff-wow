@@ -68,6 +68,15 @@ function Text.longDate(time, utcOffset)
   return ("%d %s %d"):format(day, MONTHS[month], year)
 end
 
+local function dateNumber(time)
+  local _, day, month, year = localDate(time, 0)
+  return year * 10000 + month * 100 + day
+end
+
+function Text.years(from, to)
+  return math.floor((dateNumber(to) - dateNumber(from)) / 10000)
+end
+
 function Text.dateRange(first, last, utcOffset)
   local _, startDay, startMonth, startYear = localDate(first, utcOffset)
   local _, endDay, endMonth, endYear = localDate(last, utcOffset)

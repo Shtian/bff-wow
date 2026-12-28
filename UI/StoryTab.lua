@@ -70,28 +70,6 @@ local page
 local view
 local link
 
-local function drawRow(art, y, row, colors)
-  local from = 1
-  while from <= #row do
-    local key, to = row:sub(from, from), from
-    while row:sub(to + 1, to + 1) == key do to = to + 1 end
-    if colors[key] then
-      local bit = art:CreateTexture(nil, "ARTWORK")
-      bit:SetColorTexture(unpack(colors[key]))
-      bit:SetPoint("TOPLEFT", (from - 1) * ICON_UNIT, -y * ICON_UNIT)
-      bit:SetSize((to - from + 1) * ICON_UNIT, ICON_UNIT)
-    end
-    from = to + 1
-  end
-end
-
-local function pixelIcon(parent, perk)
-  local art = CreateFrame("Frame", nil, parent)
-  art:SetSize(#perk.rows[1] * ICON_UNIT, #perk.rows * ICON_UNIT)
-  for i, row in ipairs(perk.rows) do drawRow(art, i - 1, row, perk.colors) end
-  return art
-end
-
 local function paragraph(parent, font, color)
   local label = Skin.label(parent, font, color)
   label:SetWordWrap(true)
@@ -102,7 +80,7 @@ end
 local function perkRow(parent, perk)
   local row = CreateFrame("Frame", nil, parent)
   row.perk = perk
-  pixelIcon(row, perk):SetPoint("TOPLEFT", 0, -1)
+  Skin.pixelArt(row, perk.rows, perk.colors, ICON_UNIT):SetPoint("TOPLEFT", 0, -1)
   row.name = paragraph(row, "body", WARM)
   row.name:SetPoint("TOPLEFT", ICON_ROOM, 0)
   row.name:SetText(perk.name)
@@ -293,6 +271,7 @@ end
 
 local function startLink(code)
   link = { code = code }
+  core:storyShown()
   view.box:SetText("")
   setHint(ONE_MOMENT, TEXT)
   view.globe:TurnIntoPlace()

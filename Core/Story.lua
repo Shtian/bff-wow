@@ -398,7 +398,7 @@ function Story.link(db, options)
   return { text = link, crews = kept, left = left, dropped = dropped }
 end
 
-function Story.daysAndZones(diary)
+local function daysWithZones(diary)
   local days, zones, zoneCount = {}, {}, 0
   for _, byDay in pairs(diary.zones) do
     for day, visited in pairs(byDay) do
@@ -412,9 +412,20 @@ function Story.daysAndZones(diary)
     for day in pairs(byDay) do days[day] = true end
   end
   for _, clear in ipairs(diary.clears) do days[clear.d] = true end
-  local dayCount = 0
-  for _ in pairs(days) do dayCount = dayCount + 1 end
-  return dayCount, zoneCount
+  return days, zoneCount
+end
+
+function Story.days(diary)
+  local count, first = 0, nil
+  for day in pairs((daysWithZones(diary))) do
+    count, first = count + 1, math.min(first or day, day)
+  end
+  return count, first
+end
+
+function Story.daysAndZones(diary)
+  local _, zoneCount = daysWithZones(diary)
+  return (Story.days(diary)), zoneCount
 end
 
 local function sortedKeys(from)

@@ -1295,6 +1295,15 @@ local SAMPLE_UPDATES = {
       .. " The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold and Shaper's Terrace." },
     more = "4 more changes",
   },
+  story = {
+    title = "BFF UPDATED TO 3.2.0",
+    lines = { ns.WhatsNew.HEADLINES[1].title },
+    more = "3 more changes",
+    headline = {
+      over = "NEW IN BFF 3.2.0", title = ns.WhatsNew.HEADLINES[1].title, text = ns.WhatsNew.HEADLINES[1].text,
+      button = ns.WhatsNew.HEADLINES[1].button, page = ns.WhatsNew.HEADLINES[1].page,
+    },
+  },
   major = {
     title = "BFF UPDATED TO 3.0.0",
     lines = { "BFF now talks to your Crew in a new way.", "Make sure the whole Crew updates too" },
@@ -1375,7 +1384,7 @@ SlashCmdList.BFFDEV = function(input)
     local withNews = rest:match("^news%f[%A]") ~= nil
     local sample = SAMPLE_UPDATES[withNews and rest:match("^news%s*(.-)$") or rest]
     if not sample then
-      return print("BFF dev: /bffdev update [news] [more/long/major]")
+      return print("BFF dev: /bffdev update [news] [more/long/story/major]")
     end
     if not withNews then return ns.core:previewAwayUpdate(sample) end
     if not Sim.away(ns.core) then

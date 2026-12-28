@@ -39,13 +39,19 @@ local TEXT = Skin.TEXT
 local ONLINE = Skin.ONLINE
 local ERROR = { 1, 0.42, 0.42 }
 
+local function countOf(count)
+  return count > 0 and tostring(count) or nil
+end
+
+local STORY_NEWS = { new = "New", unread = "" }
+
 local TABS = {
   { key = "roster", label = "Roster", module = ns.RosterTab },
-  { key = "feed", label = "Feed", module = ns.FeedTab, badge = function(core) return core:unseen() end },
+  { key = "feed", label = "Feed", module = ns.FeedTab, news = function(core) return countOf(core:unseen()) end },
   { key = "playtimes", label = "Play Times", module = ns.PlayTimesTab },
-  { key = "story", label = "Our story", module = ns.StoryTab },
+  { key = "story", label = "Our story", module = ns.StoryTab, news = function(core) return STORY_NEWS[core:storyMark()] end },
   { key = "trophies", startsGroup = true, label = "Trophies", module = ns.TrophiesTab },
-  { key = "spares", label = "Spares", module = ns.SparesTab, badge = function(core) return core:unseenSpares() end },
+  { key = "spares", label = "Spares", module = ns.SparesTab, news = function(core) return countOf(core:unseenSpares()) end },
   { key = "professions", label = "Professions", module = ns.ProfessionsTab },
   { key = "dungeons", label = "Dungeons", module = ns.DungeonsTab },
   { key = "quests", label = "Quests", module = ns.QuestsTab },
@@ -141,9 +147,9 @@ local function createNav()
         button:SetPoint("TOPRIGHT", 0, -NAV_TOP)
         above = button
       end
-      if entry.badge then
-        button.badge = Skin.badge(button, "tiny", { 0.1, 0.08, 0 }, GOLD)
-        button.badge:SetPoint("RIGHT", -10, 0)
+      if entry.news then
+        button.news = Skin.newsPill(button)
+        button.news:SetPoint("RIGHT", -10, 0)
       end
     end
     nav[entry.key] = button
@@ -160,11 +166,7 @@ local function drawNav()
     button.selected:SetShown(selected)
     Skin.color(button.label, selected and Skin.WARM or entry.nav == "version" and DIM or MUTED)
     if entry.nav ~= "version" then button:SetHeight(height) end
-    if entry.badge then
-      local count = entry.badge(core)
-      button.badge:SetText(count)
-      button.badge:SetShown(count > 0 and tab ~= entry.key)
-    end
+    if entry.news then button.news:SetNews(tab ~= entry.key and entry.news(core) or nil) end
   end
   nav.version.dot:SetShown(core:hasNewChanges())
   nav.version:EnableMouse(core:whatsNew() ~= nil)
