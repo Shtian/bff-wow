@@ -2,6 +2,8 @@
 
 BFF is for a small group of friends who don't always play at the same time. It shows everyone's characters, levels and whereabouts, tells you what your friends did while you were away, and can keep a little campfire on screen with every friend who's online. No server, no account, and no shared guild needed.
 
+**New in v3.2.0: [bffcamp.com](https://bffcamp.com).** Watch your crew's story unfold on a map, day by day, and light your crew's fire on the globe. Copy the link from **Our story** in BFF to get there. It's optional, and nothing leaves your computer unless you open the link.
+
 ## Get started
 
 1. Everyone in the group installs BFF.
@@ -97,7 +99,7 @@ A field guide of the crew's fishing catches. Every type of fish is filled in by 
 | `/bff start`, `/bff join <code>`, `/bff leave` | Start, join or leave a crew |
 | `/bff code` | Show your crew code, to invite another friend |
 | `/bff name <name>` | Set the name your friends see |
-| `/bff roster`, `/bff feed`, `/bff trophies`, `/bff playtimes`, `/bff spares`, `/bff professions`, `/bff dungeons`, `/bff catches`, `/bff whatsnew` | Open the panel on that tab |
+| `/bff roster`, `/bff feed`, `/bff trophies`, `/bff playtimes`, `/bff story`, `/bff spares`, `/bff professions`, `/bff dungeons`, `/bff catches`, `/bff whatsnew` | Open the panel on that tab |
 | `/bff spares add <item>` | Offer an item: type `add`, then shift-click the item in your bags |
 | `/bff settings` | Open Settings |
 | `/bff minimap` | Bring back a hidden minimap button |
