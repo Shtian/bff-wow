@@ -294,20 +294,44 @@ local function mergedGoals(goals, from)
   return goals
 end
 
-local function heldSlot(db, entry, code)
+local function serverIdsOf(record)
   local ids = {}
-  for _, list in ipairs(entry and { entry.crews, entry.left } or {}) do
-    for _, id in ipairs(list) do ids[#ids + 1] = id end
+  for guid in pairs(tableOr(tableOr(record).characters)) do
+    local id = ns.Slots.serverIdOf(guid)
+    if id then ids[id] = true end
   end
-  if not entry then
-    for id, slot in pairs(db.crews) do
-      if type(slot) == "table" and slot.ruleset == nil then ids[#ids + 1] = id end
+  return ids
+end
+
+local function isYours(slot, me)
+  local records = tableOr(slot.records)
+  if records[me.id] then return true end
+  local yours = serverIdsOf(records[slot.memberId])
+  for id in pairs(serverIdsOf(me)) do
+    if yours[id] then return true end
+  end
+  return false
+end
+
+local function heldSlot(db, entry, key, code, me)
+  for _, list in ipairs(entry and { entry.crews, entry.left } or {}) do
+    for _, id in ipairs(list) do
+      if tableOr(tableOr(db.crews[id]).crew).code == code then return id end
     end
   end
-  for _, id in ipairs(ids) do
-    if tableOr(tableOr(db.crews[id]).crew).code == code then return id end
+  local unplaced
+  for id, slot in pairs(db.crews) do
+    slot = tableOr(slot)
+    if tableOr(slot.crew).code == code then
+      local isUnplaced = slot.ruleset == nil
+      if isUnplaced ~= (entry == nil) and isYours(slot, me) then
+        if entry then ns.Slots.placeIn(db, entry, key, id) end
+        return id
+      end
+      if isUnplaced and not entry then unplaced = id end
+    end
   end
-  return nil
+  return unplaced
 end
 
 local function newSlot(db, entry, key, saved, code, memberId, random)
@@ -343,13 +367,16 @@ local function takeBackYourId(slot, ledger, me)
   else
     if me.version > ledger:version(me.id) then slot.removed[me.id], slot.records[me.id] = nil, me end
     slot.movedTo = me.id
+    return me.id
   end
+  return nil
 end
 
-local function fillSpares(slot, saved)
-  slot.spareItems = filledWithin(slot.spareItems, mapped(saved.spareItems, asItIs, numbered(isText)))
-  slot.givenNames = filled(slot.givenNames, numbered(isText)(saved.givenNames))
-  slot.spareWinners = filled(slot.spareWinners, numbered(isText)(saved.spareWinners))
+local function restoreSpares(slot, saved, onceYouAre)
+  ns.Spares.takeBack(slot, {
+    spareItems = mapped(saved.spareItems, asItIs, numbered(isText)),
+    givenNames = numbered(isText)(saved.givenNames), spareWinners = numbered(isText)(saved.spareWinners),
+  }, onceYouAre)
 end
 
 local function noteRemoved(slot, saved)
@@ -369,12 +396,12 @@ local function restoreCrew(db, saved, random)
   local entry, key = ns.Slots.entryFor(db, {
     name = ruleset.name, realmName = ruleset.realm, recordId = ruleset.id, faction = ruleset.faction,
   }, listed(ruleset.servers, when(isText)))
-  local id = heldSlot(db, entry, code) or newSlot(db, entry, key, saved, code, me.id, random)
+  local id = heldSlot(db, entry, key, code, me) or newSlot(db, entry, key, saved, code, me.id, random)
   local slot = db.crews[id]
   slot.records, slot.removed = tableOr(slot.records), tableOr(slot.removed)
   local ledger = ns.Ledger.of(slot)
   local highestSpare = ns.SpareRules.nextId(me.spares, when(isCount)(saved.nextSpare))
-  takeBackYourId(slot, ledger, me)
+  local onceYouAre = takeBackYourId(slot, ledger, me)
   local diary = withoutRemoved(diaryOf(saved.diary), slot, ns.Ledger.of(slot))
   if not isEmpty(diary) then
     slot.diary, slot.diaryFilled = ns.Diary.merge(slot.diary, diary), true
@@ -383,14 +410,13 @@ local function restoreCrew(db, saved, random)
   slot.label = slot.label or when(isText)(saved.label)
   noteRemoved(slot, saved)
   slot.questMarks = filledWithin(slot.questMarks, mapped(saved.questMarks, asItIs, numbered(isYes)))
-  fillSpares(slot, saved)
+  restoreSpares(slot, saved, onceYouAre)
   slot.nextSpare = ns.SpareRules.nextId(slot.records[slot.memberId].spares, math.max(slot.nextSpare or 1, highestSpare))
   if entry and entry.lastUsed and not saved.left then
     for guid in pairs(named(isYes)(saved.characters)) do
       if entry.lastUsed[guid] == nil then entry.lastUsed[guid] = id end
     end
   end
-  return id
 end
 
 function Backup.read(pasted)
@@ -432,15 +458,10 @@ end
 function Backup.into(db, content, random)
   local copied = ns.Ledger.copied
   local changed = { crews = copied(tableOr(db.crews)), rulesets = copied(tableOr(db.rulesets)) }
-  local savedAs = {}
   local ok = pcall(function()
-    for _, saved in ipairs(copied(content.crews)) do savedAs[restoreCrew(changed, saved, random)] = saved end
+    for _, saved in ipairs(copied(content.crews)) do restoreCrew(changed, saved, random) end
   end)
   if not ok then return nil, "damaged" end
   db.crews, db.rulesets = changed.crews, changed.rulesets
-  return {
-    fillSpares = function(id)
-      if savedAs[id] then fillSpares(db.crews[id], savedAs[id]) end
-    end,
-  }
+  return true
 end

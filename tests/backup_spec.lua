@@ -312,6 +312,21 @@ describe("Import a backup", function()
     assert.is_true(ann.core:setting("toasts"))
   end)
 
+  it("changes nothing when one of the Crews is empty", function()
+    local net, clients, ns = playedCrew()
+    local ann = clients[1]
+    local text = json.encode(contentOf(ann))
+    local first = text:find('"crews":[', 1, true) + #'"crews":['
+    local withNull = text:sub(1, first - 1) .. "null," .. text:sub(first)
+    assert.is_nil(ann.core:readBackup("BFF1:" .. ns.Payload.forAddress(withNull)))
+    local crewJson = json.encode(contentOf(ann).crews[1])
+    local atEnd = ('{"at":5,"crews":[%s,null]}'):format(crewJson)
+    wipe(net, ann)
+    local backup = assert(ann.core:readBackup("BFF1:" .. ns.Payload.forAddress(atEnd)))
+    assert.same({ nil, "damaged" }, { ann.core:importBackup(backup) })
+    assert.is_nil(ann.core:crew())
+  end)
+
   it("says what is wrong with a text it can't use", function()
     local _, clients, ns = playedCrew()
     local core, text = clients[1].core, backupOf(ns, clients[1])
@@ -382,26 +397,137 @@ describe("Import a backup", function()
     assert.same({ nil, "importLockdown" }, { ann.core:importBackup(backup) })
   end)
 
-  it("keeps the bag item with its Spare when both sides used the same number", function()
-    local net, clients, ns = playedCrew()
-    local ann = clients[1]
-    local guid, code = ann.character.guid, ann.core:crew().code
-    offer(ann, 19019, "Item-old")
-    local text = backupOf(ns, ann)
-    local function itemsNow()
-      local saved, items = contentOf(ann).crews[1], {}
-      for _, spare in ipairs(saved.me.spares) do items[spare.s] = saved.spareItems[guid][tostring(spare.i)] end
-      return items
+  local function sparesNow(client)
+    local saved, items, winners = contentOf(client).crews[1], {}, {}
+    for _, spare in ipairs(saved.me.spares) do
+      items[spare.s] = saved.spareItems[client.character.guid][tostring(spare.i)]
+      winners[spare.s] = saved.spareWinners[tostring(spare.i)]
     end
-    local both = { ["19019"] = "Item-old", ["18832"] = "Item-new" }
+    return { items = items, winners = winners }
+  end
+
+  local function claimed(net, client, by, itemId, itemGuid)
+    local id = offer(client, itemId, itemGuid)
+    net:run(SETTLED)
+    client:noteMemberId()
+    assert(by.core:claimSpare(client.memberId, id))
+    net:run(SETTLED)
+  end
+
+  local function claimedTwice()
+    local net, clients, ns = playedCrew()
+    local ann, bob, cat = unpack(clients)
+    local code = ann.core:crew().code
+    claimed(net, ann, bob, 19019, "Item-old")
+    local text, oldId = backupOf(ns, ann), ann.memberId
+    bob:logout()
+    cat:logout()
     wipe(net, ann)
     ann:join(code)
+    local dan = net:add("Dan", { character = playing("Dan"), ruleset = NORMAL }):login()
+    dan:join(code)
+    net:run(SETTLED)
+    claimed(net, ann, dan, 18832, "Item-new")
+    assert.is_not.equal(oldId, ann.memberId)
+    dan:noteMemberId()
+    return net, ann, text, {
+      items = { ["19019"] = "Item-old", ["18832"] = "Item-new" },
+      winners = { ["19019"] = bob.memberId, ["18832"] = dan.memberId },
+    }, bob
+  end
+
+  it("keeps the bag item and the winner with their Spare when both sides used the same number", function()
+    local net, ann, text, both, bob = claimedTwice()
+    local backup = assert(ann.core:readBackup(text))
+    assert(ann.core:importBackup(backup))
+    assert.same(both, sparesNow(ann))
+    ann:relink()
+    bob:login()
+    net:run(SETTLED + 70)
+    assert.same(both, sparesNow(ann))
+    import(net, ann, text)
+    assert.same(both, sparesNow(ann))
+  end)
+
+  it("keeps them too in a Crew you aren't in at the moment", function()
+    local net, ann, text, both, bob = claimedTwice()
+    local first = ann.core:crews().list[1].id
+    assert(ann.core:startCrew("Ann"))
+    ann:relink()
+    net:run(SETTLED)
+    for _ = 1, 2 do import(net, ann, text) end
+    assert(ann.core:switchCrew(first))
+    ann:relink()
+    net:run(SETTLED + 70)
+    assert.same(both.items, sparesNow(ann).items)
+    bob:login()
+    net:run(SETTLED + 70)
+    assert.same(both, sparesNow(ann))
+  end)
+
+  it("stays in a Crew you left and rejoined on your other computer", function()
+    local net, clients, ns = crew("Ann", "Bob", "Cat")
+    local ann, bob, cat = unpack(clients)
+    local text = backupOf(ns, ann)
+    local desktop = ns.Ledger.copied(ann.db)
+    bob:logout()
+    ann.core:leaveCrew()
+    net:run(SETTLED)
+    cat:logout()
+    bob:login()
+    net:run(SETTLED)
+    ann.core:rejoinCrew(ann.core:crews().left[1].id)
+    ann:relink()
+    net:run(SETTLED)
+    bob:logout()
+    ann:logout()
+    ann.db = desktop
+    net:run(60)
+    cat:login()
+    ann:login()
     net:run(5)
-    offer(ann, 18832, "Item-new")
+    assert.is_true(ann.core.session.ledger:mayHaveLeft())
+    ann.core:importBackup(assert(ann.core:readBackup(text)))
+    assert.is_truthy(ann.core:crew())
+    ann:relink()
+    bob:login()
+    net:run(SETTLED + 70)
+    assert.is_truthy(ann.core:crew())
+    assert.equal(3, #bob.core:rows())
+  end)
+
+  it("finds the Crew it made before when the backup doesn't know its Ruleset", function()
+    local net, clients, ns = playedCrew()
+    local ann = clients[1]
+    local content = contentOf(ann)
+    content.crews[1].ruleset = nil
+    local text = packed(ns, content)
+    wipe(net, ann)
     import(net, ann, text)
-    assert.same(both, itemsNow())
+    slay(net, ann, 471)
     import(net, ann, text)
-    assert.same(both, itemsNow())
+    assert.equal(1, #contentOf(ann).crews)
+    assert.is_nil(ann.core:elsewhere().ask)
+    assert.same({ 471, 1132 }, raresOf(ann, ann.memberId))
+  end)
+
+  it("finds a Crew here that isn't placed on a Ruleset yet", function()
+    local net, clients, ns = playedCrew()
+    local ann = clients[1]
+    local text = backupOf(ns, ann)
+    slay(net, ann, 471)
+    ann:logout()
+    for _, slot in pairs(ann.db.crews) do slot.ruleset = nil end
+    ann.db.rulesets = {}
+    ann.ruleset = PVP
+    ann:login()
+    import(net, ann, text)
+    ann:logout()
+    ann.ruleset = NORMAL
+    ann:login()
+    net:run(SETTLED + 70)
+    assert.equal(1, #contentOf(ann).crews)
+    assert.same({ 471, 1132 }, raresOf(ann, ann.memberId))
   end)
 
   it("keeps a Member who was Removed in the backup but is here now", function()

@@ -220,6 +220,11 @@ function Slots.newId(crews, random)
   return newSlotId(crews, random)
 end
 
+function Slots.placeIn(db, entry, key, id)
+  append(db.crews[id].crew.left and entry.left or entry.crews, id)
+  db.crews[id].ruleset = key
+end
+
 local function shapeAll(db)
   for _, entry in pairs(db.rulesets) do
     if type(entry) == "table" then shaped(db, entry) end

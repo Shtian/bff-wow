@@ -408,19 +408,14 @@ local function takeInOwnCopy(self, copy, from)
   return true
 end
 
-function CrewSession:recogniseYou(caughtUp)
-  if self:leaving() then return end
-  if self.ledger:leftElsewhere() then
-    self.leftElsewhere = true
-    return "left"
-  end
+local function becomeOneMember(self, caughtUp)
   local other = self.ledger:otherYou()
   while other do
     local folded = self.ledger:foldIn(other)
     self.host.trace(("%s is you too, now one Member as %s"):format(other.id, folded.stays))
     self.feed:becameOneMember(folded)
     self.goals:becameOneMember(folded)
-    self.spares:ownTakenIn(folded.renumbered)
+    self.spares:becameOneMember(folded)
     self.playTimes:addElsewhere(folded.copy.playTimes)
     self.pocket:forget(folded.copy.id)
     if self.compact then self.compact:reset() end
@@ -430,6 +425,20 @@ function CrewSession:recogniseYou(caughtUp)
     self.host.becameOneMember(folded)
     other = self.ledger:otherYou()
   end
+end
+
+function CrewSession:recogniseYou(caughtUp)
+  if self:leaving() then return end
+  if self.ledger:leftElsewhere() then
+    self.leftElsewhere = true
+    return "left"
+  end
+  becomeOneMember(self, caughtUp)
+end
+
+function CrewSession:imported()
+  if self:leaving() or self.ledger:mayHaveLeft() then return end
+  becomeOneMember(self)
 end
 
 local function mergeYourOtherRecord(self, record, from)

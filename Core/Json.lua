@@ -144,7 +144,7 @@ local function readList(text, at, depth)
   local values = {}
   return values, readItems(text, at, "]", function(from)
     local value, after = readValue(text, from, depth)
-    values[#values + 1] = value
+    values[#values + 1] = value ~= nil and value
     return after
   end)
 end

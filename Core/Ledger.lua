@@ -656,6 +656,10 @@ local function leftWhereYouMoved(self)
   return false
 end
 
+function Ledger:mayHaveLeft()
+  return self.db.leftElsewhereAt ~= nil
+end
+
 function Ledger:leftElsewhere()
   local leftAt = self.db.leftElsewhereAt
   self.db.leftElsewhereAt = nil

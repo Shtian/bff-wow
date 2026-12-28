@@ -1936,8 +1936,7 @@ function Core:importBackup(backup)
   local id = self.slots.openedId
   if self.slots:slot(id).crew then self.slots:moveIntoCrew(id) end
   switchSlot(self, id)
-  self.session:recogniseYou()
-  restored.fillSpares(id)
+  self.session:imported()
   self:raiseGeneration(true)
   self.doings:clear()
   traceRuleset(self, "imported a backup")
