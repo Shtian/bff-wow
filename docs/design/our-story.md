@@ -158,7 +158,7 @@ They are about the Crew you're playing with.
 
 - **Opening the page** sets the mark for every Crew, and the years so far as said, since the link has them all. **A row** sets it for its own Crew only.
 - **An imported backup** sets the mark to the count after the import, and the years so far as said. Old history coming back isn't news.
-- **Delete Diary** sets it to 0, forgets the years and the clears, and takes the dot away. The 14 days since the last row still count.
+- **Delete Diary** sets it to 0, forgets the years and the clears, and takes the dot away. The 14 and 30 days since the last row still count.
 
 **Your first clear** is noted as it happens: BFF writes a clear with you in it in the Diary, and the Crew has none of that dungeon. With Keep a Diary off nothing is noted, since the story won't have it. What Goals keeps can't tell, since it adds everyone from later runs to the first one, and the Diary can't tell two runs on one day apart. Each dungeon has its own note, and the row uses the newest. If a friend's earlier clear of the same dungeon arrives before the row is said, that note is dropped. A clear less than 10 minutes earlier is the same run, on a friend's clock. All of them are dropped when the page is opened and when one is said, and each after 14 days.
 
@@ -247,7 +247,7 @@ Importing the same backup twice changes nothing.
 - **`Comm/Payload.lua`** gets `fromBackup(text)`, which gives the JSON or one of `notABackup`, `tooNew` and `damaged`. It takes both kinds of base64. It also gets `forAddress(text)`: LibDeflate's `CompressDeflate`, then base64. BFF already ships LibDeflate, and tests can run it.
 - **`UI/StoryTab.lua`** draws the page. It shows "One moment." and makes the link on the next frame.
 - **`Core/StoryNews.lua`,** pure: which row to say, if any, from the Diary, the clears, the time and what is saved. Core asks it in `awaySummary`, after the other news and only when there is some, and gives it as `summary.story`. `storyMark()` gives the menu `"new"`, `"unread"` or nothing.
-- **Saved,** for the whole account since one link has every Crew: `db.story = { openedAt, saidAt, rowAt, ignored, badgeAt, badgeDone }`, where `saidAt` is the last row or headline and `rowAt` the last row, which the dot goes by. `badgeDone` is set from the start on a fresh install. In each Crew's slot, `story = { mark, years, firstClears = { [name] = time } }`. And `db.headlineTold`. None of it goes in the link.
+- **Saved,** for the whole account since one link has every Crew: `db.story = { openedAt, readAt, saidAt, rowAt, ignored, badgeAt, badgeDone }`, where `saidAt` is the last row or headline `rowAt` the last row, and `readAt` when the page was opened or the Diary deleted. The dot shows while `rowAt` is after `readAt`. `badgeDone` is set from the start on a fresh install. In each Crew's slot, `story = { mark, years, firstClears = { [name] = time } }`. And `db.headlineTold`. None of it goes in the link.
 - **`/bff story`** opens it.
 
 **Not the client's own JSON.** Forever has `C_EncodingUtil` with JSON, deflate and Base64, which answers the site's open question. But its `SerializeJSON` may fail on tables with numbers for names, and offline tests can't run it. Its `CompressString` is the way out if LibDeflate turns out to be slow in game.

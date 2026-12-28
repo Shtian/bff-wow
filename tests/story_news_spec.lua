@@ -280,21 +280,49 @@ describe("The row about Our story in While you were away", function()
     writeHistory(ann, 12)
     assert.is_nil(rowAfterNews(net, ann, bob))
     mayTellAgain(ann)
-    writeHistory(ann, 30)
-    assert.equal("30 days together, all in Our story", rowAfterNews(net, ann, bob))
+    writeHistory(ann, 14)
+    assert.is_nil(rowAfterNews(net, ann, bob))
+    mayTellAgain(ann)
+    writeHistory(ann, 29)
+    assert.equal("Our story has 29 new days to read", rowAfterNews(net, ann, bob))
+  end)
+
+  it("isn't an error when what it saved is broken", function()
+    local net, ann, bob = crew()
+    writeHistory(ann, 9)
+    ann.db.story = { openedAt = "x", readAt = {}, saidAt = "x", rowAt = true, ignored = {}, badgeAt = "x" }
+    slotOf(ann).story = { mark = "x", years = {}, firstClears = { ["The Deadmines"] = false, ["Wailing Caverns"] = "x" } }
+    assert.is_nil(ann.core:storyMark())
+    assert.is_nil(rowAfterNews(net, ann, bob))
+    ann.db.story, slotOf(ann).story = 7, 7
+    assert.equal("new", ann.core:storyMark())
+    assert.equal("Our story has its first week in it", rowAfterNews(net, ann, bob))
+  end)
+
+  it("takes a clear 10 minutes before yours for another run, and one just after that for the same", function()
+    for wait, words in pairs({ [600] = false, [599] = "Your first clear of The Deadmines is in Our story" }) do
+      local net, ann, bob = crew()
+      bob.core:encounterEnded({ encounterId = 101, instanceType = "party", success = true, party = {} })
+      net:run(wait)
+      ann.core:encounterEnded({ encounterId = 101, instanceType = "party", success = true, party = {} })
+      net:run(SETTLED)
+      assert.equal(words or nil, rowAfterNews(net, ann, bob), wait .. " seconds")
+    end
   end)
 
   it("says nothing of history that came with a backup", function()
-    local net, ann, bob = crew()
-    local content = { at = net.clock, crews = { {
-      code = ann.core:crew().code, me = { id = "oldann", version = 1, characters = {} },
-      ruleset = {}, diary = { zones = { ["Player-0-Ann"] = {} } },
-    } } }
-    for day = 1, 365 do content.crews[1].diary.zones["Player-0-Ann"][tostring(20800 - day)] = "1429:10" end
-    assert(ann.core:importBackup({ content = content }))
-    ann:relink()
-    net:run(SETTLED + 70)
-    assert.is_nil(rowAfterNews(net, ann, bob))
+    for _, days in ipairs({ 9, 365 }) do
+      local net, ann, bob = crew()
+      local content = { at = net.clock, crews = { {
+        code = ann.core:crew().code, me = { id = "oldann", version = 1, characters = {} },
+        ruleset = {}, diary = { zones = { ["Player-0-Ann"] = {} } },
+      } } }
+      for day = 1, days do content.crews[1].diary.zones["Player-0-Ann"][tostring(20800 - day)] = "1429:10" end
+      assert(ann.core:importBackup({ content = content }))
+      ann:relink()
+      net:run(SETTLED + 70)
+      assert.is_nil(rowAfterNews(net, ann, bob), days .. " days")
+    end
   end)
 
   it("keeps what it has said out of the link", function()

@@ -52,7 +52,7 @@ local function since(self, field, now)
 end
 
 local function isEarlierRun(time, clearedAt)
-  return type(time) == "number" and time < clearedAt - SAME_RUN
+  return type(time) == "number" and time <= clearedAt - SAME_RUN
 end
 
 local function wasClearedBefore(session, name, clearedAt)
@@ -82,13 +82,13 @@ function StoryNews.forget(slot)
   slot.story = nil
 end
 
-function StoryNews:diaryDeleted()
-  tableOr(self.db.story).rowAt = nil
+function StoryNews:diaryDeleted(now)
+  tableIn(self.db, "story").readAt = now
 end
 
 function StoryNews:opened(now)
   local saved = tableIn(self.db, "story")
-  saved.openedAt, saved.badgeDone, saved.ignored = now, true, nil
+  saved.openedAt, saved.readAt, saved.badgeDone, saved.ignored = now, now, true, nil
 end
 
 function StoryNews:headlineSaid(now)
@@ -102,7 +102,7 @@ function StoryNews:mark(now, saysRows)
     if since(self, "badgeAt", now) < FRESH_FOR then return "new" end
     saved.badgeDone = true
   end
-  local isUnread = since(self, "rowAt", now) < math.min(FRESH_FOR, since(self, "openedAt", now))
+  local isUnread = since(self, "rowAt", now) < math.min(FRESH_FOR, since(self, "readAt", now))
   return saysRows and isUnread and "unread" or nil
 end
 
@@ -122,7 +122,7 @@ local function clearRow(session, now)
   local clears = tableIn(tableIn(session.slot, "story"), "firstClears")
   local newest
   for name, time in pairs(clears) do
-    if now - time > FRESH_FOR or wasClearedBefore(session, name, time) then
+    if type(time) ~= "number" or now - time > FRESH_FOR or wasClearedBefore(session, name, time) then
       clears[name] = nil
     elseif not newest or time > clears[newest] then
       newest = name

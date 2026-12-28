@@ -449,7 +449,7 @@ function Core:deleteDiary()
     ns.Diary.erase(slot, now)
     ns.StoryNews.forget(slot)
   end)
-  self.storyNews:diaryDeleted()
+  self.storyNews:diaryDeleted(now)
   self.listener("changed")
 end
 
