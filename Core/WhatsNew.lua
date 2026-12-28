@@ -7,6 +7,13 @@ ns.WhatsNew = WhatsNew
 local Changelog = ns.Changelog
 
 WhatsNew.SHOWN = 5
+WhatsNew.HEADLINES = {
+  {
+    change = "Our story:", title = "Your Crew has a story now",
+    text = "Watch it unfold on a map, day by day, and light your Crew's fire on the globe.",
+    button = "Open Our story", page = "story",
+  },
+}
 local KIND_NAMES = { major = "Big change", minor = "New feature", patch = "Small change or fix" }
 local OLDER = "Older updates are on BFF's CurseForge page."
 
@@ -68,6 +75,26 @@ local function crewUpdate(releases)
   for _, release in ipairs(releases) do
     for _, entry in ipairs(release.entries) do
       if entry.kind == "major" and release.version ~= "3.0.0" then return release end
+    end
+  end
+end
+
+local function headlineOf(entry)
+  for _, headline in ipairs(WhatsNew.HEADLINES) do
+    if entry.title:sub(1, #headline.change) == headline.change then return headline end
+  end
+end
+
+local function newestHeadline(releases)
+  for _, release in ipairs(releases) do
+    for _, entry in ipairs(release.entries) do
+      local found = headlineOf(entry)
+      if found then
+        return {
+          over = "NEW IN BFF " .. release.version, title = found.title, text = found.text, button = found.button,
+          page = found.page,
+        }, found.change
+      end
     end
   end
 end
@@ -140,6 +167,7 @@ function WhatsNew:view(rows, versionOf)
     if missedOut > 0 then view.line = view.line .. (" · the last %d updates are below"):format(WhatsNew.SHOWN) end
     local major = crewUpdate(visit.list)
     if major then view.updateNotice = updateNotice(major, rows, versionOf) end
+    view.headline = newestHeadline(visit.list)
   else
     view.title = "What's new in BFF"
     view.line = ("You're on %s, from %s"):format(self.version, self.date)
@@ -156,12 +184,16 @@ function WhatsNew:takeAwayLine()
   local new = unseen(self)
   if #new == 0 or self.db.changesTold == self.version then return nil end
   self.db.changesTold = self.version
-  local lines = { new[1].entries[1].title }
+  local headline, change = newestHeadline(new)
+  if self.db.headlineTold == change then headline = nil end
+  if headline then self.db.headlineTold = change end
+  local lines = { headline and headline.title or new[1].entries[1].title }
   if crewUpdate(new) then lines[2] = "Make sure the whole Crew updates too" end
   local more = countChanges(new) - 1
   return {
     title = "BFF UPDATED TO " .. self.version,
     lines = lines,
+    headline = headline,
     more = more > 0 and plural(more, "more change") or nil,
   }
 end

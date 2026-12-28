@@ -344,6 +344,7 @@ function Core.new(deps)
   self.host = crewHost(self)
   openSession(self, self.slots.openedId, self.initialLogin, not self.initialLogin)
   self.whatsNewState = ns.WhatsNew.new(self.account, deps.version, deps.changelog, fresh)
+  self.storyNews = ns.StoryNews.new(self.account, fresh)
   self:raiseGeneration(true)
   self.bffVersionOf = function(id)
     local record = self.session.ledger:record(id)
@@ -444,7 +445,12 @@ end
 
 function Core:deleteDiary()
   local now = self.now()
-  self.slots:eachSaved(function(slot) ns.Diary.erase(slot, now) end)
+  self.slots:eachSaved(function(slot)
+    ns.Diary.erase(slot, now)
+    ns.StoryNews.forget(slot)
+  end)
+  self.storyNews:diaryDeleted()
+  self.listener("changed")
 end
 
 function Core:storyFacts()
@@ -455,6 +461,21 @@ function Core:storyFacts()
     title = title, text = text, fire = facts.fire,
     alone = facts.friends == 0, keepsDiary = self:setting("diary"),
   }
+end
+
+local function saysStoryRows(self)
+  return self:isAwayPopupOn() and self:setting("diary")
+end
+
+function Core:storyShown()
+  local now = self.now()
+  self.slots:eachSaved(function(slot) ns.StoryNews.caughtUp(slot, now) end)
+  self.storyNews:opened(now)
+end
+
+function Core:storyMark()
+  if not self.session.slot.crew then return nil end
+  return self.storyNews:mark(self.now(), saysStoryRows(self))
 end
 
 function Core:story()
@@ -547,6 +568,7 @@ function Core:encounterEnded(encounter)
   if not self.session.slot.crew then return nil, "noCrew" end
   local members = partyMembers(self, encounter.party)
   local now = self.now()
+  if self:setting("diary") then ns.StoryNews.aboutToClear(self.session, name, now) end
   self.session.diary:clear(name, now, crewCharacters(self, encounter.party))
   if self.session.ledger:changeOwn(function(record) return ns.Clears.add(record, name, now, members) end) then
     self.session:ownChanged("clear", "now")
@@ -878,8 +900,14 @@ local function emptySummary(self)
     maxLevel = self.maxLevel }
 end
 
+local function withFire(self, headline)
+  local facts = headline and self:storyFacts()
+  if facts then headline.fire = facts.fire end
+end
+
 local function sendAway(self, summary)
   local now, roster = self.now()
+  if summary.update then withFire(self, summary.update.headline) end
   if self:setting("camp") then
     roster = shownRows(self, now)
     summary.camp = ns.Camp.away(roster,
@@ -894,15 +922,14 @@ local function sendAway(self, summary)
 end
 
 function awaySummary(self)
-  if not self:isAwayPopupOn() then
-    self.whatsNewState:takeAwayLine()
-    return
-  end
+  local update = self.whatsNewState:takeAwayLine()
+  if update and update.headline then self.storyNews:headlineSaid(self.now()) end
+  if not self:isAwayPopupOn() then return end
   local view, told = self:catches(), self.session.slot.catchTypesTold
   local newTypesLine = told and ns.Catches.newTypesLine(view, told)
   self.session.slot.catchTypesTold = ns.Catches.markTold(told or {}, view)
   local summary = self.session.feed:takeSummary(self.session.spares:takeNews(), newTypesLine)
-  local update = self.whatsNewState:takeAwayLine()
+  if summary and saysStoryRows(self) then summary.story = self.storyNews:takeRow(self.session, self.now()) end
   if not summary and update then summary = emptySummary(self) end
   if not summary then return end
   summary.update = update
@@ -1209,7 +1236,9 @@ function Core:leaveWhatsNew()
 end
 
 function Core:whatsNew()
-  return self.whatsNewState:view(shownRows(self, self.now()), self.bffVersionOf)
+  local view = self.whatsNewState:view(shownRows(self, self.now()), self.bffVersionOf)
+  if view then withFire(self, view.headline) end
+  return view
 end
 
 local function savedIn(db, parent)
@@ -1930,13 +1959,14 @@ end
 function Core:importBackup(backup)
   local blocked = switchBlocked(self)
   if blocked then return nil, IMPORT_BLOCKED[blocked] end
-  local restored, reason = ns.Backup.into(self.account, backup.content, self.random)
-  if not restored then return nil, reason end
+  local restoredIds, reason = ns.Backup.into(self.account, backup.content, self.random)
+  if not restoredIds then return nil, reason end
   self.slots = ns.Slots.open(self.account, self.facts, self.random, self.now)
   local id = self.slots.openedId
   if self.slots:slot(id).crew then self.slots:moveIntoCrew(id) end
   switchSlot(self, id)
   self.session:imported()
+  for _, restored in ipairs(restoredIds) do ns.StoryNews.caughtUp(self.account.crews[restored], self.now()) end
   self:raiseGeneration(true)
   self.doings:clear()
   traceRuleset(self, "imported a backup")

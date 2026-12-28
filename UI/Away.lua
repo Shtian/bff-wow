@@ -23,6 +23,22 @@ local HERO_HEIGHT = 164
 local HERO_TEXT_WIDTH = 232
 local REACT = 28
 local REPLY_SPACE = REACT + 8
+local STORY_ROW = 40
+local BOOK = {
+  "..ppppp...ppppp..",
+  ".pppppppsppppppp.",
+  ".piiiippspiigipp.",
+  ".pppppppsppggppp.",
+  ".piiipppspiigiip.",
+  ".pppppppsppppppp.",
+  ".wwwwwwwswwwwwww.",
+  ".bbbbbbbbbbbbbbb.",
+}
+local BOOK_COLORS = {
+  w = { 0.84, 0.72, 0.5 }, p = { 1, 0.95, 0.82 }, i = { 0.66, 0.5, 0.33 }, g = { 0.94, 0.55, 0.11 },
+  s = { 0.72, 0.55, 0.36 }, b = { 0.5, 0.31, 0.18 },
+}
+local BOOK_UNIT = 1.4
 local frame
 local updateLines = {}
 local rows, cards = {}, {}
@@ -83,6 +99,35 @@ local function newHero()
   return hero
 end
 
+local function openPage(key)
+  frame:Hide()
+  ns.Panel.show(key)
+end
+
+local function smallButton(text, key)
+  local button = Skin.button(frame, text, function() openPage(key or frame.headline.page) end)
+  button.label:SetFontObject(Skin.fonts.small)
+  button:SetHeight(SMALL_BUTTON)
+  return button
+end
+
+local function createStoryRow()
+  local row = CreateFrame("Button", nil, frame)
+  row:SetHeight(STORY_ROW)
+  row:SetPoint("BOTTOMLEFT", INSET, 50)
+  row:SetPoint("BOTTOMRIGHT", -INSET, 50)
+  Skin.fill(row, Skin.HOVER, "HIGHLIGHT")
+  Skin.edge(row, "TOP", Skin.LINE)
+  Skin.pixelArt(row, BOOK, BOOK_COLORS, BOOK_UNIT):SetPoint("LEFT")
+  row.text = Skin.label(row, "body")
+  row.text:SetPoint("LEFT", 32, 0)
+  local action = Skin.label(row, "text", Skin.WARM)
+  action:SetPoint("RIGHT", -4, 0)
+  action:SetText("Read it")
+  row:SetScript("OnClick", function() openPage(row.page) end)
+  return row
+end
+
 local function create()
   frame = Skin.window("BFFAway", WIDTH, "While you were away")
   frame:SetPoint("CENTER", 0, 48)
@@ -99,20 +144,19 @@ local function create()
   frame.updateBand.edge:SetPoint("TOPRIGHT", frame.updateBand, "BOTTOMRIGHT")
   frame.update = Skin.label(frame, "label", Skin.DIM)
   frame.more = Skin.label(frame, "small", Skin.MUTED)
-  frame.whatsNew = Skin.button(frame, "What's new", function()
-    frame:Hide()
-    ns.Panel.show("whatsnew")
-  end)
-  frame.whatsNew.label:SetFontObject(Skin.fonts.small)
-  frame.whatsNew:SetSize(frame.whatsNew.label:GetStringWidth() + 16, SMALL_BUTTON)
+  frame.whatsNew = smallButton("What's new", "whatsnew")
+  frame.whatsNew:SetWidth(frame.whatsNew.label:GetStringWidth() + 16)
+  frame.openHeadline = smallButton("")
+  frame.openHeadline:SetPoint("RIGHT", frame.whatsNew, "LEFT", -8, 0)
+  frame.headlineHero = ns.Headline.new(frame, { left = 18, right = 16 })
+  frame.headlineHero:SetPoint("TOPLEFT", 1, -Skin.HEADER_HEIGHT)
+  frame.story = createStoryRow()
 
-  frame.open = Skin.button(frame, "Open Feed", function()
-    frame:Hide()
-    ns.Panel.show(frame.opens)
-  end, true)
+  frame.open = Skin.button(frame, "Open Feed", function() openPage(frame.opens) end, true)
   frame.open:SetPoint("BOTTOMRIGHT", -INSET, INSET)
-  local dismiss = Skin.button(frame, "Dismiss", function() frame:Hide() end)
-  dismiss:SetPoint("RIGHT", frame.open, "LEFT", -8, 0)
+  frame.changes = Skin.button(frame, "What's new", function() openPage("whatsnew") end)
+  frame.changes:SetPoint("RIGHT", frame.open, "LEFT", -8, 0)
+  frame.dismiss = Skin.button(frame, "Dismiss", function() frame:Hide() end)
   frame.count = Skin.label(frame, "small", Skin.MUTED)
   frame.count:SetPoint("LEFT", frame, "BOTTOMLEFT", INSET, INSET + 12)
   frame.back = Skin.button(frame, "Previous", function() drawPage(frame.first - frame.stories.pageSize) end)
@@ -131,6 +175,13 @@ local function drawRelease(hero, update)
   hero.release:ClearAllPoints()
   hero.release:SetPoint("TOPLEFT", 18, -(HERO_HEIGHT - height) / 2)
   return true
+end
+
+local function drawHeadline(update)
+  frame.hero:Hide()
+  frame.camp:Draw(nil)
+  frame.headlineHero:Draw(update.headline, WIDTH - 2, HERO_HEIGHT, update.lines[2])
+  return HERO_HEIGHT, true
 end
 
 local function drawHero(summary)
@@ -283,7 +334,7 @@ function drawPage(first)
 end
 
 local function sizeWindow(rowsHeight)
-  local height = rowsHeight - frame.top + 52
+  local height = rowsHeight - frame.top + 52 + (frame.story:IsShown() and STORY_ROW or 0)
   frame:SetHeight(height)
   frame:SetScale(math.min(1, (UIParent:GetHeight() - 24) / height, (UIParent:GetWidth() - 24) / WIDTH))
 end
@@ -344,6 +395,11 @@ local function drawUpdate(update, y, updateOnly)
   local banded = update ~= nil and not updateOnly
   frame.update:SetShown(update ~= nil)
   frame.whatsNew:SetShown(banded)
+  frame.openHeadline:SetShown(banded and frame.headline ~= nil)
+  if frame.headline then
+    frame.openHeadline:SetText(frame.headline.button)
+    frame.openHeadline:SetWidth(frame.openHeadline.label:GetStringWidth() + 16)
+  end
   if not update then
     drawChanges({}, y)
     drawMore(nil, y, false)
@@ -382,18 +438,37 @@ function Away.petCue(kind)
   if frame and frame:IsShown() and frame.camp:IsShown() then frame.camp:PetCue(kind) end
 end
 
+local function drawButtons(updateOnly, headlineOnly)
+  frame.opens = headlineOnly and frame.headline.page or updateOnly and "whatsnew" or "feed"
+  frame.open:SetText(headlineOnly and frame.headline.button or updateOnly and "What's new" or "Open Feed")
+  frame.changes:SetShown(headlineOnly)
+  frame.dismiss:ClearAllPoints()
+  frame.dismiss:SetPoint("RIGHT", headlineOnly and frame.changes or frame.open, "LEFT", -8, 0)
+end
+
+local function drawStoryRow(story)
+  frame.story:SetShown(story ~= nil)
+  if not story then return end
+  frame.story.page = story.page
+  frame.story.text:SetText(story.text)
+end
+
 function Away.show(summary)
   if not frame then create() end
   frame:SetScale(1)
   frame.stories = summary.stories
   frame.headerRight:SetText(summary.date)
-  local updateOnly = summary.update and summary.stories.total == 0
-  local height, illustratedUpdate = drawHero(summary)
   local update = summary.update
+  frame.headline = update and update.headline
+  local updateOnly = update ~= nil and summary.stories.total == 0
+  local headlineOnly = updateOnly and frame.headline ~= nil
+  frame.headlineHero:SetShown(headlineOnly)
+  local height, illustratedUpdate
+  if headlineOnly then height, illustratedUpdate = drawHeadline(update) else height, illustratedUpdate = drawHero(summary) end
   if illustratedUpdate then update = nil end
   local y = drawUpdate(update, -Skin.HEADER_HEIGHT - height, updateOnly)
-  frame.opens = updateOnly and "whatsnew" or "feed"
-  frame.open:SetText(updateOnly and "What's new" or "Open Feed")
+  drawButtons(updateOnly, headlineOnly)
+  drawStoryRow(summary.story)
   frame.top = drawCards(summary.stories.cards, y)
   local pageHeight = frame.stories.paged and tallestPage(frame.stories)
   local firstHeight = drawPage(1)
