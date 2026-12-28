@@ -4,7 +4,7 @@
 std = "lua51"
 max_line_length = false
 self = false
-exclude_files = { "Libs/", ".luarocks/", "lua_modules/", ".install/", ".lua/" }
+exclude_files = { "Libs/", "prototypes/", ".luarocks/", "lua_modules/", ".install/", ".lua/" }
 
 -- The WoW API the game-facing files use. Add names here as they're needed.
 stds.wow = {

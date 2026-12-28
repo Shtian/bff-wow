@@ -1,0 +1,305 @@
+return function(ns, kit)
+  local Skin = ns.Skin
+  local TEXT, MUTED, DIM, WARM, GOLD = Skin.TEXT, Skin.MUTED, Skin.DIM, Skin.WARM, Skin.GOLD
+  local LINK = "https://bffcamp.com/crews#BFF1:7V1bc9s4sv4rKD2dU2XHN8lxHmYrvsQeOx5rLNmZndrZFEhCEmISYADSspKa_366AZCiJMqWZMeb2fE8jC2BQKPR9--"
+  local WARNING = "Keep this link to yourself. Your Crew code is in it."
+  local FIRE = "Opening it lights your Crew's fire on the site's world map, without names."
+  local DIARY_OFF = "Keep a Diary is off, so new days aren't written down."
+
+  local function para(parent, font, color, text, width, justify)
+    local label = Skin.label(parent, font, color)
+    label:SetJustifyH(justify or "LEFT")
+    label:SetWordWrap(true)
+    label:SetWidth(width)
+    label:SetSpacing(2)
+    label:SetText(text)
+    return label
+  end
+
+  local function linkBox(parent, width, state)
+    local box = Skin.editBox(parent, width)
+    box:SetFontObject(Skin.fonts.small)
+    box:SetText(LINK)
+    local wash = box:CreateTexture(nil, "ARTWORK")
+    wash:SetColorTexture(WARM[1], WARM[2], WARM[3], state == "copied" and 0.08 or 0.2)
+    wash:SetPoint("TOPLEFT", 6, -4)
+    wash:SetPoint("BOTTOMRIGHT", -6, 4)
+    kit.box = box
+    return box
+  end
+
+  local function hint(parent, state, width, justify)
+    if state == "copied" then
+      return para(parent, "text", Skin.ONLINE, "Copied. Now paste it into your browser.", width, justify)
+    end
+    return para(parent, "text", TEXT, "Press Ctrl+C, then paste it into your browser.", width, justify)
+  end
+
+  local function turnOn(parent)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetSize(300, 20)
+    local button = Skin.button(row, "Keep a Diary", function() end)
+    button:SetSize(92, 20)
+    button.label:SetFontObject(Skin.fonts.small)
+    button:SetPoint("LEFT")
+    row.button = button
+    return row
+  end
+
+  local function heightOf(item) return item.GetStringHeight and item:GetStringHeight() or item:GetHeight() end
+
+  local function stack(parent, x, y, items)
+    for _, item in ipairs(items) do
+      y = y - (item.gap or 0)
+      item[1]:ClearAllPoints()
+      item[1]:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+      y = y - heightOf(item[1])
+    end
+    return y
+  end
+
+  local function pixels(parent, rows, colors, unit)
+    local art = CreateFrame("Frame", nil, parent)
+    art:SetSize(#rows[1] * unit, #rows * unit)
+    for r, row in ipairs(rows) do
+      local c = 1
+      while c <= #row do
+        local key, from = row:sub(c, c), c
+        while row:sub(c + 1, c + 1) == key do c = c + 1 end
+        if colors[key] then
+          local bit = art:CreateTexture(nil, "OVERLAY")
+          bit:SetColorTexture(unpack(colors[key]))
+          bit:SetPoint("TOPLEFT", (from - 1) * unit, -(r - 1) * unit)
+          bit:SetSize((c - from + 1) * unit, unit)
+        end
+        c = c + 1
+      end
+    end
+    return art
+  end
+
+  local BOOK = {
+    "..ppppp...ppppp..",
+    ".pppppppsppppppp.",
+    ".piiiippspiigipp.",
+    ".pppppppsppggppp.",
+    ".piiipppspiigiip.",
+    ".pppppppsppppppp.",
+    ".wwwwwwwswwwwwww.",
+    ".bbbbbbbbbbbbbbb.",
+  }
+  local BOOK_COLORS = {
+    w = { 0.84, 0.72, 0.5 }, p = { 1, 0.95, 0.82 }, i = { 0.66, 0.5, 0.33 }, g = { 0.94, 0.55, 0.11 },
+    s = { 0.72, 0.55, 0.36 }, b = { 0.5, 0.31, 0.18 },
+  }
+  local PLAY = { "gg.......", "gggg.....", "gggggg...", "gggggggg.", "ggggggggg", "gggggggg.", "gggggg...", "gggg.....", "gg......." }
+  local PLAY_COLORS = { g = GOLD }
+  local QUILL = {
+    ".........ww", ".......wwwl", "......wwwl.", ".....wwwl..", "....wwwl...", "....wwl....", "...www.....", "..b........", ".b.........",
+    "iiiiiiii...",
+  }
+  local QUILL_COLORS = { w = { 1, 0.95, 0.82 }, l = { 0.72, 0.62, 0.48 }, b = { 0.6, 0.42, 0.26 }, i = { 0.45, 0.6, 0.86 } }
+  local FLAME = { "....r.....", "...rr..r..", "..rror.r..", "..roorrr..", ".rrooorrr.", ".rooyoorr.", ".royyyoor.", ".rooyyoor.", "..rooooR..", ".bbbbbbbb." }
+  local FLAME_COLORS = { r = { 0.79, 0.28, 0.11 }, R = { 0.79, 0.28, 0.11 }, o = { 0.94, 0.63, 0.11 }, y = { 1, 0.91, 0.63 }, b = { 0.42, 0.26, 0.16 } }
+  local CHEST = { ".ddddddddddd.", "dllllgggllld.", "dbbbbgggbbbd.", "ggggggkggggg.", "dllllgkgllld.", "dbbbbgggbbbd.", "dbbbbbbbbbbd.", "dddddddddddd." }
+  local CHEST_COLORS = { d = { 0.3, 0.17, 0.1 }, l = { 0.62, 0.37, 0.2 }, b = { 0.48, 0.27, 0.15 }, g = { 0.88, 0.65, 0.24 }, k = { 0.13, 0.08, 0.06 } }
+
+  local ART = "Interface\\AddOns\\BFF\\Media\\"
+  local function picture(parent, name, width, height, unit, crop)
+    local art = CreateFrame("Frame", nil, parent)
+    local left, top, w, h = 0, 0, width, height
+    if crop then left, top, w, h = unpack(crop) end
+    art:SetSize(w * unit, h * unit)
+    art.texture = art:CreateTexture(nil, "ARTWORK")
+    art.texture:SetTexture(ART .. name, "CLAMP", "CLAMP", "NEAREST")
+    art.texture:SetTexCoord(left / width, (left + w) / width, top / height, (top + h) / height)
+    art.texture:SetAllPoints()
+    return art
+  end
+
+  local TURN = math.rad(0.41)
+  local HOME = { x = 276, y = 175 }
+  local function onGlobe(zone, middleX, middleY, radius)
+    local lon, lat = (zone.x - 199.5) * TURN, (127.5 - zone.y) * TURN
+    return middleX + math.cos(lat) * math.sin(lon) * radius, middleY - math.sin(lat) * radius
+  end
+  local function lightFire(art, middleX, middleY, radius, unit)
+    local x, y = onGlobe(HOME, middleX, middleY, radius)
+    local Sheet = ns.CampSheet
+    local spot = Sheet.sprites.fire1
+    local above = CreateFrame("Frame", nil, art)
+    above:SetAllPoints()
+    for _, reach in ipairs({ 13, 9, 5 }) do
+      for row = -reach, reach - 1 do
+        local half = math.floor(math.sqrt(reach * reach - (row + 0.5) ^ 2) + 0.5)
+        local light = above:CreateTexture(nil, "ARTWORK")
+        light:SetColorTexture(1, 0.5, 0.1, 0.16)
+        light:SetSize(half * 2 * unit, unit)
+        light:SetPoint("TOPLEFT", (math.floor(x) - half) * unit, -(math.floor(y) + row) * unit)
+      end
+    end
+    local fire = above:CreateTexture(nil, "OVERLAY")
+    fire:SetTexture(Sheet.file, "CLAMP", "CLAMP", "NEAREST")
+    fire:SetTexCoord(spot[1] / Sheet.width, (spot[1] + spot[3]) / Sheet.width, spot[2] / Sheet.height, (spot[2] + spot[4]) / Sheet.height)
+    fire:SetSize(spot[3] * unit, spot[4] * unit)
+    fire:SetPoint("BOTTOM", art, "TOPLEFT", x * unit, -(y + 3) * unit)
+  end
+
+  local function footer(frame, page, state)
+    local width = page.width - 24
+    local foot = CreateFrame("Frame", nil, frame)
+    foot:SetPoint("BOTTOMLEFT")
+    foot:SetPoint("BOTTOMRIGHT")
+    Skin.edge(foot, "TOP", Skin.LINE)
+    local items = {}
+    if state == "off" then
+      local row = turnOn(foot)
+      row:SetWidth(width)
+      row.button:ClearAllPoints()
+      row.button:SetPoint("RIGHT")
+      para(row, "small", WARM, DIARY_OFF, width - 104):SetPoint("LEFT")
+      items[1] = { row }
+    end
+    items[#items + 1] = { hint(foot, state, width), gap = state == "off" and 6 or 0 }
+    items[#items + 1] = { linkBox(foot, width, state), gap = 6 }
+    items[#items + 1] = { para(foot, "small", MUTED, WARNING .. " " .. FIRE, width), gap = 7 }
+    local tall = 10 - stack(foot, 12, -10, items)
+    foot:SetHeight(tall)
+    return page.height - tall
+  end
+
+  local WORDS = {
+    title = "18 days together", facts = "14 zones, 6 dungeon clears and 5 friends",
+    perks = {
+      { FLAME, FLAME_COLORS, "Light your Crew's fire", "It burns among other Crews' on the globe. Visit theirs, and leave a log to say hello.", "Visit other Crews' too, and leave a log." },
+      { PLAY, PLAY_COLORS, "Play the story", "Watch it unfold on a map, day by day.", "Day by day, on a map." },
+      { QUILL, QUILL_COLORS, "Add memories", "Log in to write about the best evenings together.", "Log in to write them down." },
+      { CHEST, CHEST_COLORS, "Keep a backup", "Log in to save one. You can import it in Settings.", "Log in to save one." },
+    },
+  }
+  local function pitch(frame, words, x, room, width)
+    local tight = room < 270
+    local items = {
+      { para(frame, "story", GOLD, words.title, width) },
+      { para(frame, "text", TEXT, words.facts, width), gap = 3 },
+    }
+    for i, perk in ipairs(words.perks) do
+      local row = CreateFrame("Frame", nil, frame)
+      pixels(row, perk[1], perk[2], 1.6):SetPoint("TOPLEFT", 0, -1)
+      local name = para(row, "body", WARM, perk[3], width - 32)
+      name:SetPoint("TOPLEFT", 32, 0)
+      local text = para(row, "text", MUTED, width < 280 and perk[5] or perk[4], width - 32)
+      text:SetPoint("TOPLEFT", 32, -name:GetStringHeight() - 2)
+      row:SetSize(width, name:GetStringHeight() + 2 + text:GetStringHeight())
+      items[#items + 1] = { row, gap = i == 1 and (tight and 12 or 18) or tight and 8 or 12 }
+    end
+    local tall = 0
+    for _, item in ipairs(items) do tall = tall + (item.gap or 0) + heightOf(item[1]) end
+    stack(frame, x, -math.max(8, (room - tall) / 2), items)
+  end
+
+  local function draw(frame, page, state)
+    local room = footer(frame, page, state)
+    local unit = math.min(2, (page.width - 250) / 146, (room - 4) / 146)
+    local globe = picture(frame, "StoryGlobe", 146, 146, unit)
+    globe:SetPoint("TOPRIGHT", -8, -(room - 146 * unit) / 2)
+    lightFire(globe, 73, 73, 64, unit)
+    pitch(frame, WORDS, 16, room, math.min(350, page.width - 146 * unit - 34))
+  end
+
+  local pages = {}
+  ns.StoryPage = {}
+  function ns.StoryPage.draw(page)
+    for _, frame in ipairs(pages) do frame:Hide() end
+    local frame = CreateFrame("Frame", nil, page.frame)
+    pages[#pages + 1] = frame
+    frame:SetAllPoints()
+    draw(frame, page, kit.state)
+    frame:Show()
+  end
+
+  local function row(parent, y, text)
+    local line = Skin.label(parent, "text", TEXT)
+    line:SetPoint("TOPLEFT", 14, y)
+    line:SetText(text)
+    return line
+  end
+  local DIALOG_WIDTH = 366
+  local function dialog(title, accept, cancel, primary)
+    local f = Skin.window("BFFStoryImport" .. title, DIALOG_WIDTH, title)
+    f:SetFrameStrata("FULLSCREEN_DIALOG")
+    f.accept = Skin.button(f, accept, function() end)
+    f.accept:SetPrimary(primary)
+    f.accept:SetPoint("BOTTOMRIGHT", -14, 14)
+    if cancel then
+      f.cancel = Skin.button(f, cancel, function() end)
+      f.cancel:SetPoint("BOTTOMLEFT", 14, 14)
+    end
+    return f
+  end
+  local IMPORT = {}
+  function IMPORT.paste(broken)
+    local f = dialog("Import a backup", "Next", "Cancel", not broken)
+    local words = para(f, "text", TEXT, "Copy your backup from your account on bffcamp.com, then press Ctrl+V here.", DIALOG_WIDTH - 28)
+    words:SetPoint("TOPLEFT", 14, -Skin.HEADER_HEIGHT - 14)
+    local box = Skin.editBox(f, DIALOG_WIDTH - 28)
+    box:SetPoint("TOPLEFT", words, "BOTTOMLEFT", 0, -10)
+    box:SetText(broken and "BFF1:7V1bc9s4sv4rKD2dU2XHN8lxHmYrvsQeOx5r" or "")
+    local extra = 0
+    if broken then
+      local error = para(f, "small", Skin.ERROR, "Part of this backup is missing. Copy it again with the Copy button on the site.", DIALOG_WIDTH - 28)
+      error:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -6)
+      extra = error:GetStringHeight() + 6
+      f.accept:Disable()
+    end
+    f:SetHeight(Skin.HEADER_HEIGHT + 14 + words:GetStringHeight() + 10 + box:GetHeight() + extra + 14 + 24 + 14)
+    kit.next = box
+    return f
+  end
+  function IMPORT.check()
+    local f = dialog("Import a backup", "Import", "Cancel", true)
+    local y = -Skin.HEADER_HEIGHT - 14
+    row(f, y, "Your backup from 27 November 2026 has:")
+    for i, text in ipairs({ "A Crew on Normal, with 18 days in its Diary", "Old guild, a Crew you left", "The settings you had changed" }) do
+      local line = row(f, y - 6 - i * 20, text)
+      line:SetPoint("TOPLEFT", 30, y - 6 - i * 20)
+      local dot = Skin.unreadDot(f)
+      dot:SetPoint("RIGHT", line, "LEFT", -7, 0)
+      dot:SetVertexColor(MUTED[1], MUTED[2], MUTED[3])
+    end
+    local note = para(f, "small", MUTED, "It adds to what BFF has here and replaces nothing. Anything newer your friends have is kept too.", DIALOG_WIDTH - 28)
+    note:SetPoint("TOPLEFT", 14, y - 96)
+    f:SetHeight(Skin.HEADER_HEIGHT + 14 + 96 + note:GetStringHeight() + 14 + 24 + 14)
+    kit.next = f.accept
+    return f
+  end
+  function IMPORT.done()
+    local f = dialog("Welcome back", "Open Our story", "Close", true)
+    local words = para(f, "text", TEXT, "Your Crews, your Diary and your settings are back. Friends show up when they're online.", DIALOG_WIDTH - 28)
+    words:SetPoint("TOPLEFT", 14, -Skin.HEADER_HEIGHT - 14)
+    f:SetHeight(Skin.HEADER_HEIGHT + 14 + words:GetStringHeight() + 14 + 24 + 14)
+    kit.next = f.accept
+    return f
+  end
+
+  local AWAY = {}
+
+  function AWAY.W(away)
+    local line = CreateFrame("Button", nil, away)
+    line:SetHeight(40)
+    line:SetPoint("BOTTOMLEFT", 14, 50)
+    line:SetPoint("BOTTOMRIGHT", -14, 50)
+    Skin.edge(line, "TOP", Skin.LINE)
+    pixels(line, BOOK, BOOK_COLORS, 1.4):SetPoint("LEFT", 0, 0)
+    local label = Skin.label(line, "body", TEXT)
+    label:SetPoint("LEFT", 32, 0)
+    label:SetText("Our story has 8 new days to read")
+    local action = Skin.label(line, "text", WARM)
+    action:SetPoint("RIGHT", -4, 0)
+    action:SetText("Read it")
+    away:SetHeight(away:GetHeight() + 40)
+    return line
+  end
+
+  return { import = IMPORT, away = function(name) return AWAY[name](_G.BFFAway) end }
+end

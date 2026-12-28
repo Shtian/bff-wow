@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: BFF text test
+## Notes: PROTOTYPE, throw away. Finds out how long a text the game's boxes can copy and paste. Type /bfftext.
+## Author: Stian Haga
+## Version: 1
+## OptionalDeps: BFF
+## SavedVariables: BFFTextTest_DB
+
+LibStub.lua
+LibDeflate.lua
+Export.lua
+Import.lua
+Window.lua
