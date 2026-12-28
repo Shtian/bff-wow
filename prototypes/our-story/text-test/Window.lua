@@ -121,7 +121,7 @@ local function fill(text, about)
   local held = #copyBox:GetText()
   expected = text
   startWatch(function(done)
-    save({ step = "show", size = #text, held = held, took = done.sawKey and took or nil, longest = done.longest })
+    save({ step = "show", size = #text, held = held, took = took, longest = done.longest })
     say(("%s%s characters shown. The box holds %s. Longest stop: %.2f s"):format(about or "", commas(#text), held == #text and "all" or commas(held), math.max(took, done.longest)))
   end, SETTLED_AFTER)
 end
