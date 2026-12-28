@@ -123,7 +123,7 @@ A list of days, bars for each day, a map that plays in the panel, a book, and sm
 
 ## How players hear about it
 
-Proposed 2026-12-28, drawn in the prototype under **When it's new** and **Reminders**. It is told once when it arrives, and after that only when something worth reading has happened.
+Decided 2026-12-28, drawn in the prototype under **When it's new** and **Reminders**. It is told once when it arrives, and after that only when something worth reading has happened.
 
 ### When it arrives
 
@@ -138,6 +138,8 @@ The headline belongs to the change whose title starts with "Our story:" in the b
 
 **A New badge in the menu,** on **Our story**. It goes away for good when the page is opened, or 14 days after it first showed. A fresh install doesn't get it, since everything is new then. Neither does someone without a Crew, until they have one.
 
+It is a dark, round-ended pill with the Unread dot and "New" in Firelight Cream, 16px high. The counts on **Feed** and **Spares** get the same pill, with the number for the word, so the menu has one kind of badge. The gold square goes from the menu; the minimap button keeps its own count. The pill is made like `Skin.switch`, of two round ends and a middle, and its colour is solid since the parts overlap. As today, a badge is hidden while its page is open, so it is never on a selected entry. A gold pill, a soft gold pill, an outline, only the word and a spark were tried and dropped (`render.mjs badges`).
+
 ### After that
 
 One row in While you were away, with a book and **Read it**, which opens the page. The first of these that is true is used:
@@ -150,7 +152,7 @@ One row in While you were away, with a book and **Read it**, which opens the pag
 | The Diary has seven days, and the page was never opened | Our story has its first week in it |
 | 10 new days in the Diary since the page was opened, or 10 in all if it never was, and 30 days since the last row | Our story has 12 new days to read |
 
-While the row's news is unread, **Our story** in the menu has the Unread dot. It goes away like the badge: when the page is opened, or after 14 days.
+While the row's news is unread, **Our story** in the menu has the Unread dot, alone and without the pill. It goes away like the badge: when the page is opened, or after 14 days.
 
 **What keeps it from nagging:**
 
@@ -305,6 +307,6 @@ Then read one real link on the site's dev deployment before the release, and don
 
 1. **The page and the link,** `minor`. Core, tests, the page, `/bff story`, the changed words, **Our story** in `CONTEXT.md`.
 2. **Import a backup,** `minor`, in the same release as the page. The site and the page both promise it.
-3. **The headline, the New badge and the rows in While you were away,** `minor`, in the same release too. The headline only works in the release that brings the page.
+3. **The headline, the New badge and the rows in While you were away,** `minor`, in the same release too. The headline only works in the release that brings the page. The new look of the counts on Feed and Spares gets its own `patch` entry, and `DESIGN.md` is updated with it.
 
 **Not in this:** writing memories in BFF, and a fire link, which the site no longer needs from BFF.

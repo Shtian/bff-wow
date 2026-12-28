@@ -6,6 +6,7 @@ local function build(env)
   local ns, Wow, TO_UI = env.ns, env.Wow, env.TO_UI
   local proto = assert(loadfile("prototypes/our-story/story.lua"))()(ns, kit)
   kit.drawPlate = proto.plate
+  kit.drawBadge = function(button, text) proto.badge(button, "dot", text) end
   local function hotspot(find, to)
     return function()
       local b = Wow.boxOf(find())
