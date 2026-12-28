@@ -250,7 +250,9 @@ These decide if the boxes work as drawn. A small test addon answers them in five
 | 100,000 | 0.002 s | 13.1 s | 0.7 s |
 | 150,000 | 0.003 s | not tried | 1.1 s |
 
-The game stands still while it pastes. So the page can show its link in a plain box, and the import uses the other one. Left to try: how long a real link takes to make, and 500,000 characters, which no Crew is near.
+The game stands still while it pastes. So the page can show its link in a plain box, and the import uses the other one. 500,000 characters is not tried, and no Crew is near it.
+
+**A real Crew's link** was 10,500 characters (41,000 bytes of JSON). It took 0.04 seconds to make and 0.02 to read back, so it can be made in one go when the page opens. At that pace a year's link of 51,000 takes about 0.2 seconds.
 
 Then read one real link on the site's dev deployment before the release, and don't commit it.
 
