@@ -241,7 +241,15 @@ These decide if the boxes work as drawn. A small test addon answers them in five
 3. Paste the longest one into a browser's address bar or a text editor too, since that is where the link goes.
 4. Log out. The results are in `BFFTextTest.lua` under `SavedVariables`, without the texts.
 
-**Tried 2026-12-28** on an M2 Mac: 6,000, 40,000 and 100,000 characters were copied and pasted whole. In a plain box, 40,000 took about 2 seconds and 100,000 took 13, and the game stood still meanwhile. Left to try: the short box, which is how the import does it, how long the page's own box takes to show a long link, 150,000 and 500,000, and a real link.
+**Tried 2026-12-28** on an M2 Mac. Everything was copied and pasted whole, and the box sees Cmd+C and Cmd+V:
+
+| Characters | Showing and selecting | Pasting into a plain box, with the game standing still |
+|---|---|---|
+| 6,000 | under 0.001 s | 0.05 s |
+| 40,000 | under 0.001 s | 2.1 s |
+| 100,000 | 0.002 s | 13.1 s |
+
+So the page can show its link in a plain box, and only the import needs the box that holds the start. Left to try: that box, 150,000 and 500,000, and a real link.
 
 Then read one real link on the site's dev deployment before the release, and don't commit it.
 
