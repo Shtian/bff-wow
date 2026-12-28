@@ -1,6 +1,6 @@
 # Our story
 
-**Status:** draft, not built. It gets its own page, a line in While you were away, and **Import a backup** in Settings (2026-12-28). Making the link and importing a backup are both proven with the site's own code ([below](#what-has-been-tried)), but nothing is tried in game.
+**Status:** draft, not built. It gets its own page, a line in While you were away, and **Import a backup** in Settings (2026-12-28). Making the link and importing a backup are both proven with the site's own code ([below](#what-has-been-tried)), and copying and pasting up to 100,000 characters works in game.
 
 **The site's side** is built and live: `Shtian/bff-wow-web`. Where its docs and its code differ, this follows the code (`src/logic/export.ts`, `people.ts`, `diary.ts` in `prototypes/stack`).
 
@@ -147,6 +147,8 @@ The check doesn't use the friends' names a backup may hold in the Feed, so a Cre
 | The Character you're on isn't in it | Asks before going on: "Fenwick isn't in this backup. Don't import it if this is another WoW account." Two accounts with the same backup would be the same Member. |
 | In combat or an instance | Blocked, like changing Crew. |
 
+**The box holds only the start of what is pasted.** The game works through pasted text one character at a time, and each takes longer the more the box holds: 40,000 characters stopped it for about 2 seconds and 100,000 for 13, on an M2 Mac. So the box gets `SetMaxBytes(2048)`, and `OnChar` collects every character in a table until a frame passes without a new one. Then the box shows "Backup pasted, 38,000 characters". Baganator and EllesmereUI import this way on Forever. If the box is full but nothing more was collected, the limit is lifted and the player is asked to paste once more.
+
 The link from Our story can be pasted too. Its friends are ignored.
 
 ### What it does
@@ -238,6 +240,8 @@ These decide if the boxes work as drawn. A small test addon answers them in five
 2. In the game, type `/bfftext` and follow the three steps for each length. If a plain box stops the game or loses text, try the short one, which collects the letters without holding them.
 3. Paste the longest one into a browser's address bar or a text editor too, since that is where the link goes.
 4. Log out. The results are in `BFFTextTest.lua` under `SavedVariables`, without the texts.
+
+**Tried 2026-12-28** on an M2 Mac: 6,000, 40,000 and 100,000 characters were copied and pasted whole. In a plain box, 40,000 took about 2 seconds and 100,000 took 13, and the game stood still meanwhile. Left to try: the short box, which is how the import does it, how long the page's own box takes to show a long link, 150,000 and 500,000, and a real link.
 
 Then read one real link on the site's dev deployment before the release, and don't commit it.
 
