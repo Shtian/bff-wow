@@ -112,7 +112,9 @@ A list of days, bars for each day, a map that plays in the panel, a book, and sm
 | Anyone can look at a fire: figures, pets, zone, and a name if the Crew wrote one for the map | That you see who they are |
 | Anyone can leave a log on another Crew's fire. The Crew is told how many, never who | "Connect", "meet" or "message" |
 
-**The fire** is in the zone the Crew has the most days in, the same rule as the site's. The globe is a still picture, and the zone's place on it is worked out from the site's map. BFF doesn't know where other Crews are.
+**The fire** is in the zone the Crew has the most days in, the same rule as the site's. The zone's place on the globe is worked out from the site's map. BFF doesn't know where other Crews are.
+
+**The globe turns into place** each time the page opens, as on the site: from the open sea behind it, slowing down over 2.4 seconds. Then the fire lights. After that it stands still, and it doesn't turn again when the panel is resized or redrawn. It is one picture of 1024 × 1024 with 48 frames, made by `art.mjs`. Everything else on the page is there from the start, so nobody waits to copy the link. Decided 2026-12-28.
 
 **The line in While you were away** is one more row, with a book. A band with a button, and a quiet link in the footer, were tried and dropped.
 

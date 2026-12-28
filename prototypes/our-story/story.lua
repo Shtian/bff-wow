@@ -19,12 +19,13 @@ return function(ns, kit)
   local function linkBox(parent, width, state)
     local box = Skin.editBox(parent, width)
     box:SetFontObject(Skin.fonts.small)
-    box:SetText(LINK)
+    box:SetText(kit.link or LINK)
     local wash = box:CreateTexture(nil, "ARTWORK")
     wash:SetColorTexture(WARM[1], WARM[2], WARM[3], state == "copied" and 0.08 or 0.2)
     wash:SetPoint("TOPLEFT", 6, -4)
     wash:SetPoint("BOTTOMRIGHT", -6, 4)
     kit.box = box
+    if kit.live then wash:Hide() end
     return box
   end
 
@@ -38,7 +39,7 @@ return function(ns, kit)
   local function turnOn(parent)
     local row = CreateFrame("Frame", nil, parent)
     row:SetSize(300, 20)
-    local button = Skin.button(row, "Keep a Diary", function() end)
+    local button = Skin.button(row, "Keep a Diary", function() if kit.keepDiary then kit.keepDiary() end end)
     button:SetSize(92, 20)
     button.label:SetFontObject(Skin.fonts.small)
     button:SetPoint("LEFT")
@@ -143,6 +144,28 @@ return function(ns, kit)
     fire:SetTexCoord(spot[1] / Sheet.width, (spot[1] + spot[3]) / Sheet.width, spot[2] / Sheet.height, (spot[2] + spot[4]) / Sheet.height)
     fire:SetSize(spot[3] * unit, spot[4] * unit)
     fire:SetPoint("BOTTOM", art, "TOPLEFT", x * unit, -(y + 3) * unit)
+    return above
+  end
+
+  local SPIN = { name = "StoryGlobeSpin", side = 1024, cell = 146, across = 7, frames = 48, takes = 2.4, lights = 0.5 }
+  local function showFrame(art, frame)
+    local left, top = (frame % SPIN.across) * SPIN.cell, math.floor(frame / SPIN.across) * SPIN.cell
+    art.texture:SetTexCoord(left / SPIN.side, (left + SPIN.cell) / SPIN.side, top / SPIN.side, (top + SPIN.cell) / SPIN.side)
+  end
+  local function spinIn(art, fire)
+    local passed, shown = 0, 0
+    showFrame(art, 0)
+    fire:SetAlpha(0)
+    art:SetScript("OnUpdate", function(_, elapsed)
+      passed = passed + elapsed
+      local frame = math.min(SPIN.frames - 1, math.floor(passed / SPIN.takes * SPIN.frames))
+      if frame ~= shown then
+        shown = frame
+        showFrame(art, frame)
+      end
+      fire:SetAlpha(math.max(0, math.min(1, (passed - SPIN.takes) / SPIN.lights)))
+      if passed >= SPIN.takes + SPIN.lights then art:SetScript("OnUpdate", nil) end
+    end)
   end
 
   local function footer(frame, page, state)
@@ -160,7 +183,8 @@ return function(ns, kit)
       para(row, "small", WARM, DIARY_OFF, width - 104):SetPoint("LEFT")
       items[1] = { row }
     end
-    items[#items + 1] = { hint(foot, state, width), gap = state == "off" and 6 or 0 }
+    kit.hint = hint(foot, state, width)
+    items[#items + 1] = { kit.hint, gap = state == "off" and 6 or 0 }
     items[#items + 1] = { linkBox(foot, width, state), gap = 6 }
     items[#items + 1] = { para(foot, "small", MUTED, WARNING .. " " .. FIRE, width), gap = 7 }
     local tall = 10 - stack(foot, 12, -10, items)
@@ -180,8 +204,8 @@ return function(ns, kit)
   local function pitch(frame, words, x, room, width)
     local tight = room < 270
     local items = {
-      { para(frame, "story", GOLD, words.title, width) },
-      { para(frame, "text", TEXT, words.facts, width), gap = 3 },
+      { para(frame, "story", GOLD, kit.title or words.title, width) },
+      { para(frame, "text", TEXT, kit.facts or words.facts, width), gap = 3 },
     }
     for i, perk in ipairs(words.perks) do
       local row = CreateFrame("Frame", nil, frame)
@@ -201,9 +225,11 @@ return function(ns, kit)
   local function draw(frame, page, state)
     local room = footer(frame, page, state)
     local unit = math.min(2, (page.width - 250) / 146, (room - 4) / 146)
-    local globe = picture(frame, "StoryGlobe", 146, 146, unit)
+    local globe = picture(frame, kit.live and SPIN.name or "StoryGlobe", 146, 146, unit)
     globe:SetPoint("TOPRIGHT", -8, -(room - 146 * unit) / 2)
-    lightFire(globe, 73, 73, 64, unit)
+    local fire = lightFire(globe, 73, 73, 64, unit)
+    if kit.live then showFrame(globe, SPIN.frames - 1) end
+    if kit.spins then spinIn(globe, fire) end
     pitch(frame, WORDS, 16, room, math.min(350, page.width - 146 * unit - 34))
   end
 
