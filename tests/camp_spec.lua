@@ -937,13 +937,13 @@ describe("Day and night", function()
 end)
 
 describe("The moon", function()
-  local function utc(year, month, day, hour)
-    local a = math.floor((14 - month) / 12)
-    local y, m = year + 4800 - a, month + 12 * a - 3
-    local julian = day + math.floor((153 * m + 2) / 5) + 365 * y + math.floor(y / 4) - math.floor(y / 100)
-      + math.floor(y / 400) - 32045
-    return (julian - 2440588) * 86400 + hour * 3600
-  end
+  local ECLIPSE_APRIL_2024 = 1712599200
+  local LUNAR_ECLIPSE_MARCH_2025 = 1741935600
+  local LUNAR_ECLIPSE_SEPTEMBER_2025 = 1757268000
+  local ECLIPSE_AUGUST_2026 = 1786557600
+  local FIRST_QUARTER_APRIL_2024 = 1713207600
+  local LAST_QUARTER_MAY_2024 = 1714561200
+  local NOON_DECEMBER_2026 = 1796126400
 
   it("is new, half and full on the nights the real one is", function()
     local Camp = load().Camp
@@ -951,18 +951,18 @@ describe("The moon", function()
       local off = math.abs(Camp.moon(now) - night)
       return math.min(off, Camp.MOON_NIGHTS - off)
     end
-    assert.is_true(nightsOff(1, utc(2024, 4, 8, 18)) <= 1)
-    assert.is_true(nightsOff(15, utc(2025, 3, 14, 7)) <= 1)
-    assert.is_true(nightsOff(15, utc(2025, 9, 7, 18)) <= 1)
-    assert.is_true(nightsOff(1, utc(2026, 8, 12, 18)) <= 1)
-    assert.is_true(nightsOff(8, utc(2024, 4, 15, 19)) <= 1)
-    assert.is_true(nightsOff(22, utc(2024, 5, 1, 11)) <= 1)
+    assert.is_true(nightsOff(1, ECLIPSE_APRIL_2024) <= 1)
+    assert.is_true(nightsOff(15, LUNAR_ECLIPSE_MARCH_2025) <= 1)
+    assert.is_true(nightsOff(15, LUNAR_ECLIPSE_SEPTEMBER_2025) <= 1)
+    assert.is_true(nightsOff(1, ECLIPSE_AUGUST_2026) <= 1)
+    assert.is_true(nightsOff(8, FIRST_QUARTER_APRIL_2024) <= 1)
+    assert.is_true(nightsOff(22, LAST_QUARTER_MAY_2024) <= 1)
   end)
 
   it("keeps its shape from noon to noon", function()
     local moon = load().Camp.moon
-    for day = 1, 30 do
-      local noon = utc(2026, 12, day, 12)
+    for day = 0, 29 do
+      local noon = NOON_DECEMBER_2026 + day * 86400
       assert.equal(moon(noon), moon(noon + 86399))
     end
   end)
