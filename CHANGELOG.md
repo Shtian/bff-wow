@@ -93,6 +93,15 @@
 
 
 
+
+## 3.3.0
+<sub>2026-12-29</sub>
+
+- *(minor)*
+  The moon over the Camp is the real one
+
+  It grows, turns full and thins out on the same nights as the moon outside your window, and matches the one on bffcamp.com.
+
 ## 3.2.0
 <sub>2026-12-28</sub>
 
