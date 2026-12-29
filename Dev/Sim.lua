@@ -1355,6 +1355,14 @@ SlashCmdList.BFFDEV = function(input)
     print(("BFF dev: day and night %s (now %s)."):format(rest, tostring(ns.core:phase() or "off")))
     return
   end
+  if command == "moon" then
+    local night = tonumber(rest)
+    if not (night or rest == "auto") or not ns.core:forceMoon(night) then
+      return print(("BFF dev: /bffdev moon 1-%d/auto (1 new, 8 half, 15 full, 22 half)"):format(ns.Camp.MOON_NIGHTS))
+    end
+    print(("BFF dev: moon %s (now %s)."):format(rest, tostring(ns.core:moon() or "off")))
+    return
+  end
   if command == "rare" then
     local name, rare = Sim.rare(ns.core)
     print(name and ("BFF dev: %s slays %s."):format(name, rare) or ("BFF dev: no Rare kill (%s)."):format(rare))

@@ -77,7 +77,10 @@ const SLEEP = [
   ["ZZZZZ", "...Z.", "..Z..", ".Z...", "ZZZZZ"],
 ];
 // The sky's lights (docs/design/camp.md, Day and night; chosen in #267):
-// the sun, its rays pulsing between two frames, and the crescent moon.
+// the sun, its rays pulsing between two frames, and the moon on
+// each of 28 nights from one new moon to the next, drawn as bffcamp.com draws
+// it (src/camp/moon.ts in bff-wow-web): it grows from the right, and the dark
+// side shows a little, but for the new moon, nearly as dark as the sky.
 // Light sources, so not outlined. The stars are single pixels in the
 // backdrop's star tones, the brightest the glint.
 const SUN_PAL = { W: "#fff3c4", Y: "#ffe9a0", G: "#ffd14a" };
@@ -85,8 +88,23 @@ const SUN = [
   ["....G....", ".G..G..G.", "...YYY...", "..YWWWY..", "GGYWWWYGG", "..YWWWY..", "...YYY...", ".G..G..G.", "....G...."],
   [".........", "....G....", "..GYYYG..", "..YWWWY..", ".GYWWWYG.", "..YWWWY..", "..GYYYG..", "....G....", "........."],
 ];
-const MOON = ["..MMMM", ".MMM..", "MMM...", "MMM...", "MMM...", ".MMM..", "..MMMM"];
-const MOON_PAL = { M: "#d8d4c4" };
+const MOON_NIGHTS = 28, MOON_RADIUS = 4;
+const MOON_PAL = { M: "#f1ead0", W: "#fffbe8", s: "#d3cbb0", d: "#4a5486", e: "#424b7a", n: "#141b40" };
+const MOON_SEAS = [[-0.32, -0.2, 0.34], [0.3, 0.12, 0.24], [-0.1, 0.52, 0.2]];
+function moon(night) {
+  const phase = night / MOON_NIGHTS, edge = Math.cos(phase * 2 * Math.PI), reach = MOON_RADIUS + 0.35;
+  const across = Array.from({ length: 2 * MOON_RADIUS + 1 }, (_, i) => (i - MOON_RADIUS) / reach);
+  const tone = (u, v) => {
+    if (u * u + v * v > 1) return ".";
+    if (night === 0) return "n";
+    const limb = edge * Math.sqrt(1 - v * v);
+    const lit = phase < 0.5 ? u > limb : u < -limb;
+    const sea = MOON_SEAS.some(([x, y, size]) => Math.hypot(u - x, v - y) < size);
+    if (!lit) return sea ? "e" : "d";
+    return sea ? "s" : u + v < -0.7 ? "W" : "M";
+  };
+  return paint(across.map((v) => across.map((u) => tone(u, v)).join("")), MOON_PAL);
+}
 const STAR_TONES = { dim: "#4a4c6e", mid: "#7d7f9e" };
 // The Pocket Camp's poses and one-off animations (docs/design/pocket-camp.md).
 // Fishing (chosen in round 3 of prototypes/camp-fishing.html, on the
@@ -2451,7 +2469,8 @@ const SPRITES = [
   ["glint", skin(GLINT)], ["glintPale", skin(GLINT_PALE)], ["petal", skin(PETAL)],
   ["tent", tent()], ["tentSnow", tentSnow(tent())], ["bedSnow", skin(BED_SNOW.frames[0])], ["bedSnow2", skin(BED_SNOW.frames[1])],
   ["treePine", paint(outlined(PINE), { ...PAL, ...TREE_PAL })],
-  ["sun1", paint(SUN[0], SUN_PAL)], ["sun2", paint(SUN[1], SUN_PAL)], ["moon", paint(MOON, MOON_PAL)],
+  ["sun1", paint(SUN[0], SUN_PAL)], ["sun2", paint(SUN[1], SUN_PAL)],
+  ...Array.from({ length: MOON_NIGHTS }, (_, night) => [`moon${night + 1}`, moon(night)]),
   ["starDim", paint(["S"], { S: STAR_TONES.dim })], ["starMid", paint(["S"], { S: STAR_TONES.mid })],
   ["snowflake", paint(["N"], { N: SNOW.cap })], ["snowflakeFar", paint(["N"], { N: SNOW.far })],
   ...LIGHTS.map((color, i) => [`light${i + 1}`, paint(["L"], { L: color })]),
