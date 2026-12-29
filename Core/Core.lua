@@ -196,6 +196,7 @@ local function sceneOf(self)
   return {
     season = self:season(),
     phase = self:phase(),
+    moon = self:moon(),
     saved = saved,
     mourn = self.session:mourns(),
     walkIn = self.session.slot.crew and self.session.slot.crew.walkIn or nil,
@@ -797,6 +798,18 @@ end
 function Core:forcePhase(key)
   if not (key == "auto" or PHASES[key]) then return false end
   self.forcedPhase = PHASES[key] and key or nil
+  self.listener("changed")
+  return true
+end
+
+function Core:moon()
+  if not self:phase() then return nil end
+  return self.forcedMoon or ns.Camp.moon(self.now())
+end
+
+function Core:forceMoon(night)
+  if night and not (night >= 1 and night <= ns.Camp.MOON_NIGHTS and night % 1 == 0) then return false end
+  self.forcedMoon = night
   self.listener("changed")
   return true
 end

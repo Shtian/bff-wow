@@ -53,10 +53,12 @@ local NAME_TAG = { tail = 2, edge = 1, textRows = 5, sidePadding = 1 }
 NAME_TAG.rows = 2 * NAME_TAG.edge + NAME_TAG.textRows
 local NAME_ROWS = NAME_TAG.tail + NAME_TAG.rows
 local NIGHT_ONLY = { bats = true, fireworks = true, fireflies = true }
-local SKY = { column = 7, row = 30, rows = 9, sunEvery = 12, stars = 4, moonClear = { 3, 2 },
+local SKY = { column = 7, row = 30, rows = 9, sunEvery = 12, stars = 4, moonClear = { 3, 2 }, moons = {},
   spots = { { 0.17, 33 }, { 0.41, 37 }, { 0.69, 32 }, { 0.94, 36 }, { 0.06, 31 }, { 0.29, 35 }, { 0.58, 34 },
     { 0.82, 38 } },
   twinkle = { shortest = 30, spread = 19, step = 11, seed = 3, dimBelow = 0.35, midBelow = 0.72 } }
+
+for night = 1, ns.Camp.MOON_NIGHTS do SKY.moons[night] = "moon" .. night end
 
 local DAY_ART = {}
 
@@ -1836,7 +1838,8 @@ end
 
 local function drawSky(scene, f)
   local phase = scene.skyLights and scene.view.phase
-  local name = phase == "day" and "sun" .. (math.floor(f / SKY.sunEvery) % 2 + 1) or phase == "night" and "moon"
+  local name = phase == "day" and "sun" .. (math.floor(f / SKY.sunEvery) % 2 + 1)
+    or phase == "night" and SKY.moons[scene.view.moon]
   local box = name and skyBox(name)
   if not box or box.top > rowsOf(scene) - 1 then
     scene.skyLight:Hide()

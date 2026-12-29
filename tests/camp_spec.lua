@@ -936,6 +936,60 @@ describe("Day and night", function()
   end)
 end)
 
+describe("The moon", function()
+  local ECLIPSE_APRIL_2024 = 1712599200
+  local LUNAR_ECLIPSE_MARCH_2025 = 1741935600
+  local LUNAR_ECLIPSE_SEPTEMBER_2025 = 1757268000
+  local ECLIPSE_AUGUST_2026 = 1786557600
+  local FIRST_QUARTER_APRIL_2024 = 1713207600
+  local LAST_QUARTER_MAY_2024 = 1714561200
+  local NOON_DECEMBER_2026 = 1796126400
+
+  it("is new, half and full on the nights the real one is", function()
+    local Camp = load().Camp
+    local function nightsOff(night, now)
+      local off = math.abs(Camp.moon(now) - night)
+      return math.min(off, Camp.MOON_NIGHTS - off)
+    end
+    assert.is_true(nightsOff(1, ECLIPSE_APRIL_2024) <= 1)
+    assert.is_true(nightsOff(15, LUNAR_ECLIPSE_MARCH_2025) <= 1)
+    assert.is_true(nightsOff(15, LUNAR_ECLIPSE_SEPTEMBER_2025) <= 1)
+    assert.is_true(nightsOff(1, ECLIPSE_AUGUST_2026) <= 1)
+    assert.is_true(nightsOff(8, FIRST_QUARTER_APRIL_2024) <= 1)
+    assert.is_true(nightsOff(22, LAST_QUARTER_MAY_2024) <= 1)
+  end)
+
+  it("keeps its shape from noon to noon", function()
+    local moon = load().Camp.moon
+    for day = 0, 29 do
+      local noon = NOON_DECEMBER_2026 + day * 86400
+      assert.equal(moon(noon), moon(noon + 86399))
+    end
+  end)
+
+  it("has a sprite for every night", function()
+    local ns = load()
+    assert(loadfile("UI/CampSheet.lua"))("BFF", ns)
+    for night = 1, ns.Camp.MOON_NIGHTS do assert.is_table(ns.CampSheet.sprites["moon" .. night]) end
+  end)
+
+  it("comes on camp(), can be forced for a dev check, and is nil with Day and night off", function()
+    local _, clients = crew({ "Ann" }, { Ann = { daylight = { isDay = false } } })
+    local core = clients[1].core
+    local tonight = core:camp(COLUMNS).moon
+    assert.equal(core:moon(), tonight)
+    local other = tonight % 28 + 1
+    assert.is_true(core:forceMoon(other))
+    assert.equal(other, core:camp(COLUMNS).moon)
+    assert.is_false(core:forceMoon(0))
+    assert.is_false(core:forceMoon(29))
+    assert.is_true(core:forceMoon(nil))
+    assert.equal(tonight, core:camp(COLUMNS).moon)
+    core:setSetting("dayNight", false)
+    assert.is_nil(core:camp(COLUMNS).moon)
+  end)
+end)
+
 describe("Race heads", function()
   local function receive(client, ns, net, from, saved)
     saved.guid = "Player-0-" .. from

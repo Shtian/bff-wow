@@ -113,6 +113,19 @@ function Camp.phase(isDay, hour, minute)
   return clock >= DAWN and clock < DUSK and "day" or "night"
 end
 
+Camp.MOON_NIGHTS = 28
+local LUNAR_MONTH = 29.530588853 * DAY
+local KNOWN_NEW_MOON = 947182440
+
+local function midnightOfNight(now)
+  return (math.floor(now / DAY - 0.5) + 1) * DAY
+end
+
+function Camp.moon(now)
+  local cycle = (midnightOfNight(now) - KNOWN_NEW_MOON) / LUNAR_MONTH % 1
+  return math.floor(cycle * Camp.MOON_NIGHTS + 0.5) % Camp.MOON_NIGHTS + 1
+end
+
 Camp.RECENT = DAY
 local MEMBER_GRAVES = 2
 local GRAVES = 4
@@ -379,6 +392,7 @@ local function arrange(rows, entries, now, columns, options, petted)
   local season = SEASON[options.season]
   view.season = season and season.key
   view.phase = options.phase
+  view.moon = options.moon
   local decor = season and (options.tent == false or view.tent) and season.decor or {}
   for _, key in ipairs(decor) do
     local x = placeOn(roomier(left, right), DECOR[key].width, 0, nil, nil, nil, DECOR[key].gap)
@@ -742,7 +756,8 @@ end
 
 function Camp.away(rows, entries, now, summary, shown)
   local view = Camp.view(rows, entries, now, LAYOUT.awayColumns,
-    { tent = false, season = shown.season, phase = shown.phase, lanternCount = shown.lanternCount, mourn = shown.mourn })
+    { tent = false, season = shown.season, phase = shown.phase, moon = shown.moon, lanternCount = shown.lanternCount,
+      mourn = shown.mourn })
   local byMember = {}
   for _, member in ipairs(summary.members) do byMember[member.memberId] = member end
   for _, actor in ipairs(view.actors) do
@@ -769,6 +784,7 @@ function Camp.lanterned(scene, lanternCount)
   return {
     season = scene.season,
     phase = scene.phase,
+    moon = scene.moon,
     lanternCount = lanternCount,
     mourn = lanternCount and scene.mourn or nil,
   }
