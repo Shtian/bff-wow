@@ -94,6 +94,27 @@
 
 
 
+
+## 3.4.0
+<sub>2026-12-30</sub>
+
+- *(minor)*
+  BFF finds your Crew faster when you log in
+
+  If your Crew ended up in another channel, BFF now looks for your friends after a minute when you're alone, instead of after five. Find them in Settings messages them straight away, so you rarely need to ask a friend to press it for you.
+- *(minor)*
+  BFF finds friends who are playing an Alt
+
+  When your Crew has ended up in different channels, BFF now tries up to 4 Characters each friend played lately, instead of only the last one. Two friends who are both on Alts can find each other again.
+- *(patch)*
+  Fixed BFF staying in your Crew's old channel when you play on two computers
+
+  If your Crew changed channel while you played on one computer, BFF on the other could keep listening in the old one until you logged in again, and your friends showed as offline.
+- *(patch)*
+  Fixed BFF staying offline when the game locks you out of your Crew's channel
+
+  The game sometimes shuts one player out of a channel their friends can still use, and BFF then told you to log out and back in, which didn't help. It now moves to a new channel and brings your Crew along.
+
 ## 3.3.0
 <sub>2026-12-29</sub>
 
