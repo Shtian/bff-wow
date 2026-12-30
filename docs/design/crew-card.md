@@ -220,6 +220,8 @@ card = {
 - The prize needs nothing of its own: this week's and last week's squares say whether each card was finished, and the later one decides.
 - Patches are kept on each computer, like the Diary, so two quilts can differ a little, and a new Member's starts empty. They belong to the Crew's slot and are never dropped. The quilt grows downwards, and the tab scrolls.
 - **A patch settles late.** It follows incoming records through the week after, while `last` still travels, and is fixed after that.
+- **A patch keeps who did each square,** as a Member id on each thread of its cloth: `cloth = { fish = { { class = "MAGE", shade = 1, by = "<Member id>" } } }`, earliest first and everyone, though only eight colours show. After two weeks no record says it any more, so it can't be added later. The middle has everyone who did either version of the epic, or for the fire everyone who joined in. No screen counts or ranks it. If a Member Leaves in those two weeks, a square somebody else did too loses their thread. Remove takes a Member's id out of every patch and leaves the colour. When two ids turn out to be one Member, yours are renamed; a friend's old id is found with `Ledger:resolve`.
+- **Mission keys are for good.** Patches hold them, so a key is never renamed or used for another mission.
 - **Finished stays finished.** Once a client has seen a card or an epic finished, it stays so there, even if a Member leaves or is Removed.
 - **No protocol bump.** A client that doesn't know `card` keeps the field and passes it on (`wellFormed` in `Core/Ledger.lua` checks only the fields it knows). Its Member just isn't on the card until they update.
 - **Checked like any field:** `card` gets a shape in `RECORD_SHAPE`. Mission keys a client doesn't know are ignored, not refused, so a newer pool doesn't make a record unreadable.
@@ -280,7 +282,7 @@ Core decides, UI renders (`docs/design/code-structure.md`).
 | `Core/Missions.lua` | The pool as data: key, words, glyph, kind, group, how it's seen and how many it takes. No logic |
 | `Core/CardWeek.lua` | Pure: which week it is on the card, and when a week starts, per region |
 | `Core/CrewCard.lua` | Pure: the draw, the epic, the prize, and the card worked out from the records held. A port of `prototypes/crew-card/rules.js` |
-| `Core/Quilt.lua` | Each week as this computer has seen it: which squares are done and in whose colours, whether the card and its epic are finished, and what is news. Saved in the slot as `quilt` |
+| `Core/Quilt.lua` | Each week as this computer has seen it: which squares are done, by whom and in which colours, whether the card and its epic are finished, and what is news. Saved in the slot as `quilt` |
 | `Core/CardView.lua` | The words, names, colours and patches `core:crewCard()` returns |
 | `Core/CardProgress.lua` | Your own week: baselines per Character, counts, and which squares are now done. Takes facts, writes `card` |
 | `Game/Statistics.lua` | Reads the statistics the week's card needs, on `CRITERIA_UPDATE`, at most once a second. Guards secret values |

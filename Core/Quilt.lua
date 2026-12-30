@@ -22,7 +22,7 @@ local function every(values, isKey, isValue)
 end
 
 local function isThread(thread)
-  return isTable(thread) and isText(thread.class) and isNumber(thread.shade)
+  return isTable(thread) and isText(thread.class) and isNumber(thread.shade) and (thread.by == nil or isText(thread.by))
 end
 
 local function isCloth(cloth)
@@ -70,7 +70,7 @@ function Quilt:threads()
     local main = ns.Roster.main(record, self.now())
     local class = main and main.classFilename or "NONE"
     taken[class] = math.min((taken[class] or 0) + 1, SHADES)
-    threads[record.id] = { class = class, shade = taken[class] }
+    threads[record.id] = { class = class, shade = taken[class], by = record.id }
   end
   return threads
 end
@@ -97,7 +97,7 @@ local function sew(self, week, patch)
   for _, square in ipairs(filled.squares) do
     if square.by[1] then
       local cloth = {}
-      for i = 1, math.min(#square.by, COLOURS) do cloth[i] = threads[square.by[i].id] end
+      for i, done in ipairs(square.by) do cloth[i] = threads[done.id] end
       patch.done[square.key], patch.cloth[square.key] = square.by[1].time, cloth
     end
   end
@@ -191,6 +191,28 @@ function Quilt:takeNewSquares()
   if count == 0 then return nil end
   table.sort(by, function(a, b) return a.time < b.time or (a.time == b.time and a.id < b.id) end)
   return ("%d new %s on the Crew card, by %s"):format(count, count == 1 and "square" or "squares", names(self, by))
+end
+
+local function changeDoers(self, change)
+  for _, patch in pairs(self.saved.patches) do
+    for _, cloth in pairs(patch.cloth) do
+      for _, thread in ipairs(cloth) do thread.by = thread.by and change(thread.by) end
+    end
+  end
+end
+
+function Quilt:memberRemoved(id)
+  changeDoers(self, function(by) return self.ledger:resolve(by) ~= id and by or nil end)
+end
+
+function Quilt:becameOneMember(folded)
+  changeDoers(self, function(by) return by == folded.goes and folded.stays or by end)
+end
+
+function Quilt.coloursOf(patch, key)
+  local cloth, colours = patch.cloth[key] or {}, {}
+  for i = 1, math.min(#cloth, COLOURS) do colours[i] = { class = cloth[i].class, shade = cloth[i].shade } end
+  return colours
 end
 
 function Quilt:patch(week)

@@ -335,6 +335,75 @@ describe("The saved quilt", function()
   end)
 end)
 
+describe("Who did a square", function()
+  local function doersOf(client, week, index)
+    local patch, ids = client:slot().quilt.patches[week], {}
+    for i, thread in ipairs(patch.cloth[patch.keys[index]]) do ids[i] = thread.by or "nobody" end
+    return ids
+  end
+
+  it("is kept in the patch, for more Members than there are colours", function()
+    local names = { "Ann", "Bob", "Cat", "Dan", "Eve", "Fay", "Gus", "Hal", "Ida" }
+    local net, clients = newCrew(names)
+    local ann, ids = clients[1], {}
+    for i, client in ipairs(clients) do
+      finish(client, 1)
+      net:run(70)
+      ids[i] = client.memberId
+    end
+    local week = ann.core:crewCard().week
+    assert.equal(8, #ann.core:crewCard().squares[1].cloth)
+    toReset(net, ann)
+    toReset(net, ann)
+    ann:reload()
+    net:run(60)
+    assert.same(ids, doersOf(ann, week, 1))
+    assert.equal(8, #ann.core:crewCard().quilt[1].squares[1].cloth)
+  end)
+
+  it("goes from every patch when you Remove them, but their colour stays", function()
+    local net, clients = newCrew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    finish(ann, 1)
+    net:run(70)
+    finish(bob, 1)
+    net:run(70)
+    local week = ann.core:crewCard().week
+    for _ = 1, 3 do toReset(net, ann) end
+    assert.same({ ann.memberId, bob.memberId }, doersOf(ann, week, 1))
+    assert(ann.core:removeMember(bob.memberId))
+    assert.same({ ann.memberId, "nobody" }, doersOf(ann, week, 1))
+    ann:reload()
+    net:run(60)
+    assert.equal(2, #ann.core:crewCard().quilt[1].squares[1].cloth)
+  end)
+
+  it("is still you when your new id turns out to be your old one", function()
+    local net, clients = newCrew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    local id, code = ann.memberId, ann.core:crew().code
+    bob:logout()
+    ann:logout()
+    ann.db = {}
+    net:run(60)
+    ann:login()
+    ann:join(code)
+    ann:relink()
+    net:run(60)
+    ann:noteMemberId()
+    assert.are_not.equal(id, ann.memberId)
+    finish(ann, 1)
+    local week = ann.core:crewCard().week
+    for _ = 1, 3 do toReset(net, ann) end
+    assert.same({ ann.memberId }, doersOf(ann, week, 1))
+    bob:login()
+    net:run(200)
+    ann:noteMemberId()
+    assert.equal(id, ann.memberId)
+    assert.same({ id }, doersOf(ann, week, 1))
+  end)
+end)
+
 describe("A square's card field", function()
   it("is the same only while no square is added", function()
     local a = { w = 5, d = { fish = 1 }, last = { w = 4, d = {} } }

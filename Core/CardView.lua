@@ -49,7 +49,7 @@ local function describe(deps, filled, patch, alone)
   local key = filled.key
   local mission = Missions.byKey(key)
   local square = {
-    key = key, group = groupOf(key), cloth = patch.cloth[key] or {}, isDone = patch.done[key] ~= nil,
+    key = key, group = groupOf(key), cloth = ns.Quilt.coloursOf(patch, key), isDone = patch.done[key] ~= nil,
     by = doers(deps, filled.by),
   }
   square.isEpic = square.group == "epic"
@@ -79,7 +79,7 @@ local function patchView(deps, sewn)
   local patch = sewn.patch
   local squares = {}
   for i, key in ipairs(patch.keys) do
-    squares[i] = { group = groupOf(key), isDone = patch.done[key] ~= nil, cloth = patch.cloth[key] or {} }
+    squares[i] = { group = groupOf(key), isDone = patch.done[key] ~= nil, cloth = ns.Quilt.coloursOf(patch, key) }
   end
   return {
     week = sewn.week, squares = squares, isFinished = patch.finished ~= nil, hasEpic = patch.epic ~= nil,
