@@ -164,7 +164,7 @@ Every type of mission has its own pixel glyph, in the Feed glyphs' art (DESIGN.m
 - **Quests** borrow the game's own sign: handing in is the yellow question mark. Flagging a quest to do together is a scroll with an exclamation mark.
 - **Size.** The fill is at most 9×9 art pixels, 11×11 with its outline in the art's black.
 - **Colours.** Only `GLYPH_PAL` in `scripts/camp-art.mjs`. No new colours, no teal.
-- **On the card** a glyph is drawn at 3 UI units per art pixel, rounded to whole screen pixels, with square texels: 33 units, the Camp band's own pixel size. On toasts and in the Feed it's 2, as today. No box and no edge.
+- **On the card** a glyph is drawn at 3 UI units per art pixel, rounded to whole screen pixels, with square texels: 33 units, the Camp band's own pixel size. Where the panel is too narrow for that it's 2, with smaller words. On toasts and in the Feed it's 2, as today. No box and no edge.
 - **States.** Open is faded: 45% colour, 85% brightness. Done is full colour over the square's cloth. The glyph itself never changes for an epic: the square's gold edge says it, and gold stays news (One Ember Rule).
 - **Checked blind.** A reviewer who saw the glyphs shuffled and unnamed at card size read 34 of 47 without doubt. Twelve were redrawn after it, and four more after a look by the person who asked for them. What it taught: at 9×9 one plain thing beats a small scene (an arrow by a cliff, not a falling person), dark browns and greys sink into the back when faded, and some missions need a different subject (a sweating face for a facepalm, notes for a violin). `node blind.mjs <folder>` makes the sheets for another round.
 - **Not on the quilt.** A patch is 28 art pixels across, so it shows cloth only. Its tooltip has the words.

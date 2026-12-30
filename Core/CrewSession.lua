@@ -38,7 +38,9 @@ function CrewSession.new(host, id, slot, initialLogin, reloaded)
     slot = slot, ledger = self.ledger, now = host.now, weeks = host.cardWeek,
     statistics = host.statistics, hardcore = host.hardcore,
   })
-  self.quilt = ns.Quilt.new({ slot = slot, ledger = self.ledger, now = host.now, card = self.card })
+  self.quilt = ns.Quilt.new({
+    slot = slot, ledger = self.ledger, now = host.now, card = self.card, following = self.feed:isSettled(),
+  })
   self.goals = ns.Goals.new(slot, self.ledger, host.now, host.maxLevel, self.quilt)
   self.diary = ns.Diary.new({
     slot = slot,
@@ -458,6 +460,7 @@ local function becomeOneMember(self, caughtUp)
     self.gossip:becameOneMember(folded, caughtUp)
     self:moveUpTo(self.ledger:own().generation or 0, "your other computer")
     self:checkGoals(true)
+    self:checkCard(true)
     self.host.becameOneMember(folded)
     other = self.ledger:otherYou()
   end

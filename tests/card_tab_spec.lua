@@ -228,6 +228,25 @@ describe("An epic", function()
     assert.equal("0 of 8, and the epic", ann.core:crewCard().quilt[1].text)
   end)
 
+  it("is the one that was really done, when the friend who did it drew another", function()
+    for week = 0, 30 do
+      local net, clients = newCrew({ "Ann", "Bob" }, MONDAY + DAY + week * WEEK)
+      local ann, bob = clients[1], clients[2]
+      local shown = ann.core:crewCard().squares[MIDDLE]
+      local code, thisWeek = ann.core:crew().code, ann.core:crewCard().week
+      local raid = shown.isEpic and CrewCard.draw(code, thisWeek, { sixty = true })[MIDDLE]
+      if raid and raid ~= shown.key then
+        bob.core.session.ledger:changeOwn(function(record) return CrewCard.markDone(record, thisWeek, raid, net:now()) end)
+        bob:play({ level = bob.character.level + 1 })
+        net:run(70)
+        assert.is_true(ann.core:crewCard().squares[MIDDLE].isDone)
+        assert.is_truthy(kept(ann, "epic")[1].text:find(ns.Missions.byKey(raid).done, 1, true))
+        return
+      end
+    end
+    error("no week with two epics")
+  end)
+
   it("has words for when it's done", function()
     for _, list in ipairs({ ns.Missions.EPICS, ns.Missions.RAIDS }) do
       for _, mission in ipairs(list) do assert.is_string(mission.done, mission.key) end
@@ -267,6 +286,41 @@ describe("New squares while you were away", function()
     net:run(60)
     assert.equal(1, #summaryLines(ann))
   end)
+
+  it("leaves out squares you saw being done after a reload", function()
+    local net, clients = newCrew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    ann:logout()
+    ann:login()
+    net:run(60)
+    ann:reload()
+    net:run(60)
+    finish(bob, 1)
+    net:run(70)
+    ann:logout()
+    net:run(5)
+    ann:login()
+    net:run(60)
+    assert.same({}, summaryLines(ann))
+  end)
+end)
+
+describe("The saved quilt", function()
+  it("keeps its good patches when another is damaged", function()
+    local net, clients = newCrew({ "Ann" })
+    local ann = clients[1]
+    finishCard(ann)
+    toMonday(net, ann)
+    local patches = ann:slot().quilt.patches
+    local week = ann.core:crewCard().week
+    patches[week - 5], patches[week - 6] = { keys = {} }, "torn"
+    patches.last, ann:slot().quilt.told = {}, { w = "?" }
+    ann:reload()
+    net:run(60)
+    local card = ann.core:crewCard()
+    assert.equal(1, #card.quilt)
+    assert.is_true(card.quilt[1].isFinished)
+  end)
 end)
 
 describe("A square's card field", function()
@@ -274,6 +328,7 @@ describe("A square's card field", function()
     local a = { w = 5, d = { fish = 1 }, last = { w = 4, d = {} } }
     assert.is_true(CrewCard.same(a, { w = 5, d = { fish = 2 }, last = { w = 4, d = {} } }))
     assert.is_false(CrewCard.same(a, { w = 5, d = { fish = 1, hugs = 2 }, last = { w = 4, d = {} } }))
+    assert.is_false(CrewCard.same(a, { w = 5, d = { hugs = 1 }, last = { w = 4, d = {} } }))
     assert.is_false(CrewCard.same(nil, a))
     assert.is_true(CrewCard.same(nil, nil))
   end)

@@ -755,8 +755,11 @@ function Sim.square(epic)
   return client.name, square.words
 end
 
+local TRIES = 60
+
 function Sim.finishCard(core)
-  while not core:crewCard().isFinished do
+  for _ = 1, TRIES do
+    if core:crewCard().isFinished then return true end
     local open
     for i, square in ipairs(core:crewCard().squares) do
       if i ~= ns.CrewCard.MIDDLE and not square.isDone then open = open or square.key end
@@ -766,7 +769,7 @@ function Sim.finishCard(core)
     doSquare(client, open)
     for _ = 1, 5 do net:step() end
   end
-  return true
+  return core:crewCard().isFinished
 end
 
 local function weekEarlier(card)
@@ -1449,7 +1452,8 @@ SlashCmdList.BFFDEV = function(input)
       return print("BFF dev: the week is over. Its card is on the quilt.")
     end
     if rest == "finish" then
-      return print(Sim.finishCard(ns.core) and "BFF dev: the card is finished." or "BFF dev: log in a Member first.")
+      return print(Sim.finishCard(ns.core) and "BFF dev: the card is finished."
+        or "BFF dev: not finished. Log in a Member, and resume the link if it's paused.")
     end
     if rest ~= "" and rest ~= "epic" then return print("BFF dev: /bffdev card [epic/finish/week]") end
     local name, words = Sim.square(rest == "epic")

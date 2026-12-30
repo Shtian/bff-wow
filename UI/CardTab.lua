@@ -30,9 +30,7 @@ local CLOTH_ALPHA = 0.7
 local LIGHTER, DARKER = 0.6, 0.5
 local PULSE = 1.4
 local EPIC_OPEN = Skin.alpha(GOLD, 0.45)
-local EPIC_WASH = Skin.alpha(GOLD, 0.12)
 local DONE_EDGE = Skin.warm(0.16)
-local GLOW = { 1, 0.78, 0.31 }
 local OWN_COLOURS = { fire = true, epic = true }
 
 local view, core
@@ -89,7 +87,7 @@ end
 
 local function glow(parent, layer, sublevel, alpha)
   local texture = parent:CreateTexture(nil, layer, nil, sublevel)
-  texture:SetColorTexture(GLOW[1], GLOW[2], GLOW[3], alpha)
+  texture:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], alpha)
   texture:SetBlendMode("ADD")
   texture.pulse = pulse(texture)
   return texture
@@ -106,7 +104,7 @@ end
 local function tileTooltip(tile)
   local square = tile.square
   GameTooltip:SetOwner(tile, "ANCHOR_RIGHT")
-  line(square.words, square.isEpic and GOLD or TEXT)
+  line(square.words, TEXT)
   for _, doer in ipairs(square.glyph and square.by or {}) do
     local r, g, b = Skin.classColor(doer.classFilename)
     if doer.you then r, g, b = TEXT[1], TEXT[2], TEXT[3] end
@@ -120,7 +118,7 @@ end
 local function patchTooltip(frame)
   GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
   line(frame.patch.title, TEXT)
-  line(frame.patch.text, frame.patch.isFinished and GOLD or MUTED)
+  line(frame.patch.text, MUTED)
   GameTooltip:Show()
 end
 
@@ -134,8 +132,6 @@ end
 local function createTile()
   local tile = hoverable(CreateFrame("Frame", nil, view.content), tileTooltip)
   Skin.fill(tile, Skin.HOVER, "HIGHLIGHT")
-  tile.wash = Skin.fill(tile, { 1, 1, 1, 1 })
-  Skin.gradient(tile.wash, "HORIZONTAL", EPIC_WASH, Skin.alpha(GOLD, 0))
   tile.cloth = {}
   for i = 1, WEAVE do tile.cloth[i] = sheetTexture(tile, "BORDER", -1) end
   tile.glow = glow(tile, "BORDER", 0, 0.12)
@@ -205,7 +201,6 @@ local function drawWords(tile, square, look, width)
   tile.words:SetMaxLines(look.lines)
   tile.words:SetWidth(room)
   tile.words:SetText(square.words)
-  Skin.color(tile.words, square.isEpic and GOLD or TEXT)
   tile.status:SetWidth(room)
   tile.status:SetText(statusText(square))
   local height = tile.words:GetStringHeight() + 3 + tile.status:GetStringHeight()
@@ -230,7 +225,6 @@ local function drawTile(i, square, look, width, y)
     y - math.floor((i - 1) / ACROSS) * (look.height + GAP))
   local edge = edgeOf(square)
   for _, side in ipairs(tile.edges) do side:SetColorTexture(edge[1], edge[2], edge[3], edge[4] or 1) end
-  tile.wash:SetShown(square.isEpic)
   setGlow(tile.glow, square.isEpic and square.isDone)
   drawCloth(tile, square, look)
   drawIcon(tile, square, look)

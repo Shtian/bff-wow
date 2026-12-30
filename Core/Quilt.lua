@@ -9,11 +9,52 @@ local COLOURS = 8
 local SHADES = 3
 local FINISHED_STEPS = { 1, 3, 5, 10, 25, 50 }
 
+local function isTable(value) return type(value) == "table" end
+local function isNumber(value) return type(value) == "number" end
+local function isText(value) return type(value) == "string" end
+
+local function every(values, isKey, isValue)
+  if not isTable(values) then return false end
+  for key, value in pairs(values) do
+    if not (isKey(key) and isValue(value)) then return false end
+  end
+  return true
+end
+
+local function isThread(thread)
+  return isTable(thread) and isText(thread.class) and isNumber(thread.shade)
+end
+
+local function isCloth(cloth)
+  return every(cloth, isNumber, isThread)
+end
+
+local function isWin(win)
+  return win == nil or isTable(win) and isNumber(win.time) and isNumber(win.seen)
+end
+
+local function isPatch(patch)
+  return isTable(patch) and every(patch.keys, isNumber, isText) and #patch.keys == CrewCard.TO_FINISH + 1
+    and every(patch.done, isText, isNumber) and every(patch.cloth, isText, isCloth)
+    and isWin(patch.finished) and isWin(patch.epic) and (patch.epic == nil or isText(patch.epic.key))
+end
+
+local function mended(saved)
+  saved = isTable(saved) and saved or {}
+  local patches = {}
+  for week, patch in pairs(isTable(saved.patches) and saved.patches or {}) do
+    if isNumber(week) and isPatch(patch) then patches[week] = patch end
+  end
+  saved.patches = patches
+  if not (isTable(saved.told) and isNumber(saved.told.w) and isTable(saved.told.d)) then saved.told = nil end
+  return saved
+end
+
 function Quilt.new(deps)
   local slot = deps.slot
-  slot.quilt = type(slot.quilt) == "table" and slot.quilt or {}
-  slot.quilt.patches = type(slot.quilt.patches) == "table" and slot.quilt.patches or {}
-  return setmetatable({ saved = slot.quilt, crew = slot, ledger = deps.ledger, card = deps.card, now = deps.now }, Quilt)
+  slot.quilt = mended(slot.quilt)
+  return setmetatable({ saved = slot.quilt, slot = slot, ledger = deps.ledger, card = deps.card, now = deps.now,
+    following = deps.following }, Quilt)
 end
 
 local function byJoining(a, b)
@@ -23,8 +64,7 @@ local function byJoining(a, b)
 end
 
 function Quilt:threads()
-  local records, taken, threads = {}, {}, {}
-  for i, record in ipairs(self.ledger:crewRecords()) do records[i] = record end
+  local records, taken, threads = self.ledger:crewRecords(), {}, {}
   table.sort(records, byJoining)
   for _, record in ipairs(records) do
     local main = ns.Roster.main(record, self.now())
@@ -52,7 +92,7 @@ local function patchOf(self, week, isThisWeek)
 end
 
 local function sew(self, week, patch)
-  local filled = CrewCard.fill(self.crew.crew.code, week, patch.keys, self.ledger:crewRecords())
+  local filled = CrewCard.fill(self.slot.crew.code, week, patch.keys, self.ledger:crewRecords())
   local threads = self:threads()
   for _, square in ipairs(filled.squares) do
     if square.by[1] then
@@ -90,12 +130,12 @@ local function finished(self, week, patch, quiet, isThisWeek)
 end
 
 local function epicDone(self, week, patch, quiet, filled)
-  local middle = filled.squares[CrewCard.MIDDLE]
-  if patch.epic or middle.key == CrewCard.FIRE or not middle.by[1] then return nil end
-  patch.epic = { key = middle.key, time = middle.by[1].time, seen = self.now(), quiet = quiet or nil }
+  local epic = filled.epic
+  if patch.epic or not epic then return nil end
+  patch.epic = { key = epic.key, time = epic.time, seen = self.now(), quiet = quiet or nil }
   if quiet then return nil end
-  return { kind = "epic", week = week, mission = middle.key,
-    text = ("%s %s. Epic!"):format(names(self, middle.by), Missions.byKey(middle.key).done) }
+  return { kind = "epic", week = week, mission = epic.key,
+    text = ("%s %s. Epic!"):format(names(self, epic.by), Missions.byKey(epic.key).done) }
 end
 
 local function markTold(self, week)
@@ -133,7 +173,7 @@ function Quilt:takeNewSquares()
   markTold(self, week)
   if not (patch and told) then return nil end
   local had = told.w == week and told.d or {}
-  local filled = CrewCard.fill(self.crew.crew.code, week, patch.keys, self.ledger:crewRecords())
+  local filled = CrewCard.fill(self.slot.crew.code, week, patch.keys, self.ledger:crewRecords())
   local count, by, listed = 0, {}, { [self.ledger:memberId()] = true }
   for _, square in ipairs(filled.squares) do
     if square.key ~= CrewCard.FIRE and square.by[1] and not had[square.key] then
