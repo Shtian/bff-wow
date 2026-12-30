@@ -59,11 +59,11 @@ See every friend's characters, levels and whereabouts, and when they were last o
 
 ## Your crew's story on a map
 
-BFF keeps a diary of where your crew went and what you did. Copy the link from **Our story** in BFF, open it in your browser, and watch it unfold day by day at [bffcamp.com](https://bffcamp.com). You can light your crew's fire on the globe too, and visit the fires of other crews.
+BFF keeps a diary of where your crew went and what you did. Copy the link from **Our story** in BFF, open it in your browser, and watch it unfold day by day at [bffcamp.com](https://bffcamp.com). With at least two of you in the crew, opening the link also lights your fire on the site's world map, without names. Visit another crew's fire and leave a log to say hello.
 
 [![The globe on bffcamp.com, with small campfires where crews have settled](https://raw.githubusercontent.com/Shtian/bff-wow/main/docs/gallery/out/listing-globe.png)](https://bffcamp.com)
 
-It's optional, and BFF never contacts the site itself. Keep your link private: it can include the codes for all your crews, even ones you've left.
+It's all optional: BFF never contacts the site itself, so nothing shows up there unless someone in your crew opens a link. Keep your link private: it can include the codes for all your crews, even ones you've left.
 
 ## Good to know
 
