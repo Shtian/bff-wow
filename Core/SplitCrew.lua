@@ -9,6 +9,7 @@ local WAIT_ALONE = 60
 local ASK_AGAIN = 60
 local EVERY = 10 * 60
 local CHECK_EVERY = 10
+local MOST_CHARACTERS = 4
 local FIRST_VERSION = "2.41.0"
 SplitCrew.FIRST_VERSION = FIRST_VERSION
 
@@ -31,19 +32,24 @@ local function isWhisperer(ledger, now)
   return true
 end
 
-local function lastPlayedFullName(record)
-  local latest
+local function withLastName(record)
+  local characters = {}
   for _, character in pairs(record.characters) do
-    local hasLastName = character.lastName ~= nil and character.lastName ~= ""
-    if hasLastName and (not latest or character.lastPlayed > latest.lastPlayed) then latest = character end
+    if character.lastName ~= nil and character.lastName ~= "" then characters[#characters + 1] = character end
   end
-  return latest and latest.name .. " " .. latest.lastName
+  table.sort(characters, ns.Roster.mostRecentFirst)
+  return characters
 end
 
-local function fullNames(missing)
+local function fullNames(missing, now, most)
   local names = {}
-  for _, record in ipairs(missing) do names[#names + 1] = lastPlayedFullName(record) end
-  table.sort(names)
+  for _, record in ipairs(missing) do
+    for i, character in ipairs(withLastName(record)) do
+      local isTooOld = i > 1 and now - character.lastPlayed >= ns.Roster.HIDE_AFTER
+      if i > most or isTooOld then break end
+      names[#names + 1] = character.name .. " " .. character.lastName
+    end
+  end
   return names
 end
 
@@ -59,7 +65,7 @@ end
 
 function SplitCrew:ask()
   local missing = ns.Roster.missing(self.ledger, self.now())
-  local names, due = fullNames(missing), {}
+  local names, due = fullNames(missing, self.now(), MOST_CHARACTERS), {}
   for _, name in ipairs(names) do
     local at = self.whisperedAt[name]
     if not at or self.now() - at >= ASK_AGAIN then due[#due + 1] = name end
@@ -91,5 +97,7 @@ function SplitCrew:tick(open)
   self.waitedAlone = #missing == others and (self.waitedAlone or 0) or nil
   if self.waited < WAIT and (self.waitedAlone or 0) < WAIT_ALONE then return end
   if checkedRecently(self, now) then return end
-  round(self, missing, fullNames(missing))
+  local most = self.triedRecent and 1 or MOST_CHARACTERS
+  self.triedRecent = true
+  round(self, missing, fullNames(missing, now, most))
 end

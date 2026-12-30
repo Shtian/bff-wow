@@ -14,6 +14,7 @@ local function mostRecentFirst(a, b)
   if a.lastPlayed ~= b.lastPlayed then return a.lastPlayed > b.lastPlayed end
   return a.guid < b.guid
 end
+Roster.mostRecentFirst = mostRecentFirst
 
 local function visibleCharacters(record, now)
   local characters, hidden = {}, 0
