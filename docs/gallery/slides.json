@@ -275,22 +275,5 @@
         ]
       }
     ]
-  },
-  {
-    "id": "listing-professions",
-    "layout": "plain",
-    "width": 1400,
-    "height": 935,
-    "shots": [
-      {
-        "file": "rendered/professions.png",
-        "crop": [
-          1160,
-          111,
-          1880,
-          1256
-        ]
-      }
-    ]
   }
 ]

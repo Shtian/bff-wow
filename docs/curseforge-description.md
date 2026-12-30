@@ -1,8 +1,8 @@
 **Keep up with your friends in WoW: Forever, even when you play at different times.**
 
-You play after work, one friend plays at midnight, another only on Sundays. BFF shows you what they've all been up to: who dinged, who died, who rolled yet another alt. And when some of you are online together, you share a little campfire on screen.
+Log in and see who dinged, who died and who rolled yet another alt. Friends pass the news along whenever they're online together, so you don't all have to be on at once. Those who are on get a seat by a little campfire on your screen.
 
-It's made for a small group of friends. No server, no account, and you don't need to share a guild.
+BFF is for a small group of friends on the same ruleset and faction. You don't need an account or a shared guild.
 
 ![The Pocket Camp: friends around a small pixel campfire, fighting, fishing and crafting](https://raw.githubusercontent.com/Shtian/bff-wow/main/docs/gallery/out/pocket-camp.gif)
 
@@ -22,11 +22,12 @@ Log in to the news you missed: level-ups, deaths, new characters and more. One c
 
 ## A campfire on your screen
 
-The Pocket Camp is a small pixel campfire that stays up while you play, with every online friend around it.
+The Pocket Camp is a small pixel campfire that stays up while you play, with your online friends around it.
 
 - **See what everyone's doing:** fighting, fishing, crafting, flying, browsing the auction house, or away in a dungeon. Druids and shamans show up in their forms.
-- **Watch the news happen:** a ding gets a gold star, and a death turns into a skeleton.
-- **Make it yours:** drag it anywhere, resize it, and choose whether it stays, fades or hides in combat. You can also turn it off in Settings.
+- **Spot the news:** a gold star marks a ding, and a friend who dies turns into a skeleton.
+- **Find out more:** hover a friend to see their character, level and zone, or click the camp to open BFF.
+- **Move it, resize it or hide it:** it can stay, fade or hide in combat, and you can turn it off in Settings.
 
 Give your own figure a hat and a pet, and the whole crew sees them.
 
@@ -47,15 +48,13 @@ See every friend's characters, levels and whereabouts, and when they were last o
 ## Help each other out
 
 - **Professions:** everyone's skills in one grid, so you know who to ask for a craft.
-- **Spares:** offer an item from your bags. The first friend to claim it gets it by in-game mail.
+- **Spares:** offer an item from your bags, then mail it to the first friend who claims it.
 
-![The Professions tab, with each friend's skills in a grid](https://raw.githubusercontent.com/Shtian/bff-wow/main/docs/gallery/out/listing-professions.png)
+## Goals, trophies and your story
 
-## Make some memories
-
-- **Trophies:** work towards goals as a crew, and collect trophies for dungeons, raids and rares. Nobody is ranked.
+- **Trophies:** work towards goals like everyone reaching level 60, and collect trophies for dungeons, raids and rares. Nobody is ranked.
 - **Catches:** fill in a fishing field guide together. Whoever catches a fish first gets the credit.
-- **Our story:** watch your crew's adventures unfold on a map, day by day, at [bffcamp.com](https://bffcamp.com). It's optional: BFF gives you a link, and never contacts the site itself.
+- **Our story:** watch your crew's adventures unfold on a map, day by day, at [bffcamp.com](https://bffcamp.com). It's optional: BFF gives you a link to open, and never contacts the site itself. The link includes your crew code, so keep it private.
 
 ![The Trophies tab, with the crew's trophy shelf and the goals it's working on](https://raw.githubusercontent.com/Shtian/bff-wow/main/docs/gallery/out/listing-trophies.png)
 
@@ -71,19 +70,19 @@ No, but you do need to be on the same ruleset and faction. WoW's chat doesn't cr
 It travels between crew members who are online at the same time, and any of them can pass it on, even after you've logged off. If no one in the crew is ever online together, news can't get through.
 
 **Why is my friend's news late?**
-WoW blocks addon messages in combat, dungeons and raids. BFF catches up when you're out.
+WoW can slow down or block addon messages in combat, dungeons and raids. BFF catches up by itself afterwards.
 
 **Who can see my data?**
-Anyone with your crew code, so share it only with friends. There's no owner, kick or ban: Remove hides someone just for you. To shut someone out, start a new crew and share the new code with the others. To stop sharing for a while, turn on **Appear offline** in Settings.
+Anyone with your crew code, so share it only with friends. There's no owner, kick or ban: Remove hides someone just for you. To shut someone out, everyone else leaves the crew and joins a new one with a new code. To stop sharing for a while, turn on **Appear offline** in Settings.
 
 **Can I be in more than one crew?**
-Yes. You play with one at a time, and switch from the crew menu at the top of the panel.
+Yes. You play with one at a time, and switch from the crew menu at the top of the panel. Each character remembers its crew.
 
 **How long is history kept?**
-The feed keeps 30 days or 200 entries, whichever runs out first. Friends unseen for 30 days are hidden from the panel.
+The feed keeps 30 days or 200 entries, whichever runs out first. Friends unseen for 30 days are hidden from the panel. BFF also keeps a diary of your crew's travels and milestones on your computer, for Our story. You can turn it off or delete it in Settings.
 
 **I can't join a crew, or nothing happens.**
-BFF uses one of your character's custom chat channels, and WoW allows about 10. If you're at the cap, leave a channel and type `/reload`.
+BFF needs a free custom chat channel, and WoW allows about 10 per character. If you're at the cap, leave a channel and type `/reload`.
 
 **Something's broken. How do I report it?**
 Type `/bff report`, copy the text, and paste it into a [GitHub issue](https://github.com/Shtian/bff-wow/issues) or a comment here, with what you did and what went wrong. The report includes your crew's character names.

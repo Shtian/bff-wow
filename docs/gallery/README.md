@@ -5,7 +5,7 @@ The CurseForge gallery and the README banner, all in one look: the game's own sc
 The addon in every slide is drawn from its own code, not screenshotted, so a change to the UI shows up on the next render. In-game screenshots only give the scenery behind it.
 
 1. `npm run gallery:panel` writes the shots to `shots/rendered/<id>.png` (gitignored: they're 4K, so render them rather than commit them; see "Rendered shots" below).
-2. `npm run gallery` writes `out/<id>.png`: 1920×1080 for the gallery, 1600×520 for the README banner. `npm run gallery -- 02` renders only the slides whose id starts with `02`.
+2. `npm run gallery` writes `out/<id>.png`: 1920×1080 for the gallery, 1600×520 for the README banner, 1400px wide for the images in the CurseForge description. `npm run gallery -- 02` renders only the slides whose id starts with `02`.
 
 A missing shot stops the render. To preview the layout before you have them all, run `npm run gallery -- --draft`: missing shots become dashed placeholders, and those slides get a red DRAFT stamp so they can't be uploaded by mistake.
 
