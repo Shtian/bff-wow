@@ -1415,24 +1415,28 @@ describe("The channel link", function()
       assert.is_nil(game.channels[CHANNEL])
     end)
 
-    it("tells Core when the game doesn't allow BFF in the channel twice in a row, and joins the one Core moves to", function()
-      local game = wow()
-      game.joinAnswer = function(name) return name == CHANNEL and "NOT_ALLOWED_IN_CHANNEL" or "YOU_CHANGED" end
-      local link = game.load("Game/ChannelLink.lua", {}).ChannelLink
-      local core = fakeCore()
-      function core.channelBroken()
-        core.calls[#core.calls + 1] = { "channelBroken" }
-        link.setCrew({ channel = NEXT, password = "pw" })
-      end
-      link.start(core)
-      link.setCrew({ channel = CHANNEL, password = "pw" })
-      game.advance(15)
-
-      assert.same({ CHANNEL, CHANNEL, NEXT }, game.joined)
+    it("tells Core when the game doesn't allow BFF in the channel twice in a row", function()
+      local game, _, core = joining(function() return "none" end)
+      game.fire("CHAT_MSG_CHANNEL_NOTICE", crewNotice("NOT_ALLOWED_IN_CHANNEL", CHANNEL))
+      game.fire("CHAT_MSG_CHANNEL_NOTICE_USER", crewNotice("NOT_ALLOWED_IN_CHANNEL", CHANNEL))
+      game.advance(3)
+      assert.equal(2, game.joins)
+      assert.equal(0, core.count("channelBroken"))
+      game.fire("CHAT_MSG_CHANNEL_NOTICE_USER", crewNotice("NOT_ALLOWED_IN_CHANNEL", CHANNEL))
+      game.fire("CHAT_MSG_CHANNEL_NOTICE", crewNotice("NOT_ALLOWED_IN_CHANNEL", CHANNEL))
+      game.advance(20)
+      assert.equal(2, game.joins)
       assert.equal(1, core.count("channelBroken"))
       assert.equal(0, core.count("joinFailed"))
-      game.fire("CHAT_MSG_CHANNEL_LIST", "*Bob", nil, nil, "5. " .. NEXT, nil, nil, nil, nil, NEXT)
-      assert.is_true(link.state().up)
+    end)
+
+    it("doesn't count a join that got no answer as not allowed", function()
+      local answers = { "YOU_JOINED", "NOT_ALLOWED_IN_CHANNEL", "YOU_CHANGED" }
+      local game, _, core = joining(function() return table.remove(answers, 1) end)
+      game.advance(20)
+      assert.equal(3, game.joins)
+      assert.equal(0, core.count("channelBroken"))
+      assert.equal(0, core.count("joinFailed"))
     end)
 
     it("stays in the channel when the game lets BFF in on the second try", function()
@@ -1451,6 +1455,7 @@ describe("The channel link", function()
       game.advance(10)
       assert.is_true(link.state().up)
       assert.equal(0, core.count("channelBroken"))
+      assert.is_nil(game.left)
     end)
 
     it("tells Core when the join gets INVALID_NAME as a user notice", function()

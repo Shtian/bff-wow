@@ -41,6 +41,7 @@ local target
 local joining = false
 local joined = false
 local tries = 0
+local refusals = 0
 local noticed = false
 local rejoinPending = false
 local attempt
@@ -181,6 +182,7 @@ local function onJoined(how, listed)
   joining = false
   joined = true
   tries = 0
+  refusals = 0
   listsTraced = {}
   hide(target.channel)
   presence:start()
@@ -234,6 +236,7 @@ local function leaveAndRejoin(name, why)
 end
 
 local function joinTimedOut(name, numbered)
+  refusals = 0
   if noticed and tries < MAX_JOINS then
     leaveAndRejoin(name, ("join not confirmed after %d s"):format(JOIN_TIMEOUT))
   elseif noticed then
@@ -300,7 +303,8 @@ end
 -- WoW: Forever can lock a Character out of a custom channel others still use.
 -- Every join gets NOT_ALLOWED_IN_CHANNEL, and a relog doesn't clear it.
 local function notAllowed()
-  if tries < REFUSALS_TO_MOVE then
+  refusals = refusals + 1
+  if refusals < REFUSALS_TO_MOVE then
     leaveAndRejoin(target.channel, "the game doesn't allow BFF in the Crew channel")
   else
     broken()
@@ -769,6 +773,7 @@ function ChannelLink.setCrew(crew)
   presence:stop()
   failure = nil
   tries = 0
+  refusals = 0
   rejoinPending = false
   attempt = nil
   if name then ours[name:upper()] = true end
