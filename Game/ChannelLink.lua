@@ -13,6 +13,8 @@ local SETTLE_FALLBACK = 10
 local JOIN_POLL = 0.5
 local JOIN_TIMEOUT = 10
 local MAX_JOINS = 3
+local REFUSALS_TO_MOVE = 2
+local NOT_ALLOWED = "NOT_ALLOWED_IN_CHANNEL"
 local REJOIN_DELAY = 2
 local LEAVE_DELAY = 3
 local LEAVE_MAX = 15
@@ -217,10 +219,8 @@ local tryJoin
 -- WoW: a join on a channel the client half holds (a numbered slot that
 -- GetChannelName doesn't find) makes the game leave it and join it again
 -- without a number. Only a relog has been seen to clear that.
-local function leaveAndRejoin(name)
-  if trace then
-    trace(("join not confirmed after %d s, leaving and joining again"):format(JOIN_TIMEOUT))
-  end
+local function leaveAndRejoin(name, why)
+  if trace then trace(why .. ", leaving and joining again") end
   local this = {}
   attempt = this
   joining = false
@@ -235,7 +235,7 @@ end
 
 local function joinTimedOut(name, numbered)
   if noticed and tries < MAX_JOINS then
-    leaveAndRejoin(name)
+    leaveAndRejoin(name, ("join not confirmed after %d s"):format(JOIN_TIMEOUT))
   elseif noticed then
     fail("stuckChannel", ("not confirmed after %d joins"):format(tries))
   elseif not numbered then
@@ -295,6 +295,16 @@ local function broken()
   failure = "brokenChannel"
   update()
   core:channelBroken()
+end
+
+-- WoW: Forever can lock a Character out of a custom channel others still use.
+-- Every join gets NOT_ALLOWED_IN_CHANNEL, and a relog doesn't clear it.
+local function notAllowed()
+  if tries < REFUSALS_TO_MOVE then
+    leaveAndRejoin(target.channel, "the game doesn't allow BFF in the Crew channel")
+  else
+    broken()
+  end
 end
 
 local function leave(name)
@@ -409,7 +419,7 @@ end
 
 local function searchNotice(kind)
   local at = search.at
-  if kind == "INVALID_NAME" then
+  if kind == "INVALID_NAME" or kind == NOT_ALLOWED then
     if trace then trace(("searching ahead: the game broke generation %d"):format(at.generation)) end
     if not search.keepSearching() then
       return searchFailed("cancelled", "search no longer needed")
@@ -521,6 +531,8 @@ function events.CHAT_MSG_CHANNEL_NOTICE(kind, arg2, _, arg4, arg5, _, _, arg8, a
     if not joined then fail("wrongPassword") end
   elseif kind == "INVALID_NAME" then
     if not failure then broken() end
+  elseif kind == NOT_ALLOWED then
+    if joining then notAllowed() end
   elseif kind == "YOU_CHANGED" then
     if not joined and not failure and not rejoinPending then onJoined("joined the Crew channel") end
   elseif kind == "YOU_JOINED" then
@@ -533,7 +545,7 @@ end
 
 -- WoW: Forever can send INVALID_NAME for a join as a user notice.
 function events.CHAT_MSG_CHANNEL_NOTICE_USER(kind, ...)
-  if readable(kind) and kind == "INVALID_NAME" then return events.CHAT_MSG_CHANNEL_NOTICE(kind, ...) end
+  if readable(kind) and (kind == "INVALID_NAME" or kind == NOT_ALLOWED) then return events.CHAT_MSG_CHANNEL_NOTICE(kind, ...) end
   local arg2, _, arg4, arg5, _, _, arg8, arg9 = ...
   if isTarget(arg9) then traceChannelNotice(kind, arg2, arg4, arg5, arg8, arg9) end
 end

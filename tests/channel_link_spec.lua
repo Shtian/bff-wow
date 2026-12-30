@@ -1415,6 +1415,44 @@ describe("The channel link", function()
       assert.is_nil(game.channels[CHANNEL])
     end)
 
+    it("tells Core when the game doesn't allow BFF in the channel twice in a row, and joins the one Core moves to", function()
+      local game = wow()
+      game.joinAnswer = function(name) return name == CHANNEL and "NOT_ALLOWED_IN_CHANNEL" or "YOU_CHANGED" end
+      local link = game.load("Game/ChannelLink.lua", {}).ChannelLink
+      local core = fakeCore()
+      function core.channelBroken()
+        core.calls[#core.calls + 1] = { "channelBroken" }
+        link.setCrew({ channel = NEXT, password = "pw" })
+      end
+      link.start(core)
+      link.setCrew({ channel = CHANNEL, password = "pw" })
+      game.advance(15)
+
+      assert.same({ CHANNEL, CHANNEL, NEXT }, game.joined)
+      assert.equal(1, core.count("channelBroken"))
+      assert.equal(0, core.count("joinFailed"))
+      game.fire("CHAT_MSG_CHANNEL_LIST", "*Bob", nil, nil, "5. " .. NEXT, nil, nil, nil, nil, NEXT)
+      assert.is_true(link.state().up)
+    end)
+
+    it("stays in the channel when the game lets BFF in on the second try", function()
+      local answers = { "NOT_ALLOWED_IN_CHANNEL", "YOU_CHANGED" }
+      local game, link, core = joining(function() return table.remove(answers, 1) end)
+      game.advance(10)
+      game.fire("CHAT_MSG_CHANNEL_LIST", "*Bob", nil, nil, "5. " .. CHANNEL, nil, nil, nil, nil, CHANNEL)
+      assert.same({ CHANNEL, CHANNEL }, game.joined)
+      assert.equal(0, core.count("channelBroken"))
+      assert.is_true(link.state().up)
+    end)
+
+    it("keeps the link up when the game doesn't allow something while BFF is in the channel", function()
+      local game, link, core = linked()
+      game.fire("CHAT_MSG_CHANNEL_NOTICE", crewNotice("NOT_ALLOWED_IN_CHANNEL", CHANNEL))
+      game.advance(10)
+      assert.is_true(link.state().up)
+      assert.equal(0, core.count("channelBroken"))
+    end)
+
     it("tells Core when the join gets INVALID_NAME as a user notice", function()
       local game, link, core = joining(function() return "none" end)
       game.fire("CHAT_MSG_CHANNEL_NOTICE_USER", crewNotice("INVALID_NAME", CHANNEL))
@@ -1566,7 +1604,7 @@ describe("The channel link", function()
     end)
 
     it("counts missing lists as empty and ends once after exhausting the search", function()
-      local game, _, _, ended = searching({ BFFLOOKAA2 = "INVALID_NAME" })
+      local game, _, _, ended = searching({ BFFLOOKAA2 = "INVALID_NAME", BFFLOOKAA3 = "NOT_ALLOWED_IN_CHANNEL" })
       game.advance(25)
       assert.same({ CHANNEL, AHEAD[1], AHEAD[2], AHEAD[3] }, game.joined)
       assert.same({ "empty" }, ended)
