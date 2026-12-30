@@ -283,7 +283,7 @@ end
 
 function Roster.missing(ledger, now)
   local own = ledger:own()
-  if not own then return {}, false end
+  if not own then return {}, 0 end
   local online, missing = Roster.online(ledger, now), {}
   local _, others = membersOf(shownRecords(ledger, own), own)
   for _, memberRecords in ipairs(others) do
@@ -291,7 +291,7 @@ function Roster.missing(ledger, now)
       missing[#missing + 1] = foldedRecord(memberRecords)
     end
   end
-  return missing, #others > 0 and #missing == #others
+  return missing, #others
 end
 
 local function buildRows(ledger, now)

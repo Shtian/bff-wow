@@ -336,7 +336,8 @@ function CrewSession:askMissing()
 end
 
 function CrewSession:everyoneHere()
-  return self.ledger:knowsOthers() and #ns.Roster.missing(self.ledger, self.host.now()) == 0
+  local missing, others = ns.Roster.missing(self.ledger, self.host.now())
+  return others > 0 and #missing == 0
 end
 
 function CrewSession:tick()
