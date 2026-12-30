@@ -50,14 +50,12 @@ local function fullNames(missing, now, most)
       names[#names + 1] = character.name .. " " .. character.lastName
     end
   end
-  table.sort(names)
   return names
 end
 
 local function round(self, missing, names)
   local now = self.now()
   self.slot.missingCheckedAt = now
-  self.triedRecent = true
   self.trace(("split Crew check: %d missing, whispering %s"):format(#missing,
     #names > 0 and table.concat(names, ", ") or "no one (no full name known)"))
   if #names == 0 then return end
@@ -99,5 +97,7 @@ function SplitCrew:tick(open)
   self.waitedAlone = #missing == others and (self.waitedAlone or 0) or nil
   if self.waited < WAIT and (self.waitedAlone or 0) < WAIT_ALONE then return end
   if checkedRecently(self, now) then return end
-  round(self, missing, fullNames(missing, now, self.triedRecent and 1 or MOST_CHARACTERS))
+  local most = self.triedRecent and 1 or MOST_CHARACTERS
+  self.triedRecent = true
+  round(self, missing, fullNames(missing, now, most))
 end

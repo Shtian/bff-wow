@@ -61,7 +61,7 @@ local function allSeeEachOther(members)
   return true
 end
 
-local function whispersTo(net, mark, from)
+local function whispersInOrder(net, mark, from)
   local names = {}
   for _, message in ipairs(net:sent(mark, from and from.name)) do
     if message.direct then
@@ -69,6 +69,11 @@ local function whispersTo(net, mark, from)
       names[#names + 1] = message.to
     end
   end
+  return names
+end
+
+local function whispersTo(net, mark, from)
+  local names = whispersInOrder(net, mark, from)
   table.sort(names)
   return names
 end
@@ -349,23 +354,22 @@ describe("Whispers to missing Members", function()
 
   local DAY = 24 * 60 * MINUTE
 
-  local function switchTo(net, client, name, daysLater)
+  local function switchTo(net, client, name)
     client:logout()
-    net:step(net.clock + (daysLater or 0) * DAY)
+    net:step()
     client.character = character(name)
     client:login()
     net:run(90)
   end
 
-  it("try up to 4 Characters played in the last 30 days in the first round, then only the last played", function()
+  it("try up to 4 Characters in the first round, the last played first, then only that one", function()
     local net, members = crewOf(2)
     local friend = members[2]
-    switchTo(net, friend, "Old")
-    for _, name in ipairs({ "Una", "Vic", "Wes", "Xia", "Yan" }) do switchTo(net, friend, name, name == "Una" and 31) end
+    for _, name in ipairs({ "Una", "Vic", "Wes", "Xia", "Yan" }) do switchTo(net, friend, name) end
     friend:logout()
     local mark = #net.wire
     net:run(9 * MINUTE)
-    assert.same({ "Vic Smith", "Wes Smith", "Xia Smith", "Yan Smith" }, whispersTo(net, mark))
+    assert.same({ "Yan Smith", "Xia Smith", "Wes Smith", "Vic Smith" }, whispersInOrder(net, mark))
     mark = #net.wire
     net:run(10 * MINUTE)
     assert.same({ "Yan Smith" }, whispersTo(net, mark))
@@ -385,15 +389,13 @@ describe("Whispers to missing Members", function()
 
   it("bring two friends together who both switched to an Alt the other knows", function()
     local net, members = crewOf(2)
-    local mains = { members[1].name, members[2].name }
-    for i, client in ipairs(members) do switchTo(net, client, "Alt" .. string.char(96 + i)) end
+    local mains, alts = { members[1].name, members[2].name }, { "Alta", "Altb" }
+    for i, client in ipairs(members) do switchTo(net, client, alts[i]) end
     for i, client in ipairs(members) do switchTo(net, client, mains[i]) end
     members[1]:logout()
     members[2]:logout()
     net:run(5)
-    for i, client in ipairs(members) do
-      client.character = character("Alt" .. string.char(96 + i))
-    end
+    for i, client in ipairs(members) do client.character = character(alts[i]) end
     members[1]:login()
     moveUp(members[1])
     members[2]:login()
@@ -515,6 +517,24 @@ describe("Find them", function()
     mark = #net.wire
     members[2].core:searchAhead()
     assert.same(fullNames(members[4]), whispersTo(net, mark, members[2]))
+  end)
+
+  it("tries a friend's Alts, and leaves them to the first automatic round too", function()
+    local net, members = crewOf(2)
+    local main = members[2].name
+    members[2]:logout()
+    members[2].character = character("Alta")
+    members[2]:login()
+    net:run(90)
+    members[2]:logout()
+    net:run(5)
+    local both = { "Alta Smith", main .. " Smith" }
+    for _, wait in ipairs({ 0, 11 * MINUTE }) do
+      local mark = #net.wire
+      if wait == 0 then members[1].core:searchAhead() end
+      net:run(wait)
+      assert.same(both, whispersInOrder(net, mark))
+    end
   end)
 
   it("tells a full Crew that everyone is here, and whispers no one", function()

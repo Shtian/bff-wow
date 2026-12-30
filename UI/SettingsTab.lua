@@ -450,7 +450,7 @@ local FIND_HELP = {
     .. "Anyone offline then can end up behind on the old one.",
   "BFF looks for missing friends by itself: a minute after you log in if you're alone, and every 10 minutes after that. "
     .. "Press Find them to do it now, while a friend you can't see is online.",
-  "It tries up to 4 Characters each friend played lately. If a friend is on another one, ask them to press Find them too.",
+  "That tries up to 4 Characters each friend played lately. If a friend is on another one, ask them to press Find them too.",
 }
 local REPORT_HELP = {
   "Opens a report to copy into a CurseForge comment or Discord. It's the same as /bff report.",
