@@ -279,10 +279,6 @@ local function generationOf(self)
   return crew and crew.generation or 0
 end
 
-local function announceMoveFrom(self, generation)
-  if generationOf(self) ~= generation then self.listener("crewChanged") end
-end
-
 function CrewSession:unheardSearchDue(linkUp)
   local crew = self.slot.crew
   if not (crew and crew.unheard) then return false end
@@ -339,9 +335,7 @@ function CrewSession:tick()
   local host = self.host
   if self.playTimes:tick() then self.playTimesDue = true end
   if self:writePlayTimes() then self:ownChanged("playTimes", "later") end
-  local generation = generationOf(self)
   self.gossip:tick()
-  announceMoveFrom(self, generation)
   if self.splitCrew then self.splitCrew:tick(canReachCrew(self)) end
   host.shareLive()
   if self.feed:tick() then
@@ -494,7 +488,7 @@ function CrewSession:dataReceived(records, from, whispered)
   end
   if changed then
     self:raiseGeneration()
-    announceMoveFrom(self, generation)
+    if generationOf(self) ~= generation then self.listener("crewChanged") end
     self:noticeCrewChat()
     if alone then noteWalkIn(self, records) end
     self:checkGoals()

@@ -246,13 +246,7 @@ describe("A Crew that changed channel while you played on another computer", fun
   local function backOnTheOldChannel()
     local ns = load()
     local net = ns.FakeNet.new({ clock = 1000000, channels = true })
-    local function add(name)
-      return net:add(name, { version = ns.SplitCrew.FIRST_VERSION, character = {
-        guid = "Player-0-" .. name, name = name, lastName = "Smith", classFilename = "WARRIOR",
-        level = 10, xp = 0, maxXp = 1000, zone = "Durotar", deaths = 0,
-      } }):login()
-    end
-    local ann, bob = add("Ann"), add("Bob")
+    local ann, bob = net:add("Ann"):login(), net:add("Bob"):login()
     bob:join(ann:join())
     net:run(90)
     local laptop = copied(ann.db)
@@ -279,11 +273,14 @@ describe("A Crew that changed channel while you played on another computer", fun
     end
   end)
 
-  it("moves BFF there once when your own record and a friend's say so together", function()
+  it("moves BFF once, to the highest channel, when your own record and a friend's name different ones", function()
     local net, ann, bob, ns = backOnTheOldChannel()
-    local records = { lastDataFrom(net, ann), lastDataFrom(net, bob) }
+    bob.core:channelBroken()
     net:run(SETTLED)
+    local records = { lastDataFrom(net, ann), lastDataFrom(net, bob) }
+    assert.equal(2, records[2].generation)
     ann.core:received(ns.Codec.encode({ type = "DATA", from = bob.memberId, records = records }), "Bob")
+    assert.equal(2, ann.core:crew().generation)
     assert.equal(1, ann:count("crewChanged"))
   end)
 end)
