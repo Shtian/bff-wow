@@ -240,6 +240,7 @@ local function start(isInitialLogin)
     daylight = ns.Snapshot.daylight,
     locate = ns.Snapshot.locate,
     zoneOf = ns.Snapshot.zoneOf,
+    statistics = ns.Statistics.read,
     lockdown = function() return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() end,
     itemLink = ns.Snapshot.itemLink,
     itemLook = ns.Skin.itemLook,
@@ -266,6 +267,7 @@ local function start(isInitialLogin)
   ns.MapPins.start(ns.core)
   ns.Toasts.start(ns.core)
   ns.Snapshot.start(ns.core)
+  ns.Statistics.start(ns.core)
   if sandbox then sandbox.start(ns.core) end
   C_Timer.NewTicker(1, function()
     ns.core:doing(ns.Snapshot.doing())

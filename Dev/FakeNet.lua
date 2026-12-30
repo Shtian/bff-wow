@@ -461,6 +461,12 @@ local function newCore(client, initialLogin)
     end,
     locate = function() return copy(client.location) end,
     zoneOf = function(mapId) return net.zones and net.zones[mapId] end,
+    statistics = function(ids)
+      if not client.statistics then return nil end
+      local values = {}
+      for _, id in ipairs(ids) do values[id] = client.statistics[id] or 0 end
+      return values
+    end,
     itemLink = function(itemString) return net.items[itemString] end,
     itemLook = function(itemId) return net.looks[itemId] end,
     questTitle = function(questId) return net.questTitles[questId] end,
@@ -631,6 +637,13 @@ end
 function Client:play(changes)
   for k, v in pairs(changes or {}) do self.character[k] = v end
   if self.core then self.core:updateOwn(copy(self.character)) end
+  return self
+end
+
+function Client:statistic(id, value)
+  self.statistics = self.statistics or {}
+  self.statistics[id] = value
+  if self.core then self.core:statisticsChanged() end
   return self
 end
 

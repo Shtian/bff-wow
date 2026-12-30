@@ -86,6 +86,7 @@ function Rares.npcId(guid)
 end
 
 local RARE_CLASSES = { rare = true, rareelite = true }
+local ELITE_CLASSES = { elite = true, rareelite = true, worldboss = true }
 
 local Watch = {}
 Watch.__index = Watch
@@ -94,8 +95,8 @@ function Rares.watch(api)
   return setmetatable({
     api = api,
     isSecret = api.isSecret or function() return false end,
-    seen = {},
-    count = 0,
+    rares = { seen = {}, count = 0 },
+    elites = { seen = {}, count = 0 },
     target = nil,
   }, Watch)
 end
@@ -134,22 +135,26 @@ local function where(self, info, kill)
   return kill
 end
 
-local function remember(self, guid, unit)
-  if not self.seen[guid] then
-    self.count = self.count + 1
-    if self.count > MEMORY then
-      self.seen, self.count = {}, 1
+local function remember(memory, guid, unit)
+  if not memory.seen[guid] then
+    memory.count = memory.count + 1
+    if memory.count > MEMORY then
+      memory.seen, memory.count = {}, 1
     end
   end
-  self.seen[guid] = unit
+  memory.seen[guid] = unit
 end
 
-local function killOf(self, guid, signal, unit)
+local function killOf(self, info, guid, signal, unit)
   local npcId = Rares.npcId(guid)
   if not npcId then return nil, "notCreature" end
-  unit = unit or self.seen[guid]
-  if BY_ID[npcId] then return { npcId = npcId, signal = signal } end
-  if unit and unit.rare then return { npcId = npcId, signal = signal, unlisted = true, name = unit.name } end
+  unit = unit or self.rares.seen[guid] or self.elites.seen[guid]
+  local elite = unit and unit.elite or nil
+  info.elite = info.elite or elite
+  if BY_ID[npcId] then return { npcId = npcId, signal = signal, guid = guid, elite = elite } end
+  if unit and unit.rare then
+    return { npcId = npcId, signal = signal, guid = guid, elite = elite, unlisted = true, name = unit.name }
+  end
   return nil, "notRare"
 end
 
@@ -160,7 +165,7 @@ local function readUnit(self, info, token)
   if not npcId then return nil end
   local class = read(self, info, "classification", self.api.unitClassification(token))
   local name = read(self, info, "name", self.api.unitName(token))
-  return guid, { npcId = npcId, name = text(name), rare = RARE_CLASSES[class] == true }
+  return guid, { npcId = npcId, name = text(name), rare = RARE_CLASSES[class] == true, elite = ELITE_CLASSES[class] == true }
 end
 
 function Watch:see(token)
@@ -172,12 +177,15 @@ function Watch:see(token)
       i.result = #i.secret > 0 and "secret" or "notCreature"
       return
     end
-    if not (BY_ID[unit.npcId] or unit.rare) then
+    local isRare = BY_ID[unit.npcId] ~= nil or unit.rare
+    if isRare or unit.elite then
+      remember(isRare and self.rares or self.elites, guid, unit)
+      if token == "target" then self.target = { guid = guid, unit = unit } end
+    end
+    if not isRare then
       i.result = "notRare"
       return
     end
-    remember(self, guid, unit)
-    if token == "target" then self.target = { guid = guid, unit = unit } end
     i.result = BY_ID[unit.npcId] and ("listed " .. BY_ID[unit.npcId].name) or "unlisted rare"
   end)
   return info
@@ -199,7 +207,7 @@ function Watch:loot()
         local guid = read(self, info, "source", sources[i])
         if type(guid) == "string" then
           info.read["source" .. slot .. "." .. (i + 1) / 2] = guid
-          local kill, why = killOf(self, guid, "loot")
+          local kill, why = killOf(self, info, guid, "loot")
           if kill and not found[kill.npcId] then
             found[kill.npcId] = true
             kills[#kills + 1] = where(self, info, kill)
@@ -244,7 +252,7 @@ function Watch:targetDied()
       info.result = "tapDenied"
       return nil
     end
-    local kill, why = killOf(self, guid, "target", unit)
+    local kill, why = killOf(self, info, guid, "target", unit)
     info.result = kill and "found" or why
     return kill and where(self, info, kill)
   end)
@@ -258,7 +266,7 @@ function Watch:partyKill(attackerGUID, targetGUID)
       info.result = #info.secret > 0 and "secret" or "unreadable"
       return nil
     end
-    local kill, why = killOf(self, guid, "partyKill")
+    local kill, why = killOf(self, info, guid, "partyKill")
     info.result = kill and "found" or why
     return kill and where(self, info, kill)
   end)

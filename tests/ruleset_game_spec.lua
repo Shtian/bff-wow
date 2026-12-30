@@ -7,7 +7,10 @@ local Ruleset
 
 local function playOn(game)
   _G.GetNormalizedRealmName = game.realmName and function() return game.realmName end
-  _G.C_GameRules = game.recordId and { GetCurrentGameModeRecordID = function() return game.recordId end }
+  _G.C_GameRules = game.recordId and {
+    GetCurrentGameModeRecordID = function() return game.recordId end,
+    IsHardcoreActive = game.hardcore ~= nil and function() return game.hardcore end or nil,
+  }
   _G.UnitFactionGroup = function() return game.faction, game.faction end
   _G.UnitGUID = function() return game.guid end
   _G.C_BattleNet = game.richPresence and {
@@ -58,6 +61,13 @@ describe("the Ruleset name in the rich presence", function()
 end)
 
 describe("the Ruleset facts at login", function()
+  it("says it's Hardcore only when the game says so", function()
+    for _, case in ipairs({ { true, true }, { false, nil }, { nil, nil } }) do
+      playOn({ recordId = 20, hardcore = case[1] })
+      assert.equal(case[2], Ruleset.read().hardcore)
+    end
+  end)
+
   it("reads the realm, record ID, faction, server ID and name", function()
     playOn({
       realmName = "", recordId = 15, faction = "Alliance", guid = "Player-6939-0A1B2C3D",

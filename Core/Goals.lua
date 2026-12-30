@@ -246,14 +246,6 @@ function Goals:becameOneMember(folded)
   end
 end
 
-local function counted(self)
-  local records = {}
-  for _, record in self.ledger:records() do
-    if not record.left and not self.ledger:isYou(record) then records[#records + 1] = record end
-  end
-  return records
-end
-
 local function highestReached(self, track)
   local top
   for rung in pairs(self.db.goals.reached[track]) do top = math.max(top or rung, rung) end
@@ -385,7 +377,7 @@ local function recordRareKills(self, records, quiet)
 end
 
 local function record(self, quiet)
-  local records = counted(self)
+  local records = self.ledger:crewRecords()
   local progress = Goals.progress(records)
   local late = self.db.goals.late or {}
   local reached = {}
@@ -421,7 +413,7 @@ function Goals:dataMerged()
 end
 
 local function baselineLate(self)
-  local progress = Goals.progress(counted(self))
+  local progress = Goals.progress(self.ledger:crewRecords())
   for track in pairs(self.db.goals.late) do
     (TRACK[track].record or recordLadder)(self, track, progress, true)
   end
@@ -461,7 +453,7 @@ local function ladderRow(self, track, progress)
 end
 
 function Goals:rows()
-  local progress = Goals.progress(counted(self))
+  local progress = Goals.progress(self.ledger:crewRecords())
   local rows = {}
   for _, track in ipairs(Goals.TRACKS) do
     rows[#rows + 1] = (TRACK[track].row or ladderRow)(self, track, progress)
@@ -659,7 +651,7 @@ end
 
 function Goals:trophies()
   local result = { settled = self.db.goals.baselined == true, count = 0, shelf = {}, cabinet = {}, sinceSeen = 0 }
-  local progress = Goals.progress(counted(self))
+  local progress = Goals.progress(self.ledger:crewRecords())
   local order = {}
   for i, track in ipairs(Goals.TRACKS) do
     order[track] = i

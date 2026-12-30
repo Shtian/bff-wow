@@ -254,6 +254,7 @@ local function watchRares(core)
   local lootRead = false
   local function report(kills, info)
     local results = {}
+    if info.elite then core:eliteKilled() end
     for i, kill in ipairs(kills) do
       local changed, reason = core:rareKilled(kill)
       results[i] = changed and "recorded" or reason

@@ -16,6 +16,7 @@ local function boot(account, character, login)
   env.C_UI = { Reload = function() game.reload = true end }
   ns.Ruleset = { read = function() return { guid = "Player-1-Me", realmName = "Test", faction = "Alliance" } end }
   ns.Bags, ns.Skin = {}, { HEADER_HEIGHT = 30 }
+  ns.Statistics = { start = function() end }
   ns.Snapshot = {
     start = function(core)
       core:updateOwn({ guid = "Player-1-Me", name = "Me", level = 25, classFilename = "MAGE",

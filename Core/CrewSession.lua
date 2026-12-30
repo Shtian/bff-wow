@@ -35,6 +35,9 @@ function CrewSession.new(host, id, slot, initialLogin, reloaded)
     findItem = host.findItem,
   })
   self.goals = ns.Goals.new(slot, self.ledger, host.now, host.maxLevel)
+  self.card = ns.CardProgress.new({
+    slot = slot, ledger = self.ledger, now = host.now, statistics = host.statistics, hardcore = host.hardcore,
+  })
   self.diary = ns.Diary.new({
     slot = slot,
     ledger = self.ledger,
@@ -207,6 +210,7 @@ local OWN_CHANGES = {
     entries = function(self, change) return self.feed:ownLegacyPoints(change.before) end,
   },
   quests = {},
+  card = {},
   crewChat = { markSeen = CrewSession.noticeCrewChat },
 }
 
@@ -236,6 +240,12 @@ function CrewSession:ownChanged(kind, urgency, change)
   if rules.movesGoals then self:checkGoals(rules.quietGoals and rules.quietGoals(self, change)) end
   if rules.markSeen then rules.markSeen(self) end
   self.listener("changed")
+end
+
+function CrewSession:cardProgress(fact, ...)
+  if not self.slot.crew or self:leaving() then return end
+  self.card[fact](self.card, ...)
+  if self.card:markDone() then self:ownChanged("card", "later") end
 end
 
 function CrewSession:writePlayTimes()
@@ -344,6 +354,7 @@ function CrewSession:tick()
   local host = self.host
   if self.playTimes:tick() then self.playTimesDue = true end
   if self:writePlayTimes() then self:ownChanged("playTimes", "later") end
+  self:cardProgress("tick", host.doings:resting())
   self.gossip:tick()
   if self.splitCrew then self.splitCrew:tick(canReachCrew(self)) end
   host.shareLive()

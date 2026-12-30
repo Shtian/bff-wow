@@ -45,6 +45,7 @@ function Ruleset.read()
   return {
     realmName = readSafely(GetNormalizedRealmName),
     recordId = C_GameRules and readSafely(C_GameRules.GetCurrentGameModeRecordID) or nil,
+    hardcore = C_GameRules and readSafely(C_GameRules.IsHardcoreActive) == true or nil,
     faction = readSafely(UnitFactionGroup, "player"),
     serverId = ns.Slots.serverIdOf(guid),
     name = nameFor(guid),

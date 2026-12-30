@@ -1,5 +1,8 @@
 local ns = require("tests.load")()
 local OVERHEAD = 40
+local WEEK_WITH_A_SQUARE = 1797500000
+local WEEK_WITHOUT_SQUARES = WEEK_WITH_A_SQUARE + 7 * 86400
+local SQUARE_BYTES = 100
 local REPORT = os.getenv("BFF_TRAFFIC")
 
 local function prepare(client, i)
@@ -19,9 +22,9 @@ end
 
 local NAMES = { "Ann", "Bob", "Cat", "Dan", "Eve", "Finn", "Gia", "Hal", "Ivy", "Jo", "Kim", "Lea", "Meg", "Ned" }
 
-local function measure(count, workload, fullOnly)
+local function measure(count, workload, fullOnly, clock)
   local net = ns.FakeNet.new({
-    fullOnly = fullOnly, clock = 1797500000, throttle = { burst = 4000, rate = 800, overhead = OVERHEAD },
+    fullOnly = fullOnly, clock = clock or WEEK_WITHOUT_SQUARES, throttle = { burst = 4000, rate = 800, overhead = OVERHEAD },
   })
   local clients, code = {}
   for i = 1, count do
@@ -69,7 +72,7 @@ local function measure(count, workload, fullOnly)
       count, workload, fullOnly and "full" or "compact", bytes, chunks, cost,
       byKind.DATA or 0, byKind.DIGEST or 0, byKind.WHERE or 0, byKind.DOING or 0))
   end
-  return { bytes = bytes, chunks = chunks, cost = cost }
+  return { bytes = bytes, chunks = chunks, cost = cost, squares = ann.core:crewCard().count }
 end
 
 local function compare(count, workload)
@@ -79,6 +82,7 @@ local function compare(count, workload)
       before.bytes / after.bytes, before.chunks / after.chunks, before.cost / after.cost))
   end
   assert.is_true(after.bytes > 0)
+  assert.equal(0, after.squares)
   local factor = workload == "login" and 1 or 10
   assert.is_true(before.bytes >= after.bytes * factor, ("%d to %d bytes"):format(before.bytes, after.bytes))
   assert.is_true(after.cost < before.cost)
@@ -96,4 +100,12 @@ describe("Framed traffic", function()
       end)
     end
   end
+
+  it("sends a done square along with what already goes out", function()
+    local without = measure(2, "active", false)
+    local with = measure(2, "active", false, WEEK_WITH_A_SQUARE)
+    assert.equal(1, with.squares)
+    assert.equal(without.chunks, with.chunks)
+    assert.is_true(with.bytes - without.bytes <= SQUARE_BYTES, ("%d to %d bytes"):format(without.bytes, with.bytes))
+  end)
 end)
