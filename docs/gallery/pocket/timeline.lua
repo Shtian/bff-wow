@@ -22,6 +22,7 @@ ns.Skin = {
   end,
   label = function(parent) return parent:CreateFontString() end,
   snapToPixels = function() end,
+  screenPixel = function(frame) return 1 / frame:GetEffectiveScale() end,
   color = function() end,
   MUTED = { 0.6, 0.6, 0.6 }, GOLD = { 1, 0.8, 0 }, ONLINE = { 0, 1, 0 },
 }

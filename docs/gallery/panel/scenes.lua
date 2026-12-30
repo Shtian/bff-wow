@@ -213,6 +213,12 @@ local toastScene = {
   frames = toastFrames,
 }
 
+local function centrePocketCamp(x, y)
+  local frame = _G.BFFPocketCamp
+  local usualWidth = ns.Core.CAMP_LAYOUT.pocketColumns * frame.band:Unit()
+  core:setPocketCampPosition(x * TO_UI - usualWidth / 2, Wow.SCREEN_H - y * TO_UI - frame:GetHeight() / 2)
+end
+
 local pocketScene = {
   id = "pocket", scenery = "away.jpg", cover = { 95, 920, 255, 80 },
   setup = function()
@@ -224,7 +230,8 @@ local pocketScene = {
     Sim.act(3, "inside")
     core:setPocketCampScale(1.5)
     Wow.advance(3)
-    at(_G.BFFPocketCamp, 1480, 790)
+    centrePocketCamp(1480, 790)
+    Wow.advance(1)
   end,
   frames = function() return { _G.BFFPocketCamp } end,
 }
