@@ -84,7 +84,7 @@ Taking over an id also moves it in this install's Feed entries, clears the compa
 | `rares` | The earliest per entry |
 | `clears` | The earliest per entry, crediting everyone in either (ADR 0005) |
 | `reactions` | All of them, once each |
-| `legacyPoints`, `generation` | The highest |
+| `legacyPoints`, `generation` | The highest. A higher `generation` fires `crewChanged`, so the channel link moves too |
 | `joinedAt` | The earliest |
 | `playTimes` | An hour counts if either install played it, week by week |
 | `crewChat` | The newest `setAt` |

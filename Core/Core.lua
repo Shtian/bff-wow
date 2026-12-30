@@ -346,7 +346,7 @@ function Core.new(deps)
   openSession(self, self.slots.openedId, self.initialLogin, not self.initialLogin)
   self.whatsNewState = ns.WhatsNew.new(self.account, deps.version, deps.changelog, fresh)
   self.storyNews = ns.StoryNews.new(self.account, fresh)
-  self:raiseGeneration(true)
+  self:raiseGeneration()
   self.bffVersionOf = function(id)
     local record = self.session.ledger:record(id)
     return record and record.bff
@@ -1896,7 +1896,7 @@ local function enter(self, code, displayName, joining)
   local unheard = joining and (not left or left.unheard) or nil
   self.session.slot.crew = { code = code, joined = joining or nil, generation = generation, unheard = unheard }
   if joining and not left then self.session:holdNewId() end
-  if left then self:raiseGeneration(true) end
+  if left then self:raiseGeneration() end
   if joining then self.session.feed:ownJoined() end
   self.listener("crewChanged")
   updateLink(self)
@@ -1913,7 +1913,7 @@ end
 local function takeSlot(self, id, how, displayName)
   switchSlot(self, id)
   if displayName and displayName ~= self.session.ledger:displayName() then self.session.ledger:writeOwn({ displayName = displayName }) end
-  self:raiseGeneration(true)
+  self:raiseGeneration()
   self.session:sendOwnNow()
   traceRuleset(self, how)
   self.listener("crewChanged")
@@ -1980,7 +1980,7 @@ function Core:importBackup(backup)
   switchSlot(self, id)
   self.session:imported()
   for _, restored in ipairs(restoredIds) do ns.StoryNews.caughtUp(self.account.crews[restored], self.now()) end
-  self:raiseGeneration(true)
+  self:raiseGeneration()
   self.doings:clear()
   traceRuleset(self, "imported a backup")
   takeSettings(self, type(backup.content.settings) == "table" and backup.content.settings or {})
@@ -2157,7 +2157,7 @@ end
 function bindCrew(self, id)
   switchSlot(self, id)
   self.slots:use(id, guidOf(self))
-  self:raiseGeneration(true)
+  self:raiseGeneration()
   traceRuleset(self, "switched Crew")
   self.listener("crewChanged")
   return self:crew()
@@ -2342,8 +2342,8 @@ function Core:leaveCrew()
   return true
 end
 
-function Core:raiseGeneration(quiet)
-  return self.session:raiseGeneration(quiet)
+function Core:raiseGeneration()
+  return self.session:raiseGeneration()
 end
 
 Core.MAX_MOVES = ns.CrewSession.MAX_MOVES

@@ -97,9 +97,14 @@ local function sendingOf(net, client)
   return client.sending
 end
 
-local function channelOf(client)
+local function wantedChannel(client)
   local crew = client.core and client.core:channel()
   return crew and crew.channel
+end
+
+local function channelOf(client)
+  if not client.net.channels or client.attached then return wantedChannel(client) end
+  return client.core and client.joinedChannel
 end
 
 local function targetsOf(self, from, to)
@@ -442,7 +447,10 @@ local function newCore(client, initialLogin)
     lockdown = function() return client.locked == true end,
     listener = function(event, ...)
       client.events[#client.events + 1] = { event, ... }
-      if event == "crewChanged" and net.channels then client.moved = true end
+      if event == "crewChanged" and net.channels then
+        client.moved = true
+        client.joinedChannel = wantedChannel(client)
+      end
     end,
     initialLogin = initialLogin,
     maxLevel = net.maxLevel,
@@ -479,6 +487,7 @@ function Client:noteMemberId()
 end
 
 local function bringUp(client)
+  client.joinedChannel = wantedChannel(client)
   if client.locked or not client.core or not client.core:channel() then return end
   client.linkUp = true
   client.core:up()

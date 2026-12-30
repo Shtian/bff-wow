@@ -242,6 +242,49 @@ describe("A Member on two computers", function()
   end)
 end)
 
+describe("A Crew that changed channel while you played on another computer", function()
+  local function backOnTheOldChannel()
+    local ns = load()
+    local net = ns.FakeNet.new({ clock = 1000000, channels = true })
+    local ann, bob = net:add("Ann"):login(), net:add("Bob"):login()
+    bob:join(ann:join())
+    net:run(90)
+    local laptop = copied(ann.db)
+    ann.core:channelBroken()
+    bob.core:channelBroken()
+    net:run(90)
+    useOtherComputer(net, ann, laptop)
+    ann:login()
+    ann.events = {}
+    return net, ann, bob, ns
+  end
+
+  it("moves BFF there when a friend sends back your own record, before and after it has caught up", function()
+    for _, wait in ipairs({ 2, SETTLED }) do
+      local net, ann, bob, ns = backOnTheOldChannel()
+      local newer = lastDataFrom(net, ann)
+      net:run(wait)
+      ann.core:received(ns.Codec.encode({ type = "DATA", from = bob.memberId, records = { newer } }), "Bob")
+      net:run(SETTLED)
+      assert.equal(1, ann.core:crew().generation)
+      assert.equal(1, ann:count("crewChanged"))
+      assert.is_true(ann:rowFor(bob).online)
+      assert.is_true(bob:rowFor(ann).online)
+    end
+  end)
+
+  it("moves BFF once, to the highest channel, when your own record and a friend's name different ones", function()
+    local net, ann, bob, ns = backOnTheOldChannel()
+    bob.core:channelBroken()
+    net:run(SETTLED)
+    local records = { lastDataFrom(net, ann), lastDataFrom(net, bob) }
+    assert.equal(2, records[2].generation)
+    ann.core:received(ns.Codec.encode({ type = "DATA", from = bob.memberId, records = records }), "Bob")
+    assert.equal(2, ann.core:crew().generation)
+    assert.equal(1, ann:count("crewChanged"))
+  end)
+end)
+
 describe("Friends holding different copies of your record", function()
   it("count what you did here once", function()
     local net, ann, others = crew(2)
