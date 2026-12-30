@@ -195,6 +195,7 @@ local function sceneOf(self)
   local visit = self.session:strayWanted() and self.session.stray:visiting()
   return {
     season = self:season(),
+    prize = self:prize(),
     phase = self:phase(),
     moon = self:moon(),
     saved = saved,
@@ -832,6 +833,20 @@ function Core:forceSeason(key)
   else
     self.forcedSeason = key
   end
+  self.listener("changed")
+  return true
+end
+
+function Core:prize()
+  if not self:setting("camp") then return nil end
+  if self.forcedPrize ~= nil then return self.forcedPrize or nil end
+  return (self.session.quilt:prize())
+end
+
+function Core:forcePrize(key)
+  if not (key == "off" or key == "auto" or ns.CrewCard.PRIZE_WORDS[key]) then return false end
+  self.forcedPrize = key
+  if key == "off" then self.forcedPrize = false elseif key == "auto" then self.forcedPrize = nil end
   self.listener("changed")
   return true
 end

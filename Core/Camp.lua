@@ -63,6 +63,10 @@ local LAYOUT = {
   pole = 15,
   decorGap = 4,
   lantern = 18,
+  whelp = 16,
+  table = 24,
+  fairTent = 23,
+  balloon = 7,
 }
 Camp.LAYOUT = LAYOUT
 
@@ -70,6 +74,16 @@ local DECOR = {
   tree = { width = LAYOUT.tree, gap = LAYOUT.decorGap },
   pumpkin = { width = LAYOUT.pumpkin, gap = LAYOUT.decorGap },
   pole = { width = LAYOUT.pole, gap = LAYOUT.decorGap },
+}
+
+local GUESTS = { bard = "bard", whelp = "whelp", gold = "whelpGold" }
+local GUEST_WIDTH = { bard = LAYOUT.seated, whelp = LAYOUT.whelp, whelpGold = LAYOUT.whelp }
+local STANDS = {
+  feast = { { key = "table", from = -53 }, { key = "table", from = 30 } },
+  fair = {
+    { key = "fairTent", from = -58, blue = true }, { key = "fairTent", from = 36 },
+    { key = "balloon", from = -66, gold = true }, { key = "balloon", from = 22 }, { key = "balloon", from = 66 },
+  },
 }
 
 Camp.SEASONS = {
@@ -270,6 +284,24 @@ local function mourner(view, leftEdge, rightEdge)
   return { key = key, x = x }
 end
 
+local function clearOfTent(x, width, tent)
+  if not tent or x + width <= tent.x or x >= tent.x + LAYOUT.tent then return x end
+  local beside = tent.x > 0 and tent.x - width or tent.x + LAYOUT.tent
+  local clearsFire = beside >= LAYOUT.fire or beside + width <= -LAYOUT.fire
+  return clearsFire and beside or x
+end
+
+local function standsOf(prize, leftEdge, rightEdge, tent)
+  local list = {}
+  for _, stand in ipairs(STANDS[prize] or {}) do
+    local least, most = LAYOUT.margin - leftEdge, rightEdge - LAYOUT.margin - LAYOUT[stand.key]
+    local x = math.max(least, math.min(most, stand.from))
+    if stand.key ~= "balloon" then x = clearOfTent(x, LAYOUT[stand.key], tent) end
+    list[#list + 1] = { key = stand.key, blue = stand.blue, gold = stand.gold, x = x }
+  end
+  return list[1] and list or nil
+end
+
 local function arrange(rows, entries, now, columns, options, petted)
   columns = math.max(1, math.floor(columns))
   local leftEdge = math.floor(columns / 2)
@@ -389,6 +421,11 @@ local function arrange(rows, entries, now, columns, options, petted)
     local x = placeOn(side, LAYOUT.tent, 0)
     if x then view.tent = { x = x } end
   end
+  local guest = GUESTS[options.prize]
+  local guestX = guest and placeOn(roomier(left, right), GUEST_WIDTH[guest], 0)
+  view.prize = options.prize
+  view.guest = guestX and { key = guest, x = guestX } or nil
+  view.stands = not options.noStands and standsOf(options.prize, leftEdge, rightEdge, view.tent) or nil
   local season = SEASON[options.season]
   view.season = season and season.key
   view.phase = options.phase
@@ -649,6 +686,7 @@ function Camp.pocket(rows, entries, now, doing, bedrolls, maxColumns, group, sho
   end)
   local options = {
     tent = false, onlineOnly = true, moreText = "+%d", sleepers = bedrolls, season = shown.season, phase = shown.phase,
+    prize = shown.prize, noStands = true,
     lanternCount = shown.lanternCount,
     room = function(row)
       local pose = poses[row.memberId]
@@ -756,7 +794,7 @@ end
 
 function Camp.away(rows, entries, now, summary, shown)
   local view = Camp.view(rows, entries, now, LAYOUT.awayColumns,
-    { tent = false, season = shown.season, phase = shown.phase, moon = shown.moon, lanternCount = shown.lanternCount,
+    { tent = false, season = shown.season, prize = shown.prize, phase = shown.phase, moon = shown.moon, lanternCount = shown.lanternCount,
       mourn = shown.mourn })
   local byMember = {}
   for _, member in ipairs(summary.members) do byMember[member.memberId] = member end
@@ -783,6 +821,7 @@ end
 function Camp.lanterned(scene, lanternCount)
   return {
     season = scene.season,
+    prize = scene.prize,
     phase = scene.phase,
     moon = scene.moon,
     lanternCount = lanternCount,

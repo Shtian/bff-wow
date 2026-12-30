@@ -1417,6 +1417,13 @@ SlashCmdList.BFFDEV = function(input)
   if command == "stats" then return ns.StatsWatch.command(rest) end
   if command == "encounters" then return showEncounters(rest) end
   if command == "rares" then return showRares(rest) end
+  if command == "prize" then
+    if not ns.core:forcePrize(rest) then
+      return print(("BFF dev: /bffdev prize %s/gold/off/auto"):format(table.concat(ns.CrewCard.PRIZES, "/")))
+    end
+    print(("BFF dev: prize %s (now %s)."):format(rest, tostring(ns.core:prize() or "none")))
+    return
+  end
   if command == "season" then
     if not ns.core:forceSeason(rest) then
       local keys = {}

@@ -414,3 +414,76 @@ describe("A square's card field", function()
     assert.is_true(CrewCard.same(nil, nil))
   end)
 end)
+
+describe("The prize", function()
+  local function weekOf(client)
+    return client.core:crewCard().week
+  end
+
+  it("starts when the card is finished, and ends after the week that follows", function()
+    local net, clients = newCrew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    local prize = CrewCard.prize(ann.core:crew().code, weekOf(ann))
+    finishCard(ann, 9)
+    net:run(70)
+    assert.is_nil(ann.core:camp(300).prize)
+    finish(ann, 9)
+    net:run(70)
+    for _, client in ipairs(clients) do
+      assert.equal(prize, client.core:camp(300).prize)
+      assert.equal(prize, client.core:pocketCamp().prize)
+    end
+    toMonday(net, ann)
+    assert.equal(prize, bob.core:camp(300).prize)
+    toMonday(net, ann)
+    assert.is_nil(bob.core:camp(300).prize)
+  end)
+
+  it("gives way to the next finished card's", function()
+    local net, clients = newCrew({ "Ann" })
+    local ann = clients[1]
+    finishCard(ann)
+    toMonday(net, ann)
+    finishCard(ann)
+    assert.equal(CrewCard.prize(ann.core:crew().code, weekOf(ann)), ann.core:camp(300).prize)
+  end)
+
+  it("is gold for an epic, whether or not the card is finished", function()
+    local net, clients = epicCrew({ "Ann" })
+    local ann = clients[1]
+    finishEpic(ann)
+    net:run(5)
+    assert.equal("gold", ann.core:camp(300).prize)
+    finishCard(ann)
+    assert.equal("gold", ann.core:camp(300).prize)
+    assert.equal("The Crew finished this week's card!", kept(ann, "card")[1].text)
+  end)
+
+  it("is there for someone who joins the week after", function()
+    local net, clients = newCrew({ "Ann" })
+    local ann = clients[1]
+    finishCard(ann)
+    local prize = ann.core:camp(300).prize
+    toMonday(net, ann)
+    local cat = net:add("Cat"):login()
+    cat:join(ann.core:crew().code)
+    net:run(60)
+    assert.equal(prize, cat.core:camp(300).prize)
+  end)
+
+  it("isn't promised or shown with the Camp off", function()
+    local _, clients = newCrew({ "Ann" })
+    local ann = clients[1]
+    assert.is_truthy(ann.core:crewCard().stake:find("^This week: "))
+    ann.core:setSetting("camp", false)
+    assert.is_nil(ann.core:crewCard().stake)
+    finishCard(ann)
+    assert.is_nil(ann.core:prize())
+    assert.equal("The Crew finished this week's card!", kept(ann, "card")[1].text)
+  end)
+
+  it("has words for every prize", function()
+    for _, prize in ipairs(CrewCard.PRIZES) do assert.is_string(CrewCard.PRIZE_WORDS[prize], prize) end
+    assert.is_string(CrewCard.PRIZE_WORDS[CrewCard.GOLD])
+  end)
+end)

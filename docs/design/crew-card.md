@@ -2,7 +2,7 @@
 
 Answers [Crew card: a weekly card of nine squares the whole Crew fills together](https://github.com/Shtian/bff-wow/issues/516).
 
-**Status:** being built. The rules, the record field and the watching are in (`Core/Missions.lua`, `Core/CrewCard.lua`, `Core/CardProgress.lua`, `Game/Statistics.lua`), and so are the tab, the quilt, the glyphs, the Feed entry and the Trophies (`Core/Quilt.lua`, `Core/CardView.lua`, `UI/CardTab.lua`). The prizes are next, and the card says nothing about them yet. The rules, the look, the icons and the prizes are chosen. Prototypes: `prototypes/crew-card.html` (the card, with walkthroughs) and `prototypes/crew-card-rewards.html` (the icons and the prizes), both built from `prototypes/crew-card/`. `/bffdev stats` checks what the game counts.
+**Status:** built, except that BFF can't see The Barrow Deeps and Hyjal Summit cleared yet (step 1). Until then their weeks ask for any raid. The rules, the record field and the watching are in (`Core/Missions.lua`, `Core/CrewCard.lua`, `Core/CardProgress.lua`, `Game/Statistics.lua`), and so are the tab, the quilt, the glyphs, the Feed entry and the Trophies (`Core/Quilt.lua`, `Core/CardView.lua`, `UI/CardTab.lua`) and the prizes (`UI/CampPrizes.lua`, [camp.md](camp.md), Prizes). The rules, the look, the icons and the prizes are chosen. Prototypes: `prototypes/crew-card.html` (the card, with walkthroughs) and `prototypes/crew-card-rewards.html` (the icons and the prizes), both built from `prototypes/crew-card/`. `/bffdev stats` checks what the game counts.
 
 ## The idea in one line
 
@@ -198,7 +198,7 @@ A prize that lasts about a week and then goes. BFF can't give items, gold or any
 - **One at a time.** Finishing the next card replaces the prize that's up. An epic's gold replaces the week's own prize.
 - **Then it's gone.** Only the patch on the quilt stays. A week without a finished card is just the usual Camp.
 - **For the whole Crew**, whoever did the squares. No ranking.
-- **Nobody loses their seat.** Tables and tents stand at the tree line behind the Members. The bard and the whelp sit down only where there's room, after every Member. The sky prizes give way to daylight's look and keep clear of the sun and moon.
+- **Nobody loses their seat.** Tables and tents stand at the tree line behind the Members. The bard and the whelp sit down only where there's room, after every Member. The sky prizes give way to daylight's look (paler, not gone) and keep clear of the sun and moon.
 - **Seasons.** When a seasonal decoration and a prize want the same spot, the prize gets it: it's shorter.
 - **The setting** "Show the Camp" covers prizes too. With the Camp off there is no prize to see, only the card and the quilt.
 
@@ -287,7 +287,7 @@ Core decides, UI renders (`docs/design/code-structure.md`).
 | `Core/CardProgress.lua` | Your own week: baselines per Character, counts, and which squares are now done. Takes facts, writes `card` |
 | `Game/Statistics.lua` | Reads the statistics the week's card needs, on `CRITERIA_UPDATE`, at most once a second. Guards secret values |
 | `UI/CardTab.lua` | The tab: card and quilt |
-| `UI/CampScene.lua` | Draws `camp().prize` |
+| `UI/CampPrizes.lua`, `UI/CampScene.lua` | Draw `camp().prize` |
 
 - `core:crewCard()` is the ready-to-render read: the squares with their words, glyph, colours, names and your count, the heading, the prize and the quilt.
 - `camp()`, `pocketCamp()` and the away summary's `camp` carry `prize`, as they do `season`.
@@ -315,6 +315,7 @@ With the sim running (`/bffdev`):
 - `/bffdev card` has a random simulated Member online do an open square, and `/bffdev card epic` the epic. The console's **Card square** button does it for the selected Member.
 - `/bffdev card finish` does squares until the card is finished.
 - `/bffdev card week` ends the week: everything on the card moves one week back, so the card is sewn onto the quilt and the squares are open again. The clock and the draw stay as they are.
+- `/bffdev prize <key|gold|off|auto>` puts up a prize, whatever the card says.
 
 `/bffdev stats` (`Dev/StatsWatch.lua`) starts and stops watching every statistic. Each change is printed with its ID, and saved in `BFF_DB.devStats`. `/bffdev stats show` opens a report to copy: the card's 38 statistics for every Character it was run on, then the changes. `/bffdev stats clear` empties it. Tested in `tests/stats_watch_spec.lua`.
 

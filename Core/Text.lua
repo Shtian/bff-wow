@@ -16,6 +16,10 @@ function Text.list(words)
   return table.concat(words, ", ", 1, #words - 1) .. " and " .. words[#words]
 end
 
+function Text.sentence(words)
+  return words:sub(1, 1):upper() .. words:sub(2) .. "."
+end
+
 function Text.ago(seconds)
   seconds = math.max(0, seconds)
   if seconds < HOUR then return ("%dm"):format(math.floor(seconds / 60)) end

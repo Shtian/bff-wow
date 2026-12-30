@@ -91,6 +91,7 @@ UI/Traffic.lua
 UI/CampSheet.lua
 UI/ReactionMotion.lua
 UI/CampCave.lua
+UI/CampPrizes.lua
 UI/CampScene.lua
 UI/LanternSeats.lua
 UI/StrayPet.lua

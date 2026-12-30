@@ -54,7 +54,7 @@ function Quilt.new(deps)
   local slot = deps.slot
   slot.quilt = mended(slot.quilt)
   return setmetatable({ saved = slot.quilt, slot = slot, ledger = deps.ledger, card = deps.card, now = deps.now,
-    weeks = deps.weeks, following = deps.following }, Quilt)
+    weeks = deps.weeks, following = deps.following, showsPrize = deps.showsPrize }, Quilt)
 end
 
 local function byJoining(a, b)
@@ -129,6 +129,43 @@ local function finished(self, week, patch, quiet, isThisWeek)
     or "The Crew finished last week's card!" }
 end
 
+local function wonAt(self, week)
+  local code, patch = self.slot.crew.code, self.saved.patches[week]
+  local epic, card
+  if patch then
+    epic, card = patch.epic, patch.finished
+  else
+    local filled = CrewCard.fill(code, week, self.card:keysOf(week), self.ledger:crewRecords())
+    epic, card = filled.epic, filled.finishedAt
+  end
+  return epic and CrewCard.GOLD or card and CrewCard.prize(code, week) or nil
+end
+
+function Quilt:prize()
+  if not self.slot.crew then return nil end
+  local thisWeek = self.weeks:at(self.now())
+  local prize = wonAt(self, thisWeek)
+  if prize then return prize, thisWeek end
+  prize = wonAt(self, thisWeek - 1)
+  return prize, prize and thisWeek - 1
+end
+
+function Quilt:prizeWords(week)
+  local patch = self.saved.patches[week]
+  local prize = patch and patch.epic and CrewCard.GOLD or CrewCard.prize(self.slot.crew.code, week)
+  return self.showsPrize() and CrewCard.PRIZE_WORDS[prize] or nil
+end
+
+local function withPrize(self, news)
+  local prize, week = self:prize()
+  for _, item in ipairs(news) do
+    if item.kind == "card" and item.week == week and prize ~= CrewCard.GOLD and self.showsPrize() then
+      item.text = item.text .. " " .. ns.Text.sentence(CrewCard.PRIZE_WORDS[prize])
+    end
+  end
+  return news
+end
+
 local function epicDone(self, week, patch, quiet, filled)
   local epic = filled.epic
   if patch.epic or not epic then return nil end
@@ -159,7 +196,7 @@ function Quilt:update(quiet)
   end
   self.week = thisWeek
   if self.following then markTold(self, thisWeek) end
-  return news
+  return withPrize(self, news)
 end
 
 function Quilt:isWeekOver()

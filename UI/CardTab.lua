@@ -22,6 +22,7 @@ local NARROW = {
 }
 local NARROW_BELOW = 130
 local FOOT = 26
+local STAKE = 20
 local PATCH_ART = 28
 local PATCH_SIZE = 50
 local PATCH_STEP = 9
@@ -274,6 +275,18 @@ local function drawFoot(card, width, y)
   return y - FOOT
 end
 
+local function drawStake(card, y)
+  if not view.stake then
+    view.stake = Skin.label(view.content, "small", MUTED)
+    view.stake:SetWordWrap(false)
+  end
+  view.stake:SetShown(card.stake ~= nil)
+  if not card.stake then return y end
+  view.stake:SetText(card.stake)
+  view.stake:SetPoint("TOPLEFT", INSET, y)
+  return y - STAKE
+end
+
 local function createPatch()
   local patch = hoverable(CreateFrame("Frame", nil, view.content), patchTooltip)
   Skin.snapToPixels(patch)
@@ -341,6 +354,7 @@ function CardTab.draw(page)
   if not card then return end
   local inner = page.listWidth - 2 * INSET
   local y = drawHeading(1, "THIS WEEK'S CARD", progressText(card), 0)
+  y = drawStake(card, y)
   y = drawCard(card, inner, y)
   y = drawFoot(card, inner, y)
   y = drawHeading(2, "THE QUILT", #card.quilt > 0 and card.weeks or "Each week's card is sewn on here", y)

@@ -15,6 +15,18 @@ CrewCard.TO_FINISH = 8
 CrewCard.GOLD = "gold"
 CrewCard.PRIZES = { "feast", "bard", "lights", "whelp", "hats", "fair", "greenFire", "fireworks" }
 
+CrewCard.PRIZE_WORDS = {
+  feast = "a feast by the fire",
+  bard = "a bard drops by",
+  lights = "northern lights over the Camp",
+  whelp = "a whelp moves in",
+  hats = "party hats for everyone",
+  fair = "the fair comes to town",
+  greenFire = "the fire burns green",
+  fireworks = "fireworks over the Camp",
+  gold = "a golden whelp and a golden fire",
+}
+
 local function hash(text)
   local h = 5381
   for i = 1, #text do h = (h * 33 + text:byte(i)) % MODULUS end

@@ -246,6 +246,39 @@ describe("The Camp", function()
     end
   end)
 
+  it("never moves anyone or the tent for a prize, and seats a guest only where there's room", function()
+    local net, clients = crew({ "Ann", "Bob", "Cid", "Dee", "Eve" })
+    clients[5]:logout()
+    net:run(60)
+    local a = clients[1]
+    a.core:setLook({ pet = "fox" })
+    a.core:forceSeason("winter")
+    local sawGuest, sawNoGuest = false, false
+    for columns = 128, 375 do
+      a.core:forcePrize("off")
+      local plain = a.core:camp(columns)
+      for _, prize in ipairs({ "bard", "whelp", "gold", "feast", "fair" }) do
+        a.core:forcePrize(prize)
+        local view = a.core:camp(columns)
+        local at = ("%s at %d"):format(prize, columns)
+        assert.same(spans(plain), spans(view), at)
+        assert.same({ plain.tent, plain.more }, { view.tent, view.more }, at)
+        local list = spans(view)
+        if view.tent then list[#list + 1] = { view.tent.x, view.tent.x + layout.tent } end
+        for _, piece in ipairs(view.decor or {}) do list[#list + 1] = { piece.x, piece.x + layout[piece.key] } end
+        local guest = view.guest
+        if guest then list[#list + 1] = { guest.x, guest.x + (guest.key == "bard" and layout.seated or layout.whelp) } end
+        if prize == "whelp" then sawGuest, sawNoGuest = sawGuest or guest ~= nil, sawNoGuest or guest == nil end
+        assertApart(list, columns, at)
+        for _, stand in ipairs(view.stands or {}) do
+          assertApart({ { stand.x, stand.x + layout[stand.key] } }, columns, at)
+        end
+      end
+    end
+    assert.is_true(sawGuest)
+    assert.is_true(sawNoGuest)
+  end)
+
   describe("graves", function()
     it("mark each death in the last day, beside the Member, and go after it", function()
       local net, clients = crew({ "Ann", "Bob" })
