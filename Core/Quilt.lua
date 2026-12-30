@@ -158,10 +158,10 @@ end
 
 local function rememberEarlier(self, week)
   local earlier = self.saved.earlier
-  if earlier and earlier.w == week and earlier.prize == CrewCard.GOLD then return end
+  local kept = earlier and earlier.w == week
   local filled = CrewCard.fill(self.slot.crew.code, week, self.card:keysOf(week), self.ledger:crewRecords())
   local prize = prizeFor(self, week, filled.epic, filled.finishedAt)
-  if prize then self.saved.earlier = { w = week, prize = prize } end
+  if prize == CrewCard.GOLD or prize and not kept then self.saved.earlier = { w = week, prize = prize } end
 end
 
 local function wonAt(self, week)

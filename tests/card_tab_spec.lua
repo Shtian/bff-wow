@@ -503,30 +503,25 @@ describe("The prize", function()
     assert.is_nil(cat.core:camp(300).prize)
   end)
 
-  it("is kept in the patch, whatever prizes are added later", function()
+  it("stays what it was when a later version has other prizes, for a new Member too", function()
     local net, clients = newCrew({ "Ann" })
     local ann = clients[1]
-    local week, prize = weekOf(ann), CrewCard.prize(ann.core:crew().code, weekOf(ann))
     finishCard(ann)
-    assert.equal(prize, ann:slot().quilt.patches[week].prize)
+    local prize = ann.core:camp(300).prize
+    toReset(net, ann)
+    local cat = net:add("Cat"):login()
+    cat:join(ann.core:crew().code)
+    net:run(60)
     local prizeNow = CrewCard.prize
     CrewCard.prize = function() return prize == "bard" and "feast" or "bard" end
-    toReset(net, ann)
-    local shown = ann.core:camp(300).prize
-    toReset(net, ann)
+    finish(ann, 1)
+    net:run(70)
+    ann:reload()
+    cat:reload()
+    net:run(60)
+    local anns, cats = ann.core:camp(300).prize, cat.core:camp(300).prize
     CrewCard.prize = prizeNow
-    assert.equal(prize, shown)
-    assert.equal(prize, ann:slot().quilt.patches[week].prize)
-    assert.is_nil(ann:slot().quilt.patches[week + 1].prize)
-  end)
-
-  it("in the patch turns to gold with an epic", function()
-    local _, clients = epicCrew({ "Ann" })
-    local ann = clients[1]
-    finishCard(ann)
-    assert.equal(CrewCard.prize(ann.core:crew().code, weekOf(ann)), ann:slot().quilt.patches[weekOf(ann)].prize)
-    finishEpic(ann)
-    assert.equal(CrewCard.GOLD, ann:slot().quilt.patches[weekOf(ann)].prize)
+    assert.same({ prize, prize }, { anns, cats })
   end)
 
   it("isn't promised or shown with the Camp off", function()
