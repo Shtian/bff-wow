@@ -334,6 +334,7 @@ describe("The saved quilt", function()
     local card = ann.core:crewCard()
     assert.equal(1, #card.quilt)
     assert.is_true(card.quilt[1].isFinished)
+    assert.is_nil(ann:slot().quilt.earlier)
   end)
 end)
 
