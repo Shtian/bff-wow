@@ -433,14 +433,14 @@ local function isSameCharacter(last, character)
 end
 
 local function deathsSince(self, last, character)
-  if not isSameCharacter(last, character) then return 0 end
   return math.max(0, (character.deaths or 0) - math.max(last.deaths or 0, self:deaths(character.guid)))
 end
 
 function Core:updateOwn(character)
   keepDeathsElsewhere(self, character)
   local last = self.character
-  local newDeaths = deathsSince(self, last, character)
+  local stillPlaying = isSameCharacter(last, character)
+  local newDeaths = stillPlaying and deathsSince(self, last, character)
   self.character = character
   if type(character) == "table" then self.slots:leaveOtherSlots(character.guid) end
   local versionChanged = self.whatsNewState.version ~= nil and self.session.ledger:writeOwn({ bff = self.whatsNewState.version })
@@ -451,7 +451,7 @@ function Core:updateOwn(character)
   elseif timesChanged or versionChanged then
     self.session:ownChanged(timesChanged and "playTimes" or "bffVersion", "later")
   end
-  if isSameCharacter(last, character) then
+  if stillPlaying then
     self.session:cardProgress("characterChanged", last, character, newDeaths)
   end
 end

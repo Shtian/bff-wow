@@ -18,7 +18,6 @@ function CardProgress.new(deps)
     now = deps.now,
     statistics = deps.statistics,
     hardcore = deps.hardcore,
-    slainRares = {},
   }, CardProgress)
 end
 
@@ -124,8 +123,8 @@ end
 function CardProgress:rareSlain(kill)
   if type(kill) ~= "table" or type(kill.npcId) ~= "number" then return end
   if kill.guid then
-    if self.slainRares[kill.guid] then return end
-    self.slainRares[kill.guid] = true
+    if (thisWeek(self).sets.slain or {})[kill.guid] then return end
+    addTo(self, "slain", kill.guid)
   end
   self:count("rares")
   local listed = ns.Rares.byId(kill.npcId)
@@ -141,10 +140,13 @@ function CardProgress:caught(loot)
 end
 
 local function neededStatistics(self)
-  local ids = {}
+  local ids, listed = {}, {}
   for _, key in ipairs((self:keys())) do
     local mission = Missions.byKey(key)
-    for _, id in ipairs(mission and mission.statistics or {}) do ids[#ids + 1] = id end
+    for _, id in ipairs(mission and mission.statistics or {}) do
+      if not listed[id] then ids[#ids + 1] = id end
+      listed[id] = true
+    end
   end
   return ids
 end

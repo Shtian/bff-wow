@@ -151,11 +151,11 @@ local function killOf(self, info, guid, signal, unit)
   unit = unit or self.rares.seen[guid] or self.elites.seen[guid]
   local elite = unit and unit.elite or nil
   info.elite = info.elite or elite
-  if BY_ID[npcId] then return { npcId = npcId, signal = signal, guid = guid, elite = elite } end
-  if unit and unit.rare then
-    return { npcId = npcId, signal = signal, guid = guid, elite = elite, unlisted = true, name = unit.name }
-  end
-  return nil, "notRare"
+  local kill = { npcId = npcId, signal = signal, guid = guid, elite = elite }
+  if BY_ID[npcId] then return kill end
+  if not (unit and unit.rare) then return nil, "notRare" end
+  kill.unlisted, kill.name = true, unit.name
+  return kill
 end
 
 local function readUnit(self, info, token)

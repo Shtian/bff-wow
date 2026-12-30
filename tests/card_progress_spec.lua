@@ -248,6 +248,17 @@ describe("What BFF sees for the Crew card", function()
     assert.equal("epicRares", ann.core:crewCard().squares[MIDDLE].key)
   end)
 
+  it("one kill once, also when a reload comes between the kill and the loot", function()
+    local net, ann = onCardWith("epicRares")
+    ann.core:rareKilled({ npcId = 1132, guid = "one" })
+    ann:logout()
+    net:run(5)
+    ann:login()
+    net:run(2)
+    ann.core:rareKilled({ npcId = 1132, guid = "one" })
+    assert.equal(1, keyed(ann).epicRares.count)
+  end)
+
   it("a rare elite, by the list or by how the game classifies it", function()
     for _, kill in ipairs({ { npcId = 10119 }, { npcId = 999, elite = true } }) do
       local _, ann = onCardWith("epicRareElite")

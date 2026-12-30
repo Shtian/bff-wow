@@ -37,6 +37,7 @@ function Statistics.start(core)
   end
   local frame = CreateFrame("Frame")
   frame:RegisterEvent("CRITERIA_UPDATE")
+  frame:RegisterEvent("PLAYER_REGEN_ENABLED")
   frame:SetScript("OnEvent", function() readSoon(SETTLE) end)
   readSoon(AFTER_LOGIN)
 end
