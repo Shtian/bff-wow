@@ -96,13 +96,8 @@ local function slay(client, npcId)
   client.core:rareKilled({ npcId = npcId, name = "Timber", zone = "Dun Morogh" })
 end
 
-local function leaveOutCrewCard(clients)
-  for _, client in ipairs(clients) do client.core.session.cardProgress = function() end end
-end
-
 local function playedCrew()
   local net, clients, ns = crew("Ann", "Bob", "Cat")
-  leaveOutCrewCard(clients)
   local ann, bob, cat = unpack(clients)
   visit(net, ann, ELWYNN)
   visit(net, ann, WESTFALL)
