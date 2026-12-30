@@ -290,6 +290,7 @@ Every file starts with `local _, ns = ...` and attaches itself to `ns`, the addo
   - A Paused Member leaves the channel, shows offline at once, catches up on resume, and can still leave the Crew.
   - Ten Members with three Characters each: the DIGEST fits one message.
 - **Diary** (`diary_spec`): through Core on FakeNet (`zones` maps a map to its zone), and `Diary.merge` directly, since it is pure.
+- **Quilt** (`card_tab_spec`): through Core on FakeNet. Who did a square is the one thing read from the saved quilt, as `diary_spec` reads the Diary: it's kept for a backup, and no screen shows it.
 - **Our story** (`story_spec`): through Core on FakeNet, by unpacking the link. `tests/fixtures/story-1.json` is what a small Crew's link must say. bffcamp.com's own tests read the same file.
 - **Framing** (`framing_spec`): splitting, reassembling in any order and interleaved, the 30 s loss report and what a chunk starts with, through Framing's own interface with a clock the spec moves.
 - **Outbox** (`outbox_spec`): the order above (short first, one friend at a time, each long message starting with another friend, a started message never interrupted or replaced, replacement by kind and friend, a reply never replaced), dropping a peer's chunks and everyone's, and moving on after 30 s with no callback, through the Outbox's own interface with a clock the spec moves. `sync_spec` checks it inside an instance through FakeNet: a DOING and a DIGEST handed over just after own DATA to 4 friends go out within seconds, ahead of the DATA.
