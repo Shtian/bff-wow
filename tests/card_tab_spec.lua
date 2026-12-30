@@ -328,6 +328,7 @@ describe("The saved quilt", function()
     patches[week - 5], patches[week - 6] = { keys = {} }, "torn"
     patches.last, ann:slot().quilt.told = {}, { w = "?" }
     ann:slot().quilt.earlier = { w = week - 1, prize = "a pony" }
+    patches[week - 1].prize = "a pony"
     patches[week - 7] = { keys = { "a", "b", "c", nil, "e", "f", "g", "h", "i" }, done = {}, cloth = {} }
     ann:reload()
     net:run(60)
@@ -335,6 +336,7 @@ describe("The saved quilt", function()
     assert.equal(1, #card.quilt)
     assert.is_true(card.quilt[1].isFinished)
     assert.is_nil(ann:slot().quilt.earlier)
+    assert.equal(CrewCard.prize(ann.core:crew().code, week - 1), ann.core:camp(300).prize)
   end)
 end)
 
@@ -499,6 +501,32 @@ describe("The prize", function()
     assert.same({}, cat.core:crewCard().quilt)
     toReset(net, ann)
     assert.is_nil(cat.core:camp(300).prize)
+  end)
+
+  it("is kept in the patch, whatever prizes are added later", function()
+    local net, clients = newCrew({ "Ann" })
+    local ann = clients[1]
+    local week, prize = weekOf(ann), CrewCard.prize(ann.core:crew().code, weekOf(ann))
+    finishCard(ann)
+    assert.equal(prize, ann:slot().quilt.patches[week].prize)
+    local prizeNow = CrewCard.prize
+    CrewCard.prize = function() return prize == "bard" and "feast" or "bard" end
+    toReset(net, ann)
+    local shown = ann.core:camp(300).prize
+    toReset(net, ann)
+    CrewCard.prize = prizeNow
+    assert.equal(prize, shown)
+    assert.equal(prize, ann:slot().quilt.patches[week].prize)
+    assert.is_nil(ann:slot().quilt.patches[week + 1].prize)
+  end)
+
+  it("in the patch turns to gold with an epic", function()
+    local _, clients = epicCrew({ "Ann" })
+    local ann = clients[1]
+    finishCard(ann)
+    assert.equal(CrewCard.prize(ann.core:crew().code, weekOf(ann)), ann:slot().quilt.patches[weekOf(ann)].prize)
+    finishEpic(ann)
+    assert.equal(CrewCard.GOLD, ann:slot().quilt.patches[weekOf(ann)].prize)
   end)
 
   it("isn't promised or shown with the Camp off", function()

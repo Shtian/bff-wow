@@ -36,7 +36,7 @@ local function isList(values, isValue)
 end
 
 local function isCloth(cloth)
-  return isList(cloth, isThread) and #cloth <= COLOURS
+  return isList(cloth, isThread)
 end
 
 local function isWin(win)
@@ -57,7 +57,10 @@ local function mended(saved)
   saved = isTable(saved) and saved or {}
   local patches = {}
   for week, patch in pairs(isTable(saved.patches) and saved.patches or {}) do
-    if isNumber(week) and isPatch(patch) then patches[week] = patch end
+    if isNumber(week) and isPatch(patch) then
+      patches[week] = patch
+      if not isPrize(patch.prize) then patch.prize = nil end
+    end
   end
   saved.patches = patches
   if not (isTable(saved.told) and isNumber(saved.told.w) and isTable(saved.told.d)) then saved.told = nil end
@@ -149,6 +152,10 @@ local function prizeFor(self, week, epic, card)
   return epic and CrewCard.GOLD or card and CrewCard.prize(self.slot.crew.code, week) or nil
 end
 
+local function keepPrize(self, week, patch)
+  if patch.epic or not patch.prize then patch.prize = prizeFor(self, week, patch.epic, patch.finished) end
+end
+
 local function rememberEarlier(self, week)
   local earlier = self.saved.earlier
   if earlier and earlier.w == week and earlier.prize == CrewCard.GOLD then return end
@@ -159,7 +166,7 @@ end
 
 local function wonAt(self, week)
   local patch, earlier = self.saved.patches[week], self.saved.earlier
-  if patch then return prizeFor(self, week, patch.epic, patch.finished) end
+  if patch then return patch.prize end
   return earlier and earlier.w == week and earlier.prize or nil
 end
 
@@ -174,7 +181,7 @@ end
 
 function Quilt:prizeWords(week)
   local patch = self.saved.patches[week]
-  local prize = patch and patch.epic and CrewCard.GOLD or CrewCard.prize(self.slot.crew.code, week)
+  local prize = patch and patch.prize or CrewCard.prize(self.slot.crew.code, week)
   return self.showsPrize() and CrewCard.PRIZE_WORDS[prize] or nil
 end
 
@@ -214,6 +221,7 @@ function Quilt:update(quiet)
       local filled = sew(self, week, patch)
       news[#news + 1] = finished(self, week, patch, quiet, week == thisWeek)
       news[#news + 1] = epicDone(self, week, patch, quiet, filled)
+      keepPrize(self, week, patch)
     else
       rememberEarlier(self, week)
     end
