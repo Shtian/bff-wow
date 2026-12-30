@@ -327,7 +327,7 @@ describe("Whispers to missing Members", function()
     assert.same(fullNames(members[2]), whispersTo(net, mark, members[1]))
   end)
 
-  it("go to the last played Character with a last name, and skip a Member with none", function()
+  it("go only to Characters with a last name, and skip a Member with none", function()
     local net, members = crewOf(3)
     members[2].character = character("Zed", { lastName = "Jones" })
     members[2]:play()
@@ -344,7 +344,62 @@ describe("Whispers to missing Members", function()
     nameless:logout()
     local mark = #net.wire
     net:run(6 * MINUTE)
-    assert.same({ "Zed Jones" }, whispersTo(net, mark))
+    assert.same({ members[2].name .. " Smith", "Zed Jones" }, whispersTo(net, mark))
+  end)
+
+  local DAY = 24 * 60 * MINUTE
+
+  local function switchTo(net, client, name, daysLater)
+    client:logout()
+    net:step(net.clock + (daysLater or 0) * DAY)
+    client.character = character(name)
+    client:login()
+    net:run(90)
+  end
+
+  it("try up to 4 Characters played in the last 30 days in the first round, then only the last played", function()
+    local net, members = crewOf(2)
+    local friend = members[2]
+    switchTo(net, friend, "Old")
+    for _, name in ipairs({ "Una", "Vic", "Wes", "Xia", "Yan" }) do switchTo(net, friend, name, name == "Una" and 31) end
+    friend:logout()
+    local mark = #net.wire
+    net:run(9 * MINUTE)
+    assert.same({ "Vic Smith", "Wes Smith", "Xia Smith", "Yan Smith" }, whispersTo(net, mark))
+    mark = #net.wire
+    net:run(10 * MINUTE)
+    assert.same({ "Yan Smith" }, whispersTo(net, mark))
+  end)
+
+  it("go to the last played Character even after 30 days, but not to older ones", function()
+    local net, members = crewOf(2)
+    switchTo(net, members[2], "Zed")
+    members[2]:logout()
+    members[1]:logout()
+    net:step(net.clock + 40 * DAY)
+    members[1]:login()
+    local mark = #net.wire
+    net:run(2 * MINUTE)
+    assert.same({ "Zed Smith" }, whispersTo(net, mark))
+  end)
+
+  it("bring two friends together who both switched to an Alt the other knows", function()
+    local net, members = crewOf(2)
+    local mains = { members[1].name, members[2].name }
+    for i, client in ipairs(members) do switchTo(net, client, "Alt" .. string.char(96 + i)) end
+    for i, client in ipairs(members) do switchTo(net, client, mains[i]) end
+    members[1]:logout()
+    members[2]:logout()
+    net:run(5)
+    for i, client in ipairs(members) do
+      client.character = character("Alt" .. string.char(96 + i))
+    end
+    members[1]:login()
+    moveUp(members[1])
+    members[2]:login()
+    net:run(2 * MINUTE)
+    assert.same({ 1, 1 }, generationsOf(members))
+    assert.is_true(allSeeEachOther(members))
   end)
 
   it("say each round in the sync trace", function()
