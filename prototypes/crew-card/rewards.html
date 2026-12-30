@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Edit rewards.html, camp.js and glyphs.js, then: node build.mjs -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Crew card: icons and rewards</title>
+<style>
+:root{color-scheme:light dark}*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 var(--font-sans,system-ui,sans-serif);color:var(--foreground,CanvasText)}
+h2{font-size:15px;margin:0 0 4px}p{margin:0 0 10px;max-width:68ch;color:var(--muted-foreground,GrayText)}
+section{margin-bottom:26px}
+#camp{width:100%;aspect-ratio:213/40;image-rendering:pixelated;display:block;border-radius:var(--radius,6px);background:#0e0d14}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--border,#8886);border-radius:6px;padding:4px 10px;cursor:pointer}button[aria-pressed=true]{background:var(--foreground,CanvasText);color:var(--background,Canvas)}:focus-visible{outline:2px solid var(--ring,#48f);outline-offset:2px}
+h3{font-size:12px;font-weight:600;margin:14px 0 6px;}h3::first-letter{text-transform:uppercase}
+.set{background:#0e0d14;color:#e8e6e3;border-radius:var(--radius,6px);padding:4px 16px 16px}
+.glyphs{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px 14px}
+.g{display:flex;gap:10px;align-items:center;font-size:13px;line-height:1.25}.g canvas{width:33px;height:33px;image-rendering:pixelated;flex:none}
+</style></head><body>
+<section><h2>One prize a week</h2><p>Finish the card and the Camp changes for a week. Then it's gone, and the next card has another prize.</p>
+<canvas id="camp" role="img" aria-label="The Camp"></canvas><div class="row" id="prizes"></div></section>
+<section><h2>The icons</h2><p>One pixel icon per type of mission, in the Feed's art. Missions that ask for the same thing share one.</p><div class="set" id="set"></div></section>
+<script>/*CODE*/</script><script>
+const SPRITES=/*SPRITES*/{},ASSETS=/*ASSETS*/{};window.SPRITES=SPRITES;
+const el=(i)=>document.getElementById(i),C=["#3fc7eb","#f48cba","#ff7c0a","#c69b6d","#aad372","#8788ee"];
+const members=[{color:C[0]},{color:C[1]},{color:C[2],asleep:1},{color:C[3],asleep:1}];
+let prize="bard";
+const list=()=>el("prizes").innerHTML=[["","No prize"],...Camp.PRIZES].map(([k,n])=>`<button data-p="${k}" aria-pressed="${k===prize}">${n}</button>`).join("");list();
+const draw=(t)=>Camp.draw(el("camp"),{prize,members},t);
+const paint=(cv,name)=>{cv.width=cv.height=11;const g=Glyphs.outlined(Glyphs.GLYPHS[name]),c=cv.getContext("2d"),x=11-g[0].length>>1,y=11-g.length>>1;g.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=="."){c.fillStyle=Glyphs.PAL[ch];c.fillRect(x+i,y+j,1,1)}}))};
+const seen=new Set(),groups=[...Object.entries(Card.DECK).map(([k,v])=>[k,v.squares]),["Raids, as epics",Card.RAIDS]];
+el("set").innerHTML=groups.map(([k,list])=>{const by={};list.forEach(s=>(by[Glyphs.OF[s.id]]??=[]).push(s.text));return `<h3>${k}</h3><div class="glyphs">${Object.entries(by).map(([g,t])=>`<div class="g"><canvas data-g="${g}"></canvas><span>${t.join("<br>")}</span></div>`).join("")}</div>`}).join("");
+document.querySelectorAll("[data-g]").forEach(c=>paint(c,c.dataset.g));
+const still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+Camp.load(ASSETS).then(()=>{let t=0;draw(0);document.addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(b){prize=b.dataset.p;list();document.querySelector(`[data-p="${prize}"]`).focus();draw(t)}});if(!still)setInterval(()=>draw(++t),170)});
+</script></body></html>
