@@ -242,6 +242,52 @@ describe("A Member on two computers", function()
   end)
 end)
 
+describe("A Crew that changed channel while you played on another computer", function()
+  local function backOnTheOldChannel()
+    local ns = load()
+    local net = ns.FakeNet.new({ clock = 1000000, channels = true })
+    local function add(name)
+      return net:add(name, { version = ns.SplitCrew.FIRST_VERSION, character = {
+        guid = "Player-0-" .. name, name = name, lastName = "Smith", classFilename = "WARRIOR",
+        level = 10, xp = 0, maxXp = 1000, zone = "Durotar", deaths = 0,
+      } }):login()
+    end
+    local ann, bob = add("Ann"), add("Bob")
+    bob:join(ann:join())
+    net:run(90)
+    local laptop = copied(ann.db)
+    ann.core:channelBroken()
+    bob.core:channelBroken()
+    net:run(90)
+    useOtherComputer(net, ann, laptop)
+    ann:login()
+    ann.events = {}
+    return net, ann, bob, ns
+  end
+
+  it("moves BFF there when a friend sends back your own record, before and after it has caught up", function()
+    for _, wait in ipairs({ 2, SETTLED }) do
+      local net, ann, bob, ns = backOnTheOldChannel()
+      local newer = lastDataFrom(net, ann)
+      net:run(wait)
+      ann.core:received(ns.Codec.encode({ type = "DATA", from = bob.memberId, records = { newer } }), "Bob")
+      net:run(SETTLED)
+      assert.equal(1, ann.core:crew().generation)
+      assert.equal(1, ann:count("crewChanged"))
+      assert.is_true(ann:rowFor(bob).online)
+      assert.is_true(bob:rowFor(ann).online)
+    end
+  end)
+
+  it("moves BFF there once when your own record and a friend's say so together", function()
+    local net, ann, bob, ns = backOnTheOldChannel()
+    local records = { lastDataFrom(net, ann), lastDataFrom(net, bob) }
+    net:run(SETTLED)
+    ann.core:received(ns.Codec.encode({ type = "DATA", from = bob.memberId, records = records }), "Bob")
+    assert.equal(1, ann:count("crewChanged"))
+  end)
+end)
+
 describe("Friends holding different copies of your record", function()
   it("count what you did here once", function()
     local net, ann, others = crew(2)

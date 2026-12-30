@@ -269,13 +269,18 @@ function CrewSession:moveUpTo(generation, from)
   return true
 end
 
-function CrewSession:raiseGeneration(quiet)
+function CrewSession:raiseGeneration()
   local highest, from = self.ledger:highestGeneration()
-  if not self:moveUpTo(highest, from and ("%s's record"):format(self.ledger:record(from).displayName or from)) then
-    return false
-  end
-  if not quiet then self.listener("crewChanged") end
-  return true
+  return self:moveUpTo(highest, from and ("%s's record"):format(self.ledger:record(from).displayName or from))
+end
+
+local function generationOf(self)
+  local crew = self.slot.crew
+  return crew and crew.generation or 0
+end
+
+local function announceMoveFrom(self, generation)
+  if generationOf(self) ~= generation then self.listener("crewChanged") end
 end
 
 function CrewSession:unheardSearchDue(linkUp)
@@ -334,7 +339,9 @@ function CrewSession:tick()
   local host = self.host
   if self.playTimes:tick() then self.playTimesDue = true end
   if self:writePlayTimes() then self:ownChanged("playTimes", "later") end
+  local generation = generationOf(self)
   self.gossip:tick()
+  announceMoveFrom(self, generation)
   if self.splitCrew then self.splitCrew:tick(canReachCrew(self)) end
   host.shareLive()
   if self.feed:tick() then
@@ -477,6 +484,7 @@ end
 
 function CrewSession:dataReceived(records, from, whispered)
   local changed = false
+  local generation = generationOf(self)
   local alone = self.slot.crew ~= nil and not self.ledger:knowsOthers()
   for _, record in ipairs(records) do
     if mergeRecord(self, record, from) then changed = true end
@@ -486,6 +494,7 @@ function CrewSession:dataReceived(records, from, whispered)
   end
   if changed then
     self:raiseGeneration()
+    announceMoveFrom(self, generation)
     self:noticeCrewChat()
     if alone then noteWalkIn(self, records) end
     self:checkGoals()
