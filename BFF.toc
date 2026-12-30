@@ -29,6 +29,8 @@ Core/Commands.lua
 Core/Changelog.lua
 Core/CrewCode.lua
 Core/PlayTimes.lua
+Core/Missions.lua
+Core/CrewCard.lua
 Core/Professions.lua
 Core/Catches.lua
 Core/Look.lua

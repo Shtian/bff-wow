@@ -2,7 +2,7 @@
 
 Answers [Crew card: a weekly card of nine squares the whole Crew fills together](https://github.com/Shtian/bff-wow/issues/516).
 
-**Status:** designed, not built. The rules, the look, the icons and the prizes are chosen. Prototypes: `prototypes/crew-card.html` (the card, with walkthroughs) and `prototypes/crew-card-rewards.html` (the icons and the prizes), both built from `prototypes/crew-card/`. The only part in the addon so far is `/bffdev stats`, which checks what the game counts.
+**Status:** being built. The rules and the record field are in (`Core/Missions.lua`, `Core/CrewCard.lua`), and nothing shows to players yet. The rules, the look, the icons and the prizes are chosen. Prototypes: `prototypes/crew-card.html` (the card, with walkthroughs) and `prototypes/crew-card-rewards.html` (the icons and the prizes), both built from `prototypes/crew-card/`. `/bffdev stats` checks what the game counts.
 
 ## The idea in one line
 
@@ -10,7 +10,7 @@ Every week the whole Crew gets the same card of nine squares. Anyone can do any 
 
 ## Words
 
-For `CONTEXT.md` when it's built:
+In `CONTEXT.md`:
 
 - **Crew card**: the week's nine squares, the same for the whole Crew.
 - **Square**: one place on the card, with one **mission** on it. (A quest is never called a mission.)
@@ -30,7 +30,9 @@ For `CONTEXT.md` when it's built:
 
 ### Drawing the card
 
-Each group is one shuffled ring per Crew, walked a few squares a week: two each from adventure, danger and craft, one each from camp and silly. Two missions of one kind never meet on a card. A mission is away at least five weeks. The draw must give the same card on every client, so the pool, its order and the shuffle are part of the protocol: changing any of them changes the card for clients on that version. A changed pool therefore starts at a Monday named in the code, for everyone who has updated.
+Each group is one shuffled ring per Crew, walked a few squares a week: two each from adventure, danger and craft, one each from camp and silly. Two missions of one kind in a group never meet on a card. (Across groups they can: "Gain a level" and "Gain a level without dying" are in different rings.) A mission is away at least five weeks. The draw must give the same card on every client, so the pool, its order and the shuffle are part of the protocol: changing any of them changes the card for clients on that version. A changed pool therefore starts at a Monday named in the code, for everyone who has updated.
+
+A raid BFF can't see cleared, because its final boss isn't in `Core/Dungeons.lua` yet, is drawn as "Clear any raid" until it is. Only the middle can differ between versions then, and it's a bonus.
 
 On the Hardcore Ruleset, the missions that need a death are left out of the ring: `die`, `fall` and `drown`.
 
