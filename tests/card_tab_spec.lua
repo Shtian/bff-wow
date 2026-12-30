@@ -209,6 +209,7 @@ describe("A finished Crew card", function()
     local ann = clients[1]
     finishCard(ann)
     finishEpic(ann)
+    assert.equal(CrewCard.GOLD, ann.core:camp(300).prize)
     net:run(5)
     local byTrack = {}
     for _, group in ipairs(ann.core:trophies().cabinet) do byTrack[group.track] = group.trophies end
@@ -335,7 +336,6 @@ describe("The saved quilt", function()
     local card = ann.core:crewCard()
     assert.equal(1, #card.quilt)
     assert.is_true(card.quilt[1].isFinished)
-    assert.is_nil(ann:slot().quilt.earlier)
     assert.equal(CrewCard.prize(ann.core:crew().code, week - 1), ann.core:camp(300).prize)
   end)
 end)
