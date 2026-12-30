@@ -25,16 +25,30 @@ local function isThread(thread)
   return isTable(thread) and isText(thread.class) and isNumber(thread.shade) and (thread.by == nil or isText(thread.by))
 end
 
+local function isList(values, isValue)
+  if not isTable(values) then return false end
+  local count = 0
+  for _ in pairs(values) do count = count + 1 end
+  for i = 1, count do
+    if not isValue(values[i]) then return false end
+  end
+  return true
+end
+
 local function isCloth(cloth)
-  return every(cloth, isNumber, isThread)
+  return isList(cloth, isThread) and #cloth <= COLOURS
 end
 
 local function isWin(win)
   return win == nil or isTable(win) and isNumber(win.time) and isNumber(win.seen)
 end
 
+local function isPrize(prize)
+  return isText(prize) and CrewCard.PRIZE_WORDS[prize] ~= nil
+end
+
 local function isPatch(patch)
-  return isTable(patch) and every(patch.keys, isNumber, isText) and #patch.keys == CrewCard.TO_FINISH + 1
+  return isTable(patch) and isList(patch.keys, isText) and #patch.keys == CrewCard.TO_FINISH + 1
     and every(patch.done, isText, isNumber) and every(patch.cloth, isText, isCloth)
     and isWin(patch.finished) and isWin(patch.epic) and (patch.epic == nil or isText(patch.epic.key))
 end
@@ -47,6 +61,8 @@ local function mended(saved)
   end
   saved.patches = patches
   if not (isTable(saved.told) and isNumber(saved.told.w) and isTable(saved.told.d)) then saved.told = nil end
+  local earlier = saved.earlier
+  if not (isTable(earlier) and isNumber(earlier.w) and isPrize(earlier.prize)) then saved.earlier = nil end
   return saved
 end
 
@@ -129,16 +145,22 @@ local function finished(self, week, patch, quiet, isThisWeek)
     or "The Crew finished last week's card!" }
 end
 
+local function prizeFor(self, week, epic, card)
+  return epic and CrewCard.GOLD or card and CrewCard.prize(self.slot.crew.code, week) or nil
+end
+
+local function rememberEarlier(self, week)
+  local earlier = self.saved.earlier
+  if earlier and earlier.w == week and earlier.prize == CrewCard.GOLD then return end
+  local filled = CrewCard.fill(self.slot.crew.code, week, self.card:keysOf(week), self.ledger:crewRecords())
+  local prize = prizeFor(self, week, filled.epic, filled.finishedAt)
+  if prize then self.saved.earlier = { w = week, prize = prize } end
+end
+
 local function wonAt(self, week)
-  local code, patch = self.slot.crew.code, self.saved.patches[week]
-  local epic, card
-  if patch then
-    epic, card = patch.epic, patch.finished
-  else
-    local filled = CrewCard.fill(code, week, self.card:keysOf(week), self.ledger:crewRecords())
-    epic, card = filled.epic, filled.finishedAt
-  end
-  return epic and CrewCard.GOLD or card and CrewCard.prize(code, week) or nil
+  local patch, earlier = self.saved.patches[week], self.saved.earlier
+  if patch then return prizeFor(self, week, patch.epic, patch.finished) end
+  return earlier and earlier.w == week and earlier.prize or nil
 end
 
 function Quilt:prize()
@@ -192,6 +214,8 @@ function Quilt:update(quiet)
       local filled = sew(self, week, patch)
       news[#news + 1] = finished(self, week, patch, quiet, week == thisWeek)
       news[#news + 1] = epicDone(self, week, patch, quiet, filled)
+    else
+      rememberEarlier(self, week)
     end
   end
   self.week = thisWeek

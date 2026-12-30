@@ -279,6 +279,32 @@ describe("The Camp", function()
     assert.is_true(sawNoGuest)
   end)
 
+  it("leaves out a season's piece where the feast or the fair stands, and keeps it elsewhere", function()
+    local _, clients = crew({ "Ann", "Bob" })
+    local core = clients[1].core
+    local kept, dropped = 0, 0
+    for _, season in ipairs({ "winter", "autumn", "midsummer" }) do
+      core:forceSeason(season)
+      for columns = 128, 375 do
+        core:forcePrize("off")
+        local plain = core:camp(columns).decor
+        for _, prize in ipairs({ "feast", "fair" }) do
+          core:forcePrize(prize)
+          local view = core:camp(columns)
+          if view.decor then kept = kept + 1 elseif plain then dropped = dropped + 1 end
+          for _, piece in ipairs(view.decor or {}) do
+            for _, stand in ipairs(view.stands) do
+              local apart = piece.x + layout[piece.key] <= stand.x or stand.x + layout[stand.key] <= piece.x
+              assert.is_true(apart or stand.key == "balloon", ("%s, %s at %d"):format(season, prize, columns))
+            end
+          end
+        end
+      end
+    end
+    assert.is_true(kept > 0)
+    assert.is_true(dropped > 0)
+  end)
+
   describe("graves", function()
     it("mark each death in the last day, beside the Member, and go after it", function()
       local net, clients = crew({ "Ann", "Bob" })

@@ -302,6 +302,13 @@ local function standsOf(prize, leftEdge, rightEdge, tent)
   return list[1] and list or nil
 end
 
+local function isBehindStand(x, width, stands)
+  for _, stand in ipairs(stands or {}) do
+    if stand.key ~= "balloon" and x < stand.x + LAYOUT[stand.key] and stand.x < x + width then return true end
+  end
+  return false
+end
+
 local function arrange(rows, entries, now, columns, options, petted)
   columns = math.max(1, math.floor(columns))
   local leftEdge = math.floor(columns / 2)
@@ -433,7 +440,7 @@ local function arrange(rows, entries, now, columns, options, petted)
   local decor = season and (options.tent == false or view.tent) and season.decor or {}
   for _, key in ipairs(decor) do
     local x = placeOn(roomier(left, right), DECOR[key].width, 0, nil, nil, nil, DECOR[key].gap)
-    if x then
+    if x and not isBehindStand(x, DECOR[key].width, view.stands) then
       view.decor = view.decor or {}
       view.decor[#view.decor + 1] = { key = key, x = x }
     end

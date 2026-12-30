@@ -3351,6 +3351,7 @@ const luaColor = (color) => hex(color).map((v) => +(v / 255).toFixed(3)).join(",
 const skyColor = (look) => luaColor(look.sky[0]);
 // A Camp name sits on a tag in the outline's black, with a lighter lip along its top.
 const NAME_TAG = { fill: PAL.K, lip: "#1d1a26" };
+const PRIZE = { green: PAL.L, gold: PAL.G, pale: PAL.W, pink: PAL.P, blue: PAL.F, grey: PAL.Z, bardCloth: "#70b861" };
 const lines = placed.map((s) => `    ${s.name} = { ${s.x}, ${s.y}, ${s.w}, ${s.h} },`);
 const flameNames = (prefix) => FIRE.map((_, i) => `"${prefix}${i + 1}"`).join(", ");
 const vignetteLines = vignettes.art.map((v) =>
@@ -3489,6 +3490,9 @@ ${luaFrames(FIGHT, FIGHT_SLOTS)}
     lights = ${LIGHTS.length},
   },
   sky = { night = { ${skyColor(NIGHT)} }, day = { ${skyColor(DAY)} } },
+  prize = {
+${Object.entries(PRIZE).map(([name, color]) => `    ${name} = { ${luaColor(color)} },`).join("\n")}
+  },
   nameTag = { fill = { ${luaColor(NAME_TAG.fill)} }, lip = { ${luaColor(NAME_TAG.lip)} } },
   lidDefault = { ${luaColor(FIRELIGHT.lidDefault)} },
 }

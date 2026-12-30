@@ -162,20 +162,21 @@ local AWAY = { x = -1, row = 1, every = 6 }
 local ALT = { x = -1, row = 1 }
 local SPARK_ROW = { seated = 13, asleep = 4 }
 local FORM = {
-  wolf = { puff = "spirit", trot = {
+  wolf = { puff = "spirit", hat = { x = 9, top = 0 }, trot = {
     { sprite = "wolfRun1", glow = "wolfGlow1" },
     { sprite = "wolfPass1", glow = "wolfPassGlow1" },
     { sprite = "wolfRun2", glow = "wolfGlow2" },
     { sprite = "wolfPass2", glow = "wolfPassGlow2" },
   } },
-  bear = { idle = { "bearStand1", "bearStand2" }, breathe = true, swipe = true },
-  cat = { idle = { "catElf1", "catElf2" }, horde = { "catLion1", "catLion2" } },
-  travel = { trot = {
+  bear = { hat = { x = 10, top = 0 }, rearingHat = { x = 5, top = 0 }, idle = { "bearStand1", "bearStand2" },
+    breathe = true, swipe = true },
+  cat = { hat = { x = 8, top = 2 }, idle = { "catElf1", "catElf2" }, horde = { "catLion1", "catLion2" } },
+  travel = { hat = { x = 10, top = 0 }, trot = {
     { sprite = "travelRun1" }, { sprite = "travelPass1" },
     { sprite = "travelRun2" }, { sprite = "travelPass2" },
   } },
-  seal = { idle = { "seal1", "seal2" } },
-  moonkin = { idle = { "moonkin1", "moonkin2" } },
+  seal = { hat = { x = 9, top = 0 }, idle = { "seal1", "seal2" } },
+  moonkin = { hat = { x = 3, top = 2 }, idle = { "moonkin1", "moonkin2" } },
 }
 local BREATHE_TICKS = 9
 local BLINK = { every = 24, ticks = 3 }
@@ -986,13 +987,19 @@ local function drawArrival(scene, parts, actor, f, played)
   return x, top, headTop
 end
 
+function Prize.drawFormHat(scene, parts, hat, left, body, mirrored)
+  local width = Sheet.sprites.partyHat[3]
+  return Prize.drawHat(scene, parts, left + (mirrored and body[3] - hat.x - width or hat.x),
+    ROW.standing + body[4] - hat.top - 1)
+end
+
 local function drawForm(scene, parts, actor, f)
   local form, unit = FORM[actor.form], scene.unit
   local seed = math.abs(actor.x)
   local right = actor.x > 0
   local x, mirrored = actor.x, right
   local name, glow
-  local clawing = false
+  local clawing, hat = false, form.hat
   if form.trot then
     local step = math.floor(f / TROT.step)
     local p = (step + seed) % (TROT.span * 2)
@@ -1006,7 +1013,7 @@ local function drawForm(scene, parts, actor, f)
     local phase = (f + seed * 9) % SWIPE.every
     if form.swipe and phase < SWIPE.rear + SWIPE.swipe + SWIPE.after then
       clawing = phase >= SWIPE.rear and phase < SWIPE.rear + SWIPE.swipe
-      name = clawing and "bearSwipe" or "bearRear"
+      name, hat = clawing and "bearSwipe" or "bearRear", form.rearingHat
     else
       local frames = form.horde and scene.horde and form.horde or form.idle
       local beat
@@ -1036,7 +1043,7 @@ local function drawForm(scene, parts, actor, f)
     put(scene, parts.front, mirrored and left + s[3] - CLAWS.x - claws[3] or left + CLAWS.x,
       ROW.standing + s[4] - CLAWS.row - claws[4])
   end
-  return ROW.standing + s[4]
+  return math.max(ROW.standing + s[4], Prize.drawFormHat(scene, parts, hat, left, s, mirrored) or 0)
 end
 
 local function drawPuff(scene, parts, actor)
@@ -1902,10 +1909,11 @@ function Prize.skyClear(scene)
 end
 
 function Prize.draw(scene, f)
-  local prize = scene.view.prize
-  if scene.prizeDrawn and scene.prizeDrawn ~= prize then ns.CampPrizes.hide(scene.prizeParts) end
-  scene.prizeDrawn = prize
-  if not prize then return end
+  if scene.prizeView ~= scene.view then
+    scene.prizeView = scene.view
+    if scene.prizeParts then ns.CampPrizes.hide(scene.prizeParts) end
+  end
+  if not scene.view.prize then return end
   scene.prizeParts = scene.prizeParts or ns.CampPrizes.parts(scene.paper)
   local canvas = scene.prizeCanvas
   canvas.fire, canvas.columns, canvas.rows = scene.fire, scene.view.columns, rowsOf(scene)

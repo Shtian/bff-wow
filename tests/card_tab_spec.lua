@@ -327,6 +327,8 @@ describe("The saved quilt", function()
     local week = ann.core:crewCard().week
     patches[week - 5], patches[week - 6] = { keys = {} }, "torn"
     patches.last, ann:slot().quilt.told = {}, { w = "?" }
+    ann:slot().quilt.earlier = { w = week - 1, prize = "a pony" }
+    patches[week - 7] = { keys = { "a", "b", "c", nil, "e", "f", "g", "h", "i" }, done = {}, cloth = {} }
     ann:reload()
     net:run(60)
     local card = ann.core:crewCard()
@@ -420,6 +422,10 @@ describe("The prize", function()
     return client.core:crewCard().week
   end
 
+  local function tellsPrize(entry, prize)
+    return entry.text:find(ns.Text.sentence(CrewCard.PRIZE_WORDS[prize]), 1, true) ~= nil
+  end
+
   it("starts when the card is finished, and ends after the week that follows", function()
     local net, clients = newCrew({ "Ann", "Bob" })
     local ann, bob = clients[1], clients[2]
@@ -429,6 +435,7 @@ describe("The prize", function()
     assert.is_nil(ann.core:camp(300).prize)
     finish(ann, 9)
     net:run(70)
+    assert.is_true(tellsPrize(kept(ann, "card")[1], prize))
     for _, client in ipairs(clients) do
       assert.equal(prize, client.core:camp(300).prize)
       assert.equal(prize, client.core:pocketCamp().prize)
@@ -456,7 +463,7 @@ describe("The prize", function()
     assert.equal("gold", ann.core:camp(300).prize)
     finishCard(ann)
     assert.equal("gold", ann.core:camp(300).prize)
-    assert.equal("The Crew finished this week's card!", kept(ann, "card")[1].text)
+    assert.is_false(tellsPrize(kept(ann, "card")[1], CrewCard.prize(ann.core:crew().code, weekOf(ann))))
   end)
 
   it("is there for someone who joins the week after", function()
@@ -471,6 +478,28 @@ describe("The prize", function()
     assert.equal(prize, cat.core:camp(300).prize)
   end)
 
+  it("stays for them when a friend who earned it leaves", function()
+    local net, clients = newCrew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    finishCard(ann, 9)
+    finish(bob, 9)
+    net:run(70)
+    local prize = ann.core:camp(300).prize
+    toMonday(net, ann)
+    local cat = net:add("Cat"):login()
+    cat:join(ann.core:crew().code)
+    net:run(60)
+    bob.core:leaveCrew()
+    net:run(70)
+    assert.equal(prize, cat.core:camp(300).prize)
+    cat:reload()
+    net:run(60)
+    assert.equal(prize, cat.core:camp(300).prize)
+    assert.same({}, cat.core:crewCard().quilt)
+    toMonday(net, ann)
+    assert.is_nil(cat.core:camp(300).prize)
+  end)
+
   it("isn't promised or shown with the Camp off", function()
     local _, clients = newCrew({ "Ann" })
     local ann = clients[1]
@@ -479,7 +508,7 @@ describe("The prize", function()
     assert.is_nil(ann.core:crewCard().stake)
     finishCard(ann)
     assert.is_nil(ann.core:prize())
-    assert.equal("The Crew finished this week's card!", kept(ann, "card")[1].text)
+    assert.is_false(tellsPrize(kept(ann, "card")[1], CrewCard.prize(ann.core:crew().code, weekOf(ann))))
   end)
 
   it("has words for every prize", function()

@@ -12,13 +12,7 @@ CampPrizes.FLAMES = {
   greenFire = Sheet.flames.fel,
 }
 
-local GREEN = { 0.44, 0.89, 0.44 }
-local GOLD = { 1, 0.82, 0.29 }
-local PALE = { 1, 0.95, 0.77 }
-local PINK = { 0.95, 0.72, 0.82 }
-local BLUE = { 0.5, 0.77, 0.93 }
-local GREY = { 0.68, 0.67, 0.72 }
-local BARD_CLOTH = { 0.44, 0.72, 0.38 }
+local COLOR = Sheet.prize
 
 local ROW = { table = 12, fairTent = 12, whelp = 3, seat = 3, bard = 4, lute = 5, note = 18 }
 local BALLOON = { drop = 13, bob = 6, string = 14, stringAt = 3 }
@@ -27,10 +21,10 @@ local NOTES = { count = 3, lasts = 24, late = 8, from = { 1, 9, 4 }, fadeFrom = 
 local LUTE_X = 1
 local BREATH = { every = 16, ticks = 8, row = 12 }
 local SPARKS = { count = 10, rises = 27, apart = 11, spread = 5 }
-local SPARK_COLORS = { gold = { GOLD, PALE }, greenFire = { GREEN, GREEN } }
+local SPARK_COLORS = { gold = { COLOR.gold, COLOR.pale }, greenFire = { COLOR.green } }
 local ROCKET = { every = 30, burstAt = 8, endsAt = 18, reach = 7, sparks = 12, from = 14, edge = 9, top = 8, step = 3,
   fadeAt = 14, dayAlpha = 0.8 }
-local ROCKET_COLORS = { GOLD, PINK, BLUE, GREEN }
+local ROCKET_COLORS = { COLOR.gold, COLOR.pink, COLOR.blue, COLOR.green }
 local LIGHTS = { hold = 3, drift = 4, lead = 16, clear = 2, dayAlpha = 0.45 }
 
 function CampPrizes.hops(actor, f)
@@ -55,7 +49,7 @@ function CampPrizes.parts(paper)
   }
   for i = 1, 5 do parts.stands[i] = paper.sprite("BORDER", -1) end
   for i = 1, NOTES.count do parts.notes[i] = paper.sprite("OVERLAY", 0) end
-  parts.cloth:SetVertexColor(BARD_CLOTH[1], BARD_CLOTH[2], BARD_CLOTH[3])
+  parts.cloth:SetVertexColor(COLOR.bardCloth[1], COLOR.bardCloth[2], COLOR.bardCloth[3])
   return parts
 end
 
@@ -81,7 +75,7 @@ local function drawStands(canvas, parts, stands, f)
       strings = strings + 1
       local row = canvas.rows - BALLOON.drop - strings % 2 * 2 + math.floor(math.sin(f / BALLOON.bob + i) + 0.5)
       canvas.paint(parts.stands[i], stand.gold and "balloonGold" or "balloonRed", stand.x, row)
-      dot(canvas, parts.strings[strings], GREY, 1, stand.x + BALLOON.stringAt, BALLOON.string, 1, row - BALLOON.string)
+      dot(canvas, parts.strings[strings], COLOR.grey, 1, stand.x + BALLOON.stringAt, BALLOON.string, 1, row - BALLOON.string)
     end
   end
 end
@@ -106,7 +100,7 @@ local function drawWhelp(canvas, parts, name, x, f)
   canvas.paint(parts.whelp, name, x, ROW.whelp, mirrored)
   local t = f % BREATH.every
   if t < BREATH.ticks then
-    dot(canvas, parts.breath, name == "whelpGold" and PALE or GREY, 1, mirrored and x - 2 or x + LAYOUT.whelp,
+    dot(canvas, parts.breath, name == "whelpGold" and COLOR.pale or COLOR.grey, 1, mirrored and x - 2 or x + LAYOUT.whelp,
       BREATH.row + math.floor(t / 2), 2, 1)
   else
     parts.breath:Hide()
@@ -129,12 +123,12 @@ local function drawFireworks(canvas, parts, f, clear, isDay)
   local color, bright = ROCKET_COLORS[nth % #ROCKET_COLORS + 1], isDay and ROCKET.dayAlpha or 1
   for i, spark in ipairs(parts.rocket) do
     if at < ROCKET.burstAt and i == 1 then
-      dot(canvas, spark, PALE, bright, x, ROCKET.from + math.floor((high - ROCKET.from) * at / ROCKET.burstAt))
+      dot(canvas, spark, COLOR.pale, bright, x, ROCKET.from + math.floor((high - ROCKET.from) * at / ROCKET.burstAt))
     elseif at >= ROCKET.burstAt and at < ROCKET.endsAt then
       local reach, turn = math.min(ROCKET.reach, at - ROCKET.burstAt + 1), i * 2 * math.pi / ROCKET.sparks
       local fall = math.max(0, at - ROCKET.fadeAt + 1) / 2
       local row = high + math.floor(math.sin(turn) * reach * 0.8 - fall + 0.5)
-      dot(canvas, spark, at > ROCKET.fadeAt and i % 2 == 1 and PALE or color, row < canvas.rows and bright or 0,
+      dot(canvas, spark, at > ROCKET.fadeAt and i % 2 == 1 and COLOR.pale or color, row < canvas.rows and bright or 0,
         x + math.floor(math.cos(turn) * reach + 0.5), row)
     else
       spark:Hide()
@@ -154,10 +148,10 @@ end
 local function drawLights(canvas, parts, f, clear, isDay)
   local lead, rest = parts.lights[1], parts.lights[2]
   local alpha = isDay and LIGHTS.dayAlpha or 1
-  if parts.shade ~= alpha then
+  if canvas.lightsAlpha ~= alpha then
     ns.Skin.gradient(lead, "HORIZONTAL", { 1, 1, 1, 0 }, { 1, 1, 1, alpha })
     rest:SetVertexColor(1, 1, 1, alpha)
-    parts.shade = alpha
+    canvas.lightsAlpha = alpha
   end
   stretch(canvas, lead, clear, clear + LIGHTS.lead, f)
   stretch(canvas, rest, clear + LIGHTS.lead, canvas.columns, f)

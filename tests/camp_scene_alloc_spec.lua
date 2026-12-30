@@ -103,7 +103,9 @@ describe("The Camp band's animation", function()
     end
   end
 
-  for _, prize in ipairs({ "feast", "bard", "lights", "whelp", "hats", "fair", "greenFire", "fireworks", "gold" }) do
+  local CrewCard = load().CrewCard
+  local prizes = { CrewCard.GOLD, unpack(CrewCard.PRIZES) }
+  for _, prize in ipairs(prizes) do
     it("allocates next to nothing per frame with a prize: " .. prize, function()
       local core = clients[1].core
       core:forceSeason("off")
