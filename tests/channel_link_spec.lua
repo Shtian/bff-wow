@@ -1439,6 +1439,16 @@ describe("The channel link", function()
       assert.equal(0, core.count("joinFailed"))
     end)
 
+    it("counts a second refusal that comes late", function()
+      local answers = { "NOT_ALLOWED_IN_CHANNEL", "none" }
+      local game, _, core = joining(function() return table.remove(answers, 1) end)
+      game.advance(30)
+      assert.equal(0, core.count("channelBroken"))
+      game.fire("CHAT_MSG_CHANNEL_NOTICE", crewNotice("NOT_ALLOWED_IN_CHANNEL", CHANNEL))
+      assert.equal(2, game.joins)
+      assert.equal(1, core.count("channelBroken"))
+    end)
+
     it("stays in the channel when the game lets BFF in on the second try", function()
       local answers = { "NOT_ALLOWED_IN_CHANNEL", "YOU_CHANGED" }
       local game, link, core = joining(function() return table.remove(answers, 1) end)

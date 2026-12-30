@@ -236,8 +236,8 @@ local function leaveAndRejoin(name, why)
 end
 
 local function joinTimedOut(name, numbered)
-  refusals = 0
   if noticed and tries < MAX_JOINS then
+    refusals = 0
     leaveAndRejoin(name, ("join not confirmed after %d s"):format(JOIN_TIMEOUT))
   elseif noticed then
     fail("stuckChannel", ("not confirmed after %d joins"):format(tries))
