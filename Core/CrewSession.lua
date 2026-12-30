@@ -39,7 +39,7 @@ function CrewSession.new(host, id, slot, initialLogin, reloaded)
     statistics = host.statistics, hardcore = host.hardcore,
   })
   self.quilt = ns.Quilt.new({
-    slot = slot, ledger = self.ledger, now = host.now, card = self.card, following = self.feed:isSettled(),
+    slot = slot, ledger = self.ledger, now = host.now, weeks = host.cardWeek, card = self.card, following = self.feed:isSettled(),
   })
   self.goals = ns.Goals.new(slot, self.ledger, host.now, host.maxLevel, self.quilt)
   self.diary = ns.Diary.new({

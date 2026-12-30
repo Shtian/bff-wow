@@ -759,7 +759,7 @@ function Core:crewCard()
   if not session.slot.crew then return nil end
   return ns.CardView.of({
     code = session.slot.crew.code, quilt = session.quilt, card = session.card, ledger = session.ledger,
-    now = self.now(), utcOffset = self.utcOffset,
+    now = self.now(), weeks = self.cardWeek, utcOffset = self.utcOffset,
   })
 end
 

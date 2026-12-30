@@ -1,5 +1,8 @@
 local load = require("tests.load")
 
+local NEW_YEAR = 1000
+local WEEK_WITHOUT_SQUARES = NEW_YEAR + 7 * 86400
+
 local function playing(name, level, extra)
   local character = {
     guid = "Player-0-" .. name, name = name, classFilename = "WARRIOR",
@@ -9,9 +12,9 @@ local function playing(name, level, extra)
   return character
 end
 
-local function crew(names, levels)
+local function crew(names, levels, clock)
   local ns = load()
-  local net = ns.FakeNet.new()
+  local net = ns.FakeNet.new({ clock = clock or WEEK_WITHOUT_SQUARES })
   local clients = {}
   for i, name in ipairs(names) do
     local level = levels and levels[name]
@@ -73,7 +76,7 @@ end
 
 describe("While you were away", function()
   it("dates the summary from the earliest missed entry through login", function()
-    local net, clients = crew({ "Ann", "Bob", "Cid" })
+    local net, clients = crew({ "Ann", "Bob", "Cid" }, nil, NEW_YEAR)
     local a, b = unpack(clients)
     b:logout()
     net:run(5)
@@ -86,7 +89,7 @@ describe("While you were away", function()
   end)
 
   it("shows both years for news over New Year", function()
-    local net, clients = crew({ "Ann", "Bob", "Cid" })
+    local net, clients = crew({ "Ann", "Bob", "Cid" }, nil, NEW_YEAR)
     local a, b = unpack(clients)
     net:step(net.clock + 364 * 86400)
     b:logout()

@@ -1,6 +1,6 @@
 local _, ns = ...
 
-local CrewCard, Missions, PlayTimes = ns.CrewCard, ns.Missions, ns.PlayTimes
+local CrewCard, Missions = ns.CrewCard, ns.Missions
 local Quilt = {}
 Quilt.__index = Quilt
 ns.Quilt = Quilt
@@ -54,7 +54,7 @@ function Quilt.new(deps)
   local slot = deps.slot
   slot.quilt = mended(slot.quilt)
   return setmetatable({ saved = slot.quilt, slot = slot, ledger = deps.ledger, card = deps.card, now = deps.now,
-    following = deps.following }, Quilt)
+    weeks = deps.weeks, following = deps.following }, Quilt)
 end
 
 local function byJoining(a, b)
@@ -77,7 +77,7 @@ end
 
 local function wasHere(self, week)
   local own = self.ledger:own()
-  return own ~= nil and (own.joinedAt == nil or own.joinedAt < PlayTimes.startOf(week + 1))
+  return own ~= nil and (own.joinedAt == nil or own.joinedAt < self.weeks:startOf(week + 1))
 end
 
 local function patchOf(self, week, isThisWeek)
@@ -147,7 +147,7 @@ end
 
 function Quilt:update(quiet)
   if not self.ledger:own() then return {} end
-  local thisWeek = PlayTimes.week(self.now())
+  local thisWeek = self.weeks:at(self.now())
   local news = {}
   for week = thisWeek - 1, thisWeek do
     local patch = patchOf(self, week, week == thisWeek)
@@ -163,12 +163,12 @@ function Quilt:update(quiet)
 end
 
 function Quilt:isWeekOver()
-  return self.week ~= PlayTimes.week(self.now())
+  return self.week ~= self.weeks:at(self.now())
 end
 
 function Quilt:takeNewSquares()
   self.following = true
-  local week = PlayTimes.week(self.now())
+  local week = self.weeks:at(self.now())
   local patch, told = self.saved.patches[week], self.saved.told
   markTold(self, week)
   if not (patch and told) then return nil end
@@ -198,7 +198,7 @@ function Quilt:patch(week)
 end
 
 function Quilt:patches()
-  local thisWeek, list = PlayTimes.week(self.now()), {}
+  local thisWeek, list = self.weeks:at(self.now()), {}
   for week, patch in pairs(self.saved.patches) do
     if week < thisWeek then list[#list + 1] = { week = week, patch = patch, count = countOf(patch) } end
   end

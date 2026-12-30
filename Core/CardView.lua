@@ -1,6 +1,6 @@
 local _, ns = ...
 
-local CrewCard, Missions, PlayTimes = ns.CrewCard, ns.Missions, ns.PlayTimes
+local CrewCard, Missions = ns.CrewCard, ns.Missions
 local CardView = {}
 ns.CardView = CardView
 
@@ -12,8 +12,8 @@ local function groupOf(key)
   return mission and mission.group or CrewCard.FIRE
 end
 
-local function timeLeft(week, now)
-  local days = math.ceil((PlayTimes.startOf(week + 1) - now) / DAY)
+local function timeLeft(resetAt, now)
+  local days = math.ceil((resetAt - now) / DAY)
   return days <= 1 and "Last day" or ("%d days left"):format(days)
 end
 
@@ -75,7 +75,7 @@ local function describe(deps, filled, patch, alone)
   return square
 end
 
-local function patchView(sewn)
+local function patchView(deps, sewn)
   local patch = sewn.patch
   local squares = {}
   for i, key in ipairs(patch.keys) do
@@ -83,14 +83,14 @@ local function patchView(sewn)
   end
   return {
     week = sewn.week, squares = squares, isFinished = patch.finished ~= nil, hasEpic = patch.epic ~= nil,
-    title = "Week of " .. ns.Text.shortDate(PlayTimes.startOf(sewn.week), 0),
+    title = "Week of " .. ns.Text.shortDate(deps.weeks:startOf(sewn.week), deps.utcOffset),
     text = ("%d of %d%s"):format(sewn.count, CrewCard.TO_FINISH, patch.epic and ", and the epic" or ""),
   }
 end
 
 function CardView.of(deps)
   local quilt = deps.quilt
-  local week = PlayTimes.week(deps.now)
+  local week = deps.weeks:at(deps.now)
   local patch = quilt:patch(week)
   if not patch then return nil end
   local records = deps.ledger:crewRecords()
@@ -98,12 +98,12 @@ function CardView.of(deps)
   local alone = #records == 1
   local view = {
     week = week, count = quilt.countOf(patch), toFinish = CrewCard.TO_FINISH, isFinished = patch.finished ~= nil,
-    left = timeLeft(week, deps.now), squares = {}, quilt = {},
+    left = timeLeft(deps.weeks:startOf(week + 1), deps.now), squares = {}, quilt = {},
     foot = alone and "Friends who join your Crew play on the same card" or "Do a square that's done to add your colour",
     joined = not alone and ("%d of %d have joined in"):format(filled.joined, #records) or nil,
   }
   for i, square in ipairs(filled.squares) do view.squares[i] = describe(deps, square, patch, alone) end
-  for i, sewn in ipairs(quilt:patches()) do view.quilt[i] = patchView(sewn) end
+  for i, sewn in ipairs(quilt:patches()) do view.quilt[i] = patchView(deps, sewn) end
   view.weeks = ("%d %s"):format(#view.quilt, #view.quilt == 1 and "week" or "weeks")
   return view
 end
