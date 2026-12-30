@@ -62,6 +62,7 @@ Core is created with:
 - `finalBosses` (optional): encounter ID to instance name, the kills that are Clears. Defaults to `Core.FINAL_BOSSES`, from the dungeon table's `finals`; tests and the dev sim pass their own, since the datamined IDs are unconfirmed.
 - `version` (optional): the .toc's Version (`v2.3.0`; a checkout's `dev` counts as none). It goes into the own record as `bff`, and What's new reads changes up to it.
 - `changelog` (optional): the newest releases of `CHANGELOG.md`, as `ChangelogText.lua` carries them in a release build (nil in a checkout), for What's new (`docs/design/whats-new.md`).
+- `region` (optional): the game's region id, from `GetCurrentRegion()`, which decides when the Crew card's week turns (Europe's reset without it).
 - `statistics(ids)` (optional): the game's own counts for the Character being played, by statistic ID, as `Statistics.read` reads them, or nil while they aren't ready. Only the ones on this week's Crew card are asked for (`docs/design/crew-card.md`).
 - `gossip` (optional): the Gossip module to use. Only FakeNet passes one, for a client that syncs like an older BFF (`tests/fixtures/legacy_gossip.lua`).
 

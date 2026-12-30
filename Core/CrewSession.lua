@@ -36,7 +36,8 @@ function CrewSession.new(host, id, slot, initialLogin, reloaded)
   })
   self.goals = ns.Goals.new(slot, self.ledger, host.now, host.maxLevel)
   self.card = ns.CardProgress.new({
-    slot = slot, ledger = self.ledger, now = host.now, statistics = host.statistics, hardcore = host.hardcore,
+    slot = slot, ledger = self.ledger, now = host.now, weeks = host.cardWeek,
+    statistics = host.statistics, hardcore = host.hardcore,
   })
   self.diary = ns.Diary.new({
     slot = slot,

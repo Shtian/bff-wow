@@ -8,6 +8,7 @@ local function boot(account, character, login)
   local env = game.env
   env.BFF_DB, env.BFF_CharacterDB = account, character
   env.GetServerTime = function() return 1800000000 + game.time end
+  env.GetCurrentRegion = function() return 1 end
   env.GetMaxLevelForPlayerExpansion = function() return 80 end
   env.time, env.date, env.print = os.time, os.date, noop
   env.C_AddOns = { GetAddOnMetadata = noop }

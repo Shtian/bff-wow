@@ -16,6 +16,7 @@ function CardProgress.new(deps)
     slot = deps.slot,
     ledger = deps.ledger,
     now = deps.now,
+    weeks = deps.weeks,
     statistics = deps.statistics,
     hardcore = deps.hardcore,
   }, CardProgress)
@@ -31,7 +32,7 @@ local function crewHasSixty(self)
 end
 
 local function thisWeek(self)
-  local week = ns.PlayTimes.week(self.now())
+  local week = self.weeks:at(self.now())
   local saved = self.slot.cardProgress
   if type(saved) ~= "table" or saved.week ~= week then
     saved = { week = week, sixty = crewHasSixty(self), counts = {}, sets = {}, skills = {}, runs = {}, statistics = {} }

@@ -241,6 +241,7 @@ local function start(isInitialLogin)
     locate = ns.Snapshot.locate,
     zoneOf = ns.Snapshot.zoneOf,
     statistics = ns.Statistics.read,
+    region = GetCurrentRegion(),
     lockdown = function() return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() end,
     itemLink = ns.Snapshot.itemLink,
     itemLook = ns.Skin.itemLook,

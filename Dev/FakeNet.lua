@@ -38,6 +38,7 @@ function FakeNet.new(options)
     questTitles = options.questTitles or {},
     questTags = options.questTags or {},
     finalBosses = options.finalBosses,
+    region = options.region,
     zones = options.zones,
     clients = {},
     queue = {},
@@ -473,6 +474,7 @@ local function newCore(client, initialLogin)
     questTag = function(questId) return net.questTags[questId] end,
     questDone = function(questId) return client.questsDone ~= nil and client.questsDone[questId] == true end,
     finalBosses = net.finalBosses,
+    region = net.region,
     version = client.version,
     changelog = client.changelog,
     findItem = function(itemGuid)

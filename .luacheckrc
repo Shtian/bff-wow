@@ -62,6 +62,7 @@ stds.wow = {
     "GetChannelList",
     "GetChannelName",
     "GetCraftDisplaySkillLine",
+    "GetCurrentRegion",
     "GetCursorPosition",
     "GetCursorInfo",
     "GetInstanceInfo",

@@ -1,6 +1,6 @@
 local ns = require("tests.load")()
 local OVERHEAD = 40
-local WEEK_WITH_A_SQUARE = 1797500000
+local WEEK_WITH_A_SQUARE = 1798104800
 local WEEK_WITHOUT_SQUARES = WEEK_WITH_A_SQUARE + 7 * 86400
 local SQUARE_BYTES = 100
 local REPORT = os.getenv("BFF_TRAFFIC")

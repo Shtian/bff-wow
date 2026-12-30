@@ -8,7 +8,8 @@ local MIDDLE = 5
 local function newCrew(names, options)
   options = options or {}
   local ns = load()
-  local net = ns.FakeNet.new({ clock = options.clock or MONDAY + DAY, finalBosses = options.finalBosses })
+  local net = ns.FakeNet.new({ clock = options.clock or MONDAY + DAY, finalBosses = options.finalBosses,
+    region = options.region })
   local clients = {}
   for i, name in ipairs(names) do
     clients[i] = net:add(name, { ruleset = options.ruleset })
@@ -105,12 +106,25 @@ describe("Statistics for the Crew card", function()
     assert.equal(120, keyed(ann).kills.count)
   end)
 
-  it("start again on Monday, also while you're logged in", function()
+  it("start again at the reset of the region you play in", function()
+    local AMERICAS = 1
+    local net, clients, ns = newCrew({ "Ann", "Bob" }, { region = AMERICAS })
+    local ann, bob = clients[1], clients[2]
+    local week = ann.core:crewCard().week
+    local reset = ns.CardWeek.new(AMERICAS):startOf(week + 1)
+    net:step(reset - 1)
+    assert.equal(week, ann.core:crewCard().week)
+    net:step(reset)
+    assert.equal(week + 1, ann.core:crewCard().week)
+    assert.equal(week + 1, bob.core:crewCard().week)
+  end)
+
+  it("start again when raids reset, also while you're logged in", function()
     local net, ann, _, ns = onCardWith("kills")
     ann:statistic(107, 1000)
     ann:statistic(107, 1100)
     local week = ann.core:crewCard().week
-    net:step((week + 1) * WEEK - 3 * DAY)
+    net:step(ns.CardWeek.new():startOf(week + 1))
     assert.equal(week + 1, ann.core:crewCard().week)
     for _, square in ipairs(ann.core:crewCard().squares) do
       if square.count and ns.Missions.byKey(square.key).statistics then assert.equal(0, square.count, square.key) end
