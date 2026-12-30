@@ -28,6 +28,10 @@ function PlayTimes.week(t)
   return math.floor((t + MONDAY_SHIFT) / WEEK)
 end
 
+function PlayTimes.startOf(week)
+  return week * WEEK - MONDAY_SHIFT
+end
+
 function PlayTimes.new(db, now)
   db.playTimes = db.playTimes or { since = now(), weeks = {} }
   return setmetatable({ saved = db.playTimes, now = now }, PlayTimes)

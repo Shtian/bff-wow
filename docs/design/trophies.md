@@ -46,6 +46,10 @@ Each client keeps its own; nothing about the Crew's trophies is synced beyond th
 
 A Rare the Crew has slain is a trophy too, kept and shown the same way: the Crew's first Rare kill of each Rare, a "RARES SLAIN n / N" grid after the dungeons and raids, and a Rares slain goal track. See `docs/design/rares.md`.
 
+## Crew cards
+
+Finished Crew cards are trophies at 1, 3, 5, 10, 25 and 50, and so is the first of each epic the Crew does ("Crew cards finished" and "Epics" in the cabinet, on the shelf with the rest). They come from the quilt (`Core/Quilt.lua`), not from a goal track, so they have no tile under Working on and make no goal entry: the finished card's or epic's own Feed entry is the news. See `docs/design/crew-card.md`.
+
 ## Not in this
 
 Per-boss progress for instances started but not cleared ("Halfway through"); whether kills from different runs add up is undecided. Difficulty levels, clear times, and naming strangers.

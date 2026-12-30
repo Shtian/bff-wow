@@ -186,6 +186,17 @@ local function validWeek(week)
   return true
 end
 
+local function countDone(week)
+  local count = 0
+  for _ in pairs(week and week.d or {}) do count = count + 1 end
+  return count
+end
+
+function CrewCard.same(a, b)
+  if not (a and b) then return a == b end
+  return a.w == b.w and countDone(a) == countDone(b) and countDone(a.last) == countDone(b.last)
+end
+
 function CrewCard.valid(card)
   return validWeek(card) and (card.last == nil or validWeek(card.last))
 end

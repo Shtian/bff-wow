@@ -129,6 +129,34 @@ describe("In-game simulator", function()
     assert.equals("BFF", game.prefix)
   end)
 
+  it("fills the Crew card with /bffdev card, and sews it on when the week ends", function()
+    local ns, game = boot({}, { devSim = {} }, false)
+    local command = game.env.SlashCmdList.BFFDEV
+    local function timesDone()
+      local times = 0
+      for _, square in ipairs(ns.core:crewCard().squares) do times = times + #square.by end
+      return times
+    end
+    local before = timesDone()
+
+    command("card")
+    game.advance(5)
+    assert.is_true(timesDone() > before)
+
+    command("card finish")
+    game.advance(5)
+    local card = ns.core:crewCard()
+    assert.is_true(card.isFinished)
+
+    command("card week")
+    game.advance(5)
+    local after = ns.core:crewCard()
+    assert.equal(card.week, after.week)
+    assert.equal(0, after.count)
+    assert.equal(1, #after.quilt)
+    assert.is_true(after.quilt[1].isFinished)
+  end)
+
   it("splits you from your Crew with /bffdev split, in your own record too", function()
     local account = {}
     local ns, game = boot(account, {}, true)

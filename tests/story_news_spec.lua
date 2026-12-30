@@ -452,6 +452,7 @@ describe("The headline about Our story", function()
     ann.core:openWhatsNew()
     local headline = ann.core:whatsNew().headline
     assert.same({ HEADLINE, "Open Our story", "story" }, { headline.title, headline.button, headline.page })
+    assert.is_true(headline.hasGlobe)
     ann.core:leaveWhatsNew()
     assert.is_nil(ann.core:whatsNew().headline)
   end)

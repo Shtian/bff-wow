@@ -715,6 +715,82 @@ function Sim.rare(core)
   return client.character.name, rare.name
 end
 
+local function doSquare(client, key)
+  local session = client.core.session
+  local _, week = session.card:keys()
+  if session.ledger:changeOwn(function(record) return ns.CrewCard.markDone(record, week, key, client.core.now()) end) then
+    session:checkCard()
+    session:ownChanged("card", "now")
+    return true
+  end
+  return false
+end
+
+local function openSquare(client, epic)
+  for i, square in ipairs(client.core:crewCard().squares) do
+    local you = square.by[1] and square.by[1].you
+    if (i == ns.CrewCard.MIDDLE) == epic and square.glyph and not you then return square end
+  end
+end
+
+ACTIONS.square = function(client)
+  local square = openSquare(client, false)
+  if square then doSquare(client, square.key) end
+end
+
+local function someoneOnline()
+  local online = {}
+  for _, member in ipairs(members or {}) do
+    if member.core then online[#online + 1] = member end
+  end
+  return online[1] and online[math.random(#online)] or nil
+end
+
+function Sim.square(epic)
+  local client = someoneOnline()
+  if not client then return nil, "log in a Member first" end
+  local square = openSquare(client, epic)
+  if not square then return nil, epic and "no epic this week" or client.name .. " has done them all" end
+  doSquare(client, square.key)
+  return client.name, square.words
+end
+
+function Sim.finishCard(core)
+  while not core:crewCard().isFinished do
+    local open
+    for i, square in ipairs(core:crewCard().squares) do
+      if i ~= ns.CrewCard.MIDDLE and not square.isDone then open = open or square.key end
+    end
+    local client = someoneOnline()
+    if not client then return false end
+    doSquare(client, open)
+    for _ = 1, 5 do net:step() end
+  end
+  return true
+end
+
+local function weekEarlier(card)
+  if not card then return end
+  card.w = card.w - 1
+  weekEarlier(card.last)
+end
+
+local function endWeek(core)
+  local session = core.session
+  for _, record in session.ledger:records() do weekEarlier(record.card) end
+  local patches = {}
+  for week, patch in pairs(session.slot.quilt.patches) do patches[week - 1] = patch end
+  session.slot.quilt.patches, session.slot.cardProgress = patches, nil
+  session:checkCard()
+end
+
+function Sim.endWeek(core)
+  endWeek(core)
+  for _, member in ipairs(members or {}) do
+    if member.core then endWeek(member.core) end
+  end
+end
+
 local function isSimulated(record)
   local any = false
   for _, held in pairs(record.characters or {}) do
@@ -762,7 +838,7 @@ local TRACE = "e0a070"
 local ACTION_GROUPS = {
   { "Character", { { "ding", "Ding" }, { "xp", "Gain XP" }, { "max", "Max level" },
     { "die", "Die" }, { "zone", "Change zone" }, { "alt", "Switch Alt" },
-    { "skill", "Skill" }, { "fish", "Fish" }, { "quest", "Turn in quest" } } },
+    { "skill", "Skill" }, { "fish", "Fish" }, { "quest", "Turn in quest" }, { "square", "Card square" } } },
   { "Status", { { "doing", "Doing" }, { "form", "Form" }, { "inside", "Instance" }, { "group", "Group" } }, 2 },
   { "Reactions and Spares", { { "cheer", "Cheer" }, { "respects", "Respects" }, { "welcome", "Welcome" },
     { "react", "React to me" }, { "offer", "Offer Spare" }, { "claim", "Claim mine" } } },
@@ -1134,6 +1210,7 @@ local SAMPLE_TOASTS = {
   { kind = "goal", text = "The Crew has an Engineer now!", highlight = true },
   { kind = "goal", text = "The Crew cleared The Deadmines!", highlight = true },
   { kind = "goal", text = "Simone slew Rak'shiri!", highlight = true },
+  { kind = "epic", text = "Simba and Simbad cleared Onyxia's Lair. Epic!", highlight = true, glyph = "dragon" },
   { kind = "claimed", text = "Simone claimed [Cruel Barb] for Simonette", opens = "spares" },
   { kind = "given", text = "Simbad sent you [Staff of Westfall]. Check Simonette's mailbox.", opens = "spares" },
   { kind = "gave", text = "Simbad gave Simone [Staff of Westfall]" },
@@ -1302,7 +1379,7 @@ local SAMPLE_UPDATES = {
     more = "3 more changes",
     headline = {
       over = "NEW IN BFF 3.2.0", title = ns.WhatsNew.HEADLINES[1].title, text = ns.WhatsNew.HEADLINES[1].text,
-      button = ns.WhatsNew.HEADLINES[1].button, page = ns.WhatsNew.HEADLINES[1].page,
+      button = ns.WhatsNew.HEADLINES[1].button, page = ns.WhatsNew.HEADLINES[1].page, hasGlobe = true,
     },
   },
   major = {
@@ -1364,6 +1441,19 @@ SlashCmdList.BFFDEV = function(input)
     end
     print(("BFF dev: moon %s (now %s)."):format(rest, tostring(ns.core:moon() or "off")))
     return
+  end
+  if command == "card" then
+    if not net then return print("BFF dev: start the sim first (Start sim in /bffdev).") end
+    if rest == "week" then
+      Sim.endWeek(ns.core)
+      return print("BFF dev: the week is over. Its card is on the quilt.")
+    end
+    if rest == "finish" then
+      return print(Sim.finishCard(ns.core) and "BFF dev: the card is finished." or "BFF dev: log in a Member first.")
+    end
+    if rest ~= "" and rest ~= "epic" then return print("BFF dev: /bffdev card [epic/finish/week]") end
+    local name, words = Sim.square(rest == "epic")
+    return print(name and ("BFF dev: %s: %s."):format(name, words) or ("BFF dev: no square done (%s)."):format(words))
   end
   if command == "rare" then
     local name, rare = Sim.rare(ns.core)

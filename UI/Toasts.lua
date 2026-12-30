@@ -31,6 +31,7 @@ local KINDS = {
   joined = { label = "Joined" },
   left = { label = "Left", hue = HUES.left },
   goal = { label = "Crew goal" },
+  epic = { label = "Crew card" },
   gave = { label = "Spare", hue = HUES.spare },
   claimed = { label = "Spare", hue = HUES.spare },
   given = { label = "Spare sent", hue = HUES.spare },
@@ -187,7 +188,7 @@ local function drawPicture(frame, entry)
   if entry.entryKey then
     frame.picture:SetGlyph(entry.reaction)
   else
-    frame.picture:SetKind(entry.kind, entry.icon, entry.edge)
+    frame.picture:SetKind(entry.kind, entry.icon, entry.edge, entry.glyph)
   end
 end
 

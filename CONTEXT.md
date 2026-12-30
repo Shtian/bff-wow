@@ -204,7 +204,7 @@ A week's Crew card once the week is over, sewn onto the **quilt**.
 The harder goal that takes the Crew card's middle square one week in four. The card finishes without it.
 
 **Trophy**:
-A Crew goal rung the Crew has reached, an instance it has cleared (the Crew's first Clear of it), or a Rare it has slain (the Crew's first Rare kill of it), kept as a medal on the Trophies tab with when. It's **fresh** for 3 days, while it's still news. The **trophy cabinet** is every trophy: the dungeons and raids, cleared or not, the Rares, slain or not, then the goal rungs by track.
+A Crew goal rung the Crew has reached, an instance it has cleared (the Crew's first Clear of it), a Rare it has slain (the Crew's first Rare kill of it), a number of Crew cards it has finished, or the first of each Epic it has done, kept as a medal on the Trophies tab with when. It's **fresh** for 3 days, while it's still news. The **trophy cabinet** is every trophy: the dungeons and raids, cleared or not, the Rares, slain or not, then the goal rungs by track.
 _Avoid_: Achievement, badge, award
 
 **Clear**:

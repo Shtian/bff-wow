@@ -34,11 +34,12 @@ function CrewSession.new(host, id, slot, initialLogin, reloaded)
     itemLink = host.itemLink,
     findItem = host.findItem,
   })
-  self.goals = ns.Goals.new(slot, self.ledger, host.now, host.maxLevel)
   self.card = ns.CardProgress.new({
     slot = slot, ledger = self.ledger, now = host.now, weeks = host.cardWeek,
     statistics = host.statistics, hardcore = host.hardcore,
   })
+  self.quilt = ns.Quilt.new({ slot = slot, ledger = self.ledger, now = host.now, card = self.card })
+  self.goals = ns.Goals.new(slot, self.ledger, host.now, host.maxLevel, self.quilt)
   self.diary = ns.Diary.new({
     slot = slot,
     ledger = self.ledger,
@@ -130,6 +131,12 @@ function CrewSession:checkGoals(quiet)
   if not self.slot.crew then return end
   local reached = self.goals:check(quiet)
   if #reached > 0 then self.host.announce(self.feed:goalsReached(reached)) end
+end
+
+function CrewSession:checkCard(quiet)
+  if not self.slot.crew or self:leaving() then return end
+  local news = self.quilt:update(quiet or not self.goals:isSettled())
+  if #news > 0 then self.host.announce(self.feed:cardNews(news)) end
 end
 
 function CrewSession:crewChatValue()
@@ -246,7 +253,12 @@ end
 function CrewSession:cardProgress(fact, ...)
   if not self.slot.crew or self:leaving() then return end
   self.card[fact](self.card, ...)
-  if self.card:markDone() then self:ownChanged("card", "later") end
+  if self.card:markDone() then
+    self:checkCard()
+    self:ownChanged("card", "later")
+  elseif self.quilt:isWeekOver() then
+    self:checkCard()
+  end
 end
 
 function CrewSession:writePlayTimes()
@@ -364,6 +376,7 @@ function CrewSession:tick()
     host.settled()
   end
   if self.slot.crew and self.goals:tick() then
+    self:checkCard(true)
     self.slot.catchTypesTold = self.slot.catchTypesTold or ns.Catches.markTold({}, host.catches())
     self.listener("changed")
   end
@@ -426,6 +439,7 @@ local function takeInOwnCopy(self, copy, from)
   self.diary:recordChanged(before, copy)
   self:moveUpTo(own.generation or 0, "your other computer")
   self:checkGoals(true)
+  self:checkCard(true)
   self:sendOwnNow()
   return true
 end
@@ -494,6 +508,7 @@ local function mergeRecord(self, record, from)
   self.host.announce(entries, reactions, self.spares:recordChanged(before, record))
   playReactions(self, attached)
   if ns.Goals.countedChanged(before, record) then self:checkGoals(true) end
+  if not ns.CrewCard.same(before and before.card, record.card) then self:checkCard(before == nil) end
   return true
 end
 

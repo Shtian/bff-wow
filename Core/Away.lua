@@ -4,6 +4,7 @@ local AwayStories = {}
 ns.AwayStories = AwayStories
 
 local BUSY = 5
+local NOT_IN_FEED = { claimed = true, given = true, catches = true, squares = true }
 local CARDS = 2
 local LEVEL_LEADS = { "moonfall", "harvestHill", "lanternQuay", "frostwatch", "trail" }
 local LEVEL_CARDS = { "glowcapGrove", "amberBridge", "crystalMine", "snowboundInn", "forest" }
@@ -81,7 +82,7 @@ end
 local function collect(summary)
   local news = {}
   for _, goal in ipairs(summary.goals) do
-    local item = { kind = "goal", text = goal.text }
+    local item = { kind = goal.kind, text = goal.text, glyph = goal.glyph }
     if goal.instance then
       item.title, item.detail, item.label = goal.instance, "Your Crew's first clear", "CREW TROPHY"
       item.scene = goal.instance == "The Deadmines" and "harbour" or "dungeon"
@@ -108,6 +109,7 @@ local function collect(summary)
   for _, notice in ipairs(summary.noticed) do
     news[#news + 1] = { text = notice.text, reaction = notice.reaction, memberId = notice.memberId }
   end
+  if summary.squares then news[#news + 1] = { kind = "squares", text = summary.squares } end
   return news
 end
 
@@ -165,8 +167,7 @@ function AwayStories.build(summary, roster, goals, rotation)
   stories.pageSize = 4
   local extra = #stories.rows - stories.pageSize
   for i = stories.pageSize + 1, #stories.rows do
-    local kind = stories.rows[i].kind
-    if kind == "claimed" or kind == "given" or kind == "catches" then stories.paged = true end
+    if NOT_IN_FEED[stories.rows[i].kind] then stories.paged = true end
   end
   if extra > 0 and not stories.paged then stories.more = extra .. " more in Feed" end
   return stories

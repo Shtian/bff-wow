@@ -52,6 +52,12 @@ function CardProgress:keys()
   return drawn.keys, saved.week
 end
 
+function CardProgress:keysOf(week)
+  local keys, thisWeeks = self:keys()
+  if week == thisWeeks then return keys end
+  return CrewCard.draw(self.slot.crew.code, week, { sixty = crewHasSixty(self), hardcore = self.hardcore() })
+end
+
 function CardProgress:count(name, by)
   local counts = thisWeek(self).counts
   counts[name] = (counts[name] or 0) + (by or 1)

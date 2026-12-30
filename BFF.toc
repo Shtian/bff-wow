@@ -53,8 +53,10 @@ Core/Clears.lua
 Core/Deaths.lua
 Core/CharacterFile.lua
 Core/Rares.lua
-Core/Goals.lua
 Core/CardProgress.lua
+Core/Quilt.lua
+Core/CardView.lua
+Core/Goals.lua
 Core/Diary.lua
 Core/Where.lua
 Core/Doing.lua
@@ -99,6 +101,7 @@ UI/CharacterTooltip.lua
 UI/PocketCamp.lua
 UI/RosterTab.lua
 UI/FeedTab.lua
+UI/CardTab.lua
 UI/TrophiesTab.lua
 UI/PlayTimesTab.lua
 UI/StoryGlobe.lua

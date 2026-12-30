@@ -3160,7 +3160,7 @@ const GLYPHS = {
   joined: [".FF...GG.", "FFFf.GGGO", "FhHf.GhHO", "FSSf.GSSO", ".fs...sO.", "FFFf.GGGO", "FFFFfGGGO", "FFFFfGGGO"],
   left: ["...ZZZ...", "..ZZZZZ..", "..ZZZSS..", "..ZZSSs..", ".AaZZZZ..", ".AAZZZZZ.", ".aAZZZT..", "...Z..Z..", "..Z....Z."],
   goal: ["GYYYYYYYO", "GYWYYYYYO", "OGYYYYYOO", ".GYYYYYO.", "..GYYYO..", "...GYO...", "....O....", "...GGO...", "..OOOOO.."],
-  spare: ["...a.a...", "....a....", "...AAA...", "..AAAAa..", ".AAAVAAa.", "AAAVVVAAa", "AAAAVAAAa", "AAAAAAAAa", ".aaaaaaa."],
+  spare: ["..AA.AA..", "..AAAAA..", "...AAA...", "..RRRRR..", "..AAAAa..", ".AWAAAAa.", "AAAAAAAAa", "AAAAAAAAa", ".aaaaaaa."],
   given: ["NNNNNNNNn", "NnNNNNNnn", "NNnNNNnNn", "NNNnVnNNn", "NNNNVNNNn", "nnnnnnnnn"],
   profession: [".NNN.NNN.", "NNnNaNnNN", "NNNNaNNNN", "NNnNaNnNN", "NNNNaNNNN", "aaaaaaaaa", "...aaa..."],
   professionMaxed: ["....W....", "...GYG...", "....G....", ".NNN.NNN.", "NNnNaNnNN", "NNNNaNNNN", "NNnNaNnNN", "aaaaaaaaa", "...aaa..."],
@@ -3170,8 +3170,54 @@ const GLYPHS = {
   welcomeHand: ["........S....", "......S.S.S..", ".....S.S.S...", ".....S.S.S.S.", ".S..S.S.S.S..", ".S..SsSsSsS..", ".SS.SSSSSSS..", "..SSSSSSSSs..", "...SSSSSSs...", "....SSSSs....", ".....sss....."],
   welcomeMarksLeft: ["...Z.........", "..Z..........", "..Z..........", ".............", ".............", ".............", ".............", ".............", ".............", ".............", "............."],
   welcomeMarksRight: [".............", ".............", ".............", ".............", ".............", ".............", ".............", "............Z", "............Z", "...........Z.", "............."],
+  // The Crew card (docs/design/crew-card.md, Icons): a finished card, then one mark per type of mission.
+  patch: ["RRRAAAFFF", "RrRAaAFfF", "RRRAAAFFF", "LLLGGGVVV", "LlLGWGVVV", "LLLGGGVVV", "FFFRRRAAA", "FfFRrRAaA", "FFFRRRAAA"],
+  levelUp: ["....G....", "...GGG...", "..GGOGG..", ".GGO.OGG.", "GGO.G.OGG", "GO.GGG.OG", "..GGOGG..", ".GGO.OGG.", "GGO...OGG"],
+  turnIn: ["..GGGGG..", ".GYYGGGO.", ".GGO.GGO.", ".OO..GGO.", "....GGO..", "...GGO...", "...GGO...", ".........", "...GGO..."],
+  quest: ["AAAAAAAAA", "aNNNRNNNa", ".NNNRNNN.", ".NNNRNNN.", ".NNNRNNN.", ".NNNNNNN.", ".NNNRNNN.", "aNNNNNNNa", "AAAAAAAAA"],
+  boot: [".NNNNN...", ".HHHHA...", ".HHHHA...", ".HHHHA...", ".HHHHHA..", ".HHHHHHHA", ".HHHHHHHH", ".BBBBBBBB", ".BBB....."],
+  gryphon: ["A..NNN..A", "AA.NNKGAA", "AAANNNAAA", "AAAHHHAAA", "aAAHHHAAa", ".aAHHHAa.", "..aHHHa..", "...HHH...", "..N.N.N.."],
+  hearth: ["..NNNNN..", ".NfffffN.", "NNfNNNfNn", "NNfNfNfNn", "NNfNfffNn", "NNfNNNNNn", ".NfffffNn", ".nNNNNNn.", "..nnnnn.."],
+  legacy: ["FF.....FF", "fFF...FFf", ".fFF.FFf.", "..fFFFf..", "...GGG...", "..GWYGO..", "..GYGGO..", "..GGGOO..", "...OOO..."],
+  banner: ["aaaaaaaaa", ".FFFFFFf.", ".FFFGFFf.", ".FFGGGFf.", ".FGGWGGf.", ".FFGGGFf.", ".FFFGFFf.", ".FFF.FFf.", ".FF...Ff."],
+  gavel: ["....AA...", "...AAAa..", "..AAAa...", ".AAAaA...", "AAAa.AA..", ".Aa...AA.", ".......AA", ".........", "AAAAA...."],
+  door: ["...NNN...", ".ZZNNNZZ.", "ZZfffffTT", "ZffFFFffT", "ZfFKKKFfT", "ZfFKKKFfT", "ZfFKKKFfT", "ZfFKKKFfT", "ZfFKKKFfT"],
+  boss: ["N.......N", "NN.....NN", "NNNNNNNNN", ".NNNNNNn.", ".KKNNNKK.", ".NRRNRRn.", ".NNNKNNn.", "..NKNKn..", "..N.N.n.."],
+  wolf: ["Z.......Z", "ZZ.....ZZ", "ZTZZZZZTZ", "ZZZZZZZZZ", "ZGKZZZKGZ", ".ZZZNZZZ.", ".TZNNNZT.", "..TNKNT..", "...NNN..."],
+  elite: ["..LLLLL..", ".LLLLLLL.", "LLLLlLLLL", "LKKLLLKKL", ".LRKlKRL.", ".WLlllLW.", ".WKKKKKW.", ".lWlllWl.", "..lllll.."],
+  sword: [".......NN", "......NNn", ".....NNn.", "....NNn..", "A..NNn...", "AANNn....", ".AAA.....", ".BAAA....", "BB......."],
+  shield: ["ZZZZZZZZZ", "ZNNNNNNNT", "ZNRRNRRNT", "ZNRRRRRNT", "ZNRRRRRNT", ".ZNRRRNT.", ".ZNNRNNT.", "..ZNNNT..", "...TTT..."],
+  potion: ["...AAA...", "...ZZZ...", "...ZNZ...", "..ZRRRZ..", ".ZRRRRRZ.", ".ZRWRRRZ.", ".ZRRRRrZ.", ".ZRRRrrZ.", "..ZZZZZ.."],
+  flag: ["A........", "aRRRR....", "aRRRRRRRR", "aRRWWRRRr", "aRRWWRRr.", "aRRRRRRRR", "a....rrrr", "a........", "a........"],
+  helmet: ["...RRR...", "..RRRRR..", ".ZZZRZZT.", "ZNZZZZZTT", "ZNZZZZZTT", "ZKKKZKKKT", "ZZZKZKZTT", ".ZZK.KTT.", ".ZZ...TT."],
+  duel: ["N.......N", "NN.....NN", ".Nn...NN.", "..Nn.NN..", "...NNn...", "A..NNn..A", ".AN...nA.", ".BAA.AAB.", "BB.....BB"],
+  pot: ["..Z...Z..", "...Z...Z.", "..Z...Z..", "TAAAAAAAT", "tTTTTTTTt", ".TZTTTTt.", ".TTTTTTt.", "..Ttttt..", ".RO.RO.R."],
+  fish: ["...ff....", "..FFFFf.f", ".FFFFFFFf", "FKFFFFFFf", "FFFFfFFFf", ".NNNNNF.f", "..NN....."],
+  hook: ["......RR.", "......ZZ.", "......ZT.", ".N....ZT.", ".NN...ZT.", ".NNN..ZT.", ".N....ZT.", ".ZZ..ZZT.", "..ZZZZT.."],
+  leaf: ["...L.....", "..LLl..P.", "..LlL.PYP", "L.Ll...P.", "LLLl..l..", ".LLL.ll..", "..Lll....", "...l.....", "...l....."],
+  scroll: [".AAAAAAA.", "ANNNNNNNA", ".NttttNN.", ".NNNNNNN.", ".NtttNNN.", ".NNNNFFN.", ".NttNFfN.", "ANNNNfNNA", ".AAAAAAA."],
+  bandage: [".....NNN.", "....NtNtN", "...NNNNtN", "..NNRNNNN", ".NNRRRNN.", "NNNNRNN..", "NtNNNN...", "NtNtN....", ".NNN....."],
+  elixir: ["...A...", "..ZZZ..", "..ZNZ..", "..ZLZ..", ".ZLLLZ.", ".ZWLLZ.", ".ZLLLZ.", ".ZLLlZ.", ".ZZZZZ."],
+  hat: ["....VV...", "...VVVV..", "...VVV.V.", "..VVVVV..", "..VVYVV..", ".VVVVVVV.", ".GGGGGGO.", "VVVVVVVVV"],
+  campfire: ["....O....", "...OO....", "..OOGO...", "..OGGOO..", ".OGYYGO..", ".OGYWYGO.", "..OGYGO..", "BBaBBBaBB", ".BB...BB."],
+  bed: [".....FFFF", ".......F.", "B.....F..", "B....FFFF", "BNN......", "BNNRRRRRB", "BRRRRRRRB", "BBBBBBBBB", "B.......B"],
+  mug: [".NN.NNN..", "NNNNNNNN.", "ANNANNA..", "AGGAGGAAA", "AGGAGGA.A", "AGGAGGA.A", "AGGAGGAAA", "AGGAGGA..", "aaaaaaa.."],
+  heart: [".RR...RR.", "RPPR.RRRR", "RPRRRRRRR", "RRRRRRRRr", ".RRRRRRr.", "..RRRRr..", "...RRr...", "....r...."],
+  sweat: ["..GGGGG.F", ".GGGGGGFF", "GGGGGGGFF", "GKKKGKKKO", "GGGGGGGGO", "GGGGGGGGO", "GGKKKKKGO", ".GGGGGGO.", "..OOOOO.."],
+  notes: ["..GGGGGGG", "..GGGGGGG", "..G.....G", "..G.....G", "..G...GGG", "..G...GGG", "GGG......", "GGG......"],
+  laugh: ["..GGGGG..", ".GGGGGGG.", "GGKGGGKGG", "GKGKGKGKG", "GGGGGGGGO", "GKKKKKKKO", "GGKRRRKGO", ".GGKKKGO.", "..OOOOO.."],
+  wave: ["..S.S.S..", "..S.S.S.S", "..S.S.S.S", "..SSSSSSS", "S.SSSSSSS", "SSSSSSSSs", ".SSSSSSs.", "..SSSSs..", "...sss..."],
+  rabbit: ["..N..N...", "..NP.NP..", "..NP.NP..", "..NNNNN..", ".NKNNKNn.", ".NNPPNNn.", "..NNNNn..", ".NNNNNNn.", ".NNNNNnn."],
+  meal: ["....AAAA.", "...AAAAAA", "..AAWAAAa", "..AAAAAAa", "..AAAAAa.", "...AAaa..", "..NNaa...", "NNN......", ".NN......"],
+  fall: ["LLL..G...", "ZT...G...", "Zt...G...", "ZT.G.G.G.", "Zt.GGGGG.", "ZT..GGG..", "Zt...G...", "ZT.......", "Zt......."],
+  drown: ["..S.S.S..", "..S.S.S..", "S.SSSSS..", "SSSSSSs..", "..SSSs...", "FF.SSs.FF", "FFFFFFFFF", "fFFfffFFf", "fffffffff"],
+  dragon: ["N...N....", "NN.NN....", ".VVVVV...", "VVVGKVVVV", "VVVVVVVKV", "VV.N..N..", "VV...ROGG", "VVV.N..RR", "VVVVV...."],
+  firelord: ["...R..R..", "R..RR.RR.", "RR.ROORR.", "RRROOOORR", "RKKOGGKKR", "RKKKGKKKR", "RRGOYOGRR", ".ROKKKOR.", "..RRRRR.."],
+  tiger: ["OO.....OO", "OKOOKOOKO", "OOOKKKOOO", "KOOOKOOOK", "OOLOOOLOO", "KOONNNOOK", ".ONNKNNO.", "..NNNNN..", "..N...N.."],
+  barrow: ["...lLLl..", "..LLLLLL.", ".LLlLLlLL", "LLAAAAALL", "LAaKKKaAL", "AaKKKKKaA", "AaKKVKKaA", "AaKVVVKaA", "aaKVVVKaa"],
+  tree: ["...LLL...", ".LLLLLLL.", "LLLlLLLLl", "LLLLLLlLL", ".lLLBLLl.", "...lBl...", "....B....", "...BBb...", "..BB.Bb.."],
 };
-const GLYPH_FILE_W = 64;
+const GLYPH_FILE_W = 128;
 function glyphSheet() {
   const placed = [];
   let x = 0, y = 0, rowHeight = 0;
@@ -3194,6 +3240,48 @@ function glyphSheet() {
   return { img, placed };
 }
 
+// The Crew card's cloth (docs/design/crew-card.md): one 8 x 8 weave per group of
+// missions, grey so the addon tints it by class; the fire, the epic's gold, and the
+// two plain cloths keep their own colours. Then a patch's stitched edge, 28 x 28.
+const WEAVES = {
+  adventure: ["00011222", "00112220", "01122200", "11222001", "12220011", "22200112", "22001122", "20011222"],
+  danger: ["01111110", "10122101", "11011011", "12100121", "12100121", "11011011", "10122101", "01111110"],
+  craft: ["22200222", "22011022", "20111102", "01122110", "01122110", "20111102", "22011022", "22200222"],
+  camp: ["22222222", "20022002", "01100110", "01111110", "01111110", "20111102", "22011022", "22200222"],
+  silly: ["12100121", "21011012", "10011001", "01111110", "01011010", "10100101", "21000012", "12111121"],
+  epic: ["11033011", "10311301", "03100130", "31000013", "31000013", "03100130", "10311301", "11033011"],
+  fire: ["33333333", "33343333", "33344333", "33455433", "34455443", "34566543", "33466433", "33777733"],
+};
+const TONES = ["#d9d9d9", "#adadad", "#828282", "#5b5b5b"];
+const GOLD_TONES = ["#fff3bf", "#ffd14a", "#f0a21c", "#a8640f"];
+const EMBER_TONES = { 3: "#231a17", 4: "#c8501e", 5: "#f0a21c", 6: "#ffe08a", 7: "#6b4a30" };
+const PATCH = 28;
+function clothSheet() {
+  const img = image(128, 64);
+  const art = {};
+  let x = 1;
+  const weave = (name, colorAt) => {
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) set(img, x + c, 1 + r, colorAt(r, c));
+    art[name] = [x, 1, 8, 8];
+    x += 10;
+  };
+  for (const [name, rows] of Object.entries(WEAVES)) {
+    const tones = name === "fire" ? EMBER_TONES : name === "epic" ? GOLD_TONES : TONES;
+    weave(name, (r, c) => tones[rows[r][c]]);
+  }
+  weave("bare", (r, c) => ((r + c) % 4 === 0 ? "#26232b" : "#1d1b23"));
+  weave("linen", (r, c) => ["#6a6252", "#5c5547", "#544d40"][(r % 2 + c % 2 * (1 + r % 2)) % 3]);
+  [["edge", "#5b5348"], ["edgeFinished", "#ffecc8"]].forEach(([name, thread], n) => {
+    const left = 1 + n * (PATCH + 2), top = 12, last = PATCH - 1;
+    for (let i = 0; i < PATCH; i++) {
+      const color = i % 2 ? PAL.K : thread;
+      for (const [px, py] of [[i, 0], [last - i, last], [0, last - i], [last, i]]) set(img, left + px, top + py, color);
+    }
+    art[name] = [left, top, PATCH, PATCH];
+  });
+  return { img, art };
+}
+
 const { img, placed } = sheet();
 writeFileSync(join(root, "Media", "CampSprites.tga"), tga(img));
 for (const [name, look, winter] of [
@@ -3210,6 +3298,8 @@ const vignettes = vignetteSheet();
 writeFileSync(join(root, "Media", "EmptyStates.tga"), tga(vignettes.img));
 const glyphs = glyphSheet();
 writeFileSync(join(root, "Media", "FeedGlyphs.tga"), tga(glyphs.img));
+const cardCloth = clothSheet();
+writeFileSync(join(root, "Media", "CardCloth.tga"), tga(cardCloth.img));
 
 const luaColor = (color) => hex(color).map((v) => +(v / 255).toFixed(3)).join(", ");
 const skyColor = (look) => luaColor(look.sky[0]);
@@ -3298,6 +3388,14 @@ ${vignetteLines.join("\n")}
     height = ${glyphs.img.height},
     art = {
 ${glyphs.placed.map((g) => `      ${g.name} = { ${g.x}, ${g.y}, ${g.w}, ${g.h} },`).join("\n")}
+    },
+  },
+  cloth = {
+    file = "Interface\\\\AddOns\\\\BFF\\\\Media\\\\CardCloth",
+    width = ${cardCloth.img.width},
+    height = ${cardCloth.img.height},
+    art = {
+${Object.entries(cardCloth.art).map(([name, box]) => `      ${name} = { ${box.join(", ")} },`).join("\n")}
     },
   },
   hats = {

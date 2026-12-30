@@ -353,6 +353,14 @@ function Feed:goalsReached(reached)
   return insert(self, list)
 end
 
+function Feed:cardNews(news)
+  local list = {}
+  for i, item in ipairs(news) do
+    list[i] = { kind = item.kind, time = self.now(), week = item.week, mission = item.mission, text = item.text }
+  end
+  return insert(self, list)
+end
+
 function Feed:dropMember(id)
   self.db.removedAlts[id] = nil
   local log = self.db.feed
@@ -436,6 +444,11 @@ local function textOf(self, entry)
   local look = lookOf(self, entry)
   if look.text then return caughtText(entry.who, look.text) end
   return entry.text
+end
+
+local function glyphOf(entry)
+  local mission = entry.mission and ns.Missions.byKey(entry.mission)
+  return mission and mission.glyph or nil
 end
 
 local function reactorIds(self, entry)
@@ -532,7 +545,8 @@ function Feed:tick()
   return self.settle:tick()
 end
 
-local HIGHLIGHTED = { maxLevel = true, joined = true, goal = true, professionMaxed = true }
+local HIGHLIGHTED = { maxLevel = true, joined = true, goal = true, professionMaxed = true, card = true, epic = true }
+local CREW_NEWS = { goal = true, card = true, epic = true }
 
 local MEMBER_NEWS = { maxLevel = true, joined = true, left = true, goal = true }
 local TAGS = { joined = true, left = true }
@@ -676,7 +690,7 @@ local function takeNoticed(self, earliest)
   return lines, earliest
 end
 
-function Feed:takeSummary(spares, newTypesLine)
+function Feed:takeSummary(spares, newTypesLine, newSquaresLine)
   spares = spares or {}
   local earliest = self.now()
   for _, notice in ipairs(spares) do earliest = math.min(earliest, notice.time) end
@@ -698,10 +712,12 @@ function Feed:takeSummary(spares, newTypesLine)
         who = entry.who, fish = entry.fish, memberId = entry.memberId,
         cheer = button(self, entry),
       })
-    elseif not entry.seen and entry.kind == "goal" then
+    elseif not entry.seen and CREW_NEWS[entry.kind] then
       entry.seen = true
       count = count + 1
-      table.insert(goals, 1, { text = entry.text, time = entry.time, instance = ns.Goals.clearName(entry) })
+      table.insert(goals, 1, {
+        kind = entry.kind, text = entry.text, time = entry.time, glyph = glyphOf(entry), instance = ns.Goals.clearName(entry),
+      })
     elseif not entry.seen and entry.kind == "gave" then
       entry.seen = true
       count = count + 1
@@ -717,6 +733,9 @@ function Feed:takeSummary(spares, newTypesLine)
       end
       memberEntries[#memberEntries + 1] = entry
     end
+  end
+  if newSquaresLine then
+    count = count + 1
   end
   if newTypesLine then
     count = count + 1
@@ -735,6 +754,7 @@ function Feed:takeSummary(spares, newTypesLine)
   end)
   return {
     members = members, goals = goals, spares = spares, professions = professions, catches = catches, count = count,
+    squares = newSquaresLine,
     earliest = earliest,
     noticed = noticed,
     maxLevel = self.maxLevel,
@@ -765,6 +785,7 @@ function Feed:describe(entry)
     points = entry.points,
     icon = look.icon or entry.icon,
     edge = look.edge,
+    glyph = glyphOf(entry),
     own = entry.own == true,
     seen = entry.seen == true and #unseenReactions(self, entry) == 0,
     highlight = HIGHLIGHTED[entry.kind] == true,
