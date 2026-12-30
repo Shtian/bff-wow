@@ -50,13 +50,20 @@ See every friend's characters, levels and whereabouts, and when they were last o
 - **Professions:** everyone's skills in one grid, so you know who to ask for a craft.
 - **Spares:** offer an item from your bags, then mail it to the first friend who claims it.
 
-## Goals, trophies and your story
+## Goals and trophies
 
 - **Trophies:** work towards goals like everyone reaching level 60, and collect trophies for dungeons, raids and rares. Nobody is ranked.
 - **Catches:** fill in a fishing field guide together. Whoever catches a fish first gets the credit.
-- **Our story:** watch your crew's adventures unfold on a map, day by day, at [bffcamp.com](https://bffcamp.com). It's optional: BFF gives you a link to open, and never contacts the site itself. Keep the link private: it can include the codes for all your crews, even ones you've left.
 
 ![The Trophies tab, with the crew's trophy shelf and the goals it's working on](https://raw.githubusercontent.com/Shtian/bff-wow/main/docs/gallery/out/listing-trophies.png)
+
+## Your crew's story on a map
+
+BFF keeps a diary of where your crew went and what you did. Copy the link from **Our story** in BFF, open it in your browser, and watch it unfold day by day at [bffcamp.com](https://bffcamp.com). You can light your crew's fire on the globe too, and visit the fires of other crews.
+
+[![The globe on bffcamp.com, with small campfires where crews have settled](https://raw.githubusercontent.com/Shtian/bff-wow/main/docs/gallery/out/listing-globe.png)](https://bffcamp.com)
+
+It's optional, and BFF never contacts the site itself. Keep your link private: it can include the codes for all your crews, even ones you've left.
 
 ## Good to know
 

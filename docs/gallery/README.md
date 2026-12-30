@@ -59,7 +59,7 @@ Each entry in `slides.json` has:
 
 ## The listing's text
 
-The CurseForge description lives in [`docs/curseforge-description.md`](../curseforge-description.md). CurseForge doesn't read it from the repo: paste it into the project's description (Markdown) after changing it. Its images load from `out/` on `main`, so commit and merge new renders before pasting. They're the `listing-*` slides: cropped to the panel so its text reads at the description's width, and without a title, since the description has its own. Those slides aren't for the gallery carousel, which has the others.
+The CurseForge description lives in [`docs/curseforge-description.md`](../curseforge-description.md). CurseForge doesn't read it from the repo: paste it into the project's description (Markdown) after changing it. Its images load from `out/` on `main`, so commit and merge new renders before pasting. They're the `listing-*` slides: cropped to the panel so its text reads at the description's width, and without a title, since the description has its own. Those slides aren't for the gallery carousel, which has the others. The exception is `listing-globe.png`, the live globe on bffcamp.com: `npm run gallery:globe` captures it again.
 
 The rest of the listing is set by hand in the authors console:
 
