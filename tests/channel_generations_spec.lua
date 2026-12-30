@@ -266,6 +266,8 @@ describe("Channel generations", function()
   end)
 
   describe("searching ahead", function()
+    local ANN_GONE = 15 * 60
+
     local function searchingCore(search)
       local ns = load()
       local deps = newDeps()
@@ -321,6 +323,7 @@ describe("Channel generations", function()
         noAnswer = "searchNoAnswer", lockdown = "searchLockdown",
       }) do
         local _, core, deps = searchingCore(answering(nil, why))
+        deps.clock = deps.clock + ANN_GONE
         assert.is_true(core:searchAhead())
         assert.equal(0, core:crew().generation)
         assert.equal(1, countEvents(deps, "notice", notice))
@@ -333,6 +336,7 @@ describe("Channel generations", function()
     it("suggest a friend searches when the channels after a later generation are empty", function()
       local ns, core, deps = searchingCore(answering(nil, "empty"))
       receive(ns, core, "bob", { record("bob", 2000, { generation = 1 }) })
+      deps.clock = deps.clock + ANN_GONE
       assert.is_true(core:searchAhead())
       assert.equal(1, core:crew().generation)
       assert.equal(1, countEvents(deps, "notice", "crewMayBeBehind"))
