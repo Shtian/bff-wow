@@ -1,12 +1,12 @@
-// Draws BFF's Discord icon (docs/assets/discord-icon.png, 512 x 512) from the
+// Draws BFF's Discord icon (docs/assets/discord-icon.png, 576 x 576) from the
 // Camp's own sprites: two seated friends by a fire under a night sky.
 // It reads Media/CampSprites.tga and UI/CampSheet.lua, so the figures are
 // whatever the Camp draws today. Run it after changing the sprites or the
 // scene below: node scripts/discord-icon.mjs
 //
 // Discord crops the icon to a circle, so everything sits inside the one
-// centred in the square. Drawn at 64 x 64 and scaled up 8 times, so every
-// pixel stays square, as in game.
+// centred in the square. Drawn at 48 x 48 and scaled up 12 times, so every
+// pixel stays square, as in game, and the friends still read at small sizes.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const SIZE = 64, SCALE = 8;
+const SIZE = 48, SCALE = 12;
 
 // The sprite sheet: 32-bit TGA, bottom-left origin, BGRA.
 function readTga(path) {
@@ -42,89 +42,103 @@ const put = (x, y, [r, g, b]) => {
   if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) return;
   canvas.set([r, g, b], (y * SIZE + x) * 3);
 };
-const get = (x, y) => [...canvas.slice((y * SIZE + x) * 3, (y * SIZE + x) * 3 + 3)];
 const hex = (c) => { const n = parseInt(c.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 
-// Draws a sprite with its top left at (x, y). A tint multiplies the pixels,
-// as the Camp tints a figure's cloth by class colour; a mirrored sprite
-// faces the other way.
-function sprite(name, x, y, { tint, mirror } = {}) {
+// Draws a sprite with its top left at (x, y). A mirrored sprite faces the
+// other way. `shade` recolours a pixel, given how far across the sprite it
+// lands (0 to 1).
+function sprite(name, x, y, { shade, mirror } = {}) {
   const [sx, sy, w, h] = rects[name];
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
       const at = ((sy + j) * sheet.w + sx + i) * 4;
       if (!sheet.pixels[at + 3]) continue;
-      let c = [sheet.pixels[at], sheet.pixels[at + 1], sheet.pixels[at + 2]];
-      if (tint) c = c.map((v, k) => Math.round((v * tint[k]) / 255));
-      put(x + (mirror ? w - 1 - i : i), y + j, c);
+      const across = mirror ? w - 1 - i : i;
+      const c = [...sheet.pixels.slice(at, at + 3)];
+      put(x + across, y + j, shade ? shade(c, across / (w - 1)) : c);
     }
   }
 }
-const figure = (x, y, tint, mirror) => {
-  sprite("seatedCloth", x, y, { tint, mirror });
+// A seated friend. The tint multiplies the cloth, as the Camp tints it by
+// class colour; then the side by the fire is warmed and the far side cooled.
+// Faces and outlines stay as the Camp draws them.
+function figure(x, y, tint, { mirror } = {}) {
+  const shade = (c, across) => {
+    const cloth = c.map((v, k) => Math.round((v * tint[k]) / 255));
+    const nearFire = mirror ? 1 - across : across;
+    if (nearFire > 0.7) return mix(cloth, hex("#fff0b0"), 0.4);
+    if (nearFire < 0.3) return mix(cloth, hex("#14285e"), 0.42);
+    return cloth;
+  };
+  sprite("seatedCloth", x, y, { shade, mirror });
   sprite("seated", x, y, { mirror });
-};
+}
 
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]].map((r) => r.map((v) => (v + 0.5) / 16));
-const rnd = (s) => { const x = Math.sin(s * 127.1) * 43758.5453; return x - Math.floor(x); };
+// The colour at t (0 to 1) along a ramp. Only the middle `soft` share of each
+// step is dithered, so the bands stay clean.
+function ramp(colours, t, x, y, soft) {
+  const f = Math.max(0, Math.min(0.9999, t)) * (colours.length - 1), i = Math.floor(f);
+  const d = (f - i - (1 - soft) / 2) / soft;
+  return colours[i + (d > BAYER[y % 4][x % 4] ? 1 : 0)];
+}
 
-// Sky: the Camp's night, dithered from its top colour to a warmer dusk, with
-// the brand navy low down so the icon sits with the first one.
-const sky = ["#070a1e", "#0a0d26", "#0b1a4a", "#141a4e", "#2a1f4e"].map(hex);
-const horizon = 46;
+const OUTLINE = "#0b0a12";
+const centre = (SIZE - 1) / 2;
+
+// Sky: the Camp's night, warming to violet around the fire.
+const sky = ["#070a1e", "#0a1030", "#0d1842", "#141f56", "#251f5a", "#43265c", "#6b2f55"].map(hex);
+const horizon = 32;
 for (let y = 0; y < SIZE; y++) {
   for (let x = 0; x < SIZE; x++) {
-    const f = Math.min(1, y / horizon) * (sky.length - 1), i = Math.floor(f), d = f - i;
-    put(x, y, sky[Math.min(sky.length - 1, i + (d > BAYER[y % 4][x % 4] ? 1 : 0))]);
+    const dist = Math.hypot((x - centre) * 0.75, y - horizon) / (horizon + 2);
+    put(x, y, ramp(sky, 1 - dist, x, y, 0.45));
   }
 }
 
-// Stars, kept off the circle's edge.
-for (let n = 0; n < 26; n++) {
-  const x = 6 + Math.floor(rnd(n * 3 + 1) * 52), y = 5 + Math.floor(rnd(n * 3 + 2) * 24);
-  if (Math.hypot(x - 32, y - 32) > 28) continue;
-  put(x, y, hex(n % 5 === 0 ? "#ffecc8" : "#8c8a99"));
-}
-
-// Ground: rolling hills, then the clearing the fire lights.
-const ground = [hex("#15131f"), hex("#262235")];
-const hillAt = (x) => Math.round(horizon - 3 - 2.5 * Math.sin(x / 7) - 1.5 * Math.sin(x / 3 + 1));
+// Ground, lit in rings by the fire, with a pale edge where the light ends.
+const ground = ["#14111f", "#1d1728", "#33202c", "#5a2c2a", "#8a3d26", "#b9551f"].map(hex);
+const hillAt = (x) => Math.round(30 - 1.6 * Math.sin(x / 6 + 0.4));
 for (let x = 0; x < SIZE; x++) {
-  for (let y = hillAt(x); y < SIZE; y++) put(x, y, ground[y < hillAt(x) + 2 ? 1 : 0]);
-}
-// Pines on the hill line.
-const pine = (x, base, h) => {
-  for (let r = 0; r < h; r++) for (let dx = -Math.floor(r / 2); dx <= Math.floor(r / 2); dx++) put(x + dx, base - h + r, hex("#0b0a12"));
-  put(x, base, hex("#0b0a12"));
-};
-pine(9, hillAt(9), 9); pine(15, hillAt(15), 6); pine(49, hillAt(49), 6); pine(55, hillAt(55), 9);
-
-// The fire's light on the ground, dithered warm.
-const fireX = 32, fireY = 41;
-for (let y = 36; y < SIZE; y++) {
-  for (let x = 0; x < SIZE; x++) {
-    if (y < hillAt(x)) continue;
-    const dist = Math.hypot((x - fireX) / 1.5, (y - fireY) * 1.3);
-    const glow = Math.max(0, 1 - dist / 22) * 0.55;
-    if (glow > BAYER[y % 4][x % 4] * 0.55) put(x, y, mix(get(x, y), hex("#c9481c"), Math.min(0.55, glow + 0.2)));
+  for (let y = hillAt(x); y < SIZE; y++) {
+    const dist = Math.hypot((x - centre) / 1.55, (y - 36) * 1.25) / 17;
+    put(x, y, y === hillAt(x) && dist > 0.75 ? hex("#2b2740") : ramp(ground, 1 - dist, x, y, 0.4));
   }
 }
 
-// The fire, on its logs.
-sprite("logs", 25, 52);
-sprite("fire3", 27, 41);
-// A spark above it: a ding, a friend arriving.
-sprite("star", 30, 28);
-sprite("spark", 21, 33);
-sprite("spark", 38, 31);
+// Stars, placed by hand: bright ones first, then faint ones.
+for (const [x, y] of [[15, 9], [38, 16]]) put(x, y, hex("#ffecc8"));
+for (const [x, y] of [[24, 4], [9, 17], [31, 8], [34, 20], [13, 21]]) put(x, y, hex("#7f83a8"));
+
+// A pine at each side, its inner edge catching a little light.
+const pine = (x, base, h) => {
+  for (let r = 0; r < h; r++) {
+    const half = Math.floor(((r % 4) + Math.floor(r / 4) * 2) / 1.6);
+    for (let dx = -half; dx <= half; dx++) {
+      const inner = x < centre ? dx > 0 : dx < 0;
+      put(x + dx, base - h + r, hex(inner ? "#171426" : OUTLINE));
+    }
+  }
+  put(x, base, hex(OUTLINE));
+};
+pine(4, 31, 11);
+pine(43, 31, 11);
+
+// The seats, then the fire on its logs.
+sprite("seat", 4, 39);
+sprite("seat", 30, 39, { mirror: true });
+sprite("logs", 16, 41);
+sprite("fire1", 18, 31);
+// The sparkle over the fire: a ding, a friend arriving. Two embers rise to it.
+sprite("spark", 21, 17);
+put(20, 26, hex("#ffd14a"));
+put(27, 24, hex("#f0a21c"));
 
 // Two friends by it, in the brand's teal and gold: the two rings of the
 // first icon, now people.
-sprite("seat", 7, 53);
-sprite("seat", 43, 53);
-figure(8, 40, hex("#3fd6e0"), false);
-figure(44, 40, hex("#ffd14a"), true);
+figure(6, 26, hex("#3fd6e0"));
+figure(30, 26, hex("#ffd14a"), { mirror: true });
 
 // Scale up and write a PNG.
 const W = SIZE * SCALE;
