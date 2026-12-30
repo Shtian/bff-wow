@@ -19,7 +19,7 @@ In `CONTEXT.md`:
 
 ## Rules
 
-- **Same card for everyone.** Each client draws it from the Crew code and the week number. Nothing is sent to agree on it. The week starts Monday 00:00 UTC, as in Play times.
+- **Same card for everyone.** Each client draws it from the Crew code and the week number. Nothing is sent to agree on it. The week starts when raids reset in your region (`Core/CardWeek.lua`), so a card covers exactly one raid lockout: Tuesday 15:00 UTC in the Americas and Oceania, Wednesday 04:00 in Europe, Wednesday 23:00 in Korea and Taiwan. Anywhere else it's Europe's. A Crew plays in one region, so its Members agree. The times are fixed in the code: the game's own countdown to the reset could be late or missing on one client, which would then draw another card. Play times keeps its Monday week.
 - **Anyone can do any square**, and one Member can finish the whole card. No limits per Member, and nothing depends on how many are in the Crew.
 - **Doing a square that's done adds your colour** to its cloth: your class colour, lighter for the second Member of a class, darker for the third. The square shows up to eight colours.
 - **Eight squares finish the card.** The middle is **the fire**: any square lights it, and it counts who has joined in.
@@ -30,7 +30,7 @@ In `CONTEXT.md`:
 
 ### Drawing the card
 
-Each group is one shuffled ring per Crew, walked a few squares a week: two each from adventure, danger and craft, one each from camp and silly. Two missions of one kind in a group never meet on a card. (Across groups they can: "Gain a level" and "Gain a level without dying" are in different rings.) A mission is away at least five weeks. The draw must give the same card on every client, so the pool, its order and the shuffle are part of the protocol: changing any of them changes the card for clients on that version. A changed pool therefore starts at a Monday named in the code, for everyone who has updated.
+Each group is one shuffled ring per Crew, walked a few squares a week: two each from adventure, danger and craft, one each from camp and silly. Two missions of one kind in a group never meet on a card. (Across groups they can: "Gain a level" and "Gain a level without dying" are in different rings.) A mission is away at least five weeks. The draw must give the same card on every client, so the pool, its order and the shuffle are part of the protocol: changing any of them changes the card for clients on that version. A changed pool therefore starts at a week named in the code, for everyone who has updated.
 
 A raid BFF can't see cleared, because its final boss isn't in `Core/Dungeons.lua` yet, is drawn as "Clear any raid" until it is. Only the middle can differ between versions then, and it's a bonus.
 
@@ -193,8 +193,8 @@ A prize that lasts about a week and then goes. BFF can't give items, gold or any
 | **Fireworks** | A rocket now and then, all week |
 | **Epic: gold** | A golden whelp and a golden bonfire. Only an epic gives it |
 
-- **Known from Monday.** The card's heading says what's at stake: "This week: the fair comes to town". Which prize it is follows from the Crew code and the week, like the card, so nothing is sent. The eight are one shuffled ring per Crew, so each comes back after eight weeks.
-- **It starts the moment the card is finished**, and lasts to the end of the week after. So a card finished late on Sunday still gives a whole week, and an early one gives more.
+- **Known from the first day.** The card's heading says what's at stake: "This week: the fair comes to town". Which prize it is follows from the Crew code and the week, like the card, so nothing is sent. The eight are one shuffled ring per Crew, so each comes back after eight weeks.
+- **It starts the moment the card is finished**, and lasts to the end of the week after. So a card finished in the last hours before the reset still gives a whole week, and an early one gives more.
 - **One at a time.** Finishing the next card replaces the prize that's up. An epic's gold replaces the week's own prize.
 - **Then it's gone.** Only the patch on the quilt stays. A week without a finished card is just the usual Camp.
 - **For the whole Crew**, whoever did the squares. No ranking.
@@ -231,7 +231,7 @@ card = {
 - **BFF sees it already:** levels, professions, clears, deaths, Legacy Points, Spares, Looks and Together marks.
 - **Statistics:** the game keeps its own count of things like hugs, flights and drownings. BFF keeps each statistic's value from the week's first login on each Character, and compares. `GetStatistic(id)` gives the value as text, `--` when it never happened. The IDs are from the game's data files for build 1.60.1.71619.
 - **New watching:** zones visited, dungeon bosses, rares and elites, levels without dying, types of fish this week, gathering, and resting at an inn.
-- What was done before the week's first login with BFF doesn't count. A session that runs past Monday 00:00 UTC takes a new baseline then, so what comes after belongs to the new week.
+- What was done before the week's first login with BFF doesn't count. A session that runs past the reset takes a new baseline then, so what comes after belongs to the new week.
 - Counted missions add up over a Member's Characters: three quests here and seven there are ten.
 
 How each of the ones that need new watching is decided:
@@ -278,6 +278,7 @@ Core decides, UI renders (`docs/design/code-structure.md`).
 | Module | Does |
 |---|---|
 | `Core/Missions.lua` | The pool as data: key, words, glyph, kind, group, how it's seen and how many it takes. No logic |
+| `Core/CardWeek.lua` | Pure: which week it is on the card, and when a week starts, per region |
 | `Core/CrewCard.lua` | Pure: the draw, the epic, the prize, and the card worked out from the records held. A port of `prototypes/crew-card/rules.js` |
 | `Core/CardProgress.lua` | Your own week: baselines per Character, counts, and which squares are now done. Takes facts, writes `card` |
 | `Game/Statistics.lua` | Reads the statistics the week's card needs, on `CRITERIA_UPDATE`, at most once a second. Guards secret values |
@@ -286,7 +287,7 @@ Core decides, UI renders (`docs/design/code-structure.md`).
 
 - `core:crewCard()` is the ready-to-render read: the squares with their words, glyph, colours, names and your count, the heading, the prize and the quilt.
 - `camp()`, `pocketCamp()` and the away summary's `camp` carry `prize`, as they do `season`.
-- Weeks are numbered by `PlayTimes.week`, which is one higher than the prototype's.
+- Weeks are numbered by `CardWeek`. A week has the number the prototype gives the Monday before it starts.
 - Only the statistics on this week's card are read, not all of them.
 
 **Tests:** the draw against a fixture made by `rules.js`, for many Crew codes and weeks; no kind twice, none back within five weeks, one epic in four; the card from records in any order; finished stays finished; a week turning while logged in; two installs merged; `--`, money and secret values from the statistics; an unknown mission key; every mission's glyph on the sheet.
