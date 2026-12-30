@@ -5,7 +5,7 @@ The CurseForge gallery and the README banner, all in one look: the game's own sc
 The addon in every slide is drawn from its own code, not screenshotted, so a change to the UI shows up on the next render. In-game screenshots only give the scenery behind it.
 
 1. `npm run gallery:panel` writes the shots to `shots/rendered/<id>.png` (gitignored: they're 4K, so render them rather than commit them; see "Rendered shots" below).
-2. `npm run gallery` writes `out/<id>.png`: 1920×1080 for the gallery, 1600×520 for the README banner. `npm run gallery -- 02` renders only the slides whose id starts with `02`.
+2. `npm run gallery` writes `out/<id>.png`: 1920×1080 for the gallery, 1600×520 for the README banner, 1400px wide for the images in the CurseForge description. `npm run gallery -- 02` renders only the slides whose id starts with `02`.
 
 A missing shot stops the render. To preview the layout before you have them all, run `npm run gallery -- --draft`: missing shots become dashed placeholders, and those slides get a red DRAFT stamp so they can't be uploaded by mistake.
 
@@ -40,7 +40,7 @@ Only needed for new scenery. The panel tabs, the Camp band, While you were away,
 
 Each entry in `slides.json` has:
 - `id`: the file name.
-- `layout`: `left` or `right` (the copy's side), `hero` (the cover, copy on the left, with the small BFF lockup), `steps` (a numbered how-to, no screenshot) or `banner` (the icon and title, with its shot on the right when it has one).
+- `layout`: `left` or `right` (the copy's side), `hero` (the cover, copy on the left, with the small BFF lockup), `steps` (a numbered how-to, no screenshot), `plain` (the shot alone, no copy; set `width` and `height` to the crop's proportions) or `banner` (the icon and title, with its shot on the right when it has one).
 - `title`: 2–4 words, so it reads in a CurseForge thumbnail (about 300px wide).
 - `caption`: one sentence, for the full-size view.
 - `shots`: one, or two on the hero, where the second sits below the first.
@@ -59,10 +59,10 @@ Each entry in `slides.json` has:
 
 ## The listing's text
 
-The CurseForge description lives in [`docs/curseforge-description.md`](../curseforge-description.md). CurseForge doesn't read it from the repo: paste it into the project's description (Markdown) after changing it. Its images load from `out/` on `main`, so commit and merge new renders before pasting.
+The CurseForge description lives in [`docs/curseforge-description.md`](../curseforge-description.md). CurseForge doesn't read it from the repo: paste it into the project's description (Markdown) after changing it. Its images load from `out/` on `main`, so commit and merge new renders before pasting. They're the `listing-*` slides: cropped to the panel so its text reads at the description's width, and without a title, since the description has its own. Those slides aren't for the gallery carousel, which has the others. The exception is `listing-globe.png`, the live globe on bffcamp.com: `npm run gallery:globe` captures it again.
 
 The rest of the listing is set by hand in the authors console:
 
 - **Summary:** "Keep up with friends who play at different times: see what they did while you were away, and keep a campfire of everyone online on screen."
-- **Images:** give each gallery image the slide's `title` as its title and its `caption` as its description, keep them in `slides.json` order, and turn on the carousel (shown at the top of the project page).
+- **Images:** give each gallery image the slide's `title` as its title and its `caption` as its description, keep them in `slides.json` order (leave out the banner and the `listing-*` slides), and turn on the carousel (shown at the top of the project page).
 - **Links:** Source (the GitHub repo), Issues (`/issues`) and the buy me a coffee page, in the project's social links.

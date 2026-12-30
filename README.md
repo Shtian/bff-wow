@@ -127,7 +127,7 @@ If BFF brings your crew together and you'd like to say thanks, you can [buy me a
 Some of BFF came from ideas players left in the comments on CurseForge:
 
 - **kayloohoo** wanted a little campfire to keep on screen, with friends animated by what they're up to. Love it! That's the Pocket Camp.
-- **absolutezabba12** wanted to hide the map location, see sharper positions, and swap the dots for the Camp's characters. Done, done and done! Friends now show up live on the map as their Camp figures, and you can turn it off.
+- **absolutezabba12** wanted to hide friends' pins on the map, see sharper positions, and swap the dots for the Camp's characters. Done, done and done! Friends now show up live on the map as their Camp figures, and you can turn it off.
 - **TheDolmenDuke** wanted to see friends shopping, at the auction house, fighting and handing in quests, plus a dungeon icon of its own. So good! Now the Pocket Camp shows what each friend is doing right now.
 - **Moonghost** wanted to see friends in their shapeshift forms. Yes please! Bears, cats, travel, aquatic and moonkin forms and Ghost Wolf now hang out by the fire.
 - **sad_feynman94** wanted everyone at the Camp to look like their race. Great idea! Now your Dwarf looks like a Dwarf, by the fire and on the map.
