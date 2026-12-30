@@ -68,7 +68,7 @@ function CrewSession.new(host, id, slot, initialLogin, reloaded)
   self.gossip.caughtUp = function() return self:recogniseYou(true) end
   self.gossip:setPaused(host.paused(slot))
   if host.whisper then
-    self.splitCrew = ns.SplitCrew.new(self.ledger, host.now, function(names)
+    self.splitCrew = ns.SplitCrew.new(slot, self.ledger, host.now, function(names)
       host.whisper(self.gossip:digest(), names)
     end, host.trace)
   end
@@ -329,6 +329,15 @@ end
 
 local function canReachCrew(self)
   return not self:leaving() and self.gossip.open and not self.host.lockdown()
+end
+
+function CrewSession:askMissing()
+  return self.splitCrew ~= nil and canReachCrew(self) and self.splitCrew:ask()
+end
+
+function CrewSession:everyoneHere()
+  local missing, others = ns.Roster.missing(self.ledger, self.host.now())
+  return others > 0 and #missing == 0
 end
 
 function CrewSession:tick()

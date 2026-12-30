@@ -2364,22 +2364,24 @@ local SEARCH_FAILED = {
   lockdown = "searchLockdown",
 }
 
-local function searchFailure(crew, why)
-  if why == "empty" and (crew.generation or 0) > 0 then return "crewMayBeBehind" end
-  return SEARCH_FAILED[why]
+local function searchFailure(session, why, asked)
+  if why ~= "empty" then return SEARCH_FAILED[why] end
+  if session:everyoneHere() then return "everyoneHere" end
+  if asked then return "crewAsked" end
+  return (session.slot.crew.generation or 0) > 0 and "crewMayBeBehind" or SEARCH_FAILED.empty
 end
 
 local function searchStillWanted(self, crew, quiet)
   return self.session.slot.crew == crew and not crew.leaving and (not quiet or crew.unheard)
 end
 
-function Core:searched(crew, found, why, quiet)
+function Core:searched(crew, found, why, quiet, asked)
   if not searchStillWanted(self, crew, quiet) then return end
   local ledger = self.session.ledger
   if found and ledger:needsKnownName() and not ledger:anyMemberNamed(found.names) then found, why = nil, "strangers" end
   if quiet and (why == "cancelled" or why == "lockdown") then self.session:unheardSearch(false) end
   if not found then
-    local notice = searchFailure(crew, why)
+    local notice = searchFailure(self.session, why, asked)
     if notice and not quiet then self.listener("notice", notice) end
     return
   end
@@ -2402,8 +2404,9 @@ function Core:searchAhead(quiet)
   local function keepSearching()
     return searchStillWanted(self, saved, quiet) and (not quiet or self.linkUp)
   end
+  local asked = not quiet and self.session:askMissing()
   local function done(found, why)
-    self:searched(saved, found, why, quiet)
+    self:searched(saved, found, why, quiet, asked)
   end
   local started, refused = self.link.search(channels, done, keepSearching)
   if not started then return false, SEARCH_REFUSED[refused] end

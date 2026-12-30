@@ -24,6 +24,10 @@ local MESSAGES = {
   searchingAhead = "Looking for your Crew in BFF's next channels...",
   crewFound = "Found your Crew in another channel, and moved there.",
   crewNotFound = "No one from your Crew is in BFF's next channels. Try again while a friend you can't see is online.",
+  everyoneHere = "BFF can see everyone in your Crew already. "
+    .. "A friend in combat or an instance can show as offline until they're out.",
+  crewAsked = "No one else from your Crew is in BFF's next channels, so BFF is messaging the missing ones directly. "
+    .. "A friend who's online, outside combat and instances, should show up within a couple of minutes.",
   crewMayBeBehind = "No one from your Crew is in BFF's next channels. They may be in an earlier one: "
     .. "while you're both online, ask a friend to press Find them in Settings.",
   searchStrangers = "BFF's next channel has players in it, but none from your Crew. BFF stayed where it was.",

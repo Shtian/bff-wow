@@ -115,11 +115,11 @@ describe("A split Crew", function()
     assert.is_true(members[3]:rowFor(members[2]).online)
   end)
 
-  it("is whispered by the one who moved too, after the same 5 minutes", function()
+  it("is whispered by the one who moved too", function()
     local net, members = crewOf(2)
     stopWhispering(net, members[1])
     local mark = split(net, members, { 0, 1 })
-    net:run(5 * MINUTE + 30)
+    net:run(MINUTE + 30)
     assert.same(fullNames(members[1]), whispersTo(net, mark, members[2]))
     assert.same({ 1, 1 }, generationsOf(members))
   end)
@@ -184,7 +184,7 @@ describe("Whispers to missing Members", function()
   end)
 
   it("wait 5 minutes again once no one has been missing", function()
-    local net, members = crewOf(2)
+    local net, members = crewOf(3)
     members[2]:logout()
     net:run(4 * MINUTE)
     members[2]:login()
@@ -198,7 +198,7 @@ describe("Whispers to missing Members", function()
   end)
 
   it("don't come more often when the link goes down and up", function()
-    local net, members = crewOf(2)
+    local net, members = crewOf(3)
     members[2]:logout()
     net:run(5 * MINUTE + 20)
     local mark = #net.wire
@@ -210,7 +210,7 @@ describe("Whispers to missing Members", function()
   end)
 
   it("still go out when short lockdowns keep interrupting the wait", function()
-    local net, members = crewOf(2)
+    local net, members = crewOf(3)
     members[2]:logout()
     local mark = #net.wire
     for _ = 1, 2 do
@@ -223,7 +223,7 @@ describe("Whispers to missing Members", function()
   end)
 
   it("don't count time in lockdown towards the 5 minutes", function()
-    local net, members = crewOf(2)
+    local net, members = crewOf(3)
     members[2]:logout()
     net:run(3 * MINUTE)
     members[1]:lockdown(true)
@@ -356,5 +356,151 @@ describe("Whispers to missing Members", function()
     members[2]:logout()
     net:run(6 * MINUTE)
     assert.equal(1, rounds)
+  end)
+end)
+
+describe("Logging in alone", function()
+  for name, generations in pairs({
+    ["ahead of the Crew"] = { 1, 0, 0, 0, 0 },
+    ["behind the Crew"] = { 0, 1, 1, 1, 1 },
+  }) do
+    it("brings everyone together in under 2 minutes, " .. name, function()
+      local net, members = crewOf(5)
+      members[1]:logout()
+      net:run(5)
+      for i = 2, 5 do moveUp(members[i], generations[i]) end
+      net:run(9 * MINUTE)
+      members[1]:login()
+      if generations[1] > 0 then moveUp(members[1], generations[1]) end
+      net:run(110)
+      assert.same({ 1, 1, 1, 1, 1 }, generationsOf(members))
+      assert.is_true(allSeeEachOther(members))
+    end)
+  end
+
+  it("whispers the others after a minute, then every 10", function()
+    local net, members = crewOf(3)
+    for _, client in ipairs(members) do client:logout() end
+    net:run(20 * MINUTE)
+    members[1]:login()
+    local mark = #net.wire
+    net:run(50)
+    assert.same({}, whispersTo(net, mark))
+    net:run(25)
+    assert.same(fullNames(members[2], members[3]), whispersTo(net, mark))
+    mark = #net.wire
+    net:run(9 * MINUTE)
+    assert.same({}, whispersTo(net, mark))
+    net:run(MINUTE + 10)
+    assert.same(fullNames(members[2], members[3]), whispersTo(net, mark))
+  end)
+
+  it("keeps the 10 minutes between rounds across relogs", function()
+    local net, members = crewOf(2)
+    members[2]:logout()
+    members[1]:logout()
+    net:run(20 * MINUTE)
+    members[1]:login()
+    net:run(2 * MINUTE)
+    for _ = 1, 3 do
+      members[1]:logout()
+      net:run(5)
+      members[1]:login()
+      local mark = #net.wire
+      net:run(2 * MINUTE)
+      assert.same({}, whispersTo(net, mark))
+    end
+    local mark = #net.wire
+    net:run(MINUTE)
+    assert.same({}, whispersTo(net, mark))
+    net:run(2 * MINUTE)
+    assert.same(fullNames(members[2]), whispersTo(net, mark))
+  end)
+
+  it("counts the minute from when the last friend left", function()
+    local net, members = crewOf(3)
+    members[3]:logout()
+    net:run(3 * MINUTE)
+    members[2]:logout()
+    local mark = #net.wire
+    net:run(45)
+    assert.same({}, whispersTo(net, mark))
+    net:run(30)
+    assert.same(fullNames(members[2], members[3]), whispersTo(net, mark))
+  end)
+end)
+
+describe("Find them", function()
+  for name, generations in pairs({
+    ["ahead of the Crew"] = { 0, 0, 1 },
+    ["behind the Crew"] = { 1, 1, 0 },
+  }) do
+    it("brings a Member together with friends at once, " .. name, function()
+      local net, members = crewOf(3)
+      local mark = split(net, members, generations)
+      assert.is_true(members[3].core:searchAhead())
+      assert.same(fullNames(members[1], members[2]), whispersTo(net, mark, members[3]))
+      net:run(20)
+      assert.same({ 1, 1, 1 }, generationsOf(members))
+      assert.is_true(allSeeEachOther(members))
+    end)
+  end
+
+  it("whispers the missing even when another Member would, at most once a minute", function()
+    local net, members = crewOf(4)
+    members[4]:logout()
+    net:run(5)
+    local mark = #net.wire
+    for _ = 1, 3 do
+      members[2].core:searchAhead()
+      net:run(15)
+    end
+    assert.same(fullNames(members[4]), whispersTo(net, mark, members[2]))
+    net:run(30)
+    mark = #net.wire
+    members[2].core:searchAhead()
+    assert.same(fullNames(members[4]), whispersTo(net, mark, members[2]))
+  end)
+
+  it("tells a full Crew that everyone is here, and whispers no one", function()
+    local net, members = crewOf(3)
+    split(net, members, { 1, 1, 1 })
+    net:run(60)
+    local mark = #net.wire
+    members[1].core:searchAhead()
+    net:run(5)
+    assert.same({}, whispersTo(net, mark))
+    assert.equal(1, members[1]:count("notice", "everyoneHere"))
+  end)
+
+  it("whispers a friend who goes missing right after the last press", function()
+    local net, members = crewOf(3)
+    members[3]:logout()
+    net:run(5)
+    members[1].core:searchAhead()
+    members[2]:logout()
+    net:run(5)
+    local mark = #net.wire
+    members[1].core:searchAhead()
+    assert.same(fullNames(members[2]), whispersTo(net, mark))
+  end)
+
+  it("doesn't say everyone is here when the only friend left the Crew", function()
+    local net, members = crewOf(2)
+    members[2].core:leaveCrew()
+    net:run(30)
+    members[1].core:searchAhead()
+    net:run(5)
+    assert.equal(0, members[1]:count("notice", "everyoneHere"))
+    assert.equal(1, members[1]:count("notice", "crewNotFound"))
+  end)
+
+  it("says it messaged the missing when no later channel has them", function()
+    local net, members = crewOf(3)
+    members[3]:logout()
+    net:run(5)
+    members[1].core:searchAhead()
+    net:run(5)
+    assert.equal(1, members[1]:count("notice", "crewAsked"))
   end)
 end)
