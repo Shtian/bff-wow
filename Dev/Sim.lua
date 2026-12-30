@@ -1333,6 +1333,7 @@ SlashCmdList.BFFDEV = function(input)
   local command, count = (input or ""):match("^%s*(%S*)%s*(%d*)")
   local rest = (input or ""):match("^%s*%S*%s*(.-)%s*$")
   if command == "mem" then return ns.MemProbe.command(rest) end
+  if command == "stats" then return ns.StatsWatch.command(rest) end
   if command == "encounters" then return showEncounters(rest) end
   if command == "rares" then return showRares(rest) end
   if command == "season" then

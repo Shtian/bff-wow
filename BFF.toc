@@ -123,6 +123,7 @@ UI/Contact.lua
 Dev/FakeNet.lua
 Dev/Sim.lua
 Dev/MemProbe.lua
+Dev/StatsWatch.lua
 #@end-do-not-package@
 
 ChangelogText.lua
