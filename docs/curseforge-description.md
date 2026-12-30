@@ -1,6 +1,6 @@
 **Keep up with your friends in WoW: Forever, even when you play at different times.**
 
-Log in and see who dinged, who died and who rolled yet another alt. Friends pass the news along whenever they're online together, so you don't all have to be on at once. Those who are on get a seat by a little campfire on your screen.
+Log in and see who dinged, who died and who rolled yet another alt. Friends pass the news along whenever they're online together, so you don't all have to be on at once. When you're online together, you share a little campfire on screen.
 
 BFF is for a small group of friends on the same ruleset and faction. You don't need an account or a shared guild.
 
@@ -25,8 +25,8 @@ Log in to the news you missed: level-ups, deaths, new characters and more. One c
 The Pocket Camp is a small pixel campfire that stays up while you play, with your online friends around it.
 
 - **See what everyone's doing:** fighting, fishing, crafting, flying, browsing the auction house, or away in a dungeon. Druids and shamans show up in their forms.
-- **Spot the news:** a gold star marks a ding, and a friend who dies turns into a skeleton.
-- **Find out more:** hover a friend to see their character, level and zone, or click the camp to open BFF.
+- **A gold star marks a ding,** and a friend who dies turns into a skeleton.
+- **Hover a friend** to see their character, level and zone, or click the camp to open BFF.
 - **Move it, resize it or hide it:** it can stay, fade or hide in combat, and you can turn it off in Settings.
 
 Give your own figure a hat and a pet, and the whole crew sees them.
@@ -54,7 +54,7 @@ See every friend's characters, levels and whereabouts, and when they were last o
 
 - **Trophies:** work towards goals like everyone reaching level 60, and collect trophies for dungeons, raids and rares. Nobody is ranked.
 - **Catches:** fill in a fishing field guide together. Whoever catches a fish first gets the credit.
-- **Our story:** watch your crew's adventures unfold on a map, day by day, at [bffcamp.com](https://bffcamp.com). It's optional: BFF gives you a link to open, and never contacts the site itself. The link includes your crew code, so keep it private.
+- **Our story:** watch your crew's adventures unfold on a map, day by day, at [bffcamp.com](https://bffcamp.com). It's optional: BFF gives you a link to open, and never contacts the site itself. Keep the link private: it can include the codes for all your crews, even ones you've left.
 
 ![The Trophies tab, with the crew's trophy shelf and the goals it's working on](https://raw.githubusercontent.com/Shtian/bff-wow/main/docs/gallery/out/listing-trophies.png)
 
@@ -79,7 +79,7 @@ Anyone with your crew code, so share it only with friends. There's no owner, kic
 Yes. You play with one at a time, and switch from the crew menu at the top of the panel. Each character remembers its crew.
 
 **How long is history kept?**
-The feed keeps 30 days or 200 entries, whichever runs out first. Friends unseen for 30 days are hidden from the panel. BFF also keeps a diary of your crew's travels and milestones on your computer, for Our story. You can turn it off or delete it in Settings.
+The feed keeps 30 days or 200 entries, whichever runs out first. Friends unseen for 30 days are hidden from the panel. BFF also keeps a diary of your crew's travels and milestones on your computer, for Our story. The diary doesn't expire, but you can turn it off or delete it in Settings.
 
 **I can't join a crew, or nothing happens.**
 BFF needs a free custom chat channel, and WoW allows about 10 per character. If you're at the cap, leave a channel and type `/reload`.
