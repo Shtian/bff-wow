@@ -119,6 +119,9 @@
   .banner.with-shot p.caption { font-size: 28px; }
   .banner .shots { flex: 1; height: 400px; }
 
+  /* Plain: the shot alone, filling the image, for the CurseForge description. */
+  .plain .shots { position: absolute; inset: 0; height: auto; }
+
   /* Draft renders say so, so they can't be mistaken for finished images. */
   .draft { position: absolute; top: 28px; right: 28px; z-index: 9; padding: 6px 14px;
     border: 2px solid #f2665c; color: #f2665c; font-weight: 600; font-size: 24px; letter-spacing: .2em; }
@@ -156,6 +159,8 @@
     html += shots.length
       ? `<div class="banner with-shot"><img src="${ICON}">${copy}<div class="shots">${frames}</div></div>`
       : `<div class="banner"><img src="${ICON}">${copy}</div>`;
+  } else if (s.layout === "plain") {
+    html += `<div class="plain"><div class="shots">${frames}</div></div>`;
   } else if (s.layout === "steps") {
     const list = `<ol class="steps">${(s.steps || []).map((t) => `<li><span>${marks(t)}</span></li>`).join("")}</ol>`;
     html += `<div class="split">${copy}<div>${list}</div></div>`;

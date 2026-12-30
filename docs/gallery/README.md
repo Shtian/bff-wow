@@ -40,7 +40,7 @@ Only needed for new scenery. The panel tabs, the Camp band, While you were away,
 
 Each entry in `slides.json` has:
 - `id`: the file name.
-- `layout`: `left` or `right` (the copy's side), `hero` (the cover, copy on the left, with the small BFF lockup), `steps` (a numbered how-to, no screenshot) or `banner` (the icon and title, with its shot on the right when it has one).
+- `layout`: `left` or `right` (the copy's side), `hero` (the cover, copy on the left, with the small BFF lockup), `steps` (a numbered how-to, no screenshot), `plain` (the shot alone, no copy; set `width` and `height` to the crop's proportions) or `banner` (the icon and title, with its shot on the right when it has one).
 - `title`: 2–4 words, so it reads in a CurseForge thumbnail (about 300px wide).
 - `caption`: one sentence, for the full-size view.
 - `shots`: one, or two on the hero, where the second sits below the first.
@@ -59,10 +59,10 @@ Each entry in `slides.json` has:
 
 ## The listing's text
 
-The CurseForge description lives in [`docs/curseforge-description.md`](../curseforge-description.md). CurseForge doesn't read it from the repo: paste it into the project's description (Markdown) after changing it. Its images load from `out/` on `main`, so commit and merge new renders before pasting.
+The CurseForge description lives in [`docs/curseforge-description.md`](../curseforge-description.md). CurseForge doesn't read it from the repo: paste it into the project's description (Markdown) after changing it. Its images load from `out/` on `main`, so commit and merge new renders before pasting. They're the `listing-*` slides: cropped to the panel so its text reads at the description's width, and without a title, since the description has its own. Those slides aren't for the gallery carousel, which has the others.
 
 The rest of the listing is set by hand in the authors console:
 
 - **Summary:** "Keep up with friends who play at different times: see what they did while you were away, and keep a campfire of everyone online on screen."
-- **Images:** give each gallery image the slide's `title` as its title and its `caption` as its description, keep them in `slides.json` order, and turn on the carousel (shown at the top of the project page).
+- **Images:** give each gallery image the slide's `title` as its title and its `caption` as its description, keep them in `slides.json` order (leave out the banner and the `listing-*` slides), and turn on the carousel (shown at the top of the project page).
 - **Links:** Source (the GitHub repo), Issues (`/issues`) and the buy me a coffee page, in the project's social links.

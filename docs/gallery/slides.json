@@ -207,5 +207,90 @@
       "One friend types `/bff start` and shares the code.",
       "The others type `/bff join` with the code."
     ]
+  },
+  {
+    "id": "listing-away",
+    "layout": "plain",
+    "width": 1400,
+    "height": 945,
+    "shots": [
+      {
+        "file": "rendered/away.png",
+        "crop": [
+          1120,
+          300,
+          1600,
+          1080
+        ]
+      }
+    ]
+  },
+  {
+    "id": "listing-roster",
+    "layout": "plain",
+    "width": 1400,
+    "height": 935,
+    "shots": [
+      {
+        "file": "rendered/roster.png",
+        "crop": [
+          1160,
+          111,
+          1880,
+          1256
+        ]
+      }
+    ]
+  },
+  {
+    "id": "listing-dungeons",
+    "layout": "plain",
+    "width": 1400,
+    "height": 935,
+    "shots": [
+      {
+        "file": "rendered/together.png",
+        "crop": [
+          1160,
+          111,
+          1880,
+          1256
+        ]
+      }
+    ]
+  },
+  {
+    "id": "listing-trophies",
+    "layout": "plain",
+    "width": 1400,
+    "height": 935,
+    "shots": [
+      {
+        "file": "rendered/goals.png",
+        "crop": [
+          1160,
+          111,
+          1880,
+          1256
+        ]
+      }
+    ]
+  },
+  {
+    "id": "listing-professions",
+    "layout": "plain",
+    "width": 1400,
+    "height": 935,
+    "shots": [
+      {
+        "file": "rendered/professions.png",
+        "crop": [
+          1160,
+          111,
+          1880,
+          1256
+        ]
+      }
+    ]
   }
 ]
