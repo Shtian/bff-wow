@@ -12,6 +12,9 @@ Beta: what's next.
   It stays where you left it.
 
   And as big.
+
+- *(patch)* Fixed the icon.
+
 - *(minor)*
   Weekly missions: small things to do.
 
@@ -59,6 +62,7 @@ describe("The CurseForge changelog", function()
       "- **The window opens bigger**  ",
       "  It stays where you left it.  ",
       "  And as big.",
+      "- **Fixed the icon**",
       "",
       "## 2.0.0 – 1 December 2026",
       "",
