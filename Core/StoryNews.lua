@@ -42,8 +42,7 @@ local function yearsIn(firstDay, now)
 end
 
 function StoryNews.new(db, fresh)
-  if fresh then tableIn(db, "story").badgeDone = true end
-  return setmetatable({ db = db }, StoryNews)
+  return setmetatable({ db = db, badge = ns.NewBadge.new(db, "story", fresh) }, StoryNews)
 end
 
 local function since(self, field, now)
@@ -88,7 +87,8 @@ end
 
 function StoryNews:opened(now)
   local saved = tableIn(self.db, "story")
-  saved.openedAt, saved.readAt, saved.badgeDone, saved.ignored = now, now, true, nil
+  saved.openedAt, saved.readAt, saved.ignored = now, now, nil
+  self.badge:opened()
 end
 
 function StoryNews:headlineSaid(now)
@@ -96,12 +96,7 @@ function StoryNews:headlineSaid(now)
 end
 
 function StoryNews:mark(now, saysRows)
-  if not tableOr(self.db.story).badgeDone then
-    local saved = tableIn(self.db, "story")
-    saved.badgeAt = saved.badgeAt or now
-    if since(self, "badgeAt", now) < FRESH_FOR then return "new" end
-    saved.badgeDone = true
-  end
+  if self.badge:isShown(now) then return "new" end
   local isUnread = since(self, "rowAt", now) < math.min(FRESH_FOR, since(self, "readAt", now))
   return saysRows and isUnread and "unread" or nil
 end

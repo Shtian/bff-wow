@@ -43,14 +43,17 @@ local function countOf(count)
   return count > 0 and tostring(count) or nil
 end
 
-local STORY_NEWS = { new = "New", unread = "" }
+local PAGE_NEWS = { new = "New", unread = "" }
 
 local TABS = {
   { key = "roster", label = "Roster", module = ns.RosterTab },
   { key = "feed", label = "Feed", module = ns.FeedTab, news = function(core) return countOf(core:unseen()) end },
   { key = "playtimes", label = "Play Times", module = ns.PlayTimesTab },
-  { key = "story", label = "Our story", module = ns.StoryTab, news = function(core) return STORY_NEWS[core:storyMark()] end },
-  { key = "card", startsGroup = true, label = "Weekly missions", module = ns.CardTab },
+  { key = "story", label = "Our story", module = ns.StoryTab, news = function(core) return PAGE_NEWS[core:storyMark()] end },
+  {
+    key = "card", startsGroup = true, label = "Weekly missions", labelBesideNews = "Missions", module = ns.CardTab,
+    news = function(core) return PAGE_NEWS[core:crewCardMark()] end,
+  },
   { key = "trophies", label = "Trophies", module = ns.TrophiesTab },
   { key = "spares", label = "Spares", module = ns.SparesTab, news = function(core) return countOf(core:unseenSpares()) end },
   { key = "professions", label = "Professions", module = ns.ProfessionsTab },
@@ -167,7 +170,11 @@ local function drawNav()
     button.selected:SetShown(selected)
     Skin.color(button.label, selected and Skin.WARM or entry.nav == "version" and DIM or MUTED)
     if entry.nav ~= "version" then button:SetHeight(height) end
-    if entry.news then button.news:SetNews(tab ~= entry.key and entry.news(core) or nil) end
+    if entry.news then
+      local news = not selected and entry.news(core) or nil
+      button.news:SetNews(news)
+      button.label:SetText(news and entry.labelBesideNews or entry.label)
+    end
   end
   nav.version.dot:SetShown(core:hasNewChanges())
   nav.version:EnableMouse(core:whatsNew() ~= nil)
