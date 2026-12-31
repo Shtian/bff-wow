@@ -25,7 +25,6 @@ Cloth.WEAVE = WEAVE
 Cloth.moves = true
 Cloth.PATCH_ART = PATCH_ART
 Cloth.TASSEL_ART = TILE_ART
-Cloth.TASSEL_LONG = 7
 
 local function threadColor(thread)
   local r, g, b = Skin.classColor(thread.class)
@@ -84,6 +83,13 @@ function Cloth.glow(parent, layer, sublevel, alpha)
   return texture
 end
 
+local function tiled(parent, file, layer, sublevel)
+  local texture = parent:CreateTexture(nil, layer, nil, sublevel)
+  -- WoW: "REPEAT" tiles a texture whose coordinates go past 1.
+  texture:SetTexture(file, "REPEAT", "REPEAT", "NEAREST")
+  return texture
+end
+
 local SIDES = {
   { point = "TOPLEFT", x = 1, y = -1, across = true },
   { point = "TOPRIGHT", x = -1, y = -1 },
@@ -94,9 +100,7 @@ local SIDES = {
 function Cloth.stitches(parent, inset)
   local lines = {}
   for i, side in ipairs(SIDES) do
-    lines[i] = parent:CreateTexture(nil, "ARTWORK", nil, 3)
-    -- WoW: "REPEAT" tiles a texture whose coordinates go past 1.
-    lines[i]:SetTexture(STITCH, "REPEAT", "REPEAT", "NEAREST")
+    lines[i] = tiled(parent, STITCH, "ARTWORK", 3)
     lines[i]:SetPoint(side.point, side.x * inset, side.y * inset)
   end
   function lines:Draw(width, height, share, color)
@@ -121,13 +125,6 @@ function Cloth.stitches(parent, inset)
     end
   end
   return lines
-end
-
-local function tiled(parent, file, layer, sublevel)
-  local texture = parent:CreateTexture(nil, layer, nil, sublevel)
-  -- WoW: "REPEAT" tiles a texture whose coordinates go past 1.
-  texture:SetTexture(file, "REPEAT", "REPEAT", "NEAREST")
-  return texture
 end
 
 local function layTiles(texture, columns, rows, unit, mirrored)

@@ -295,7 +295,7 @@ local function drawQuilt(card, width, y)
   local quilt = view.quilt
   local unit = Skin.artUnit(view, QUILT_UNIT)
   local size, pitch = Cloth.PATCH_ART * unit, QUILT_PITCH * unit
-  local ends = 2 * (QUILT_EDGE.side + Cloth.TASSEL_LONG) - 1
+  local ends = 2 * (QUILT_EDGE.side + Cloth.TASSEL_ART) - 1
   local columns = math.max(1, math.floor((width / unit - ends) / QUILT_PITCH))
   local sewn = #card.quilt + 1
   local rows = math.max(QUILT_ROWS, math.ceil(sewn / columns))
@@ -318,20 +318,20 @@ local function drawQuilt(card, width, y)
       if card.quilt[i] then patch:Draw(card.quilt[i], unit) end
       patch:SetParent(quilt)
       place(patch, column, row)
+    else
+      local calico = calicos[i - sewn] or Cloth.texture(quilt, "ARTWORK", 1)
+      calicos[i - sewn] = calico
+      Cloth.cut(calico, (column + row) % 2 == 0 and "calico" or "calicoTwo")
+      calico:SetSize(size, size)
+      place(calico, column, row)
     end
-    local calico = calicos[i] or Cloth.texture(quilt, "ARTWORK", 1)
-    calicos[i] = calico
-    Cloth.cut(calico, (column + row) % 2 == 0 and "calico" or "calicoTwo")
-    calico:SetSize(size, size)
-    place(calico, column, row)
-    calico:SetShown(i > sewn)
   end
   view.current = patches[sewn]
   quilt.needle:SetFrameLevel(view.current:GetFrameLevel() + 1)
   quilt.needle:SetSize(NEEDLE.width * unit, NEEDLE.height * unit)
   quilt.needle:SetPoint("TOPLEFT", view.current, NEEDLE.x * unit, -NEEDLE.y * unit)
   Skin.hideFrom(patches, sewn + 1)
-  Skin.hideFrom(calicos, rows * columns + 1)
+  Skin.hideFrom(calicos, rows * columns - sewn + 1)
   return y - tall * unit
 end
 
