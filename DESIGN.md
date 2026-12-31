@@ -210,7 +210,7 @@ BFF has its own flat skin. It deliberately rejects Blizzard's parchment, stone f
 
 **Key Characteristics:**
 - Near-black windows (97% opaque) over the game, with 1px hairlines in firelight cream at 7–10% for structure, lit by the Camp's fire under its band.
-- Ember Gold is the only accent in the game, and it means news. The Trophies tab's trophy colours are the one deliberate exception (and Catches shows items in their quality colours), and even there gold is news. Gold and teal appear together only on brand surfaces and inside the icon.
+- Ember Gold is the only accent in the game, and it means news. The Trophies tab's trophy colours are the one deliberate exception (and Catches shows items in their quality colours), and even there gold is news. Gold and teal appear together only on brand surfaces.
 - Friz Quadrata names things (titles, headings, labels) and Arial Narrow carries everything else in the game. Cinzel and Archivo Narrow stand in for them on the web. The Camp's name tags are the one exception, in the pixel font Tiny5 (the Two Faces Rule).
 - Square corners in the game; rounding is faked with stepped pixels only where a chip needs it.
 - Small pixel glyphs in the Camp's own art carry the meaning of each Feed entry and each Reaction, so the Feed reads as part of the scene above it. Game icons are kept for the game's own things: items, professions on their tab, trophies, dungeons.
@@ -223,7 +223,7 @@ A night palette: one warm accent glowing against cool, slightly violet near-blac
 - **Ember Gold** (ember-gold): window titles; news text (the Feed's max level, joined and goal entries, the label, plate and timer of toasts for them, the featured label in While you were away); a goal bar once complete; "can play"; the primary button; unseen-count badges; a New Feed entry's unread dot; checkbox ticks; and the Play times heatmap, where it's a scale rather than news. On brand surfaces it's the solid title colour and the numerals of a how-to; **Ember Gold Deep** (ember-gold-deep) is the gold half of the braid divider. In the game it's the spark's arms and an on switch's track, an ember rather than news.
 
 ### Secondary
-- **Brand Teal** (brand-teal): the icon's second ring. On brand surfaces: the teal half of the braid divider and of a frame's top line, and a faint light on slides without scenery. In the addon it appears only inside the icon itself (the minimap button and the game's addon list), never as a UI colour.
+- **Brand Teal** (brand-teal): the brand icon's second ring. On brand surfaces: the teal half of the braid divider and of a frame's top line, and a faint light on slides without scenery. The addon never uses it as a UI colour, and its own icon is the Camp's fire (In-game icon).
 
 ### Neutral
 - **Night Window** (night-window): every window's background, at 97% opacity in the game (toasts 88%). At 95%, bright world text read through a panel's empty space.
@@ -255,7 +255,7 @@ Hues and tiers are `Skin.TROPHY_HUES` and `Skin.TROPHY_QUALITIES`; don't use the
 
 **The Catch Colours Rule.** The Catches tab's progress bar fills in 60% Firelight Cream and turns gold when the Crew completes the list. The Catches tab (`docs/design/catches.md`) shows the game's items, and players read an item's worth by its quality colour, so items there keep it, in the quality colours above (`Skin.ITEM_QUALITIES`), and only on items: a caught tile's faded 1px edge (55%, as a Feed picture's; none for common), and an item's name, in a tile's tooltip and in Recent first catches. A rare find's Feed entry and toast do the same: the item's name, and the faded edge on its picture (none for common). Its compact row in While you were away colours the item name only. They aren't gold, since the item's colour is what makes them read like a game link. Common items' names stay Ash Text. Nothing else on the tab takes a quality colour: section counts, the bar and who caught what stay in the house colours, names in class colour and "You" in Ash Text. Gold stays news (One Ember): the 2px line under a tile first caught in the last 3 days, and the count and bar once every type is caught.
 
-**The Two Rings Rule.** Gold and teal appear together only where the icon does: brand surfaces, and the icon itself where the game shows it. The addon never uses teal as a UI colour.
+**The Two Rings Rule.** Gold and teal appear together only on brand surfaces, where the two-ring icon is. The addon never uses teal as a UI colour.
 
 ## Typography
 
@@ -274,7 +274,8 @@ Hues and tiers are `Skin.TROPHY_HUES` and `Skin.TROPHY_QUALITIES`; don't use the
 - **Body** (Arial Narrow, 15px): Member names, sidebar tabs and primary row text.
 - **Text** (Arial Narrow, 14px): default UI text, buttons and inputs.
 - **Small** (Arial Narrow, 12px): Character lines, checkbox labels, header-right status, level badges, small buttons, intro and helper lines.
-- **Tiny** (Arial Narrow, 11px): badge text (unseen counts, the minimap count), chart captions (heatmap hours) and a medal's date. Nothing smaller ships.
+- **Tiny** (Arial Narrow, 11px): badge text (unseen counts), chart captions (heatmap hours) and a medal's date. Nothing smaller ships.
+- **Icon count** (Arial Narrow, 12px, outlined): the minimap icon's online count, and nothing else. The outline keeps it readable over the fire.
 - **Figure** (Arial Narrow, 18px): the big progress numbers on the Trophies tab's tiles, and nothing else.
 - **Camp name** (Tiny5, about 12px, sized to whole screen pixels): the names and levels gained on the Camp's name tags, and nothing else. Arial Narrow on Korean and Chinese clients, which Tiny5 has no glyphs for.
 The gallery has its own scale, sized for 1920×1080 images that are also seen as roughly 300px-wide thumbnails on CurseForge:
@@ -306,11 +307,11 @@ Brand images are 1920×1080, plus a 1600×520 banner and the `listing-*` images 
 - **Title lift** (`text-shadow: 0 2px 10px rgba(14,13,20,.6)`): brand titles over scenery.
 
 ### Named Rules
-**The Flat Ledger Rule.** Nothing in the addon casts a shadow. If something needs to stand out, give it a lighter plate or a gold edge. The only gradients are the fire's light (the Firelit Window Rule), news catching it included.
+**The Flat Ledger Rule.** Nothing in the addon casts a shadow. If something needs to stand out, give it a lighter plate or a gold edge. The only gradients are the fire's light (the Firelit Window Rule), news catching it included, and the glow painted into the in-game icon.
 
-**The Lit Camp Rule.** The Camp (`docs/design/camp.md`) is the one place the addon is lit rather than a ledger: a night sky dithered towards the horizon, the fire's glow on the ground, pixel-art figures. The exception is scoped to the Camp's band, the popup's Camp, the small figures on Roster rows and toasts, the Camp heads standing in for friends' dots on the Dungeons tab's line (hopping an art pixel now and then while played), and the dithered fills of its dungeon bars (`Media/Dither50.tga` and `Dither25.tga`, tinted cream, at the rows' art unit), the way the Trophy Colours Rule is scoped to the Trophies tab. Everything around it stays flat, but for the fire's light on the panel (the Firelit Window Rule). The other rules still hold inside it: no teal in the Camp (Two Rings), and gold in UI text only for news (One Ember): names are in class colour, and only a max level's gained tag is gold. The spark sprite is the Camp's only lasting gold mark on a person; a Cheer's burst flashes gold over the head for the length of its hop, and goes. Its colours live in the art (`scripts/camp-art.mjs`) and in `RAID_CLASS_COLORS`, never as one-off UI values. Figures' cloth is authored in the four greys of `CLOTH` in `scripts/camp-art.mjs` (listed under Figures in `docs/design/camp.md`), so the class tint multiplies to the prototype's tones. Art pixels are whole screen pixels at about 3 UI units in the band, 2 on rows and 2.5 on toasts, filtered `NEAREST`; names stay in UI units.
+**The Lit Camp Rule.** The Camp (`docs/design/camp.md`) is the one place the addon is lit rather than a ledger: a night sky dithered towards the horizon, the fire's glow on the ground, pixel-art figures. The exception is scoped to the Camp's band, the popup's Camp, the small figures on Roster rows and toasts, the Camp heads standing in for friends' dots on the Dungeons tab's line (hopping an art pixel now and then while played), and the dithered fills of its dungeon bars (`Media/Dither50.tga` and `Dither25.tga`, tinted cream, at the rows' art unit), and the in-game icon, which is the Camp's fire, the way the Trophy Colours Rule is scoped to the Trophies tab. Everything around it stays flat, but for the fire's light on the panel (the Firelit Window Rule). The other rules still hold inside it: no teal in the Camp (Two Rings), and gold in UI text only for news (One Ember): names are in class colour, and only a max level's gained tag is gold. The spark sprite is the Camp's only lasting gold mark on a person; a Cheer's burst flashes gold over the head for the length of its hop, and goes. Its colours live in the art (`scripts/camp-art.mjs`) and in `RAID_CLASS_COLORS`, never as one-off UI values. Figures' cloth is authored in the four greys of `CLOTH` in `scripts/camp-art.mjs` (listed under Figures in `docs/design/camp.md`), so the class tint multiplies to the prototype's tones. Art pixels are whole screen pixels at about 3 UI units in the band, 2 on rows and 2.5 on toasts, filtered `NEAREST`; names stay in UI units.
 
-**The Firelit Window Rule.** With the Camp on, its fire lights the panel under the band (`UI/Firelight.lua`), so the window feels like a ledger kept by the fire rather than a sterile sheet. It's light, never decoration, and it's the only gradient in the addon's UI:
+**The Firelit Window Rule.** With the Camp on, its fire lights the panel under the band (`UI/Firelight.lua`), so the window feels like a ledger kept by the fire rather than a sterile sheet. It's light, never decoration, and it's the only gradient in the addon's windows:
 - **The glow:** the fire's orange (`Media/CampLight.tga`, drawn from the art's own colour), hung from the fire at the band's foot and added to the window under it: 16% strength at most, fading out in a half ellipse about 83% of the window wide and up to 300px down, with a brighter, shallow lip (30%) right where the band's ground meets the window. It breathes with the flames, stepping through a few strengths every 0.3s.
 - **Night settles:** a shade rising from the window's foot, `night-settle` at the bottom and clear at the top of its rise (200px, or half the room under the band).
 - **Embers:** now and then (every 1.4–3.6s, sometimes two together, at most six at once) an ember comes out from under the fire at the band's foot and drifts down into the window over 4–7s, swaying and cooling gold, orange, then red, on the Camp's own ember sprites at the band's art pixel. They fade out over the last 24px before the window's edges. WoW tells addons nothing of a reduced-motion preference, so turning the Camp off is how to stop them.
@@ -343,7 +344,8 @@ Quiet and flat. Components are faint fills and hairlines, so the content and the
 
 ### Chips
 - **Navigation chip:** the selected tab gets a 13% cream chip (`Skin.CHIP`, also the selected chip in Quests and Settings) and the hovered one a 4% chip, inset 6px×2px with 2px stepped corners.
-- **Badge:** a 14px-high plate at 8% cream with Small text, for levels. At least as wide as it is tall, and hidden when there's no value (no "-"). The minimap button's online count sits on a Night Window plate with Ash Tiny text, off the icon's rings.
+- **Badge:** a 14px-high plate at 8% cream with Small text, for levels. At least as wide as it is tall, and hidden when there's no value (no "-").
+- **In-game icon:** the Camp's fire on its logs under a night sky (`Media/BFF.tga`, from `scripts/icon-art.mjs`), on the minimap button and in the game's AddOns list. Still at rest. On hover the fire's light reaches further and a few embers rise (`Media/BFFEmbers.tga`), fading in over 0.25s and out over 0.5s, in place of the game's button highlight. The online count is the Icon count font in Firelight Cream, over the icon's lower right corner with no plate, like the game's stack counts, and hidden at 0. Brand surfaces keep the two rings.
 - **News pill:** what's new on a tab in the sidebar (`Skin.newsPill`): a dark, 16px-high, round-ended pill with the Unread dot at its left and a word or a number in Firelight Cream Tiny text. "New" on a new page, the unseen count on Feed and Spares. With no word the dot stands alone, without the pill: Our story has something unread. Hidden while its page is open, so it's never on a selected entry.
 
 ### Cards / Containers
@@ -458,7 +460,7 @@ A 2px line fading in from gold, meeting a teal line at a small white spark: the 
 ### Don't:
 - **Don't** use Blizzard parchment, stone frames, ornate gilded borders or Blizzard frame templates for BFF's look.
 - **Don't** use teal in the addon (The Two Rings Rule).
-- **Don't** add shadows, gradients or glows to in-game frames (The Flat Ledger Rule), outside the Camp and its fire's light on the panel (The Lit Camp Rule, the Firelit Window Rule).
+- **Don't** add shadows, gradients or glows to in-game frames (The Flat Ledger Rule), outside the Camp, its fire's light on the panel (The Lit Camp Rule, the Firelit Window Rule) and the in-game icon.
 - **Don't** introduce a third typeface.
 - **Don't** fade a gold button to show it's disabled, or mark a row with a coloured side stripe.
 - **Don't** put icons in the sidebar or box a label in a chip.

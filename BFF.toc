@@ -121,6 +121,7 @@ UI/ImportBackup.lua
 UI/CrewMenu.lua
 UI/SettingsTab.lua
 UI/Panel.lua
+UI/IconEmbers.lua
 UI/Minimap.lua
 UI/MapPins.lua
 UI/AwaySheet.lua
