@@ -96,6 +96,12 @@
 
 
 
+
+## 3.5.1
+<sub>2026-12-31</sub>
+
+- *(patch)* Internal: the changelog on CurseForge is easier to read.
+
 ## 3.5.0
 <sub>2026-12-31</sub>
 
