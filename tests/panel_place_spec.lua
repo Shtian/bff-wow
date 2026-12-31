@@ -27,7 +27,7 @@ local SCREEN_W, SCREEN_H = 1920, 1080
 describe("Panel place", function()
   it("opens at the default size, centred, until the player moves or resizes it", function()
     local core = newCore()
-    assert.same({ width = 640, height = 520 }, core:panelPlace(SCREEN_W, SCREEN_H))
+    assert.same({ width = 770, height = 700 }, core:panelPlace(SCREEN_W, SCREEN_H))
   end)
 
   it("opens at the default size shrunk to a small screen", function()
@@ -73,7 +73,7 @@ describe("Panel place", function()
     local core = newCore()
     core:setPanelPlace(600, 500, 100, 900)
     core:resetPanelPlace()
-    assert.same({ width = 640, height = 520 }, core:panelPlace(SCREEN_W, SCREEN_H))
+    assert.same({ width = 770, height = 700 }, core:panelPlace(SCREEN_W, SCREEN_H))
   end)
 
   it("fires settingChanged only when the place actually changes", function()
