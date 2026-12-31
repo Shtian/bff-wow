@@ -8,7 +8,7 @@ local ELWYNN, WESTFALL, STORMWIND = 1429, 1436, 1453
 local ZONES = { [ELWYNN] = ELWYNN, [WESTFALL] = WESTFALL, [STORMWIND] = STORMWIND }
 local BOSSES = { [101] = "The Deadmines", [102] = "Wailing Caverns" }
 local NORMAL = { realmName = "Forever Normal", recordId = 7, faction = "Alliance", serverId = "1", name = "Normal" }
-local FIXTURE = "tests/fixtures/story-1.json"
+local FIXTURE, QUILT_FIXTURE = "tests/fixtures/story-1.json", "tests/fixtures/story-1-quilt.json"
 local SITE = "https://bffcamp.com/crews#BFF1:"
 local LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 local SETTLED = 40
@@ -114,13 +114,125 @@ local function playedCrew()
   return net, clients, ns
 end
 
+local function contentsOf(path)
+  local file = assert(io.open(path))
+  local text = file:read("*a"):gsub("%s+$", "")
+  file:close()
+  return text
+end
+
+local function patch(keys, start, doneBy)
+  local made = { keys = keys, done = {}, cloth = {} }
+  for i, by in pairs(doneBy) do made.done[keys[i]], made.cloth[keys[i]] = start + i * DAY / 2, by end
+  return made
+end
+
+local function crewWithQuilt()
+  local _, clients, ns = crew("Ann", "Bob")
+  local ann, bob = clients[1], clients[2]
+  local weeks, slot = ns.CardWeek.new(), ann:slot()
+  local code, thisWeek = slot.crew.code, weeks:at(NOON)
+  local function thread(client, shade) return { class = "WARRIOR", shade = shade, by = client.memberId } end
+  local a, b = thread(ann, 1), thread(bob, 2)
+  local gone = { class = "MAGE", shade = 1, by = "goneaway" }
+  slot.removed.goneaway = { displayName = "Cat", version = NOON - DAY }
+
+  local function draw(week) return ns.CrewCard.draw(code, week) end
+  local function hasQuests(week) return table.concat(draw(week), " "):find("quests%f[^%w]") ~= nil end
+  local function isEpicWeek(week) return draw(week)[ns.CrewCard.MIDDLE] ~= ns.CrewCard.FIRE end
+  local function latest(fits, before)
+    while not fits(before) do before = before - 1 end
+    return before
+  end
+  local epicWeek = latest(isEpicWeek, thisWeek - 1)
+  local finishedWeek = latest(function(week) return hasQuests(week) and not isEpicWeek(week) end, epicWeek - 1)
+
+  local start = weeks:startOf(finishedWeek)
+  local finished = patch(draw(finishedWeek), start, {
+    { a }, { b, a }, { a }, { gone }, { a, b, gone }, { b }, { a, gone }, { b }, { a, b },
+  })
+  finished.finished = { time = start + 9 * DAY / 2, seen = start + 9 * DAY / 2 + 60 }
+  finished.prize = ns.CrewCard.prize(code, finishedWeek)
+  start = weeks:startOf(epicWeek)
+  local epic = patch(draw(epicWeek), start, { [2] = { b }, [5] = { a, b } })
+  epic.epic = { key = epic.keys[5], time = epic.done[epic.keys[5]], seen = start + 3 * DAY }
+  epic.prize = ns.CrewCard.GOLD
+  slot.quilt.patches = {
+    [finishedWeek] = finished, [epicWeek] = epic,
+    [thisWeek] = patch(draw(thisWeek), weeks:startOf(thisWeek), { { a } }),
+  }
+  slot.feed = {
+    { kind = "card", week = finishedWeek, time = finished.finished.time, seen = true, text = "The Crew did all of this week's missions!" },
+    { kind = "epic", week = epicWeek, mission = epic.epic.key, time = epic.epic.time, seen = true, text = ("You and Bob %s. Epic!"):format(ns.Missions.byKey(epic.epic.key).done) },
+  }
+  return ann, { finished = finishedWeek, epic = epicWeek, this = thisWeek }, ns
+end
+
 describe("The link to Our story", function()
   it("says what the site was told it says", function()
     local _, clients = playedCrew()
-    local file = assert(io.open(FIXTURE))
-    local expected = file:read("*a"):gsub("%s+$", "")
-    file:close()
-    assert.equal(expected, jsonOf(clients[1]))
+    clients[1]:slot().quilt = nil
+    assert.equal(contentsOf(FIXTURE), jsonOf(clients[1]))
+  end)
+
+  it("says what the site was told about the quilt", function()
+    assert.equal(contentsOf(QUILT_FIXTURE), jsonOf((crewWithQuilt())))
+  end)
+
+  it("has every patch with everyone's thread, and no name on that of someone Removed", function()
+    local ann, week, ns = crewWithQuilt()
+    local slot = ann:slot()
+    local many = {}
+    for i = 1, 12 do many[i] = { class = "MAGE", shade = 3, by = ("many%04d"):format(i) } end
+    slot.quilt.patches[week.epic].cloth[slot.quilt.patches[week.epic].keys[2]] = many
+    slot.records.oldid = { id = "oldid", version = 5, left = true, now = ann.memberId, characters = {} }
+    slot.quilt.patches[week.this].cloth[slot.quilt.patches[week.this].keys[1]][1].by = "oldid"
+    slot.quilt.earlier = { w = week.this - 1, prize = "fair" }
+    local before = ns.Ledger.copied(slot.quilt)
+    local quilt = storyOf(ann).crews[1].quilt
+    assert.same(before, slot.quilt)
+    assert.same({ "patches" }, { next(quilt) and "patches", next(quilt, "patches") })
+    local finished, epic = quilt.patches[tostring(week.finished)], quilt.patches[tostring(week.epic)]
+    local this = quilt.patches[tostring(week.this)]
+    assert.equal(ns.CardWeek.new():startOf(week.finished), finished.start)
+    assert.same({ { class = "MAGE", shade = 1 } }, finished.cloth[finished.keys[4]])
+    assert.equal(12, #epic.cloth[epic.keys[2]])
+    assert.equal(ann.memberId, this.cloth[this.keys[1]][1].by)
+  end)
+
+  it("skips a damaged patch or quilt, and a week nobody did anything in has only its missions", function()
+    local ann, week = crewWithQuilt()
+    local patches = ann:slot().quilt.patches
+    patches[week.finished].done.wave = "yesterday"
+    patches[week.epic].epic.time = -1
+    patches.last, patches[week.this].done, patches[week.this].cloth = patches[week.this], {}, {}
+    patches[week.this].prize, patches[week.this].card = "a pony", { w = 1 }
+    local quilt = storyOf(ann).crews[1].quilt
+    assert.same({ [tostring(week.this)] = { start = quilt.patches[tostring(week.this)].start, keys = patches[week.this].keys } },
+      quilt.patches)
+    for _, broken in ipairs({ 5, { patches = "none" }, {} }) do
+      ann:slot().quilt = broken
+      assert.is_nil(storyOf(ann).crews[1].quilt)
+    end
+  end)
+
+  it("has the quilt of a Crew you've left too, by the region's own week", function()
+    local ns = load()
+    local KOREA = 2
+    local net = ns.FakeNet.new({ clock = NOON, region = KOREA })
+    local ann = add(net, "Ann")
+    ann:join()
+    net:run(SETTLED)
+    ann.core:leaveCrew()
+    net:run(SETTLED)
+    ann.core:startAnother()
+    ann:join()
+    net:run(SETTLED)
+    local weeks = ns.CardWeek.new(KOREA)
+    for i = 1, 2 do
+      local week = weeks:at(NOON)
+      assert.equal(weeks:startOf(week), storyOf(ann).crews[i].quilt.patches[tostring(week)].start)
+    end
   end)
 
   it("has only letters an address can hold after the #", function()

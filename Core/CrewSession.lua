@@ -480,6 +480,7 @@ function CrewSession:recogniseYou(caughtUp)
 end
 
 function CrewSession:imported()
+  self:checkCard(true)
   if self:leaving() or self.ledger:mayHaveLeft() then return end
   becomeOneMember(self)
 end

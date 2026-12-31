@@ -304,7 +304,20 @@ local function ledgerOf(slot)
   return ns.Ledger.of({ memberId = slot.memberId, records = records, removed = slot.removed })
 end
 
-local function crewContent(source)
+local function quiltOf(crew, weeks)
+  local function whoIs(by)
+    local id = crew.ledger:resolve(by)
+    return not crew.ledger:isRemoved(id) and id or nil
+  end
+  local patches = ns.Quilt.patchesIn(crew.slot.quilt, whoIs)
+  for week, patch in pairs(patches) do
+    patch.start, patch.keys = weeks:startOf(week), list(patch.keys)
+    for key, cloth in pairs(patch.cloth) do patch.cloth[key] = list(cloth) end
+  end
+  return { patches = patches }
+end
+
+local function crewContent(source, weeks)
   local slot = source.slot
   local crew = { slot = slot, ledger = ledgerOf(slot), names = namesOf(slot) }
   return {
@@ -312,7 +325,7 @@ local function crewContent(source)
     ruleset = rulesetOf(source.ruleset), characters = playedBy(source.id, source.ruleset),
     me = youIn(crew), friends = friendsOf(crew),
     removed = mapped(slot.removed, function(who) return { displayName = who.displayName } end),
-    diary = diaryOf(crew), goals = goalsOf(crew),
+    diary = diaryOf(crew), goals = goalsOf(crew), quilt = quiltOf(crew, weeks),
     feed = feedOf(crew), feedJoins = joinsOf(crew), removedAlts = slot.removedAlts,
     playTimes = slot.playTimes, questMarks = slot.questMarks,
     spareItems = slot.spareItems, nextSpare = slot.nextSpare,
@@ -360,7 +373,7 @@ end
 
 function Story.content(db, options)
   local crews, contents = crewsIn(db, options.playing), {}
-  for i, crew in ipairs(crews) do contents[i] = crewContent(crew) end
+  for i, crew in ipairs(crews) do contents[i] = crewContent(crew, options.weeks) end
   return {
     v = FORMAT, at = math.floor(options.now), bff = text(20)(options.version) and options.version or nil,
     settings = options.settings, crews = list(contents),

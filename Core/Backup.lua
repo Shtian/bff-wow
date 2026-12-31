@@ -46,13 +46,16 @@ local ENTRY = {
   level = isCount, count = isCount, to = isCount, joinedAt = isTime, skillLine = isCount, profession = isText,
   icon = isNumberOrText, milestone = isCount, points = isCount, track = isText, rung = isCount, spare = isCount,
   item = ns.SpareRules.validItem, recipient = isText, catch = isCount, itemId = isCount, fish = isText, who = isText,
+  week = isCount, mission = isText,
 }
 local NEEDED = {
   joined = { "text" }, left = { "text" }, newCharacter = { "text", "level" }, ding = { "text", "from", "level" },
   maxLevel = { "text", "from", "level" }, death = { "text", "count" }, newProfession = { "text" },
   professionSkill = { "text" }, professionMaxed = { "text" }, legacyPoints = { "text", "points" }, goal = { "text" },
   gave = { "item", "spare", "recipient" }, rareFind = { "text", "itemId", "who", "fish" },
+  card = { "text", "week" }, epic = { "text", "week", "mission" },
 }
+local OF_THE_CREW = { goal = true, card = true, epic = true }
 local REACTION = { by = isText, n = isNumber, time = isTime, seen = isYes }
 
 local function damaged() error("damaged", 0) end
@@ -223,7 +226,12 @@ local function feedOf(saved)
   local feed = listed(saved, function(from)
     local entry = fitting(from, ENTRY)
     local needed = NEEDED[entry.kind]
-    if not needed or not hasAll(entry, { "time", "memberId" }) or not hasAll(entry, needed) then return nil end
+    if not needed or not entry.time or not hasAll(entry, needed) then return nil end
+    if OF_THE_CREW[entry.kind] then
+      entry.seen = true
+    elseif not entry.memberId then
+      return nil
+    end
     entry.reactions = orNil(listed(from.reactions, function(given)
       local reaction = fitting(given, REACTION)
       return hasAll(reaction, { "by", "time" }) and reaction or nil
@@ -382,11 +390,38 @@ local function noteRemoved(slot, saved)
   end
 end
 
+local function orEmpty(value)
+  if value == nil then return {} end
+  return value
+end
+
+local function patchOf(from)
+  from = tableOr(from)
+  return {
+    keys = from.keys, done = orEmpty(from.done), cloth = orEmpty(from.cloth), finished = from.finished, epic = from.epic,
+    prize = from.prize,
+  }
+end
+
+local function restoreQuilt(slot, saved, savedId, onceYouAre)
+  local ledger = ns.Ledger.of(slot)
+  local function whoIs(by)
+    local id = ledger:resolve(by)
+    if id == savedId and not onceYouAre then id = slot.memberId end
+    return not ledger:isRemoved(id) and id or nil
+  end
+  local function personOf(id) return id == slot.memberId and onceYouAre or id end
+  local patches = ns.Quilt.patchesIn({ patches = mapped(tableOr(saved.quilt).patches, onlyDigits, patchOf) }, whoIs)
+  if next(patches) == nil then return end
+  slot.quilt = ns.Quilt.merge(slot.quilt, patches, { code = slot.crew.code, whoIs = whoIs, personOf = personOf })
+end
+
 local function restoreCrew(db, saved, random)
   saved = tableOr(saved)
   local code = ns.CrewCode.normalise(saved.code)
   if not code then damaged() end
   local me = youIn(saved)
+  local savedId = me.id
   local ruleset = tableOr(saved.ruleset)
   local entry, key = ns.Slots.entryFor(db, {
     name = ruleset.name, realmName = ruleset.realm, recordId = ruleset.id, faction = ruleset.faction,
@@ -404,6 +439,7 @@ local function restoreCrew(db, saved, random)
   slot.goals = mergedGoals(slot.goals, goalsOf(saved.goals))
   slot.label = slot.label or when(isText)(saved.label)
   noteRemoved(slot, saved)
+  restoreQuilt(slot, saved, savedId, onceYouAre)
   slot.questMarks = filledWithin(slot.questMarks, mapped(saved.questMarks, asItIs, numbered(isYes)))
   restoreSpares(slot, saved, onceYouAre)
   slot.nextSpare = ns.SpareRules.nextId(slot.records[slot.memberId].spares, math.max(slot.nextSpare or 1, highestSpare))

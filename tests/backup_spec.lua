@@ -101,7 +101,7 @@ local function import(net, client, text)
   return result, reason
 end
 
-local KEPT = { "code", "label", "ruleset", "diary", "goals", "removed", "spareItems", "questMarks", "givenNames" }
+local KEPT = { "code", "label", "ruleset", "diary", "goals", "quilt", "removed", "spareItems", "questMarks", "givenNames" }
 local KEPT_OF_YOU = {
   "id", "displayName", "main", "look", "joinedAt", "legacyPoints", "catches", "rares", "clears", "spares", "claims",
   "reactions", "playTimes",
@@ -597,6 +597,11 @@ describe("Import a backup", function()
     local ann = clients[1]
     offer(ann, 19019, "Item-a")
     net:run(5)
+    ann:slot().quilt.patches[2900] = {
+      keys = { "fish", "zones", "quests", "boss", "epicFish", "letter", "rare", "skill", "camped" },
+      done = { fish = 5, epicFish = 6 }, cloth = { fish = { { class = "MAGE", shade = 1, by = "catcat" }, { class = "MAGE", shade = 2 } } },
+      finished = { time = 7, seen = 8, quiet = true }, epic = { key = "epicFish", time = 6, seen = 8 }, prize = "gold",
+    }
     local content = contentOf(ann)
     local places = {}
     local function walk(value)
@@ -618,7 +623,7 @@ describe("Import a backup", function()
       if backup and ann.core:importBackup(backup) then
         ann.core:up()
         for _ = 1, 3 do ann.core:tick() end
-        for _, read in ipairs({ "rows", "feed", "trophies", "spares", "catches", "crews", "camp", "professions", "goals", "removed", "story" }) do
+        for _, read in ipairs({ "rows", "feed", "trophies", "spares", "catches", "crews", "camp", "professions", "goals", "removed", "story", "crewCard" }) do
           ann.core[read](ann.core, read == "camp" and 6 or nil)
         end
         tried = tried + 1
@@ -628,5 +633,291 @@ describe("Import a backup", function()
     end
     assert.equal(text, packed(ns, content))
     assert.is_true(tried > #places / 2)
+  end)
+end)
+
+describe("The quilt in a backup", function()
+  local KEYS = { "fish", "zones", "quests", "boss", "fire", "letter", "rare", "skill", "camped" }
+  local MIDDLE = 5
+  local OLD = 2900
+
+  local function threads(...)
+    local cloth = {}
+    for i, by in ipairs({ ... }) do cloth[i] = { class = "MAGE", shade = 1, by = by or nil } end
+    return cloth
+  end
+
+  local function patchOf(done, cloth, extra)
+    local patch = { keys = { unpack(KEYS) }, done = done or {}, cloth = cloth or {} }
+    for field, value in pairs(extra or {}) do patch[field] = value end
+    return patch
+  end
+
+  local function allDone(from, to)
+    local done = {}
+    for i = from, to do
+      if i ~= MIDDLE then done[KEYS[i]] = 1000 + i end
+    end
+    return done
+  end
+
+  local function quiltOf(client)
+    local quilt = contentOf(client).crews[1].quilt
+    return quilt and quilt.patches or {}
+  end
+
+  local function importOver(here, from)
+    local net, clients, ns = crew("Ann", "Bob")
+    local ann = clients[1]
+    ann:slot().quilt.patches[OLD] = here
+    local content = contentOf(ann)
+    content.crews[1].quilt = { patches = { [tostring(OLD)] = from } }
+    local text = packed(ns, content)
+    import(net, ann, text)
+    local once = quiltOf(ann)
+    import(net, ann, text)
+    assert.same(once, quiltOf(ann))
+    return once[tostring(OLD)], ann, ns
+  end
+
+  local function doersIn(cloth)
+    local ids = {}
+    for i, thread in ipairs(cloth or {}) do ids[i] = thread.by or "nobody" end
+    return ids
+  end
+
+  local function trophiesOn(client, track)
+    for _, group in ipairs(client.core:trophies().cabinet) do
+      if group.track == track then return group.trophies end
+    end
+    return {}
+  end
+
+  local function crewNewsOf(client)
+    local texts = {}
+    for _, day in ipairs(client.core:feed().days) do
+      for _, entry in ipairs(day.entries) do
+        if entry.kind == "card" or entry.kind == "epic" or entry.kind == "goal" then texts[#texts + 1] = entry.text end
+      end
+    end
+    return texts
+  end
+
+  local function toldIn(client)
+    local count = 0
+    for _, event in ipairs(client.events) do
+      local isCrewNews = event[1] == "feedEntry" and (event[2].kind == "card" or event[2].kind == "epic")
+      if isCrewNews then count = count + 1 end
+    end
+    return count
+  end
+
+  it("comes back whole after a wiped disk, with its trophies and its Feed entries, and is no news", function()
+    local net, clients, ns = playedCrew()
+    local ann, bob = clients[1], clients[2]
+    local slot = ann:slot()
+    slot.quilt.patches[OLD] = patchOf(allDone(1, 9), { fish = threads(ann.memberId, bob.memberId, false) }, {
+      finished = { time = 1009, seen = 1010 }, prize = "fair",
+    })
+    slot.quilt.patches[OLD + 1] = patchOf({ epicFish = 2000 }, { epicFish = threads(bob.memberId) }, {
+      epic = { key = "epicFish", time = 2000, seen = 2001, quiet = true }, prize = "gold",
+    })
+    slot.quilt.patches[OLD + 2] = patchOf()
+    slot.feed[#slot.feed + 1] = { kind = "card", time = net:now(), week = OLD, text = "All of them!" }
+    slot.feed[#slot.feed + 1] = { kind = "epic", time = net:now(), week = OLD + 1, mission = "epicFish", text = "Epic!" }
+    local before, news = contentOf(ann), crewNewsOf(ann)
+    assert.truthy(before.crews[1].quilt.patches[tostring(OLD + 2)])
+    bob:logout()
+    wipe(net, ann)
+    import(net, ann, packed(ns, before))
+    assert.same(before.crews[1].quilt, contentOf(ann).crews[1].quilt)
+    assert.same({ 1, 1 }, { #trophiesOn(ann, "cards"), #trophiesOn(ann, "epics") })
+    assert.same(news, crewNewsOf(ann))
+    local kept = contentOf(ann).crews[1].feed
+    assert.same({ OLD + 1, "epicFish", true }, { kept[#kept].week, kept[#kept].mission, kept[#kept].seen })
+    assert.equal(0, toldIn(ann))
+    assert.equal(0, ann.core:unseen())
+  end)
+
+  it("takes the earliest time for each square, and everyone who did it, earliest first", function()
+    local patch = importOver(
+      patchOf({ fish = 50, zones = 10 }, { fish = threads("catcat"), zones = threads("catcat", "dandan") }),
+      patchOf({ fish = 20, zones = 30, boss = 40 }, {
+        fish = threads("eveeve", "catcat"), zones = threads("eveeve", "catcat"), boss = threads("eveeve"),
+      }))
+    assert.same({ fish = 20, zones = 10, boss = 40 }, patch.done)
+    assert.same({ "eveeve", "catcat" }, doersIn(patch.cloth.fish))
+    assert.same({ "catcat", "dandan", "eveeve" }, doersIn(patch.cloth.zones))
+    assert.same({ "eveeve" }, doersIn(patch.cloth.boss))
+  end)
+
+  it("keeps no more threads without a name than the longer cloth needs", function()
+    local patch = importOver(
+      patchOf(allDone(1, 3), { fish = threads("catcat", false, false), zones = threads(false), quests = threads(false) }),
+      patchOf(allDone(1, 3), { fish = threads(false, "dandan"), zones = threads("catcat", "dandan"), quests = threads(false) }))
+    assert.same({ "catcat", "nobody", "dandan" }, doersIn(patch.cloth.fish))
+    assert.same({ "catcat", "dandan" }, doersIn(patch.cloth.zones))
+    assert.same({ "nobody" }, doersIn(patch.cloth.quests))
+  end)
+
+  it("keeps a finished week and an epic from either side, at the earliest time", function()
+    local late, early = { time = 90, seen = 95 }, { time = 60, seen = 70, quiet = true }
+    local epicLate, epicEarly = { key = "epicFish", time = 80, seen = 81 }, { key = "raidOnyxia", time = 40, seen = 41 }
+    local both = importOver(patchOf(nil, nil, { finished = late, epic = epicEarly }), patchOf(nil, nil, { finished = early, epic = epicLate }))
+    assert.same({ early, epicEarly }, { both.finished, both.epic })
+    local theirs = importOver(patchOf(), patchOf(nil, nil, { finished = late, epic = epicLate }))
+    assert.same({ late, epicLate }, { theirs.finished, theirs.epic })
+    local yours = importOver(patchOf(nil, nil, { finished = late, epic = epicLate }), patchOf())
+    assert.same({ late, epicLate }, { yours.finished, yours.epic })
+  end)
+
+  it("finishes a week that two halves make whole, without news", function()
+    local patch, ann, ns = importOver(patchOf(allDone(1, 6)), patchOf(allDone(4, 9)))
+    assert.same({ time = 1009, seen = 1009, quiet = true }, patch.finished)
+    assert.equal(ns.CrewCard.prize(ann.core:crew().code, OLD), patch.prize)
+    assert.same({}, crewNewsOf(ann))
+    assert.is_true(trophiesOn(ann, "cards")[1].quiet)
+    assert.is_nil(importOver(patchOf(allDone(1, 6)), patchOf(allDone(4, 8))).finished)
+  end)
+
+  it("keeps the prize here, unless the backup's is gold", function()
+    local function prizeOf(here, from) return importOver(patchOf(nil, nil, { prize = here }), patchOf(nil, nil, { prize = from })).prize end
+    assert.equal("fair", prizeOf("fair", "bard"))
+    assert.equal("gold", prizeOf("fair", "gold"))
+    assert.equal("gold", prizeOf("gold", "bard"))
+    assert.equal("bard", prizeOf(nil, "bard"))
+  end)
+
+  it("keeps the missions of the finished patch, otherwise those here, and the epic as the one middle square", function()
+    local function withMiddle(key, extra)
+      local patch = patchOf({ [key] = 30 }, { [key] = threads(key == "epicFish" and "catcat" or "dandan") }, extra)
+      patch.keys[MIDDLE] = key
+      return patch
+    end
+    local open = importOver(withMiddle("epicFish"), withMiddle("raidOnyxia"))
+    assert.equal("epicFish", open.keys[MIDDLE])
+    assert.same({ epicFish = 30 }, open.done)
+    assert.same({ "catcat", "dandan" }, doersIn(open.cloth.epicFish))
+    local finished = importOver(withMiddle("epicFish"), withMiddle("raidOnyxia", { finished = { time = 5, seen = 6 } }))
+    assert.equal("raidOnyxia", finished.keys[MIDDLE])
+    assert.same({ raidOnyxia = 30 }, finished.done)
+  end)
+
+  it("takes the name of someone you Removed off their threads", function()
+    local net, clients, ns = crew("Ann", "Bob")
+    local ann, bob = clients[1], clients[2]
+    local bobsId = bob.memberId
+    local content = contentOf(ann)
+    content.crews[1].quilt = { patches = {
+      [tostring(OLD)] = patchOf(allDone(1, 1), { fish = threads(bobsId, ann.memberId) }),
+      [tostring(OLD + 1)] = patchOf(allDone(1, 1), { fish = threads(bobsId) }),
+    } }
+    ann:slot().quilt.patches[OLD] = patchOf(allDone(1, 1), { fish = threads(bobsId, ann.memberId) })
+    assert(ann.core:removeMember(bobsId))
+    bob:logout()
+    import(net, ann, packed(ns, content))
+    local patches = ann:slot().quilt.patches
+    assert.same({ "nobody", ann.memberId }, doersIn(patches[OLD].cloth.fish))
+    assert.same({ "nobody" }, doersIn(patches[OLD + 1].cloth.fish))
+  end)
+
+  it("has you once in a square when you had joined as someone new", function()
+    local net, clients, ns = crew("Ann", "Bob")
+    local ann, bob = clients[1], clients[2]
+    local id, code = ann.memberId, ann.core:crew().code
+    ann:slot().quilt.patches[OLD] = patchOf(allDone(1, 2), { fish = threads(id), zones = threads(id) })
+    local text = backupOf(ns, ann)
+    bob:logout()
+    wipe(net, ann)
+    ann:join(code)
+    net:run(SETTLED)
+    ann:noteMemberId()
+    assert.is_not.equal(id, ann.memberId)
+    ann:slot().quilt.patches[OLD] = patchOf(allDone(1, 1), { fish = threads(ann.memberId, "catcat") })
+    for _ = 1, 2 do
+      import(net, ann, text)
+      assert.equal(id, ann.memberId)
+      local cloth = ann:slot().quilt.patches[OLD].cloth
+      assert.same({ { id, "catcat" }, { id } }, { doersIn(cloth.fish), doersIn(cloth.zones) })
+    end
+  end)
+
+  it("follows you to your new Member when you had left as the old one", function()
+    local net, clients, ns = crew("Ann", "Bob")
+    local ann = clients[1]
+    local id, code = ann.memberId, ann.core:crew().code
+    ann:slot().quilt.patches[OLD] = patchOf(allDone(1, 1), { fish = threads(id) })
+    local text = backupOf(ns, ann)
+    ann.core:leaveCrew()
+    net:run(SETTLED)
+    wipe(net, ann)
+    ann:join(code)
+    net:run(SETTLED + 70)
+    ann:noteMemberId()
+    import(net, ann, text)
+    assert.is_not.equal(id, ann.memberId)
+    assert.same({ ann.memberId }, doersIn(ann:slot().quilt.patches[OLD].cloth.fish))
+  end)
+
+  it("skips a damaged patch and keeps the rest", function()
+    local net, clients, ns = crew("Ann", "Bob")
+    local ann = clients[1]
+    local content = contentOf(ann)
+    local good = patchOf(allDone(1, 1), { fish = threads("catcat") }, { prize = "a pony", start = "ignored", card = {} })
+    content.crews[1].quilt = { patches = {
+      [tostring(OLD)] = good, last = good, ["2.5"] = good, ["123456"] = good,
+      ["2901"] = patchOf({ fish = "early" }), ["2902"] = patchOf({ fish = -5 }), ["2903"] = { keys = { "fish" } },
+      ["2904"] = patchOf(nil, { fish = { { class = "MAGE" } } }), ["2905"] = "torn", ["2906"] = patchOf(nil, nil, { epic = { time = 1, seen = 1 } }),
+      ["2907"] = patchOf(nil, nil, { finished = { time = 1e12, seen = 1 } }), ["2908"] = patchOf(false),
+    } }
+    content.crews[1].quilt.patches["2908"].done = false
+    local text = packed(ns, content)
+    ann:slot().quilt.patches = {}
+    import(net, ann, text)
+    local patches = ann:slot().quilt.patches
+    local weeks = {}
+    for week in pairs(patches) do weeks[#weeks + 1] = week < 2950 and week or nil end
+    assert.same({ OLD }, weeks)
+    assert.same(patchOf(allDone(1, 1), { fish = threads("catcat") }), patches[OLD])
+  end)
+
+  it("leaves the quilt here alone when the backup is from before there was one", function()
+    local net, clients, ns = crew("Ann", "Bob")
+    local ann = clients[1]
+    local content = contentOf(ann)
+    content.crews[1].quilt = nil
+    ann:slot().quilt.patches[OLD] = patchOf(allDone(1, 3), { fish = threads("catcat") })
+    local before = quiltOf(ann)
+    import(net, ann, packed(ns, content))
+    assert.same(before, quiltOf(ann))
+    wipe(net, ann)
+    assert.same({ inCrew = true }, import(net, ann, packed(ns, content)))
+  end)
+
+  it("isn't news when last week's patch is only full with what friends have", function()
+    local net, clients, ns = crew("Ann", "Bob")
+    local ann, bob = clients[1], clients[2]
+    local text, week = backupOf(ns, ann), ann.core:crewCard().week
+    local keys = ns.CrewCard.draw(ann.core:crew().code, week)
+    bob.core.session.ledger:changeOwn(function(record)
+      for i, key in ipairs(keys) do
+        if i ~= MIDDLE then ns.CrewCard.markDone(record, week, key, net:now()) end
+      end
+      return true
+    end)
+    ann:logout()
+    bob.core.session:sendOwnNow()
+    local code = bob.core:crew().code
+    net:step(ns.CardWeek.new():startOf(week + 1) + 60)
+    ann.db = {}
+    ann:login()
+    ann:join(code)
+    net:run(SETTLED + 70)
+    ann.events = {}
+    ann:slot().quilt.patches[week] = nil
+    import(net, ann, text)
+    assert.truthy(ann:slot().quilt.patches[week].finished)
+    assert.equal(0, toldIn(ann))
+    assert.same({}, crewNewsOf(ann))
   end)
 end)
