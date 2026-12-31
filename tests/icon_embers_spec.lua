@@ -25,7 +25,7 @@ local function attached()
       if driver.shown then driver.scripts.OnUpdate(driver, 1 / 60) end
     end
   end
-  return button.scripts, lit, driver, play, highlight
+  return button.scripts, lit, driver, play, highlight, button
 end
 
 describe("The minimap icon's embers", function()
@@ -47,6 +47,17 @@ describe("The minimap icon's embers", function()
       if not seen[lit.at] then seen[lit.at], count = true, count + 1 end
     end
     assert.equal(32, count)
+  end)
+
+  it("shows the whole icon while pressed, as the icon under it does", function()
+    local on, lit, _, play, _, button = attached()
+    on.OnEnter()
+    play(1 / 60)
+    local cropped = lit.at
+    button.isMouseDown = true
+    play(1 / 60)
+    assert.equal("0,0", lit.at)
+    assert.is_not.equal(cropped, lit.at)
   end)
 
   it("fades out and stops when the mouse leaves", function()
