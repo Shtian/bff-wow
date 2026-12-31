@@ -14,9 +14,9 @@ WhatsNew.HEADLINES = {
     button = "Open Our story", page = "story", hasGlobe = true,
   },
   {
-    change = "The Crew card:", title = "Your Crew has a card to fill",
-    text = "Nine small things to do each week. Anyone can do any of them, and each week's card is sewn onto your Crew's quilt.",
-    button = "Open the Crew card", page = "card",
+    change = "Weekly missions:", title = "Your Crew has missions now",
+    text = "Eight small things to do each week. Anyone can do any of them, and every week becomes a patch on your Crew's quilt.",
+    button = "Open Weekly missions", page = "card",
   },
 }
 local KIND_NAMES = { major = "Big change", minor = "New feature", patch = "Small change or fix" }

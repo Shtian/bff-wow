@@ -460,8 +460,8 @@ function Core:updateOwn(character)
   end
 end
 
-function Core:statisticsChanged()
-  self.session:cardProgress("readStatistics")
+function Core:statisticsChanged(moment)
+  self.session:cardProgress("readStatistics", moment)
 end
 
 function Core:diary()
@@ -755,13 +755,27 @@ function Core:quests(tab)
   })
 end
 
+local function prizeScene(self)
+  if not self:setting("camp") then return nil end
+  local now = self.now()
+  local own = ownRowOf(shownRows(self, now))
+  return function(prize)
+    return ns.Camp.view(own, {}, now, ns.Camp.LAYOUT.prizeColumns,
+      { tent = false, prize = prize, phase = self:phase(), moon = self:moon() })
+  end
+end
+
 function Core:crewCard()
   local session = self.session
   if not session.slot.crew then return nil end
   return ns.CardView.of({
     code = session.slot.crew.code, quilt = session.quilt, card = session.card, ledger = session.ledger,
-    now = self.now(), weeks = self.cardWeek, utcOffset = self.utcOffset,
+    now = self.now(), weeks = self.cardWeek, utcOffset = self.utcOffset, scene = prizeScene(self),
   })
+end
+
+function Core:crewCardSeen()
+  if self.session.slot.crew then self.session.quilt:seen() end
 end
 
 function Core:professions(order, sortBy)

@@ -3259,6 +3259,7 @@ const GLYPHS = {
   firelord: ["...R..R..", "R..RR.RR.", "RR.ROORR.", "RRROOOORR", "RKKOGGKKR", "RKKKGKKKR", "RRGOYOGRR", ".ROKKKOR.", "..RRRRR.."],
   tiger: ["OO.....OO", "OKOOKOOKO", "OOOKKKOOO", "KOOOKOOOK", "OOLOOOLOO", "KOONNNOOK", ".ONNKNNO.", "..NNNNN..", "..N...N.."],
   barrow: ["...lLLl..", "..LLLLLL.", ".LLlLLlLL", "LLAAAAALL", "LAaKKKaAL", "AaKKKKKaA", "AaKKVKKaA", "AaKVVVKaA", "aaKVVVKaa"],
+  tick: [".......L.", "......LLl", ".L...LLl.", "LLL.LLl..", ".LLLLl...", "..LLl....", "...l....."],
   tree: ["...LLL...", ".LLLLLLL.", "LLLlLLLLl", "LLLLLLlLL", ".lLLBLLl.", "...lBl...", "....B....", "...BBb...", "..BB.Bb.."],
 };
 const GLYPH_FILE_W = 128;
@@ -3337,6 +3338,8 @@ for (const [name, look, winter] of [
 }
 writeFileSync(join(root, "Media", "CampLight.tga"), tga(light()));
 writeFileSync(join(root, "Media", "Dither50.tga"), tga(dither((x, y) => (x + y) % 2 === 0)));
+// The stitches round a done mission: a tile that repeats along a line, 5 on and 3 off.
+writeFileSync(join(root, "Media", "Stitch.tga"), tga(dither((x) => x % 8 < 5)));
 writeFileSync(join(root, "Media", "Dither25.tga"), tga(dither((x, y) => y % 2 === 0 && (x + y / 2) % 2 === 0)));
 const vignettes = vignetteSheet();
 writeFileSync(join(root, "Media", "EmptyStates.tga"), tga(vignettes.img));

@@ -88,7 +88,7 @@ describe("Drawing the Crew card", function()
   end)
 
   it("leaves out the missions that need a death on Hardcore", function()
-    local deadly = { die = true, fall = true, drown = true }
+    local deadly = { die = true, fall = true, drown = true, facepalmDeath = true }
     local normal = 0
     for week = 2972, 3000 do
       for _, key in ipairs(CrewCard.draw(CODE, week, { hardcore = true })) do assert.is_nil(deadly[key]) end

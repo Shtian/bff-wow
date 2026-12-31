@@ -102,6 +102,9 @@ UI/CharacterTooltip.lua
 UI/PocketCamp.lua
 UI/RosterTab.lua
 UI/FeedTab.lua
+UI/Cloth.lua
+UI/PrizeBox.lua
+UI/Sewing.lua
 UI/CardTab.lua
 UI/TrophiesTab.lua
 UI/PlayTimesTab.lua

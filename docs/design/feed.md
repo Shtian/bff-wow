@@ -60,7 +60,7 @@ Core (Feed) builds each entry's text, so the popup, the Feed tab and the chat li
 
 A rare find reads like a game item link, not gold: `itemLook` (Core's creation option, `Skin.itemLook` in game) gives the item's name in its quality colour, its icon and its quality colour for the picture's faded edge. Until the game has the item cached, the text uses the English name and the picture a fish.
 
-The Crew card makes two Crew-wide entries, with no Member and no Reaction: `card` when it's finished, with a chat line but no toast, and `epic` when the epic is done, with both. A single square isn't an entry: While you were away counts the ones you missed in one line ("3 new squares on the Crew card, by Simone and Simbad"), after everything else. See `docs/design/crew-card.md`.
+The Crew card makes two Crew-wide entries, with no Member and no Reaction: `card` when it's finished, with a chat line but no toast, and `epic` when the epic is done, with both. A single square isn't an entry: While you were away counts the ones you missed in one line ("3 weekly missions done by Simone and Simbad"), after everything else. See `docs/design/crew-card.md`.
 
 ## Storage
 

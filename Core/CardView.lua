@@ -40,8 +40,8 @@ end
 local function fireSquare(square, alone)
   local count = #square.by
   square.words = "The fire"
-  square.status = count == 0 and "Any square lights it" or alone and "Lit" or ("%d by the fire"):format(count)
-  square.note = "Any square on the card lights it."
+  square.status = count == 0 and "Any mission lights it" or alone and "Lit" or ("%d by the fire"):format(count)
+  square.note = "Any of the week's missions lights it."
   return square
 end
 
@@ -52,6 +52,7 @@ local function describe(deps, filled, patch, alone)
     key = key, group = groupOf(key), cloth = ns.Quilt.coloursOf(patch, key), isDone = patch.done[key] ~= nil,
     by = doers(deps, filled.by),
   }
+  square.isNew = square.isDone and deps.quilt:isNew(key)
   square.isEpic = square.group == "epic"
   if key == CrewCard.FIRE then return fireSquare(square, alone) end
   square.words, square.glyph, square.need = mission.words, mission.glyph, mission.need
@@ -68,7 +69,7 @@ local function describe(deps, filled, patch, alone)
   end
   square.progress = progress and "You: " .. progress or nil
   if square.isEpic then
-    square.note = "An epic, a bonus. The card finishes without it."
+    square.note = "An epic, a bonus. The other eight are enough for the week's prize."
   elseif square.isDone and not you then
     square.note = "Do it too, to add your colour."
   end
@@ -88,6 +89,20 @@ local function patchView(deps, sewn)
   }
 end
 
+local function prizeView(deps, week, patch)
+  local prize, isWon = deps.quilt:stake(week)
+  local words = prize and CrewCard.PRIZE_WORDS[prize]
+  local ends = ns.Text.shortDate(deps.weeks:startOf(week + 2), deps.utcOffset)
+  local note = prize and "Do all 8 and it comes to your Camp, until the end of next week. Anyone in the Crew can do any of them."
+  if prize and isWon then note = ("It's in your Camp until %s."):format(ends) end
+  return {
+    isWon = patch.finished ~= nil or isWon == true, before = prize and "This week's prize" or "This week",
+    over = patch.finished and "The Crew did all 8!" or "The Crew did the epic!",
+    title = words and words:sub(1, 1):upper() .. words:sub(2) or nil, note = note,
+    camp = prize and deps.scene and deps.scene(prize) or nil,
+  }
+end
+
 function CardView.of(deps)
   local quilt = deps.quilt
   local week = deps.weeks:at(deps.now)
@@ -99,13 +114,16 @@ function CardView.of(deps)
   local view = {
     week = week, count = quilt.countOf(patch), toFinish = CrewCard.TO_FINISH, isFinished = patch.finished ~= nil,
     left = timeLeft(deps.weeks:startOf(week + 1), deps.now), squares = {}, quilt = {},
-    foot = alone and "Friends who join your Crew play on the same card" or "Do a square that's done to add your colour",
+    foot = alone and "Friends who join your Crew get the same missions" or "Do one that's done to add your colour",
     joined = not alone and ("%d of %d have joined in"):format(filled.joined, #records) or nil,
   }
   for i, square in ipairs(filled.squares) do view.squares[i] = describe(deps, square, patch, alone) end
   for i, sewn in ipairs(quilt:patches()) do view.quilt[i] = patchView(deps, sewn) end
-  local stake = quilt:prizeWords(week)
-  view.stake = stake and "This week: " .. stake or nil
-  view.weeks = ("%d %s"):format(#view.quilt, #view.quilt == 1 and "week" or "weeks")
+  view.prize = prizeView(deps, week, patch)
+  view.current = patchView(deps, { week = week, patch = patch, count = view.count })
+  view.current.title = "This week"
+  local newlySewn = quilt:newlySewn()
+  for i, sewn in ipairs(view.quilt) do view.sewnOn = sewn.week == newlySewn and i or view.sewnOn end
+  view.weeks = #view.quilt == 0 and "Your first patch" or ("%d weeks"):format(#view.quilt + 1)
   return view
 end

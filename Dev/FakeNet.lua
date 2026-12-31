@@ -642,10 +642,10 @@ function Client:play(changes)
   return self
 end
 
-function Client:statistic(id, value)
+function Client:statistic(id, value, moment)
   self.statistics = self.statistics or {}
   self.statistics[id] = value
-  if self.core then self.core:statisticsChanged() end
+  if self.core then self.core:statisticsChanged(moment) end
   return self
 end
 

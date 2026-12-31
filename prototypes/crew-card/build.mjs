@@ -1,4 +1,4 @@
-// PROTOTYPE. node build.mjs [state.js] [out.html]: writes ../crew-card.html, and ../crew-card-rewards.html (icons and rewards) beside it.
+// PROTOTYPE. node build.mjs [state.js] [out.html]: writes ../crew-card.html, and ../crew-card-rewards.html (icons and rewards) and ../crew-card-weekly.html (three layouts for the tab) beside it.
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { png, tga } from "./png.mjs";
@@ -18,9 +18,11 @@ const media = (name) => { const { w, h, data } = tga(at(`../../Media/${name}.tga
 const wanted = /^(seat|seated|seatedCloth|hop|hopCloth|asleep|asleepCloth|asleep2|asleepCloth2|logs|fire[1-3]|bonfire[1-3]|flare[1-3])$/;
 const sprites = {};
 for (const [, name, box] of text("../../UI/CampSheet.lua").matchAll(/^ {4}(\w+) = \{ (\d+, \d+, \d+, \d+) \},$/gm)) if (wanted.test(name)) sprites[name] ??= box.split(", ").map(Number);
-const rewards = text("rewards.html")
+const page = (name) => text(name)
   .replace("/*CODE*/", () => text("rules.js") + text("glyphs.js") + text("camp.js"))
   .replace("/*SPRITES*/{}", () => JSON.stringify(sprites))
   .replace("/*ASSETS*/{}", () => JSON.stringify({ sheet: media("CampSprites"), backdrop: media("CampBackdrop") }));
+const rewards = page("rewards.html"), weekly = page("weekly.html");
 writeFileSync(at("../crew-card-rewards.html"), rewards);
-console.log(code, Card.draw(code, week).join(" "), [html, rewards].map((h) => Math.round(h.length / 1024) + " KB").join(", "));
+writeFileSync(at("../crew-card-weekly.html"), weekly);
+console.log(code, Card.draw(code, week).join(" "), [html, rewards, weekly].map((h) => Math.round(h.length / 1024) + " KB").join(", "));

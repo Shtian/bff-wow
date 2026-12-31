@@ -8,6 +8,8 @@ ns.CardProgress = CardProgress
 local SIXTY = 60
 local MINUTE = 60
 local MAX_GAP = 60
+local SURVIVE = 30
+local AFTER_DEATH = 5 * MINUTE
 -- WoW: skill lines 185 cooking and 129 first aid.
 local COOKING, FIRST_AID = 185, 129
 
@@ -107,6 +109,8 @@ end
 function CardProgress:characterChanged(before, after, deaths)
   if deaths > 0 then
     self:count("deaths", deaths)
+    local saved = thisWeek(self)
+    saved.diedAt, saved.huggedAt = self.now(), nil
     local run = runOf(self, after.guid)
     run.died, run.levels = true, 0
   end
@@ -164,7 +168,43 @@ local function readings(self, guid)
   return saved[guid]
 end
 
-function CardProgress:readStatistics()
+local MOMENTS = {
+  zone = function(self)
+    local own, guid = self.ledger:own(), self.ledger:playing()
+    local character = own and guid and own.characters[guid]
+    if character and character.zone and character.zone ~= "" then addTo(self, "zonesWavedIn", character.zone) end
+  end,
+  elite = function(self, moment)
+    if moment.target == "elite" then thisWeek(self).huggedAt = self.now() end
+  end,
+  died = function(self)
+    local diedAt = thisWeek(self).diedAt
+    if diedAt and self.now() - diedAt <= AFTER_DEATH then self:count("deathsRegretted") end
+  end,
+  kill = function(self, moment)
+    if moment.target == "kill" then self:count("killsMourned") end
+  end,
+  dungeon = function(self, moment)
+    if moment.instanceType == "party" then self:count("dungeonLaughs") end
+  end,
+}
+
+local function emoted(self, id, moment)
+  for _, key in ipairs((self:keys())) do
+    local mission = Missions.byKey(key)
+    if mission and mission.moment and mission.statistics[1] == id then MOMENTS[mission.moment](self, moment) end
+  end
+end
+
+local function survivedHug(self)
+  local saved = thisWeek(self)
+  if saved.huggedAt and self.now() - saved.huggedAt >= SURVIVE then
+    saved.huggedAt = nil
+    self:count("elitesHugged")
+  end
+end
+
+function CardProgress:readStatistics(moment)
   local guid = self.ledger:playing()
   local values = guid and self.statistics(neededStatistics(self))
   if not values then return end
@@ -174,6 +214,7 @@ function CardProgress:readStatistics()
     if not reading then
       held[id] = { from = value, last = value }
     elseif type(value) ~= "number" or type(reading.last) ~= "number" or value > reading.last then
+      if value ~= reading.last then emoted(self, id, moment or {}) end
       reading.last = value
     end
   end
@@ -200,6 +241,7 @@ function CardProgress:tick(resting)
   local own, guid = self.ledger:own(), self.ledger:playing()
   local character = own and guid and own.characters[guid]
   if character and character.zone and character.zone ~= "" then addTo(self, "zones", character.zone) end
+  survivedHug(self)
   if lacksBaseline(self) then self:readStatistics() end
 end
 
@@ -245,6 +287,7 @@ end
 
 local COUNTED = {
   zones = function(saved) return size(saved.sets.zones) end,
+  zonesWavedIn = function(saved) return size(saved.sets.zonesWavedIn) end,
   differentDungeons = function(saved) return size(saved.sets.dungeons) end,
   catchTypes = function(saved) return size(saved.sets.catches) end,
   raid = function(saved, mission) return saved.sets.raids and saved.sets.raids[mission.raid] and 1 or 0 end,
@@ -258,7 +301,7 @@ local COUNTED = {
 
 function CardProgress:of(key)
   local mission, saved = Missions.byKey(key), thisWeek(self)
-  if mission.statistics then return statisticsGrown(saved, mission) end
+  if mission.statistics and not mission.moment then return statisticsGrown(saved, mission) end
   local counted = COUNTED[mission.counts]
   return counted and counted(saved, mission) or saved.counts[mission.counts] or 0
 end

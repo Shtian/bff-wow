@@ -71,7 +71,7 @@
     skill: "profession", skillTwo: "profession", milestone: "profession", secondary: "pot", fish: "fish", fish40: "fish", fishTypes: "hook",
     gather: "leaf", recipe: "scroll", bandages: "bandage", elixir: "elixir",
     look: "hat", offer: "spare", together: "quest", camped: "campfire", rest: "bed", letter: "given", drinks: "mug",
-    hugs: "heart", facepalm: "sweat", violin: "notes", lol: "laugh", waves: "wave", critters: "rabbit", meals: "meal",
+    hugElite: "heart", facepalmDeath: "sweat", violinKill: "notes", lolDungeon: "laugh", waveZones: "wave", critters: "rabbit", meals: "meal",
     die: "death", fall: "fall", drown: "drown",
     epicDungeons: "door", epicRares: "wolf", epicRareElite: "elite", epicDeathless: "shield", epicQuests: "turnIn", epicKills: "sword",
     epicFish: "fish", epicPagle: "hook", epicSkill: "profession",

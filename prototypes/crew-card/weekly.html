@@ -1,0 +1,146 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Three layouts for the weekly tab after the first test in game: a clearer prize, done missions that look done, a fuller quilt, and patches sewn on when you open the tab. Edit weekly.html, then: node build.mjs -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>The weekly tab: three layouts</title>
+<style>
+:root{color-scheme:light dark}*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 var(--font-sans,system-ui,sans-serif);color:var(--foreground,CanvasText)}
+button{font:inherit;color:inherit;cursor:pointer}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.bar b{font-weight:600;min-width:64px}
+.ctl{background:none;border:1px solid var(--border,#8886);border-radius:6px;padding:4px 10px}.ctl:hover{border-color:currentColor}
+.ctl[aria-pressed=true]{background:var(--foreground,CanvasText);color:var(--background,Canvas)}
+:focus-visible{outline:2px solid var(--ring,#48f);outline-offset:2px}
+.stage{overflow-x:auto;margin-top:12px}
+canvas{image-rendering:pixelated;display:block}
+.win{--gold:#ffd14a;--cream:#ffecc8;--text:#e8e6e3;--muted:#adabb8;--dim:#8c8a99;--w:255,236,200;width:700px;height:668px;position:relative;background:#0e0d14;color:var(--text);
+ font:14px/1.2 "Arial Narrow","Archivo Narrow",Arial,sans-serif;border:1px solid rgba(var(--w),.1);overflow:hidden;user-select:none}
+#band{width:698px;height:131px}
+.side{position:absolute;left:0;top:131px;bottom:0;width:106px;border-right:1px solid rgba(var(--w),.075);padding-top:7px;color:var(--muted)}
+.side div{height:24px;padding:3px 0 0 9px;margin:0 5px;border-radius:2px;white-space:nowrap}.side .on{background:rgba(var(--w),.13);color:var(--cream)}
+.side hr{border:0;border-top:1px solid rgba(var(--w),.075);margin:4px 14px}
+.main{position:absolute;left:107px;right:0;top:131px;bottom:0;padding:0 12px 12px;overflow:hidden auto;scrollbar-width:none;background:radial-gradient(330px 230px at 243px 0,rgba(240,130,30,.13),transparent)}
+.serif{font-family:"Friz Quadrata","Friz Quadrata TT",Cinzel,"Palatino Linotype",Palatino,serif}
+.head{display:flex;align-items:center;gap:8px;height:30px}.head .serif{font-size:11px;color:var(--muted)}.head i{flex:1;height:1px;background:linear-gradient(90deg,rgba(var(--w),.12),transparent)}.head span:last-child{font-size:12px;color:var(--muted)}
+.prize{display:flex;gap:14px;align-items:center;height:82px;border:1px solid rgba(var(--w),.2);background:rgba(var(--w),.045);margin-bottom:8px;position:relative}
+.prize canvas{width:144px;height:80px;flex:none}
+.prize .over{font-size:12px;color:var(--muted)}.prize .name{font-size:19px;color:var(--cream);margin:2px 0 8px}
+.pips{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--muted)}.pips i{width:20px;height:8px;border:1px solid rgba(var(--w),.28)}.pips i.on{background:var(--cream);border-color:var(--cream)}.pips span{margin-left:6px}
+.prize.won{border-color:var(--gold)}.prize.won .over,.prize.won .name{color:var(--gold)}.prize.won .pips i{background:var(--gold);border-color:var(--gold)}
+.prize.pop{animation:pop .9s ease-out}@keyframes pop{0%{box-shadow:0 0 0 0 rgba(255,209,74,.9)}100%{box-shadow:0 0 34px 16px rgba(255,209,74,0)}}
+.small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m{position:relative}.ico{width:33px;height:33px;flex:none}.open .ico{filter:saturate(.45) brightness(.8)}.open .words{color:var(--muted)}
+.stitch{position:absolute;inset:2px;border:2px dashed var(--cream);pointer-events:none;-webkit-mask:conic-gradient(from -60deg,#000 calc(var(--s,0)*360deg),transparent 0);mask:conic-gradient(from -60deg,#000 calc(var(--s,0)*360deg),transparent 0)}
+.tick{width:18px;height:16px;flex:none;transform:scale(var(--t,0))}
+/* A: tiles */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tiles .m{height:70px;border:1px solid rgba(var(--w),.075);padding:8px;display:flex;gap:8px;align-items:center;overflow:hidden}
+.tiles .cloth{position:absolute;right:0;top:0;width:68px;height:68px;-webkit-mask:linear-gradient(90deg,transparent,#000 60%);mask:linear-gradient(90deg,transparent,#000 60%);opacity:.8}
+.tiles .t{position:relative;min-width:0;padding-right:22px}.tiles .words{margin-bottom:3px}.tiles .tick{position:absolute;right:8px;top:8px}
+/* B: the patch and a list */
+.split{display:flex;gap:16px;align-items:flex-start}.split>canvas{width:224px;height:224px;flex:none}
+.list{flex:1;min-width:0}.list .m{height:28px;display:flex;gap:9px;align-items:center;padding:0 8px;border-bottom:1px solid rgba(var(--w),.075)}
+.list .ico{width:22px;height:22px}.list .words{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.list .small{max-width:110px}.list .done{background:rgba(var(--w),.07)}.list .tick{width:18px}
+/* C: the missions are the patch */
+.patch{display:grid;grid-template-columns:repeat(3,1fr);border:2px dashed #5b5348;padding:2px}.patch.won{border-color:var(--gold)}
+.patch .m{height:84px;overflow:hidden;outline:1px solid #0e0d14;background:#17151c}
+.patch .cloth{position:absolute;inset:0;width:100%;height:100%}
+.patch .plate{position:absolute;left:6px;right:6px;bottom:6px;height:46px;display:flex;gap:7px;align-items:center;padding:0 6px 0 3px}
+.patch .done .plate{background:rgba(14,13,20,.9)}.patch .t{min-width:0;flex:1}.patch .words{font-size:13px;line-height:1.05}
+/* the quilt */
+.quilt{display:grid;grid-template-columns:repeat(10,56px);width:566px;border:3px solid #3a3330;background:#141219}
+.quilt>span{width:56px;height:56px;position:relative;display:block}.quilt canvas{width:56px;height:56px}
+.quilt .ghost::after{content:"";position:absolute;inset:5px;border:1px dashed rgba(var(--w),.13)}
+.quilt .now::after{content:"";position:absolute;inset:0;border:2px solid rgba(var(--w),.75)}
+.foot{font-size:12px;color:var(--muted);padding:7px 0 0}
+.fly{position:absolute;z-index:5;width:224px;height:224px;transform-origin:0 0}.veil{position:absolute;inset:0;background:rgba(14,13,20,.86);z-index:4;display:grid;place-items:center;padding-top:290px;text-align:center}
+.veil .serif{font-size:19px;color:var(--cream)}
+</style></head><body>
+<div class="bar"><b>Layout</b><span id="layouts" class="bar" style="margin:0"></span></div>
+<div class="bar"><b>Crew</b><span id="crews" class="bar" style="margin:0"></span></div>
+<div class="bar"><b>Name</b><span id="names" class="bar" style="margin:0"></span></div>
+<div class="bar"><b>Play</b><button class="ctl" data-play="open">Open the tab, with news</button><button class="ctl" data-play="finish">Finish the week</button><button class="ctl" data-play="week">First look in a new week</button></div>
+<div class="stage"><div class="win"><canvas id="band"></canvas><div class="side" id="side"></div><div class="main" id="main"></div></div></div>
+<script>/*CODE*/</script><script>
+const SPRITES=/*SPRITES*/{},ASSETS=/*ASSETS*/{};window.SPRITES=SPRITES;
+const el=(i)=>document.getElementById(i),all=(s)=>[...document.querySelectorAll(s)],clamp=(v)=>Math.max(0,Math.min(1,v));
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const WEEK=[["bandages","craft","Use 10 bandages","bandage"],["skill","craft","Raise a profession by 5","profession"],["altLevel","adventure","Gain a level on an Alt","levelUp"],["deathless","danger","Gain a level without dying","shield"],["fire","fire","The fire"],["auctions","adventure","Post 5 auctions","gavel"],["waves","silly","Wave in 3 different zones","wave"],["look","camp","Change your look for the Camp","hat"],["elite","danger","Slay an elite","elite"]]
+ .map(([id,group,words,glyph])=>({id,group,words,glyph}));
+const FRIENDS=[["You","#ff7c0a"],["Mirelle","#f48cba"],["Simbad","#c69b6d"],["Simone","#3fc7eb"],["Simmy","#aad372"]];
+const CREWS={solo:{label:"Just you, first week",size:1,past:0,old:{},news:{waves:[0],look:[0]}},
+ five:{label:"Five friends, week 8",size:5,past:7,old:{waves:[0,1],bandages:[2]},news:{look:[3,1],elite:[2,0,4],skill:[1]}}};
+const LAYOUTS={A:"A: tiles, sewn down",B:"B: this week's patch and a list",C:"C: the missions are the patch"},NAMES=["Weekly missions","Weekly quilt","This week"];
+let layout="B",crew="five",name=NAMES[0],done,past,starts={},won,flying=false,turn=0;
+
+const PATTERN={adventure:["00011222","00112220","01122200","11222001","12220011","22200112","22001122","20011222"],danger:["01111110","10122101","11011011","12100121","12100121","11011011","10122101","01111110"],craft:["22200222","22011022","20111102","01122110","01122110","20111102","22011022","22200222"],camp:["22222222","20022002","01100110","01111110","01111110","20111102","22011022","22200222"],silly:["12100121","21011012","10011001","01111110","01011010","10100101","21000012","12111121"],epic:["11033011","10311301","03100130","31000013","31000013","03100130","10311301","11033011"],fire:["33333333","33343333","33344333","33455433","34455443","34566543","33466433","33777733"]};
+const TONES=[1,.8,.6,.42],EMBER={3:"#231a17",4:"#c8501e",5:"#f0a21c",6:"#ffe08a",7:"#6b4a30"},GILT=["#fff3bf","#ffd14a","#f0a21c","#a8640f"];
+const shade=(hex,k)=>{const n=parseInt(hex.slice(1),16);return `rgb(${(n>>16)*k|0},${(n>>8&255)*k|0},${(n&255)*k|0})`};
+// p: 0 bare to 1 woven. Threads come in one column at a time, from the top and the bottom in turn: eight strips, as the addon draws cloth.
+function weave(c,x,y,group,hues,p,cols=8,rows=8){
+ for(let i=0;i<cols;i++){const k=clamp(p*2-i/cols),tall=Math.round(rows*k);
+  for(let j=0;j<rows;j++){const on=i%2?rows-j<=tall:j<tall,v=group==="fire"&&cols>8?+(PATTERN.fire[j]?.[i-23]??3):+PATTERN[group][j%8][i%8],tip=on&&k<1&&(i%2?j===rows-tall:j===tall-1);
+   c.fillStyle=tip?"#ffecc8":!on?((i+j)%4?"#1d1b23":"#26232b"):group==="fire"?EMBER[v]:group==="epic"?GILT[v]:shade(hues[Math.floor(i*hues.length/cols)],TONES[v]*.85);c.fillRect(x+i,y+j,1,1)}}}
+function sewn(c,squares,full){c.canvas.width=c.canvas.height=28;c.fillStyle="#0e0d14";c.fillRect(0,0,28,28);
+ for(let i=0;i<28;i+=2){c.fillStyle=full?"#ffecc8":"#6b6257";c.fillRect(i,0,1,1);c.fillRect(27-i,27,1,1);c.fillRect(0,27-i,1,1);c.fillRect(27,i,1,1)}
+ squares.forEach((s,i)=>weave(c,1+i%3*9,1+(i/3|0)*9,s.group,s.hues,s.p))}
+const glyph=(cv)=>{cv.width=cv.height=cv.dataset.g==="fire"?8:11;const c=cv.getContext("2d");if(cv.dataset.g==="fire")return weave(c,0,0,"fire",[],1);const g=Glyphs.outlined(Glyphs.GLYPHS[cv.dataset.g]),x=11-g[0].length>>1,y=11-g.length>>1;g.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=="."){c.fillStyle=Glyphs.PAL[ch];c.fillRect(x+i,y+j,1,1)}}))};
+const TICK=[".......L.","......LLl",".L...LLl.","LLL.LLl..",".LLLLl...","..LLl....","...l....."];
+const tick=(cv)=>{const g=Glyphs.outlined(TICK);cv.width=g[0].length;cv.height=g.length;const c=cv.getContext("2d");g.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=="."){c.fillStyle=Glyphs.PAL[ch];c.fillRect(i,j,1,1)}}))};
+
+const isDone=(s)=>s.id==="fire"?Object.keys(done).length>0:!!done[s.id];
+const age=(s)=>{if(!isDone(s))return -1;const t=s.id==="fire"?Math.min(...Object.keys(done).map(k=>starts[k]??-1e9)):starts[s.id]??-1e9;return performance.now()-t};
+const hues=(s)=>(done[s.id]||[0]).map(i=>FRIENDS[i][1]);
+const live=()=>WEEK.map(s=>({group:s.group,hues:hues(s),p:clamp(age(s)/650)}));
+const count=()=>WEEK.filter(s=>s.id!=="fire"&&age(s)>=0).length;
+function history(n){return Array.from({length:n},(_,w)=>{const full=w!==2&&w!==4;return {full,squares:WEEK.map((_,i)=>{const s=WEEK[(i*(w%2?2:4)+w)%9],group=i===4?(w===3?"epic":"fire"):s.group==="fire"?"camp":s.group;return {group,hues:Array.from({length:1+(i*3+w)%3},(_,k)=>FRIENDS[(i*2+w+k*2)%5][1]),p:full||i===4||(i+w)%4?1:0}})}})}
+const PRIZE=()=>turn?["bard","A bard drops by","A bard is by the fire"]:["whelp","A whelp moves in","A whelp has moved in"];
+
+const status=(s)=>{if(s.id==="fire")return isDone(s)?(CREWS[crew].size===1?"Lit":`${new Set(Object.values(done).flat()).size} by the fire`):"Any mission lights it";
+ return done[s.id]?done[s.id].map(i=>`<span style="color:${i?FRIENDS[i][1]:"#e8e6e3"}">${FRIENDS[i][0]}</span>`).join(", "):s.id==="auctions"&&!turn?"2 of 5":"Open"};
+const ico=(s)=>`<canvas class="ico" data-g="${s.glyph||"fire"}"></canvas>`,T=`<canvas class="tick"></canvas>`;
+const cls=(s)=>`m ${isDone(s)?"done":"open"}`;
+const VIEW={
+A:()=>`<div class="tiles">${WEEK.map((s,i)=>`<div class="${cls(s)}" data-m="${i}">${isDone(s)?`<canvas class="cloth"></canvas>`:""}${ico(s)}<div class="t"><div class="words">${s.words}</div><div class="small">${status(s)}</div></div><div class="stitch"></div>${s.id==="fire"?"":T}</div>`).join("")}</div>`,
+B:()=>`<div class="split"><canvas data-live></canvas><div class="list">${WEEK.map((s,i)=>s.id==="fire"?"":`<div class="${cls(s)}" data-m="${i}">${ico(s)}<div class="words">${s.words}</div><div class="small">${status(s)}</div>${T}</div>`).join("")}</div></div>`,
+C:()=>`<div class="patch ${won?"won":""}">${WEEK.map((s,i)=>`<div class="${cls(s)}" data-m="${i}"><canvas class="cloth" data-wide></canvas><div class="plate">${ico(s)}<div class="t"><div class="words">${s.words}</div><div class="small">${status(s)}</div></div>${s.id==="fire"?"":T}</div><div class="stitch"></div></div>`).join("")}</div>`};
+function draw(){
+ const pick=(id,list,on,key)=>el(id).innerHTML=list.map(([k,v])=>`<button class="ctl" data-${key}="${k}" aria-pressed="${k===on}">${v}</button>`).join("");
+ pick("layouts",Object.entries(LAYOUTS),layout,"layout");pick("crews",Object.entries(CREWS).map(([k,v])=>[k,v.label]),crew,"crew");pick("names",NAMES.map(n=>[n,n]),name,"name");
+ el("side").innerHTML=`<div>Roster</div><div>Feed</div><div>Play Times</div><div>Our story</div><hr><div class="on">${name}</div><div>Trophies</div><div>Spares</div><div>Professions</div><div>Dungeons</div><div>Quests</div><div>Catches</div>`;
+ const [,at,got]=PRIZE(),n=count();
+ const head=(a,b)=>`<div class="head"><span class="serif">${a}</span><i></i><span>${b}</span></div>`,slots=20;
+ el("main").innerHTML=head(name.toUpperCase(),turn?"7 days left":"6 days left")
+ +`<div class="prize ${won?"won":""}"><canvas id="peek"></canvas><div><div class="over">${won?"The Crew did it!":"Do all 8 this week, and"}</div><div class="serif name">${won?got:at}</div><div class="pips">${Array.from({length:8},()=>`<i></i>`).join("")}<span id="n"></span></div></div></div>`
+ +VIEW[layout]()+`<div class="foot">${CREWS[crew].size===1?"Friends who join your Crew play the same missions":"Do one that's done to add your colour"}</div>`
+ +head("THE QUILT",past.length?`${past.length+1} weeks`:"Your first patch")
+ +`<div class="quilt">${Array.from({length:slots},(_,i)=>i<past.length?`<span data-past="${i}"><canvas></canvas></span>`:i===past.length?`<span class="now"><canvas data-live></canvas></span>`:`<span class="ghost"></span>`).join("")}</div>`;
+ all("[data-g]").forEach(glyph);all(".tick").forEach(tick);
+ all("[data-past]").forEach(h=>{const p=past[h.dataset.past];sewn(h.firstChild.getContext("2d"),p.squares,p.full)});
+ frame()}
+function frame(){
+ const n=count();all(".pips i").forEach((p,i)=>p.classList.toggle("on",i<n));if(el("n"))el("n").textContent=`${n} of 8`;
+ all("[data-live]").forEach(cv=>sewn(cv.getContext("2d"),live(),won));
+ all("[data-m]").forEach(m=>{const s=WEEK[m.dataset.m],a=age(s),cv=m.querySelector(".cloth");m.classList.toggle("done",a>=0);m.classList.toggle("open",a<0);const st=m.querySelector(".small");if(isDone(s))st.style.visibility=a<0?"hidden":"";
+  m.style.setProperty("--s",clamp((a-450)/550));const t=(a-950)/260;m.style.setProperty("--t",t<=0?0:t<1?t*1.5:Math.max(1,1.5-(t-1)));
+  if(cv){const wide=cv.dataset.wide!==undefined;cv.width=wide?31:8;cv.height=wide?14:8;if(wide&&a<0)cv.getContext("2d").clearRect(0,0,31,14);else weave(cv.getContext("2d"),0,0,s.group,hues(s),clamp(a/650),cv.width,cv.height)}})}
+const small=document.createElement("canvas");
+function scene(){const t=Math.floor(performance.now()/1000*6),size=CREWS[crew].size,members=FRIENDS.slice(0,size).map(([,color],i)=>({color,asleep:i>2}));
+ Camp.draw(el("band"),{prize:won||turn?"whelp":"",members},t);
+ const cv=el("peek");if(cv){Camp.draw(small,{prize:PRIZE()[0],members:members.slice(0,1)},t);cv.width=72;cv.height=40;cv.getContext("2d").drawImage(small,72,0,72,40,0,0,72,40)}}
+let timers=[];const later=(ms,f)=>timers.push(setTimeout(f,calm?0:ms));
+function reveal(news){const list=Object.keys(news),t0=performance.now()+(calm?-9e3:450);list.forEach((k,i)=>{starts[k]=t0+i*(calm?0:420);done[k]=news[k]});return calm?0:450+list.length*420+900}
+function stop(){timers.forEach(clearTimeout);timers=[]}
+function open(){stop();turn=0;won=false;starts={};const c=CREWS[crew];done={...c.old};past=history(c.past);reveal(c.news);draw()}
+function finish(){stop();if(won||turn)open();const size=CREWS[crew].size,news={};WEEK.forEach((s,i)=>{if(s.id!=="fire"&&!done[s.id])news[s.id]=[i%size]});const ms=reveal(news);draw();later(ms,()=>{won=true;draw();el("main").querySelector(".prize").classList.add("pop")})}
+function week(){if(turn)open();stop();WEEK.forEach((s,i)=>{if(s.id!=="fire"&&!done[s.id])done[s.id]=[i%CREWS[crew].size]});starts={};
+ const squares=live();past.push({squares,full:true});won=false;turn=1;done={};draw();
+ const main=el("main"),slot=main.querySelector(`[data-past="${past.length-1}"]`),veil=document.createElement("div"),fly=document.createElement("canvas");
+ slot.style.visibility="hidden";veil.className="veil";veil.innerHTML=`<div><div class="serif">Last week's patch is sewn on</div><div class="small" style="margin-top:5px">Week of 30 Dec: 8 of 8</div></div>`;fly.className="fly";sewn(fly.getContext("2d"),squares,true);
+ const win=document.querySelector(".win"),w=win.getBoundingClientRect();main.scrollTop=1e4;main.append(veil);veil.style.inset=`${main.scrollTop}px 0 ${-main.scrollTop}px 0`;win.append(fly);
+ const x=107+(592-224)/2,y=175,to=slot.getBoundingClientRect(),end=()=>{fly.remove();veil.remove();slot.style.visibility="";draw()};
+ fly.style.left=x+"px";fly.style.top=y+"px";if(calm)return end();
+ const t0=performance.now();(function sew(){const p=clamp((performance.now()-t0)/1100);sewn(fly.getContext("2d"),squares.map((s,i)=>({...s,p:clamp(p*3-i*.22)})),p>=1);if(p<1&&fly.isConnected)requestAnimationFrame(sew)})();
+ later(2000,()=>{veil.style.transition="opacity .5s";veil.style.opacity=0;fly.animate([{transform:"none"},{transform:`translate(${to.left-w.left-x}px,${to.top-w.top-y}px) scale(.25)`}],{duration:750,easing:"cubic-bezier(.5,0,.2,1)",fill:"forwards"}).onfinish=end})}
+document.addEventListener("click",(e)=>{const d=e.target.closest("button")?.dataset;if(!d)return;all(".fly,.veil").forEach(x=>x.remove());
+ if(d.name){name=d.name;return draw()}if(d.layout)layout=d.layout;if(d.crew)crew=d.crew;({finish,week}[d.play]||open)()});
+Camp.load(ASSETS).then(()=>{open();/*START*/let last=0;(function loop(t){frame();if(t-last>160){scene();last=t}requestAnimationFrame(loop)})(1e3)});
+</script></body></html>

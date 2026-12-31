@@ -343,6 +343,7 @@ end
 
 Skin.fonts = {
   story = font("BFFFontStory", FRIZ, 22),
+  prize = font("BFFFontPrize", FRIZ, 17),
   title = font("BFFFontTitle", FRIZ, 13),
   heading = font("BFFFontHeading", FRIZ, 12),
   label = font("BFFFontLabel", FRIZ, 10),

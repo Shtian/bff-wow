@@ -1,5 +1,12 @@
-local NAMES = { "GetStatistic", "issecretvalue", "C_Timer", "CreateFrame" }
+local TARGET = { "UnitExists", "UnitPlayerControlled", "UnitIsDead", "UnitIsTapDenied", "UnitCanAttack", "UnitClassification" }
+local NAMES = { "GetStatistic", "issecretvalue", "C_Timer", "CreateFrame", "GetInstanceInfo", unpack(TARGET) }
 local previous = {}
+
+local function facing(target)
+  for _, name in ipairs(TARGET) do
+    _G[name] = function() return target[name] end
+  end
+end
 
 local function started(values)
   local timers, frame = {}, {}
@@ -9,12 +16,14 @@ local function started(values)
   end
   _G.issecretvalue = function(value) return value == "secret" end
   _G.C_Timer = { After = function(delay, run) timers[#timers + 1] = { delay = delay, run = run } end }
+  _G.GetInstanceInfo = function() return "Somewhere", values.instanceType or "none" end
+  facing({ UnitExists = false })
   _G.CreateFrame = function()
     return { RegisterEvent = function() end, SetScript = function(_, _, run) frame.onEvent = run end }
   end
   local ns, told = {}, { count = 0 }
   assert(loadfile("Game/Statistics.lua"))("BFF", ns)
-  ns.Statistics.start({ statisticsChanged = function() told.count = told.count + 1 end })
+  ns.Statistics.start({ statisticsChanged = function(_, moment) told.count, told.moment = told.count + 1, moment end })
   return ns.Statistics, timers, frame, told
 end
 
@@ -42,9 +51,47 @@ describe("Reading the game's statistics", function()
   it("tells Core once for a burst of changes", function()
     local _, timers, frame, told = started({})
     timers[1].run()
-    for _ = 1, 20 do frame.onEvent() end
+    for _ = 1, 20 do frame.onEvent(frame, "CRITERIA_UPDATE") end
     assert.equal(2, #timers)
     timers[2].run()
     assert.equal(2, told.count)
+  end)
+
+  local function momentFacing(target, instanceType)
+    local _, timers, frame, told = started({ instanceType = instanceType })
+    timers[1].run()
+    facing(target)
+    frame.onEvent(frame, "CRITERIA_UPDATE")
+    facing({ UnitExists = false })
+    timers[2].run()
+    return told.moment
+  end
+
+  it("tells where you were and what you had targeted when it changed, not when it's read", function()
+    local elite = { UnitExists = true, UnitPlayerControlled = false, UnitIsDead = false, UnitCanAttack = true, UnitClassification = "rareelite" }
+    assert.same({ target = "elite", instanceType = "party" }, momentFacing(elite, "party"))
+    elite.UnitCanAttack = false
+    assert.is_nil(momentFacing(elite).target)
+    elite.UnitCanAttack, elite.UnitClassification = true, "normal"
+    assert.is_nil(momentFacing(elite).target)
+  end)
+
+  it("tells a kill of yours from a corpse somebody else made, a player's, or one it can't read", function()
+    local corpse = { UnitExists = true, UnitPlayerControlled = false, UnitIsDead = true, UnitIsTapDenied = false }
+    assert.equal("kill", momentFacing(corpse).target)
+    corpse.UnitIsTapDenied = true
+    assert.is_nil(momentFacing(corpse).target)
+    corpse.UnitIsTapDenied, corpse.UnitPlayerControlled = false, true
+    assert.is_nil(momentFacing(corpse).target)
+    corpse.UnitPlayerControlled = "secret"
+    assert.is_nil(momentFacing(corpse).target)
+  end)
+
+  it("tells no moment when leaving combat is all that happened", function()
+    local _, timers, frame, told = started({})
+    timers[1].run()
+    frame.onEvent(frame, "PLAYER_REGEN_ENABLED")
+    timers[2].run()
+    assert.is_nil(told.moment)
   end)
 end)

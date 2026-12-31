@@ -63,7 +63,10 @@ local function mended(saved)
     end
   end
   saved.patches = patches
-  if not (isTable(saved.told) and isNumber(saved.told.w) and isTable(saved.told.d)) then saved.told = nil end
+  for _, field in ipairs({ "told", "looked" }) do
+    local marks = saved[field]
+    if not (isTable(marks) and isNumber(marks.w) and isTable(marks.d)) then saved[field] = nil end
+  end
   local earlier = saved.earlier
   if not (isTable(earlier) and isNumber(earlier.w) and isPrize(earlier.prize)) then saved.earlier = nil end
   return saved
@@ -144,8 +147,8 @@ local function finished(self, week, patch, quiet, isThisWeek)
   if patch.finished or count < CrewCard.TO_FINISH then return nil end
   patch.finished = { time = last, seen = self.now(), quiet = quiet or nil }
   if quiet then return nil end
-  return { kind = "card", week = week, text = isThisWeek and "The Crew finished this week's card!"
-    or "The Crew finished last week's card!" }
+  return { kind = "card", week = week, text = isThisWeek and "The Crew did all of this week's missions!"
+    or "The Crew did all of last week's missions!" }
 end
 
 local function prizeFor(self, week, epic, card)
@@ -179,10 +182,11 @@ function Quilt:prize()
   return prize, prize and thisWeek - 1
 end
 
-function Quilt:prizeWords(week)
+function Quilt:stake(week)
+  if not self.showsPrize() then return nil end
   local patch = self.saved.patches[week]
-  local prize = patch and patch.prize or CrewCard.prize(self.slot.crew.code, week)
-  return self.showsPrize() and CrewCard.PRIZE_WORDS[prize] or nil
+  local won = patch and patch.prize
+  return won or CrewCard.prize(self.slot.crew.code, week), won ~= nil
 end
 
 local function withPrize(self, news)
@@ -204,11 +208,31 @@ local function epicDone(self, week, patch, quiet, filled)
     text = ("%s %s. Epic!"):format(names(self, epic.by), Missions.byKey(epic.key).done) }
 end
 
-local function markTold(self, week)
-  local told = { w = week, d = {} }
+local function marksOf(self, week)
+  local marks = { w = week, d = {} }
   local patch = self.saved.patches[week]
-  for key in pairs(patch and patch.done or {}) do told.d[key] = true end
-  self.saved.told = told
+  for key in pairs(patch and patch.done or {}) do marks.d[key] = true end
+  if next(marks.d) then marks.d[CrewCard.FIRE] = true end
+  return marks
+end
+
+local function markTold(self, week)
+  self.saved.told = marksOf(self, week)
+end
+
+function Quilt:seen()
+  self.saved.looked = marksOf(self, self.weeks:at(self.now()))
+end
+
+function Quilt:isNew(key)
+  local looked = self.saved.looked
+  return not (looked and looked.w == self.weeks:at(self.now()) and looked.d[key])
+end
+
+function Quilt:newlySewn()
+  local looked, before = self.saved.looked, self.weeks:at(self.now()) - 1
+  local patch = self.saved.patches[before]
+  return looked and looked.w <= before and patch and next(patch.done) and before or nil
 end
 
 function Quilt:update(quiet)
@@ -259,7 +283,7 @@ function Quilt:takeNewSquares()
   end
   if count == 0 then return nil end
   table.sort(by, function(a, b) return a.time < b.time or (a.time == b.time and a.id < b.id) end)
-  return ("%d new %s on the Crew card, by %s"):format(count, count == 1 and "square" or "squares", names(self, by))
+  return ("%d weekly %s done by %s"):format(count, count == 1 and "mission" or "missions", names(self, by))
 end
 
 local function changeDoers(self, change)
@@ -294,6 +318,7 @@ function Quilt:patches()
     if week < thisWeek then list[#list + 1] = { week = week, patch = patch, count = countOf(patch) } end
   end
   table.sort(list, function(a, b) return a.week < b.week end)
+  while list[1] and not next(list[1].patch.done) do table.remove(list, 1) end
   return list
 end
 
@@ -318,8 +343,9 @@ function Quilt:finishedCards()
     local card = cards[step]
     if card then
       card.rung = step
-      card.label = step == 1 and "First card" or ("%d cards"):format(step)
-      card.text = step == 1 and "The Crew finished its first Crew card!" or ("The Crew finished %d Crew cards!"):format(step)
+      card.label = step == 1 and "First week" or ("%d weeks"):format(step)
+      card.text = step == 1 and "The Crew did all the missions of a week!"
+        or ("The Crew did all the missions of %d weeks!"):format(step)
       steps[#steps + 1] = card
     end
   end

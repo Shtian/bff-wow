@@ -10,6 +10,8 @@ Every week the whole Crew gets the same card of nine squares. Anyone can do any 
 
 ## Words
 
+Players see **Weekly missions**, on the tab, the toast and in the Feed, and never "card" or "square". Those stay the words for code and docs. The first beta called it the Crew card; the first test in game asked for something simpler.
+
 In `CONTEXT.md`:
 
 - **Crew card**: the week's nine squares, the same for the whole Crew.
@@ -34,7 +36,7 @@ Each group is one shuffled ring per Crew, walked a few squares a week: two each 
 
 A raid BFF can't see cleared, because its final boss isn't in `Core/Dungeons.lua` yet, is drawn as "Clear any raid" until it is. Only the middle can differ between versions then, and it's a bonus.
 
-On the Hardcore Ruleset, the missions that need a death are left out of the ring: `die`, `fall` and `drown`.
+On the Hardcore Ruleset, the missions that need a death are left out of the ring: `die`, `fall`, `drown` and `facepalmDeath`.
 
 ## The missions
 
@@ -105,11 +107,11 @@ Every mission can be done alone. Duels and battlegrounds need other players, but
 
 | Mission | Key | Glyph | Kind | Seen by |
 |---|---|---|---|---|
-| Hug 5 people | `hugs` | `heart` | hugs | statistic 1042 |
-| Facepalm 10 times | `facepalm` | `sweat` | facepalm | statistic 1047 |
-| Play the world's smallest violin | `violin` | `notes` | violin | statistic 1067 |
-| LOL 20 times | `lol` | `laugh` | lol | statistic 1066 |
-| Wave 10 times | `waves` | `wave` | waves | statistic 1065 |
+| Hug an elite, and live | `hugElite` | `heart` | hugs | statistic 1042, at a moment |
+| Facepalm after you die | `facepalmDeath` | `sweat` | facepalm | statistic 1047, at a moment |
+| Play the violin for a fresh kill | `violinKill` | `notes` | violin | statistic 1067, at a moment |
+| LOL inside a dungeon | `lolDungeon` | `laugh` | lol | statistic 1066, at a moment |
+| Wave in 3 different zones | `waveZones` | `wave` | waves | statistic 1065, at a moment |
 | Kill 25 innocent critters | `critters` | `rabbit` | critters | statistic 108 |
 | Eat 30 meals | `meals` | `meal` | meals | statistic 347 |
 | Die. It happens | `die` | `death` | die | BFF sees it already |
@@ -173,7 +175,9 @@ To build: move the fills from `prototypes/crew-card/glyphs.js` into `GLYPHS` in 
 
 ## Where it shows
 
-- **Its own tab**, "Crew card", first in the sidebar's Trophies group: this week's card, and the quilt under it.
+- **Its own tab**, "Weekly missions", first in the sidebar's Trophies group: the week's prize in a small Camp scene, the missions, and the quilt under them. The name fits the sidebar at every window size (91 of 102px). The look and the motion are in DESIGN.md, Weekly missions; the layout was picked from three in `prototypes/crew-card-weekly.html`.
+- **What's new is sewn on when you open the tab:** the missions done since you last looked, and in a new week last week's patch. What you last saw stays on this computer (`looked` in the saved quilt).
+- **The quilt starts with the first week somebody did something,** so nobody's first patch is a blank one. A quiet week after that is still sewn on, in linen.
 - **News.** A finished card is one Crew-wide Feed entry, without a toast. An epic gets the toast. A single square is only a line in While you were away.
 - **Trophies.** At 1, 3, 5, 10, 25 and 50 finished cards, and one for the first of each epic. Trophies stay, prizes don't.
 
@@ -193,7 +197,7 @@ A prize that lasts about a week and then goes. BFF can't give items, gold or any
 | **Fireworks** | A rocket now and then, all week |
 | **Epic: gold** | A golden whelp and a golden bonfire. Only an epic gives it |
 
-- **Known from the first day.** The card's heading says what's at stake: "This week: the fair comes to town". Which prize it is follows from the Crew code and the week, like the card, so nothing is sent. The eight are one shuffled ring per Crew, so each comes back after eight weeks.
+- **Known from the first day.** The tab's prize box shows it in a small Camp scene. Which prize it is follows from the Crew code and the week, like the card, so nothing is sent. The eight are one shuffled ring per Crew, so each comes back after eight weeks.
 - **It starts the moment the card is finished**, and lasts to the end of the week after. So a card finished in the last hours before the reset still gives a whole week, and an early one gives more.
 - **One at a time.** Finishing the next card replaces the prize that's up. An epic's gold replaces the week's own prize.
 - **Then it's gone.** Only the patch on the quilt stays. A week without a finished card is just the usual Camp.
@@ -248,7 +252,14 @@ How each of the ones that need new watching is decided:
 | `fishTypes` | 3 different types of Catch this week, first catches or not. Extras count |
 | `epicPagle` | Any of Nat Pagle's quest fish, caught before or not |
 | `gather` | `core:gathered` 15 times: herbs, ore and skins |
+| `waveZones` | The wave count goes up in 3 different zones |
+| `hugElite` | The hug count goes up with a living elite you can attack as your target, and you haven't died 30 seconds later |
+| `facepalmDeath` | The facepalm count goes up within 5 minutes of a death. Five, so there's time to run back if a ghost can't emote |
+| `violinKill` | The violin count goes up with a dead creature as your target that you had the tap on |
+| `lolDungeon` | The LOL count goes up in a party instance |
 | `rest` | 10 minutes with `IsResting()`, added up over the week while logged in |
+
+**Emotes are tied to a moment.** "Wave 10 times" was only a key to press ten times. Now an emote counts by where you are, what you have targeted or what just happened, so doing it again in the same spot gives nothing. The game's count says that you did it, and the moment is read at the `CRITERIA_UPDATE` that came with it, not when the count is read a second later. The missions have new keys, since a key is never used for another mission.
 
 Postage (1148) comes as money with coin textures, so it isn't a number. The mission only needs it to change.
 
@@ -256,20 +267,21 @@ Postage (1148) comes as money with coin textures, so it isn't a number. The miss
 
 | When | Words |
 |---|---|
-| Heading, with the prize | THIS WEEK'S CARD · 5 of 8 · 3 days left |
-| Under it | This week: the fair comes to town |
-| Finished | Finished · 3 days left |
+| Heading | WEEKLY MISSIONS · 3 days left |
+| The prize box | This week's prize / The fair comes to town / 5 of 8 |
+| Finished | The Crew did all 8! / The fair comes to town / 8 of 8 |
+| An epic, with the eight unfinished | The Crew did the epic! / A golden whelp and a golden fire |
 | A square nobody has done | Open |
 | Your own count, while it's open | 6 of 10 (only you see it) |
-| The fire | Any square lights it, then "3 by the fire" |
+| The fire | Any mission lights it, then "3 by the fire" |
 | An epic, open | Epic, a bonus |
-| Foot of the card | Do a square that's done to add your colour |
-| Alone in the Crew | Friends who join your Crew play on the same card |
+| Foot of the card | Do one that's done to add your colour |
+| Alone in the Crew | Friends who join your Crew get the same missions |
 | Hover a square | The mission, who did it and when |
 | Hover a patch | Week of 28 Dec: 7 of 8, and the epic |
-| Feed, finished | The Crew finished this week's card! The fair comes to town. |
+| Feed, finished | The Crew did all of this week's missions! The fair comes to town. |
 | Feed and toast, epic | Simba and Simbad cleared Onyxia's Lair. Epic! |
-| While you were away | 3 new squares on the Crew card, by Simone and Simbad |
+| While you were away | 3 weekly missions done by Simone and Simbad |
 
 Finished cards and epics from before you joined, or before sync first settled, are kept without news, as for Crew goals.
 
@@ -286,10 +298,11 @@ Core decides, UI renders (`docs/design/code-structure.md`).
 | `Core/CardView.lua` | The words, names, colours and patches `core:crewCard()` returns |
 | `Core/CardProgress.lua` | Your own week: baselines per Character, counts, and which squares are now done. Takes facts, writes `card` |
 | `Game/Statistics.lua` | Reads the statistics the week's card needs, on `CRITERIA_UPDATE`, at most once a second. Guards secret values |
-| `UI/CardTab.lua` | The tab: card and quilt |
+| `UI/CardTab.lua` | The tab: prize box, missions and quilt, and when each thing is sewn on |
+| `UI/PrizeBox.lua`, `UI/Cloth.lua`, `UI/Sewing.lua` | The prize box; cloth, stitches and patches; last week's patch flying to the quilt |
 | `UI/CampPrizes.lua`, `UI/CampScene.lua` | Draw `camp().prize` |
 
-- `core:crewCard()` is the ready-to-render read: the squares with their words, glyph, colours, names and your count, the heading, the prize and the quilt.
+- `core:crewCard()` is the ready-to-render read: the squares with their words, glyph, colours, names and your count, the prize with its Camp scene, the quilt, and what's new since you looked. `core:crewCardSeen()` says you've looked.
 - `camp()`, `pocketCamp()` and the away summary's `camp` carry `prize`, as they do `season`.
 - Weeks are numbered by `CardWeek`. A week has the number the prototype gives the Monday before it starts.
 - Only the statistics on this week's card are read, not all of them.
@@ -340,6 +353,6 @@ With **BFF Stats Test** on Forever, on two Characters (2026-12-30):
 
 ## To check in game
 
-1. Do emotes with a target count too?
+1. Do emotes with a target count too? `hugElite` and `violinKill` need it. Can a ghost facepalm, and does it count?
 2. Does entering the same dungeon twice count twice (932)? If so, "Set foot in 2 dungeons" can be done in one.
 3. The recipe statistics for the other professions: 1729, 1730, 178, 1735, 1740 and 1741.

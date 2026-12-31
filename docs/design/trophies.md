@@ -48,7 +48,7 @@ A Rare the Crew has slain is a trophy too, kept and shown the same way: the Crew
 
 ## Crew cards
 
-Finished Crew cards are trophies at 1, 3, 5, 10, 25 and 50, and so is the first of each epic the Crew does ("Crew cards finished" and "Epics" in the cabinet, on the shelf with the rest). They come from the quilt (`Core/Quilt.lua`), not from a goal track, so they have no tile under Working on and make no goal entry: the finished card's or epic's own Feed entry is the news. See `docs/design/crew-card.md`.
+Finished Crew cards are trophies at 1, 3, 5, 10, 25 and 50, and so is the first of each epic the Crew does ("Weeks finished" and "Epics" in the cabinet, on the shelf with the rest). They come from the quilt (`Core/Quilt.lua`), not from a goal track, so they have no tile under Working on and make no goal entry: the finished card's or epic's own Feed entry is the news. See `docs/design/crew-card.md`.
 
 ## Not in this
 
