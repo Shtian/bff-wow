@@ -27,7 +27,7 @@ In `CONTEXT.md`:
 - **Eight squares finish the card.** The middle is **the fire**: any square lights it, and it counts who has joined in.
 - **An epic** takes the middle in exactly one week of every four, in a week you can't guess. The card finishes without it, so it's only ever a bonus. Done, it leaves a glowing gold middle on the patch for good.
 - **Raids are only ever epics.** Once someone in the Crew has a level 60 Character (as of the first time a client draws the week's card, which it then keeps), every other epic is a raid. Two clients can disagree about who was 60, so the middle counts as done if either version of it was.
-- **When the week ends** the patch is sewn onto the quilt. Squares nobody did are plain linen. Nothing is lost or punished, and a finished patch gets a cream edge.
+- **When the week ends** the patch is sewn onto the quilt. Squares nobody did are plain linen. Nothing is lost or punished.
 - **No ranking.** Names show who did a square, never how many each Member did.
 
 ### Drawing the card
@@ -177,6 +177,7 @@ To build: move the fills from `prototypes/crew-card/glyphs.js` into `GLYPHS` in 
 
 - **Its own tab**, "Weekly missions", first in the sidebar's Trophies group: the week's prize in a small Camp scene, the missions, and the quilt under them. The name fits the sidebar at every window size (91 of 102px). The look and the motion are in DESIGN.md, Weekly missions; the layout was picked from three in `prototypes/crew-card-weekly.html`.
 - **What's new is sewn on when you open the tab:** the missions done since you last looked, and the newest patch you haven't seen sewn on, usually last week's, also when a friend's news filled it late. What you last saw stays on this computer (`looked` in the saved quilt).
+- **The quilt is a whole blanket from the first week:** calico squares wait where patches will go, so it never looks like an empty bag, which the first two betas did. This week's patch has the needle still in it, and no outline. The look was picked in four rounds in `prototypes/crew-card-quilt.html`.
 - **The quilt starts with the first week somebody did something,** so nobody's first patch is a blank one. A quiet week after that is still sewn on, in linen.
 - **News.** A finished card is one Crew-wide Feed entry, without a toast. An epic gets the toast. A single square is only a line in While you were away.
 - **Trophies.** At 1, 3, 5, 10, 25 and 50 finished cards, and one for the first of each epic. Trophies stay, prizes don't.

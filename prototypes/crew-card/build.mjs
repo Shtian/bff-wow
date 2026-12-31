@@ -1,4 +1,4 @@
-// PROTOTYPE. node build.mjs [state.js] [out.html]: writes ../crew-card.html, and ../crew-card-rewards.html (icons and rewards) and ../crew-card-weekly.html (three layouts for the tab) beside it.
+// PROTOTYPE. node build.mjs [state.js] [out.html]: writes ../crew-card.html, and ../crew-card-rewards.html (icons and rewards) and ../crew-card-weekly.html (three layouts for the tab) and ../crew-card-quilt.html (five looks for the quilt) beside it.
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { png, tga } from "./png.mjs";
@@ -25,4 +25,5 @@ const page = (name) => text(name)
 const rewards = page("rewards.html"), weekly = page("weekly.html");
 writeFileSync(at("../crew-card-rewards.html"), rewards);
 writeFileSync(at("../crew-card-weekly.html"), weekly);
+writeFileSync(at("../crew-card-quilt.html"), text("quilt.html").replace("/*PATTERN*/", () => text("weekly.html").match(/^const PATTERN=.*$/m)[0]));
 console.log(code, Card.draw(code, week).join(" "), [html, rewards, weekly].map((h) => Math.round(h.length / 1024) + " KB").join(", "));

@@ -11,16 +11,21 @@ local ACROSS = 3
 local PATCH_ART = 28
 local PATCH_STEP = 9
 local PIECES_LATE = 0.22
+local GAPS = { 0.165, 0.125, 0.141, 1 }
 local LIGHTER, DARKER = 0.6, 0.5
 local PULSE = 1.4
 local STITCH = "Interface\\AddOns\\BFF\\Media\\Stitch"
-local STITCH_ART = 8
+local QUILT_CLOTH = "Interface\\AddOns\\BFF\\Media\\QuiltCloth"
+local TASSEL = "Interface\\AddOns\\BFF\\Media\\Tassel"
+local TILE_ART = 8
 local STITCH_WIDE = 2
 local OWN_COLOURS = { fire = true, epic = true }
 
 Cloth.WEAVE = WEAVE
 Cloth.moves = true
 Cloth.PATCH_ART = PATCH_ART
+Cloth.TASSEL_ART = TILE_ART
+Cloth.TASSEL_LONG = 7
 
 local function threadColor(thread)
   local r, g, b = Skin.classColor(thread.class)
@@ -103,7 +108,7 @@ function Cloth.stitches(parent, inset)
       left = left - whole
       line:SetShown(long > 0)
       if long > 0 then
-        local turns = long / STITCH_ART
+        local turns = long / TILE_ART
         if side.across then
           line:SetSize(long, STITCH_WIDE)
           line:SetTexCoord(0, turns, 0, 1)
@@ -118,6 +123,39 @@ function Cloth.stitches(parent, inset)
   return lines
 end
 
+local function tiled(parent, file, layer, sublevel)
+  local texture = parent:CreateTexture(nil, layer, nil, sublevel)
+  -- WoW: "REPEAT" tiles a texture whose coordinates go past 1.
+  texture:SetTexture(file, "REPEAT", "REPEAT", "NEAREST")
+  return texture
+end
+
+local function layTiles(texture, columns, rows, unit, mirrored)
+  local across = columns / TILE_ART
+  texture:SetSize(columns * unit, rows * unit)
+  texture:SetTexCoord(mirrored and across or 0, mirrored and 0 or across, 0, rows / TILE_ART)
+end
+
+function Cloth.blanket(parent)
+  local blanket = CreateFrame("Frame", nil, parent)
+  Skin.snapToPixels(blanket)
+  blanket.cloth = tiled(blanket, QUILT_CLOTH, "BACKGROUND", 1)
+  blanket.left = tiled(blanket, TASSEL, "BACKGROUND", 1)
+  blanket.right = tiled(blanket, TASSEL, "BACKGROUND", 1)
+  function blanket:Lay(columns, rows, unit)
+    self:SetSize((columns + 2 * TILE_ART) * unit, rows * unit)
+    layTiles(self.cloth, columns, rows, unit)
+    self.cloth:SetPoint("TOPLEFT", TILE_ART * unit, 0)
+    local tassels = math.floor(rows / TILE_ART) * TILE_ART
+    local top = -math.floor((rows - tassels + 1) / 2) * unit
+    layTiles(self.left, TILE_ART, tassels, unit, true)
+    self.left:SetPoint("TOPLEFT", 0, top)
+    layTiles(self.right, TILE_ART, tassels, unit)
+    self.right:SetPoint("TOPRIGHT", 0, top)
+  end
+  return blanket
+end
+
 local function pieceOf(patch, n)
   local piece = patch.pieces[n] or Cloth.texture(patch, "ARTWORK", 1)
   patch.pieces[n] = piece
@@ -126,22 +164,22 @@ local function pieceOf(patch, n)
   return piece
 end
 
-local function drawBare(patch, i, x, y, unit, isWhole, weave)
+local function drawBare(patch, i, x, y, unit, isWhole)
   local bare = patch.bare[i] or Cloth.texture(patch, "ARTWORK", 0)
   patch.bare[i] = bare
   bare:SetShown(not isWhole)
   if isWhole then return end
-  Cloth.cut(bare, weave)
+  Cloth.cut(bare, "linen")
   bare:SetPoint("TOPLEFT", x * unit, -y * unit)
   bare:SetSize(WEAVE * unit, WEAVE * unit)
 end
 
-local function drawPieces(patch, squares, unit, woven, undone)
+local function drawPieces(patch, squares, unit, woven)
   local used = 0
   for i, square in ipairs(squares) do
     local x, y = 1 + (i - 1) % ACROSS * PATCH_STEP, 1 + math.floor((i - 1) / ACROSS) * PATCH_STEP
     local share = square.isDone and (woven and woven(i) or 1) or 0
-    drawBare(patch, i, x, y, unit, share >= 1, undone)
+    drawBare(patch, i, x, y, unit, share >= 1)
     local colours = not OWN_COLOURS[square.group] and math.max(1, #square.cloth) or 1
     for n = 1, share > 0 and colours or 0 do
       local from, to = math.ceil((n - 1) * WEAVE / colours), math.ceil(n * WEAVE / colours)
@@ -166,15 +204,15 @@ end
 function Cloth.patch(parent)
   local patch = CreateFrame("Frame", nil, parent)
   Skin.snapToPixels(patch)
-  Skin.fill(patch, Skin.alpha(Skin.WINDOW, 1))
-  patch.edge = Cloth.texture(patch, "ARTWORK", 2)
-  patch.edge:SetAllPoints()
+  Skin.fill(patch, GAPS)
+  patch.puff = Cloth.texture(patch, "ARTWORK", 2)
+  patch.puff:SetAllPoints()
+  Cloth.cut(patch.puff, "puff")
   patch.pieces, patch.bare = {}, {}
   patch.glow = Cloth.glow(patch, "ARTWORK", 3, 0.4)
-  function patch:Draw(view, unit, woven, undone)
+  function patch:Draw(view, unit, woven)
     self:SetSize(PATCH_ART * unit, PATCH_ART * unit)
-    Cloth.cut(self.edge, view.isFinished and "edgeFinished" or "edge")
-    drawPieces(self, view.squares, unit, woven, undone or "linen")
+    drawPieces(self, view.squares, unit, woven)
     local middle = 1 + PATCH_STEP
     self.glow:SetPoint("TOPLEFT", middle * unit, -middle * unit)
     self.glow:SetSize(WEAVE * unit, WEAVE * unit)
