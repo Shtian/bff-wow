@@ -121,6 +121,7 @@ local function died(self, guid)
   saved.diedAt = saved.diedAt or {}
   saved.diedAt[guid] = self.now()
   if saved.hugs then saved.hugs[guid] = nil end
+  for _, moment in ipairs(self.moments) do moment.diedThen = moment.diedThen or self.now() end
 end
 
 function CardProgress:characterChanged(before, after, deaths)
@@ -219,14 +220,20 @@ end
 
 local EMOTED = {
   zone = function(self)
-    local moment = self.moments[#self.moments]
-    if moment and moment.zone and moment.zone ~= "" then addTo(self, "zonesWavedIn", moment.zone) end
+    local waved = thisWeek(self).sets.zonesWavedIn or {}
+    local moment = firstMoment(self, function(moment)
+      return moment.zone and moment.zone ~= "" and not waved[moment.zone]
+    end)
+    if moment then addTo(self, "zonesWavedIn", moment.zone) end
   end,
   elite = function(self, guid)
-    local moment = firstMoment(self, function(moment) return moment.target == "elite" end)
+    local lasted = firstMoment(self, function(moment)
+      return moment.target == "elite" and moment.diedThen and moment.diedThen - moment.at >= SURVIVE
+    end)
+    if lasted then return self:count("elitesHugged") end
+    local moment = firstMoment(self, function(moment) return moment.target == "elite" and not moment.diedThen end)
+    if not moment then return end
     local saved = thisWeek(self)
-    local diedAt = (saved.diedAt or {})[guid]
-    if not moment or diedAt and diedAt >= moment.at then return end
     saved.hugs = saved.hugs or {}
     saved.hugs[guid] = saved.hugs[guid] or moment.at
   end,
@@ -243,8 +250,7 @@ local EMOTED = {
   end,
 }
 
-local function emoteRead(self, guid, before, values)
-  local mission = emoteMission(self)
+local function emoteRead(self, guid, mission, before, values)
   local value = mission and values[mission.statistics[1]]
   if mission and not value then return end
   if before and value > before then EMOTED[mission.moment](self, guid) end
@@ -267,7 +273,7 @@ function CardProgress:readStatistics()
       reading.last = value
     end
   end
-  emoteRead(self, guid, emotesBefore, values)
+  emoteRead(self, guid, mission, emotesBefore, values)
 end
 
 local function lacksBaseline(self)

@@ -69,7 +69,7 @@ local function describe(deps, filled, patch, alone)
   end
   square.progress = progress and "You: " .. progress or nil
   if square.isEpic then
-    square.note = "An epic, a bonus. The other eight are enough for the week's prize."
+    square.note = "An epic, a bonus. The other eight are enough" .. (deps.quilt:stake(deps.week) and " for the week's prize." or ".")
   elseif square.isDone and not you then
     square.note = "Do it too, to add your colour."
   end
@@ -117,6 +117,7 @@ function CardView.of(deps)
     foot = alone and "Friends who join your Crew get the same missions" or "Do one that's done to add your colour",
     joined = not alone and ("%d of %d have joined in"):format(filled.joined, #records) or nil,
   }
+  deps.week = week
   for i, square in ipairs(filled.squares) do view.squares[i] = describe(deps, square, patch, alone) end
   for i, sewn in ipairs(quilt:patches()) do view.quilt[i] = patchView(deps, sewn) end
   view.prize = prizeView(deps, week, patch)
