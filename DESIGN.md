@@ -274,7 +274,8 @@ Hues and tiers are `Skin.TROPHY_HUES` and `Skin.TROPHY_QUALITIES`; don't use the
 - **Body** (Arial Narrow, 15px): Member names, sidebar tabs and primary row text.
 - **Text** (Arial Narrow, 14px): default UI text, buttons and inputs.
 - **Small** (Arial Narrow, 12px): Character lines, checkbox labels, header-right status, level badges, small buttons, intro and helper lines.
-- **Tiny** (Arial Narrow, 11px): badge text (unseen counts, the minimap count), chart captions (heatmap hours) and a medal's date. Nothing smaller ships.
+- **Tiny** (Arial Narrow, 11px): badge text (unseen counts), chart captions (heatmap hours) and a medal's date. Nothing smaller ships.
+- **Icon count** (Arial Narrow, 12px, outlined): the minimap icon's online count, and nothing else. The outline keeps it readable over the fire.
 - **Figure** (Arial Narrow, 18px): the big progress numbers on the Trophies tab's tiles, and nothing else.
 - **Camp name** (Tiny5, about 12px, sized to whole screen pixels): the names and levels gained on the Camp's name tags, and nothing else. Arial Narrow on Korean and Chinese clients, which Tiny5 has no glyphs for.
 The gallery has its own scale, sized for 1920×1080 images that are also seen as roughly 300px-wide thumbnails on CurseForge:
@@ -343,8 +344,8 @@ Quiet and flat. Components are faint fills and hairlines, so the content and the
 
 ### Chips
 - **Navigation chip:** the selected tab gets a 13% cream chip (`Skin.CHIP`, also the selected chip in Quests and Settings) and the hovered one a 4% chip, inset 6px×2px with 2px stepped corners.
-- **Badge:** a 14px-high plate at 8% cream with Small text, for levels. At least as wide as it is tall, and hidden when there's no value (no "-"). The minimap button's online count sits on a smaller Night Window plate, 10px high with 2px at each side of its Ash Tiny text, a pixel outside the button's lower right corner so the fire shows.
-- **In-game icon:** the Camp's fire on its logs under a night sky (`Media/BFF.tga`, from `scripts/icon-art.mjs`), on the minimap button and in the game's AddOns list. Still at rest. On hover the fire's light reaches further and a few embers rise (`Media/BFFEmbers.tga`), fading in over 0.25s and out over 0.5s, in place of the game's button highlight. Brand surfaces keep the two rings.
+- **Badge:** a 14px-high plate at 8% cream with Small text, for levels. At least as wide as it is tall, and hidden when there's no value (no "-").
+- **In-game icon:** the Camp's fire on its logs under a night sky (`Media/BFF.tga`, from `scripts/icon-art.mjs`), on the minimap button and in the game's AddOns list. Still at rest. On hover the fire's light reaches further and a few embers rise (`Media/BFFEmbers.tga`), fading in over 0.25s and out over 0.5s, in place of the game's button highlight. The online count is the Icon count font in Firelight Cream, over the icon's lower right corner with no plate, like the game's stack counts, and hidden at 0. Brand surfaces keep the two rings.
 - **News pill:** what's new on a tab in the sidebar (`Skin.newsPill`): a dark, 16px-high, round-ended pill with the Unread dot at its left and a word or a number in Firelight Cream Tiny text. "New" on a new page, the unseen count on Feed and Spares. With no word the dot stands alone, without the pill: Our story has something unread. Hidden while its page is open, so it's never on a selected entry.
 
 ### Cards / Containers
