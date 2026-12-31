@@ -95,6 +95,33 @@
 
 
 
+
+## 3.5.0
+<sub>2026-12-31</sub>
+
+- *(minor)*
+  Weekly missions: small things for your Crew to do each week.
+
+  Eight missions a week, the same for the whole Crew, on their own tab: wave in 3 zones, clear a dungeon, catch 3 types of fish. Anyone can do any of them, whenever they play. Do all eight and something happens to your Camp, from a feast to fireworks. One week in four there's an epic too, as a bonus. Every week becomes a patch on your Crew's quilt, and finished weeks earn trophies.
+- *(minor)*
+  BFF sees it when your Crew clears The Barrow Deeps or Hyjal Summit.
+
+  Beat Sonya Darkhallow or The Wild King together, and your Crew gets the raid's trophy. Clearing either raid can be a week's epic too.
+- *(patch)* Internal: added a development command that shows which of the game's statistics change.
+- *(patch)*
+  The BFF window opens bigger, so more fits without scrolling.
+
+  If you've moved or resized it, it stays as you left it.
+- *(patch)*
+  BFF's icon in the game is now the Camp's fire.
+
+  Point at the minimap button and embers rise from it.
+- *(patch)*
+  Our story and your backups have your Crew's quilt in them.
+
+  Import a backup sews the weeks you're missing back onto the quilt. It brings the Crew's trophies back to the Feed too, which it left out before.
+- *(patch)* Internal: the Weekly missions tab says New in the menu until it's opened, or for 14 days.
+
 ## 3.4.0
 <sub>2026-12-30</sub>
 
