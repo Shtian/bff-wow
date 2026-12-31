@@ -352,6 +352,7 @@ function Core.new(deps)
   openSession(self, self.slots.openedId, self.initialLogin, not self.initialLogin)
   self.whatsNewState = ns.WhatsNew.new(self.account, deps.version, deps.changelog, fresh)
   self.storyNews = ns.StoryNews.new(self.account, fresh)
+  self.cardBadge = ns.NewBadge.new(self.account, "weeklyMissions", fresh)
   self:raiseGeneration()
   self.bffVersionOf = function(id)
     local record = self.session.ledger:record(id)
@@ -779,7 +780,13 @@ function Core:crewCard()
 end
 
 function Core:crewCardSeen()
-  if self.session.slot.crew then self.session.quilt:seen() end
+  if not self.session.slot.crew then return end
+  self.session.quilt:seen()
+  self.cardBadge:opened()
+end
+
+function Core:crewCardMark()
+  return self.session.slot.crew and self.cardBadge:isShown(self.now()) and "new" or nil
 end
 
 function Core:professions(order, sortBy)

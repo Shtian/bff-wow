@@ -66,6 +66,7 @@ Core/Pocket.lua
 Core/Slots.lua
 Core/Globe.lua
 Core/Story.lua
+Core/NewBadge.lua
 Core/StoryNews.lua
 Core/Backup.lua
 Core/Compact.lua

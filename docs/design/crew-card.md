@@ -175,7 +175,8 @@ To build: move the fills from `prototypes/crew-card/glyphs.js` into `GLYPHS` in 
 
 ## Where it shows
 
-- **Its own tab**, "Weekly missions", first in the sidebar's Trophies group: the week's prize in a small Camp scene, the missions, and the quilt under them. The name fits the sidebar at every window size (91 of 102px). The look and the motion are in DESIGN.md, Weekly missions; the layout was picked from three in `prototypes/crew-card-weekly.html`.
+- **Its own tab**, "Weekly missions", first in the sidebar's Trophies group: the week's prize in a small Camp scene, the missions, and the quilt under them. The name fits the sidebar at every window size (91 of 102px, without a pill). The look and the motion are in DESIGN.md, Weekly missions; the layout was picked from three in `prototypes/crew-card-weekly.html`.
+- **A New badge in the menu,** as Our story had: until the tab is opened, or for 14 days, and not on a fresh install or without a Crew. The full name leaves no room for the pill, so the tab is called "Missions" while it has one.
 - **What's new is sewn on when you open the tab:** the missions done since you last looked, and the newest patch you haven't seen sewn on, usually last week's, also when a friend's news filled it late. What you last saw stays on this computer (`looked` in the saved quilt).
 - **The quilt is a whole blanket from the first week:** calico squares wait where patches will go, so it never looks like an empty bag, which the first two betas did. This week's patch has the needle still in it, and no outline. The look was picked in four rounds in `prototypes/crew-card-quilt.html`.
 - **The quilt starts with the first week somebody did something,** so nobody's first patch is a blank one. A quiet week after that is still sewn on, in linen.
