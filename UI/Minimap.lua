@@ -57,7 +57,9 @@ local function createBadge(button)
   local Skin = ns.Skin
   badge = Skin.badge(button, "tiny", Skin.TEXT, Skin.WINDOW)
   badge:SetFrameLevel(button:GetFrameLevel() + 5)
-  badge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -3, 4)
+  badge:SetHeight(10)
+  badge.padding = 2
+  badge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 1, -1)
 end
 
 local function showButton(on)

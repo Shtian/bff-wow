@@ -343,7 +343,7 @@ Quiet and flat. Components are faint fills and hairlines, so the content and the
 
 ### Chips
 - **Navigation chip:** the selected tab gets a 13% cream chip (`Skin.CHIP`, also the selected chip in Quests and Settings) and the hovered one a 4% chip, inset 6px×2px with 2px stepped corners.
-- **Badge:** a 14px-high plate at 8% cream with Small text, for levels. At least as wide as it is tall, and hidden when there's no value (no "-"). The minimap button's online count sits on a Night Window plate with Ash Tiny text, in the button's lower right corner, over part of the icon.
+- **Badge:** a 14px-high plate at 8% cream with Small text, for levels. At least as wide as it is tall, and hidden when there's no value (no "-"). The minimap button's online count sits on a smaller Night Window plate, 10px high with 2px at each side of its Ash Tiny text, a pixel outside the button's lower right corner so the fire shows.
 - **In-game icon:** the Camp's fire on its logs under a night sky (`Media/BFF.tga`, from `scripts/icon-art.mjs`), on the minimap button and in the game's AddOns list. Still at rest. On hover the fire's light reaches further and a few embers rise (`Media/BFFEmbers.tga`), fading in over 0.25s and out over 0.5s, in place of the game's button highlight. Brand surfaces keep the two rings.
 - **News pill:** what's new on a tab in the sidebar (`Skin.newsPill`): a dark, 16px-high, round-ended pill with the Unread dot at its left and a word or a number in Firelight Cream Tiny text. "New" on a new page, the unseen count on Feed and Spares. With no word the dot stands alone, without the pill: Our story has something unread. Hidden while its page is open, so it's never on a selected entry.
 

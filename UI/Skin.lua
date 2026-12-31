@@ -604,12 +604,13 @@ end
 function Skin.badge(parent, fontName, textColor, plateColor)
   local plate = CreateFrame("Frame", nil, parent)
   plate:SetHeight(14)
+  plate.padding = 4
   Skin.fill(plate, plateColor or Skin.warm(0.08))
   plate.label = Skin.label(plate, fontName or "small", textColor or Skin.TEXT)
   plate.label:SetPoint("CENTER", 0, 0)
   function plate:SetText(text)
     self.label:SetText(text)
-    self:SetWidth(math.max(self.label:GetStringWidth() + 8, self:GetHeight()))
+    self:SetWidth(math.max(self.label:GetStringWidth() + 2 * self.padding, self:GetHeight()))
   end
   return plate
 end
