@@ -41,8 +41,8 @@ local DUNGEONS = {
   { name = "Molten Core", from = 60, to = 60, where = "Blackrock Mountain", kind = "raid", size = 40, finals = { 672 } },
   { name = "Onyxia's Lair", from = 60, to = 60, where = "Dustwallow Marsh", kind = "raid", size = 40, finals = { 1084 } },
   { name = "Zul'Gurub", from = 60, to = 60, where = "Stranglethorn Vale", kind = "raid", size = 20, finals = { 793 } },
-  { name = "The Barrow Deeps", from = 60, to = 60, where = "Mount Hyjal", kind = "raid", size = 10, forever = true },
-  { name = "Hyjal Summit", from = 60, to = 60, where = "Mount Hyjal", kind = "raid", size = 20, forever = true },
+  { name = "The Barrow Deeps", from = 60, to = 60, where = "Mount Hyjal", kind = "raid", size = 10, forever = true, finals = { 3490 } },
+  { name = "Hyjal Summit", from = 60, to = 60, where = "Mount Hyjal", kind = "raid", size = 20, forever = true, finals = { 3349 } },
 }
 for i, dungeon in ipairs(DUNGEONS) do
   dungeon.kind = dungeon.kind or "dungeon"

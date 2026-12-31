@@ -45,7 +45,7 @@ After a run, fill in the tables below from the saved log, and add each final bos
 
 ## Final bosses
 
-Names match `Core/Dungeons.lua`'s dungeon table. "Classic final boss" is classic's last boss (**expected**); Forever's new instances have no expectation. The encounter IDs in `finals` today are **datamined** from Forever's `DungeonEncounter` table ([wago.tools](https://wago.tools/db2/DungeonEncounter), build 1.60.1.70755, the `wowf` product), the three classic raids' matching classic's. Where there are several (one per difficulty or season, a wing, a side, two bosses in no fixed order, or a last boss that may be optional), `finals` lists all of them and any one clears the instance; a run narrows that down. Excavation Site (Relic Guardian), City of Dalaran (Shade of the Archmage), The Drowned City (Min'loth the Serpent), Krol'dok Stronghold (Overseer Mugg), Alcaz Prison (Blazeroar), Blackmaw Hold (Unbound Spirit, or Blackmaw Behemoth before it) and Shaper's Terrace (Nanaya) are from build 1.60.1.71037, each the last boss in the table's order. Still unknown: The Barrow Deeps and Hyjal Summit, which have no encounters in the table yet.
+Names match `Core/Dungeons.lua`'s dungeon table. "Classic final boss" is classic's last boss (**expected**); Forever's new instances have no expectation. The encounter IDs in `finals` today are **datamined** from Forever's `DungeonEncounter` table ([wago.tools](https://wago.tools/db2/DungeonEncounter), build 1.60.1.70755, the `wowf` product), the three classic raids' matching classic's. Where there are several (one per difficulty or season, a wing, a side, two bosses in no fixed order, or a last boss that may be optional), `finals` lists all of them and any one clears the instance; a run narrows that down. Excavation Site (Relic Guardian), City of Dalaran (Shade of the Archmage), The Drowned City (Min'loth the Serpent), Krol'dok Stronghold (Overseer Mugg), Alcaz Prison (Blazeroar), Blackmaw Hold (Unbound Spirit, or Blackmaw Behemoth before it) and Shaper's Terrace (Nanaya) are from build 1.60.1.71037, each the last boss in the table's order.
 
 | Instance | Kind | Classic final boss | Encounter ID |
 |---|---|---|---|
@@ -84,10 +84,19 @@ Names match `Core/Dungeons.lua`'s dungeon table. "Classic final boss" is classic
 | Molten Core | raid | Ragnaros | 672 (datamined, matches classic, to confirm) |
 | Onyxia's Lair | raid | Onyxia | 1084 (datamined, matches classic, to confirm) |
 | Zul'Gurub | raid | Hakkar | 793 (datamined, matches classic, to confirm) |
-| The Barrow Deeps | raid (Forever) | unknown | unknown |
-| Hyjal Summit | raid (Forever) | unknown | unknown |
+| The Barrow Deeps | raid (Forever) | Sonya Darkhallow (see below) | 3490 (datamined, last boss confirmed by guides, ID to confirm) |
+| Hyjal Summit | raid (Forever) | The Wild King (see below) | 3349 (datamined, last boss confirmed by guides, ID to confirm) |
 
 `finals` takes a list, so Dire Maul and Stratholme can count any wing's or side's last boss as their clear; whether they should, or should be split into separate instances, is still open.
+
+### Forever's two raids
+
+Checked 2026-12-31, against guides written after the raids opened on 9 December 2026 and build 1.60.1.71619's table.
+
+- **The Barrow Deeps: Sonya Darkhallow.** She is the eighth and last boss of the raid's own Legacy challenge ([Warcraft Tavern](https://www.warcrafttavern.com/forever/guides/barrow-deeps/), [wowforeverraid.com](https://wowforeverraid.com/barrow-deeps)). Umbrinoth (3488) comes after her in the table, but is an optional ninth boss: the raid has to resurrect her body to reach it. So it isn't in `finals`: a group that skips it has cleared the raid, and one that kills it has already killed her.
+- **Hyjal Summit: The Wild King.** The last of 13, after the Council of Thorns and Nythus the Dreambound ([classicwowforever.com](https://classicwowforever.com/raids/hyjal-summit/), [talentsforever.com](https://talentsforever.com/raids/hyjal-summit/the-wild-king), which counts 2,727 guilds with the kill). Last in the table too.
+
+No official or Wowhead page was found that says it, and nobody has yet seen BFF's own `ENCOUNTER_END` give these IDs.
 
 ## Every boss
 
