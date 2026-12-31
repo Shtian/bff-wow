@@ -8,7 +8,7 @@ local ICON = "Interface\\AddOns\\BFF\\Media\\BFF"
 
 local core
 local icons
-local badge
+local count
 local shown
 
 local function showTooltip(tooltip)
@@ -53,13 +53,12 @@ local function onClick(owner, mouse)
   end
 end
 
-local function createBadge()
-  local button = icons:GetMinimapButton(NAME)
-  if not button then return end
-  local Skin = ns.Skin
-  badge = Skin.badge(button, "tiny", Skin.TEXT, Skin.WINDOW)
-  badge:SetFrameLevel(button:GetFrameLevel() + 5)
-  badge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -3, 4)
+local function createCount(button)
+  local holder = CreateFrame("Frame", nil, button)
+  holder:SetAllPoints()
+  holder:SetFrameLevel(button:GetFrameLevel() + 5)
+  count = ns.Skin.label(holder, "iconCount", ns.Skin.WARM)
+  count:SetPoint("BOTTOMRIGHT", button.icon, "BOTTOMRIGHT", 2, -1)
 end
 
 local function showButton(on)
@@ -75,10 +74,10 @@ end
 function Minimap.refresh()
   if not icons then return end
   showButton(core:isMinimapShown())
-  if not badge then return end
+  if not count then return end
   local online = core:crew() and core:rosterCounts().online or 0
-  badge:SetText(online)
-  badge:SetShown(online > 0)
+  count:SetText(online)
+  count:SetShown(online > 0)
 end
 
 function Minimap.start(theCore)
@@ -92,6 +91,10 @@ function Minimap.start(theCore)
     OnTooltipShow = showTooltip,
   })
   icons:Register(NAME, broker, core:minimapIcon())
-  createBadge()
+  local button = icons:GetMinimapButton(NAME)
+  if button then
+    ns.IconEmbers.attach(button)
+    createCount(button)
+  end
   Minimap.refresh()
 end
