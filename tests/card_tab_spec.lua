@@ -116,6 +116,18 @@ describe("The Crew card tab", function()
     assert.is_false(card.quilt[1].isFinished)
   end)
 
+  it("starts the quilt with the first week anybody did something", function()
+    local net, clients = newCrew({ "Ann" })
+    local ann = clients[1]
+    toReset(net, ann)
+    assert.same({}, ann.core:crewCard().quilt)
+    finish(ann, 1)
+    toReset(net, ann)
+    toReset(net, ann)
+    assert.equal(2, #ann.core:crewCard().quilt)
+    assert.equal("0 of 8", ann.core:crewCard().quilt[2].text)
+  end)
+
   it("dates a patch from the reset, in your own time", function()
     local KOREA, SEOUL = 2, 9 * 60 * 60
     local net = ns.FakeNet.new({ clock = MONDAY + DAY, region = KOREA })
@@ -292,7 +304,7 @@ describe("New squares while you were away", function()
     net:run(70)
     ann:login()
     net:run(60)
-    assert.same({ "2 new squares on the Crew card, by Bob and Cat" }, summaryLines(ann))
+    assert.same({ "2 weekly missions done by Bob and Cat" }, summaryLines(ann))
     ann:logout()
     net:run(70)
     ann:login()
@@ -318,7 +330,85 @@ describe("New squares while you were away", function()
   end)
 end)
 
+describe("What's new on the card since you looked", function()
+  local function newKeys(client)
+    local new = {}
+    for i, square in ipairs(client.core:crewCard().squares) do new[i] = square.isNew or nil end
+    return new
+  end
+
+  it("is what got done since, and nothing once you've looked", function()
+    local net, clients = newCrew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    finish(bob, 1)
+    net:run(70)
+    assert.same({ [1] = true, [MIDDLE] = true }, newKeys(ann))
+    ann.core:crewCardSeen()
+    assert.same({}, newKeys(ann))
+    finish(bob, 2)
+    net:run(70)
+    ann:reload()
+    net:run(60)
+    assert.same({ [2] = true }, newKeys(ann))
+  end)
+
+  it("is last week's patch the first time you look in a new week", function()
+    local net, clients = newCrew({ "Ann" })
+    local ann = clients[1]
+    finish(ann, 1)
+    ann.core:crewCardSeen()
+    assert.is_nil(ann.core:crewCard().sewnOn)
+    toReset(net, ann)
+    assert.equal(1, ann.core:crewCard().sewnOn)
+    ann.core:crewCardSeen()
+    assert.is_nil(ann.core:crewCard().sewnOn)
+    toReset(net, ann)
+    assert.is_nil(ann.core:crewCard().sewnOn)
+  end)
+
+  it("is a patch that a friend's late news filled after you looked, or from weeks ago", function()
+    local net, clients = newCrew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    ann.core:crewCardSeen()
+    ann:logout()
+    finish(bob, 1)
+    toReset(net, bob)
+    bob:logout()
+    ann:login()
+    net:run(60)
+    ann.core:crewCardSeen()
+    assert.is_nil(ann.core:crewCard().sewnOn)
+    bob:login()
+    net:run(120)
+    assert.equal(1, ann.core:crewCard().sewnOn)
+    toReset(net, ann)
+    toReset(net, ann)
+    assert.equal(1, ann.core:crewCard().sewnOn)
+  end)
+
+  it("isn't a patch for someone who never looked", function()
+    local net, clients = newCrew({ "Ann" })
+    finish(clients[1], 1)
+    toReset(net, clients[1])
+    assert.is_nil(clients[1].core:crewCard().sewnOn)
+  end)
+end)
+
 describe("The saved quilt", function()
+  it("keeps a finished week as it was when its missions have been replaced since", function()
+    local net, clients = newCrew({ "Ann" })
+    local ann = clients[1]
+    finishCard(ann)
+    local patch = ann:slot().quilt.patches[ann.core:crewCard().week]
+    local gone = patch.keys[1]
+    patch.keys[1], patch.done.waves, patch.cloth.waves = "waves", patch.done[gone], patch.cloth[gone]
+    patch.done[gone], patch.cloth[gone] = nil, nil
+    ann:reload()
+    net:run(60)
+    local card = ann.core:crewCard()
+    assert.same({ 8, "Wave 10 times", true }, { card.count, card.squares[1].words, card.squares[1].isDone })
+  end)
+
   it("keeps its good patches when another is damaged", function()
     local net, clients = newCrew({ "Ann" })
     local ann = clients[1]
@@ -449,6 +539,19 @@ describe("The prize", function()
     assert.is_nil(bob.core:camp(300).prize)
   end)
 
+  it("is shown from the first day, and as won once the card is finished", function()
+    local net, clients = newCrew({ "Ann" })
+    local ann = clients[1]
+    local prize = CrewCard.prize(ann.core:crew().code, weekOf(ann))
+    assert.equal(prize, ann.core:crewCard().prize.camp.prize)
+    assert.is_false(ann.core:crewCard().prize.isWon)
+    finishCard(ann)
+    assert.is_true(ann.core:crewCard().prize.isWon)
+    toReset(net, ann)
+    assert.is_false(ann.core:crewCard().prize.isWon)
+    assert.equal(CrewCard.prize(ann.core:crew().code, weekOf(ann)), ann.core:crewCard().prize.camp.prize)
+  end)
+
   it("gives way to the next finished card's", function()
     local net, clients = newCrew({ "Ann" })
     local ann = clients[1]
@@ -527,9 +630,11 @@ describe("The prize", function()
   it("isn't promised or shown with the Camp off", function()
     local _, clients = newCrew({ "Ann" })
     local ann = clients[1]
-    assert.is_truthy(ann.core:crewCard().stake:find("^This week: "))
+    assert.is_string(ann.core:crewCard().prize.title)
+    assert.is_table(ann.core:crewCard().prize.camp)
     ann.core:setSetting("camp", false)
-    assert.is_nil(ann.core:crewCard().stake)
+    assert.is_nil(ann.core:crewCard().prize.title)
+    assert.is_nil(ann.core:crewCard().prize.camp)
     finishCard(ann)
     assert.is_nil(ann.core:prize())
     assert.is_false(tellsPrize(kept(ann, "card")[1], CrewCard.prize(ann.core:crew().code, weekOf(ann))))

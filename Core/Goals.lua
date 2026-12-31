@@ -535,7 +535,7 @@ end
 
 local function cardTrophies(self)
   return {
-    asTrophies(self, "cards", "Crew cards finished", self.quilt:finishedCards(), function(_, nth) return quality(nth) end),
+    asTrophies(self, "cards", "Weeks finished", self.quilt:finishedCards(), function(_, nth) return quality(nth) end),
     asTrophies(self, "epics", "Epics", self.quilt:firstEpics(), function(epic)
       return CLEAR_QUALITIES[epic.isRaid and "raid" or "dungeon"]
     end),

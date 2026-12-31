@@ -50,7 +50,7 @@ local TABS = {
   { key = "feed", label = "Feed", module = ns.FeedTab, news = function(core) return countOf(core:unseen()) end },
   { key = "playtimes", label = "Play Times", module = ns.PlayTimesTab },
   { key = "story", label = "Our story", module = ns.StoryTab, news = function(core) return STORY_NEWS[core:storyMark()] end },
-  { key = "card", startsGroup = true, label = "Crew card", module = ns.CardTab },
+  { key = "card", startsGroup = true, label = "Weekly missions", module = ns.CardTab },
   { key = "trophies", label = "Trophies", module = ns.TrophiesTab },
   { key = "spares", label = "Spares", module = ns.SparesTab, news = function(core) return countOf(core:unseenSpares()) end },
   { key = "professions", label = "Professions", module = ns.ProfessionsTab },

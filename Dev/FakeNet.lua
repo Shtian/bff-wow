@@ -465,7 +465,10 @@ local function newCore(client, initialLogin)
     statistics = function(ids)
       if not client.statistics then return nil end
       local values = {}
-      for _, id in ipairs(ids) do values[id] = client.statistics[id] or 0 end
+      for _, id in ipairs(ids) do
+        local value = client.statistics[id] or 0
+        if value ~= "secret" then values[id] = value end
+      end
       return values
     end,
     itemLink = function(itemString) return net.items[itemString] end,
@@ -642,10 +645,12 @@ function Client:play(changes)
   return self
 end
 
-function Client:statistic(id, value)
+function Client:statistic(id, value, moment)
   self.statistics = self.statistics or {}
   self.statistics[id] = value
-  if self.core then self.core:statisticsChanged() end
+  if not self.core then return self end
+  self.core:criteriaUpdated(moment or {})
+  self.core:statisticsChanged()
   return self
 end
 

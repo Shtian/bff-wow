@@ -190,11 +190,11 @@ A target the whole Crew reaches together, where every Member's progress counts a
 _Avoid_: Challenge, quest, achievement, milestone
 
 **Crew card**:
-The week's nine squares, the same for the whole Crew. Each client draws it from the Crew code and the week, so nothing is sent to agree on it.
+The week's nine squares, the same for the whole Crew. Each client draws it from the Crew code and the week, so nothing is sent to agree on it. The word for code and docs: players see **Weekly missions**, and never "card" or "square".
 _Avoid_: Bingo, board, challenge
 
 **Square**:
-One place on the Crew card, with one **mission** on it: a small thing to do that week, such as "Hug 5 people". Any Member can do any square.
+One place on the Crew card, with one **mission** on it: a small thing to do that week, such as "Hug an elite, and live". Any Member can do any square.
 _Avoid_: Task, quest (a quest is the game's)
 
 **Patch**:

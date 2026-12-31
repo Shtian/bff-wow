@@ -31,7 +31,7 @@ local KINDS = {
   joined = { label = "Joined" },
   left = { label = "Left", hue = HUES.left },
   goal = { label = "Crew goal" },
-  epic = { label = "Crew card" },
+  epic = { label = "Weekly missions" },
   gave = { label = "Spare", hue = HUES.spare },
   claimed = { label = "Spare", hue = HUES.spare },
   given = { label = "Spare sent", hue = HUES.spare },

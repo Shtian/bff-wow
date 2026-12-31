@@ -1,0 +1,113 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Looks for the quilt, after it looked like an empty bag in game: round 1 is five looks, round 2 is seven takes on A, round 3 is fringed ends, round 4 is plain seams and how to mark this week. Open ../crew-card-quilt.html, built by: node build.mjs -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>The quilt: plain seams</title>
+<style>
+:root{color-scheme:light dark}*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 var(--font-sans,system-ui,sans-serif);color:var(--foreground,CanvasText)}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:1px solid var(--border,#8886);border-radius:6px;padding:4px 10px}
+button:hover{border-color:currentColor}button[aria-pressed=true]{background:var(--foreground,CanvasText);color:var(--background,Canvas)}
+:focus-visible{outline:2px solid var(--ring,#48f);outline-offset:2px}
+section{margin:0 0 18px}h3{font-size:14px;font-weight:600;margin:0}p{margin:0 0 6px;color:var(--muted-foreground,GrayText)}
+.box{background:#0e0d14;padding:12px;overflow-x:auto;border-radius:var(--radius,6px)}canvas{image-rendering:pixelated;display:block}
+</style></head><body><div class="bar" id="bar"></div><div id="looks"></div>
+<script>
+const PATTERN={adventure:["00011222","00112220","01122200","11222001","12220011","22200112","22001122","20011222"],danger:["01111110","10122101","11011011","12100121","12100121","11011011","10122101","01111110"],craft:["22200222","22011022","20111102","01122110","01122110","20111102","22011022","22200222"],camp:["22222222","20022002","01100110","01111110","01111110","20111102","22011022","22200222"],silly:["12100121","21011012","10011001","01111110","01011010","10100101","21000012","12111121"],epic:["11033011","10311301","03100130","31000013","31000013","03100130","10311301","11033011"],fire:["33333333","33343333","33344333","33455433","34455443","34566543","33466433","33777733"]};
+const HUES=["#ff7c0a","#f48cba","#c69b6d","#3fc7eb","#aad372"],G=["adventure","danger","craft","camp","silly"];
+const EMBER={3:"#2b1c18",4:"#c8501e",5:"#f0a21c",6:"#ffe08a",7:"#6b4a30"},GILT=["#fff3bf","#ffd14a","#f0a21c","#a8640f"],TONES=[1,.8,.62,.45];
+const mul=(h,k)=>{const n=parseInt(h.slice(1),16),f=v=>Math.max(0,Math.min(255,v*k|0));return `rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`};
+const LINEN=["#8a7d68","#7d715e","#726754"],PRINT=["#5a4a44","#4d4350"],CREAM="#ffecc8";
+const px=(c,x,y,f,w=1,h=1)=>{c.fillStyle=f;c.fillRect(x,y,w,h)};
+const linen=(i,j,k=1)=>mul(LINEN[(i%2+j%2*(1+i%2))%3],k);
+// one mission's cloth; puffy: lit along the top and left, dark along the bottom and right
+function cloth(c,x,y,s,size=8,inside=()=>true,puff=true){for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+ const o=size-8>>1,a=i-o,b=j-o,v=PATTERN[s.g][(b+8)%8][(a+8)%8];let f;
+ if(s.g==="fire")f=a<0||b<0||a>7||b>7?EMBER[3]:EMBER[v];else if(!s.d||!inside(i,j))f=linen(i,j,s.d?1:.8);
+ else if(s.g==="epic")f=GILT[v];else{f=mul(HUES[s.h[Math.floor(i*s.h.length/size)]],TONES[v]*.92);if(s.soft){const m=f.match(/\d+/g).map(Number),q=[138,112,96];f=`rgb(${m.map((n,z)=>n*.56+q[z]*.34|0)})`}}
+ px(c,x+i,y+j,f);
+ if(puff&&s.g!=="fire"){if(!i||!j)px(c,x+i,y+j,"rgba(255,240,214,.2)");if(i===size-1||j===size-1)px(c,x+i,y+j,"rgba(20,10,20,.38)")}}}
+const FIRST=G.concat(G).slice(0,9).map((g,i)=>({g:i===4?"fire":g,h:[0],d:i===4||i===7}));
+function weeks(n){const past=Array.from({length:n-1},(_,w)=>Array.from({length:9},(_,i)=>({g:i===4?(w%4===3?"epic":"fire"):G[(i*(w%2?2:3)+w)%5],h:Array.from({length:1+(i*3+w)%3},(_,k)=>(i*2+w+k*2)%5),d:i===4||w%5!==2||(i+w)%3>0})));
+ return past.concat([n===1?FIRST:FIRST.map((s,i)=>({...s,h:[i%5,(i+2)%5].slice(0,1+i%2),d:i===4||i%3===1||i===0}))])}
+const canvas=(w,h)=>{const cv=document.createElement("canvas");cv.width=w;cv.height=h;cv.style.width=w*2+"px";cv.style.height=h*2+"px";return cv};
+const nine=(c,x,y,p,step=9)=>p.forEach((s,i)=>cloth(c,x+i%3*step,y+(i/3|0)*step,s,step-1));
+const dashes=(c,x,y,w,h,f)=>{for(let i=0;i<w;i++)if(i%4<2){px(c,x+i,y,f);px(c,x+i,y+h-1,f)}for(let j=0;j<h;j++)if(j%4<2){px(c,x,y+j,f);px(c,x+w-1,y+j,f)}};
+const rowsOf=(n,cols)=>Math.max(2,Math.ceil(n/cols));
+
+function now(list){const cols=10,r=rowsOf(list.length,cols),cv=canvas(284,r*28+4),c=cv.getContext("2d");px(c,0,0,"#3a3330",284,r*28+4);px(c,2,2,"#141219",280,r*28);
+ for(let i=0;i<cols*r;i++){const x=2+i%cols*28,y=2+(i/cols|0)*28,p=list[i];if(!p){dashes(c,x+3,y+3,22,22,"#2c2930");continue}
+ px(c,x,y,"#0e0d14",28,28);p.forEach((s,k)=>{const X=x+1+k%3*9,Y=y+1+(k/3|0)*9;if(s.d)cloth(c,X,Y,s,8,undefined,false);else px(c,X,Y,"#1d1b23",8,8)});dashes(c,x,y,28,28,i===list.length-1?CREAM:"#5b5348")}return cv}
+
+function blank(c,x,y,k){for(let b=0;b<26;b++)for(let a=0;a<26;a++){const d=Math.abs(a-12.5)+Math.abs(b-12.5);px(c,x+a,y+b,mul(PRINT[k],(a+b*2)%5===0&&b%2===0?1.28:1));if(Math.abs(d-10)<.6&&a%3)px(c,x+a,y+b,"#a08c78");if(!a||!b)px(c,x+a,y+b,"rgba(255,240,214,.16)");if(a>24||b>24)px(c,x+a,y+b,"rgba(15,8,15,.35)")}}
+// A: a whole blanket from day one: calico squares with a stitched diamond, a cloth edge
+const EDGES={Red:["#8c3b2c","#7a3127","#e0b48e"],Plum:["#5f3d5e","#523350","#d9b3d0"],Pine:["#3d5a42","#344e39","#c3d3a4"],Navy:["#3c4a68","#33405b","#b9c6df"]};let edge="Red";
+const MARK={frame(c,x,y){px(c,x-1,y-1,CREAM,28,1);px(c,x-1,y+26,CREAM,28,1);px(c,x-1,y,CREAM,1,26);px(c,x+26,y,CREAM,1,26)},
+ corners(c,x,y){for(const [a,b,u,v] of [[-1,-1,1,1],[26,-1,-1,1],[-1,26,1,-1],[26,26,-1,-1]])for(let k=0;k<6;k++){px(c,x+a+k*u,y+b,CREAM);px(c,x+a,y+b+k*v,CREAM)}},
+ needle(c,x,y){const n=[[21,17],[22,16],[23,15],[24,14],[25,13],[26,12],[27,11],[28,10],[29,9]];n.forEach(([a,b])=>{px(c,x+a+1,y+b+1,"rgba(10,5,10,.6)")});n.forEach(([a,b],k)=>px(c,x+a,y+b,k>6?"#ffffff":"#d5d2e2"));px(c,x+30,y+8,"#ffffff");
+  [[30,7],[29,6],[28,6],[27,7],[26,8],[25,8],[24,7],[23,6],[22,5],[21,5],[20,6],[19,7],[18,8]].forEach(([a,b])=>px(c,x+a,y+b,"#ffd14a"))}};
+function calico(list,o={}){const cols=o.cols||10,S=o.step||27,B=o.border||5,n=o.chess?list.length*2-1:list.length,r=rowsOf(n,cols),X=S-(o.plain?26:27),W=cols*S+2*B-X,H=r*S+2*B-X,cv=canvas(W,H),c=cv.getContext("2d"),[E1,E2,ST]=EDGES[edge],SEAM=o.seam?E2:"#2a2024";
+ const at=i=>{if(!o.chess)return [list[i],i===list.length-1];return i%2?[]:[list[i/2],i/2===list.length-1]};
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++)px(c,i,j,(i+j)%8<4?E1:E2);
+ if(o.scallop){for(let j=0;j<H;j++)for(let i=0;i<W;i++){const d=Math.min(j,H-1-j),e=Math.min(i,W-1-i),u=i%14-6.5,v=j%14-6.5;if(d<4&&d<4-Math.sqrt(Math.max(0,49-u*u))*.57||e<4&&e<4-Math.sqrt(Math.max(0,49-v*v))*.57)c.clearRect(i,j,1,1)}
+  for(let i=B-5;i<W-B+4;i+=6)[B-5,H-B+3].forEach(y=>{px(c,i+1,y,ST);px(c,i,y+1,ST);px(c,i+2,y+1,ST);px(c,i+1,y+1,"#a8503c")});for(let j=B;j<H-B;j+=6)[B-5,W-B+3].forEach(x=>{px(c,x+1,j,ST);px(c,x,j+1,ST);px(c,x+1,j+1,"#a8503c")})}
+ else{px(c,0,0,"rgba(255,230,200,.25)",W,1);px(c,0,H-1,"rgba(0,0,0,.45)",W,1);dashes(c,2,2,W-4,H-4,ST)}
+ for(let i=0;i<cols*r;i++){const row=i/cols|0,col=o.chess&&row%2?cols-1-i%cols:i%cols,x=B+col*S,y=B+row*S,[p,cur]=at(i),k=(col+row)%2;
+  if(!o.seam){px(c,x,y,SEAM,27,27)}else px(c,x,y,"#2a2024",26,26);
+  if(!p){blank(c,x,y,k);continue}
+  nine(c,x,y,o.soft?p.map(s=>({...s,soft:1})):p)}
+ if(o.plain)for(let g=0;g<cols*r;g++){const x=B+g%cols*S,y=B+(g/cols|0)*S;px(c,x-1,y-1,"rgba(20,8,12,.45)",28,1);px(c,x-1,y-1,"rgba(20,8,12,.45)",1,28);px(c,x,y+26,"rgba(255,225,200,.22)",27,1);px(c,x+26,y,"rgba(255,225,200,.22)",1,26)}
+ if(o.seam&&!o.plain){for(let g=1;g<cols;g++)for(let j=B;j<H-B;j++){if(j%4<2)px(c,B+g*S-3,j,ST)}for(let g=1;g<r;g++)for(let i=B;i<W-B;i++)if(i%4<2)px(c,i,B+g*S-3,ST)}
+ if(o.quilted)for(let j=B;j<H-B;j++)for(let i=B;i<W-B;i++){const a=i-B,b=j-B;if(((a+b)%27===13||(a-b+270)%27===13)&&a%4<2)px(c,i,j,"rgba(255,240,214,.62)")}
+ for(let i=0;i<cols*r;i++){const row=i/cols|0,col=o.chess&&row%2?cols-1-i%cols:i%cols;if(at(i)[1]&&o.mark)MARK[o.mark](c,B+col*S,B+row*S);else if(at(i)[1])dashes(c,B+col*S-(o.seam?1:0),B+row*S-(o.seam?1:0),o.seam?28:26,o.seam?28:26,CREAM)}
+ return cv}
+
+// B: blocks set in strips of cloth, with a coloured square at every crossing
+function strips(list,mix){const K=mix?{cross:"#d9a05b",mid:"#ffe0ae",band:"#7a3127",low:"#4c1d1a",high:"#a4503c"}:{cross:"#b0552f",mid:"#e39a52",band:"#46536b",low:"#2b3346",high:"#62718c"};const cols=9,S=31,r=rowsOf(list.length,cols),W=cols*S+5,H=r*S+5,cv=canvas(W,H),c=cv.getContext("2d");
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++){const u=i%S,v=j%S;px(c,i,j,u<5&&v<5?K.cross:mul(K.band,(i+j)%3?1:1.12));
+  if((u===4&&v>=5)||(v===4&&u>=5))px(c,i,j,K.low);if((u===0&&v>=5)||(v===0&&u>=5))px(c,i,j,K.high);if(u<5&&v<5&&(u===2||v===2))px(c,i,j,K.mid)}
+ for(let i=0;i<cols*r;i++){const x=5+i%cols*S,y=5+(i/cols|0)*S,p=list[i];
+  if(p){px(c,x,y,"#241c22",26,26);nine(c,x,y,p);if(i===list.length-1)dashes(c,x-1,y-1,28,28,CREAM);continue}
+  if(mix){blank(c,x,y,(i%cols+(i/cols|0))%2);continue}
+  for(let b=0;b<26;b++)for(let a=0;a<26;a++)px(c,x+a,y+b,linen(a,b,.62));
+  ["....#....","...#.#...","..#...#..",".#..#..#.","#..#.#..#","#..#.#..#",".#.....#.","..#####.."].forEach((row,b)=>[...row].forEach((ch,a)=>ch==="#"&&px(c,x+4+a*2,y+5+b*2,"#b5a488")))}
+ return cv}
+
+// C: every week is a star, the oldest quilt block there is; neighbours meet in a pattern of their own
+function stars(list){const cols=8,T=12,S=36,B=3,r=rowsOf(list.length,cols),W=cols*S+2*B,H=r*S+2*B,cv=canvas(W,H),c=cv.getContext("2d");px(c,0,0,"#7a3127",W,H);dashes(c,1,1,W-2,H-2,"#e0b48e");
+ const m=T-1,geese={1:(i,j)=>j<Math.abs(i-m/2)*2,7:(i,j)=>m-j<Math.abs(i-m/2)*2,3:(i,j)=>i<Math.abs(j-m/2)*2,5:(i,j)=>m-i<Math.abs(j-m/2)*2};
+ for(let i=0;i<cols*r;i++){const x=B+i%cols*S,y=B+(i/cols|0)*S,p=list[i],cur=i===list.length-1;
+  for(let k=0;k<9;k++){const X=x+k%3*T,Y=y+(k/3|0)*T,star=geese[k];
+   if(!p){for(let b=0;b<T;b++)for(let a=0;a<T;a++)px(c,X+a,Y+b,linen(a,b,(k===4||star&&star(a,b))?.68:.48));continue}
+   cloth(c,X,Y,p[k],T,star,true)}
+  if(cur)dashes(c,x,y,S,S,CREAM)}
+ return cv}
+
+// D: the blanket itself, pegged to a line, one patch longer every week
+function line(list){const cols=9,S=28,rows=Math.ceil(list.length/cols),wide=Math.min(cols,list.length),W=290,H=22+rows*S+16,cv=canvas(W,H),c=cv.getContext("2d");
+ const sag=x=>Math.round(9*(1-((x-W/2)/(W/2))**2)),post=x=>{for(let j=2;j<H-3;j++){px(c,x,j,"#4a3222",5,1);px(c,x+1,j,"#7a5534",2,1)}px(c,x-1,1,"#8a6440",7,2)};
+ for(let i=0;i<W;i++)for(let j=0;j<4;j++)if(j||(i*7)%5<2)px(c,i,H-4+j,j<2&&(i*3)%7<3?"#4c5c34":"#2f3b27");post(3);post(W-8);for(let i=6;i<W-5;i++)px(c,i,6+sag(i),i%3?"#b59d78":"#8d7856");
+ const left=W-wide*S>>1;
+ for(let i=0;i<rows*cols;i++){const col=i%cols;if(col>=wide)continue;const x=left+col*S,row=i/cols|0,y=9+sag(x+14)+row*S,p=list[i];
+  px(c,x,y,"#8c3b2c",S,S+1);if(p)nine(c,x+1,y+1,p);else for(let b=0;b<26;b++)for(let a=0;a<26;a++)px(c,x+1+a,y+1+b,linen(a,b,.72));
+  if(!row){px(c,x+6,y-5,"#d9b27c",2,7);px(c,x+20,y-5,"#d9b27c",2,7)}
+  if(row===rows-1)for(let a=0;a<S;a+=3)px(c,x+a,y+S+1,a%2?"#e0b48e":"#b98a63",2,4);
+  px(c,x+S-3,y,"rgba(10,5,15,.22)",3,S);px(c,x+1,y,"rgba(255,240,214,.12)",3,S);
+  if(i===list.length-1){dashes(c,x,y,S,S+1,CREAM);for(let k=0;k<9;k++)px(c,x+S+k-3,y+S-3-k,k>6?"#fff":"#c9c6d4");px(c,x+S+6,y+S-11,"#c9c6d4",2,2)}}
+ return cv}
+
+const ROUND1=[["Now","What's in the beta.",now],["A: a whole blanket from day one","Weeks to come are calico with a stitched diamond, and every square is a bit puffy. New patches replace them.",l=>calico(l)],["B: blocks set in strips","Strips of blue cloth between the weeks, and a stitched tent where a patch will go.",l=>strips(l)],["C: every week is a star","The same nine missions, cut as an old star block. Bigger, 8 across. Neighbours join into a pattern.",stars],["D: a blanket on a line","Only what you've made, pegged up by the Camp. It gets one patch longer each week, with the needle still in it.",line],["E: A and B together","A's calico and red cloth, with B's strips, so you can tell the weeks apart when it fills up.",l=>strips(l,true)]];
+const ROUND2=[["A1: as you picked it","For comparing.",l=>calico(l)],["A2: a stitched seam between weeks","The edge's cloth runs between the weeks, one thin sewn strip. 9 across.",l=>calico(l,{cols:9,step:30,border:6,seam:1})],["A3: every other square is calico","A chessboard, sewn back and forth. The weeks get room, but it grows twice as fast.",l=>calico(l,{chess:1})],["A4: washed colours","The same quilt after a few years by the fire. Calmer, and the fires and epics stand out.",l=>calico(l,{soft:1})],["A5: quilted by hand","Long stitched lines cross the whole blanket, patches too.",l=>calico(l,{quilted:1})],["A6: a scalloped edge with flowers","A wide border, for grandmothers of all classes. 9 across.",l=>calico(l,{cols:9,border:14,scallop:1})],["A7: seams and washed colours","A2 and A4 together.",l=>calico(l,{cols:9,step:30,border:6,seam:1,soft:1})]];
+// the ends' stitching makes room for the fringe, so the quilt stays as wide as the tab (283 art pixels)
+const FRINGE={threads:["#####","####.","....."],tassels:["##...",".####","####.",".#.##","##...","....."],knots:["###....",".###.##","..####.","..#####","..####.",".###.##","###....","......."]};
+function fringed(cv,kind){const art=FRINGE[kind],L=art[0].length,cut=Math.max(0,Math.ceil((cv.width+2*L-283)/2)),W=cv.width-2*cut,out=canvas(W+2*L,cv.height),c=out.getContext("2d"),ST=EDGES[edge][2];
+ c.drawImage(cv,cut,0,W,cv.height,L,0,W,cv.height);const top=(cv.height-2)%art.length>>1;
+ for(let j=0;j+top+1<cv.height-1;j++)[...art[j%art.length]].forEach((ch,i)=>{if(ch!=="#")return;const f=mul(ST,kind==="knots"?[.95,.95,.72,.72,1,1,.88][i]:[1,.92,.84,.76,.68][i]*(j%2?.93:1));px(c,L-1-i,j+top+1,f);px(c,L+W+i,j+top+1,f)});return out}
+const A2={cols:9,step:30,border:6,seam:1};
+const ROUND3=[["A2, plain ends","For comparing.",l=>calico(l,A2)],["A2 with loose threads","Thin and even, like a woven throw.",l=>fringed(calico(l,A2),"threads")],["A2 with knotted tassels","Threads tied together in small bunches.",l=>fringed(calico(l,A2),"tassels")],["A1 with knotted tassels","The first A, 10 across and without seams.",l=>fringed(calico(l),"tassels")]];
+const P=(mark)=>l=>fringed(calico(l,{cols:9,step:29,border:6,seam:1,plain:1,mark}),"knots");
+const ROUND4=[["F1: a thin plain frame","One quiet line around this week.",P("frame")],["F2: only the corners","This week is marked at its corners, the patch itself is left alone.",P("corners")],["F3: a needle still in it","No outline at all. This week is the one being sewn.",P("needle")]];
+let round=4;const ROUNDS={1:ROUND1,2:ROUND2,3:ROUND3,4:ROUND4},STATES={1:"First week",8:"Week 8",26:"Week 26"};let week=1;
+function draw(){document.getElementById("bar").innerHTML=Object.entries(STATES).map(([k,v])=>`<button data-w="${k}" aria-pressed="${k==week}">${v}</button>`).join("")+`<span style="width:12px"></span>`+(round>1?Object.keys(EDGES).map(k=>`<button data-e="${k}" aria-pressed="${k===edge}">${k}</button>`).join("")+`<span style="width:12px"></span>`:"")+[1,2,3,4].map(n=>`<button data-r="${n}" aria-pressed="${n===round}">Round ${n}</button>`).join("");
+ const looks=document.getElementById("looks");looks.innerHTML="";ROUNDS[round].forEach(([t,d,f])=>{const s=document.createElement("section"),b=document.createElement("div");s.innerHTML=`<h3>${t}</h3><p>${d}</p>`;b.className="box";b.append(f(weeks(+week)));s.append(b);looks.append(s)})}
+document.addEventListener("click",e=>{const d=e.target.closest("button")?.dataset;if(!d)return;if(d.w)week=d.w;if(d.e)edge=d.e;if(d.r)round=+d.r;draw()});week=/*WEEK*/1;draw();
+</script></body></html>

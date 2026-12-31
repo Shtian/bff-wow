@@ -18,6 +18,7 @@ local LAYOUT = {
   minColumns = 128,
   maxColumns = 375,
   awayColumns = 120,
+  prizeColumns = 72,
   pocketColumns = 112,
   pocketMaxColumns = 304,
   pocketStep = 32,

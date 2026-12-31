@@ -2934,6 +2934,17 @@ function dither(on) {
   return img;
 }
 
+// An 8 x 8 tile the game repeats.
+function tile(colorAt) {
+  const img = image(8, 8);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) set(img, x, y, colorAt(x, y));
+  return img;
+}
+
+function blend(img, x, y, [r, g, b, a]) {
+  img.pixels.set([r, g, b, Math.round(a * 255)], (y * img.width + x) * 4);
+}
+
 // The empty states' vignettes (DESIGN.md, Empty states; chosen in #239):
 // one small scene per empty tab, and the alone state's. Every one is the
 // same VIGNETTE_W x VIGNETTE_H, its subject inside a ~24 x 14 box standing
@@ -3259,6 +3270,7 @@ const GLYPHS = {
   firelord: ["...R..R..", "R..RR.RR.", "RR.ROORR.", "RRROOOORR", "RKKOGGKKR", "RKKKGKKKR", "RRGOYOGRR", ".ROKKKOR.", "..RRRRR.."],
   tiger: ["OO.....OO", "OKOOKOOKO", "OOOKKKOOO", "KOOOKOOOK", "OOLOOOLOO", "KOONNNOOK", ".ONNKNNO.", "..NNNNN..", "..N...N.."],
   barrow: ["...lLLl..", "..LLLLLL.", ".LLlLLlLL", "LLAAAAALL", "LAaKKKaAL", "AaKKKKKaA", "AaKKVKKaA", "AaKVVVKaA", "aaKVVVKaa"],
+  tick: [".......L.", "......LLl", ".L...LLl.", "LLL.LLl..", ".LLLLl...", "..LLl....", "...l....."],
   tree: ["...LLL...", ".LLLLLLL.", "LLLlLLLLl", "LLLLLLlLL", ".lLLBLLl.", "...lBl...", "....B....", "...BBb...", "..BB.Bb.."],
 };
 const GLYPH_FILE_W = 128;
@@ -3286,7 +3298,8 @@ function glyphSheet() {
 
 // The Crew card's cloth (docs/design/crew-card.md): one 8 x 8 weave per group of
 // missions, grey so the addon tints it by class; the fire, the epic's gold, and the
-// two plain cloths keep their own colours. Then a patch's stitched edge, 28 x 28.
+// plain linen keep their own colours. Then the quilt: the light on a patch's puffy
+// squares, the two calicos where patches will go, and this week's needle.
 const WEAVES = {
   adventure: ["00011222", "00112220", "01122200", "11222001", "12220011", "22200112", "22001122", "20011222"],
   danger: ["01111110", "10122101", "11011011", "12100121", "12100121", "11011011", "10122101", "01111110"],
@@ -3313,16 +3326,37 @@ function clothSheet() {
     const tones = name === "fire" ? EMBER_TONES : name === "epic" ? GOLD_TONES : TONES;
     weave(name, (r, c) => tones[rows[r][c]]);
   }
-  weave("bare", (r, c) => ((r + c) % 4 === 0 ? "#26232b" : "#1d1b23"));
-  weave("linen", (r, c) => ["#6a6252", "#5c5547", "#544d40"][(r % 2 + c % 2 * (1 + r % 2)) % 3]);
-  [["edge", "#5b5348"], ["edgeFinished", "#ffecc8"]].forEach(([name, thread], n) => {
-    const left = 1 + n * (PATCH + 2), top = 12, last = PATCH - 1;
-    for (let i = 0; i < PATCH; i++) {
-      const color = i % 2 ? PAL.K : thread;
-      for (const [px, py] of [[i, 0], [last - i, last], [0, last - i], [last, i]]) set(img, left + px, top + py, color);
+  weave("linen", (r, c) => ["#6e6453", "#645b4c", "#5b5243"][(r % 2 + c % 2 * (1 + r % 2)) % 3]);
+  let left = 1;
+  const block = (name, w, h, colorAt) => {
+    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+      const color = colorAt(r, c);
+      if (color) blend(img, left + c, 12 + r, color);
     }
-    art[name] = [left, top, PATCH, PATCH];
+    art[name] = [left, 12, w, h];
+    left += w + 2;
+  };
+  const rim = (r, c) => (!r || !c ? [20, 8, 12, 0.45] : r === PATCH - 1 || c === PATCH - 1 ? [255, 225, 200, 0.22] : null);
+  const puffed = (r, c, size) => (r === size - 1 || c === size - 1 ? [20, 10, 20, 0.38] : !r || !c ? [255, 240, 214, 0.2] : null);
+  block("puff", PATCH, PATCH, (r, c) => {
+    if (rim(r, c)) return rim(r, c);
+    const y = r - 1, x = c - 1, isMiddle = y > 8 && y < 17 && x > 8 && x < 17;
+    return y % 9 === 8 || x % 9 === 8 || isMiddle ? null : puffed(y % 9, x % 9, 8);
   });
+  [["calico", [90, 74, 68]], ["calicoTwo", [77, 67, 80]]].forEach(([name, cloth]) => block(name, PATCH, PATCH, (r, c) => {
+    if (rim(r, c)) return rim(r, c);
+    const y = r - 1, x = c - 1, fromMiddle = Math.abs(x - 12.5) + Math.abs(y - 12.5);
+    if (Math.abs(fromMiddle - 10) < 0.6 && x % 3) return [160, 140, 120, 1];
+    const lit = (x + y * 2) % 5 === 0 && y % 2 === 0 ? 1.28 : 1;
+    const edge = puffed(y, x, 26), k = edge ? edge[3] : 0;
+    return [...cloth.map((v, i) => Math.round(Math.min(255, v * lit) * (1 - k) + (edge ? edge[i] : 0) * k)), 1];
+  }));
+  const NEEDLE = [
+    ".....tt..tt...", "...tt..tt..t..", "..t.........t.", ".t.........wt.", "t.........w.k.", ".........w.k..", "........s.k...",
+    ".......s.k....", "......s.k.....", ".....s.k......", "....s.k.......", "...s.k........", "....k.........",
+  ];
+  const NEEDLE_PAL = { t: [255, 209, 74, 1], w: [255, 255, 255, 1], s: [213, 210, 226, 1], k: [10, 5, 10, 0.6] };
+  block("needle", 14, 13, (r, c) => NEEDLE_PAL[NEEDLE[r][c]]);
   return { img, art };
 }
 
@@ -3337,6 +3371,12 @@ for (const [name, look, winter] of [
 }
 writeFileSync(join(root, "Media", "CampLight.tga"), tga(light()));
 writeFileSync(join(root, "Media", "Dither50.tga"), tga(dither((x, y) => (x + y) % 2 === 0)));
+// The quilt's edge cloth, which repeats both ways, and its tassels, which repeat downwards.
+writeFileSync(join(root, "Media", "QuiltCloth.tga"), tga(tile((x, y) => ((x + y) % 8 < 4 ? "#8c3b2c" : "#7a3127"))));
+const TASSEL = ["###.....", ".###.##.", "..##oo#.", "..##oo##", "..##oo#.", ".###.##.", "###.....", "........"];
+writeFileSync(join(root, "Media", "Tassel.tga"), tga(tile((x, y) => ({ "#": "#d5ab87", o: "#a18266" })[TASSEL[y][x]])));
+// The stitches round a done mission: a tile that repeats along a line, 5 on and 3 off.
+writeFileSync(join(root, "Media", "Stitch.tga"), tga(dither((x) => x % 8 < 5)));
 writeFileSync(join(root, "Media", "Dither25.tga"), tga(dither((x, y) => y % 2 === 0 && (x + y / 2) % 2 === 0)));
 const vignettes = vignetteSheet();
 writeFileSync(join(root, "Media", "EmptyStates.tga"), tga(vignettes.img));
