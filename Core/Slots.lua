@@ -19,6 +19,7 @@ function Slots.facts(raw)
     serverId = nonEmpty(raw.serverId),
     name = nonEmpty(raw.name),
     guid = nonEmpty(raw.guid),
+    hardcore = raw.hardcore == true or nil,
   }
 end
 
@@ -428,6 +429,11 @@ function Entry:rename(name)
   return true
 end
 
+function Entry:isHardcore()
+  local name = self.entry.name
+  return self.hardcore or (name ~= nil and name:lower():find("hardcore", 1, true) ~= nil)
+end
+
 function Entry:blank()
   local entry = self.entry
   if entry.blank == nil then entry.blank = newSlot(self.db, self.key, self.random) end
@@ -450,6 +456,7 @@ function Slots.open(db, facts, random, now)
   recordFacts(entry, facts)
   local opened = setmetatable({ db = db, key = key, entry = entry, random = random, now = now }, Entry)
   opened.repaired = repaired
+  opened.hardcore = facts.hardcore == true
   opened.placed = placeByServerId(db, key, facts, now())
   local id = chosen(entry, facts.guid)
   if id then

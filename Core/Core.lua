@@ -249,6 +249,9 @@ local function crewHost(self)
     itemLook = self.itemLook,
     findItem = self.findItem,
     zoneOf = self.zoneOf,
+    statistics = self.statistics,
+    cardWeek = self.cardWeek,
+    hardcore = function() return self.slots:isHardcore() end,
     doings = self.doings,
     Gossip = self.Gossip,
     compact = self.link.sendCompact ~= nil,
@@ -324,6 +327,8 @@ function Core.new(deps)
     findItem = type(deps.findItem) == "function" and deps.findItem or nil,
     locate = type(deps.locate) == "function" and deps.locate or nil,
     zoneOf = type(deps.zoneOf) == "function" and deps.zoneOf or nil,
+    statistics = type(deps.statistics) == "function" and deps.statistics or function() return nil end,
+    cardWeek = ns.CardWeek.new(deps.region),
     lockdown = type(deps.lockdown) == "function" and deps.lockdown or function() return false end,
     Gossip = type(deps.gossip) == "table" and deps.gossip or ns.Gossip,
     linkUp = false,
@@ -425,8 +430,19 @@ local function keepDeathsElsewhere(self, character)
   character.deaths = math.max(character.deaths, self:deaths(character.guid))
 end
 
+local function isSameCharacter(last, character)
+  return type(last) == "table" and type(character) == "table" and last.guid == character.guid
+end
+
+local function deathsSince(self, last, character)
+  return math.max(0, (character.deaths or 0) - math.max(last.deaths or 0, self:deaths(character.guid)))
+end
+
 function Core:updateOwn(character)
   keepDeathsElsewhere(self, character)
+  local last = self.character
+  local stillPlaying = isSameCharacter(last, character)
+  local newDeaths = stillPlaying and deathsSince(self, last, character)
   self.character = character
   if type(character) == "table" then self.slots:leaveOtherSlots(character.guid) end
   local versionChanged = self.whatsNewState.version ~= nil and self.session.ledger:writeOwn({ bff = self.whatsNewState.version })
@@ -437,6 +453,13 @@ function Core:updateOwn(character)
   elseif timesChanged or versionChanged then
     self.session:ownChanged(timesChanged and "playTimes" or "bffVersion", "later")
   end
+  if stillPlaying then
+    self.session:cardProgress("characterChanged", last, character, newDeaths)
+  end
+end
+
+function Core:statisticsChanged()
+  self.session:cardProgress("readStatistics")
 end
 
 function Core:diary()
@@ -495,7 +518,9 @@ function Core:story()
 end
 
 function Core:legacyPoints(points)
+  local last = self.ownLegacyPoints
   self.ownLegacyPoints = points
+  if last and points > last then self.session:cardProgress("count", "legacyPoints", points - last) end
   local ledger = self.session.ledger
   local own = ledger:own()
   local before = own and own.legacyPoints
@@ -565,6 +590,9 @@ end
 
 function Core:encounterEnded(encounter)
   local name, reason = ns.Clears.cleared(encounter, self.finalBosses)
+  if type(encounter) == "table" and encounter.success == true then
+    self.session:cardProgress("encounterWon", encounter.instanceType, name)
+  end
   if not name then return nil, reason end
   if not self.session.slot.crew then return nil, "noCrew" end
   local members = partyMembers(self, encounter.party)
@@ -585,7 +613,9 @@ function Core:doing(facts)
 end
 
 function Core:gathered(spellId)
-  if self.doings:gathered(spellId) and self.doings:noteState() and self.session.pocket:on() then self.listener("changed") end
+  if not self.doings:gathered(spellId) then return end
+  self.session:cardProgress("count", "gathered")
+  if self.doings:noteState() and self.session.pocket:on() then self.listener("changed") end
 end
 
 function Core:group(party)
@@ -605,11 +635,17 @@ function Core:caught(loot)
   local rareHeld = ns.Catches.rareHeld(self.session.ledger:own())
   local changed = self.session.ledger:changeOwn(function(record) return ns.Catches.add(record, loot, now, character) end)
   if changed then self.session:ownChanged("catch", "later", { rareHeld = rareHeld }) end
+  self.session:cardProgress("caught", loot)
   return changed
+end
+
+function Core:eliteKilled()
+  self.session:cardProgress("count", "elites")
 end
 
 function Core:rareKilled(kill)
   if not self.session.ledger:own() then return false, "noRecord" end
+  self.session:cardProgress("rareSlain", kill)
   local now, character = self.now(), self.session.ledger:playing()
   local changed, reason
   self.session.ledger:changeOwn(function(record)
@@ -702,8 +738,11 @@ function Core:setQuestTogether(questId, on)
   local guid = self.session.ledger:playing()
   local log = own and own.quests
   if not guid or not ns.Quests.holds(log, questId) or log.c ~= guid then return false, "notInLog" end
-  self.session:questMarks(guid)[questId] = on and true or nil
+  local marks = self.session:questMarks(guid)
+  local newlyMarked = on and not marks[questId]
+  marks[questId] = on and true or nil
   if writeQuests(self, ns.Quests.marked(log, questId, on == true)) then self.session:ownChanged("quests", "now") end
+  if newlyMarked then self.session:cardProgress("count", "togetherMarks") end
   return true
 end
 
@@ -712,6 +751,34 @@ function Core:quests(tab)
   return ns.Quests.tab(rows, questLogs(self, rows), {
     tab = tab, title = self.questTitle, tag = self.questTag, done = self.questDone, counts = self.questCounts,
   })
+end
+
+local function cardSquare(self, square)
+  local mission = ns.Missions.byKey(square.key)
+  local you, by = false, {}
+  for i, done in ipairs(square.by) do
+    by[i] = done.id
+    you = you or done.id == self.session.ledger:memberId()
+  end
+  return {
+    key = square.key,
+    words = mission and mission.words,
+    glyph = mission and mission.glyph,
+    group = mission and mission.group or ns.CrewCard.FIRE,
+    by = by,
+    count = mission and not you and math.min(self.session.card:of(square.key), mission.need) or nil,
+    need = mission and mission.need,
+  }
+end
+
+function Core:crewCard()
+  local crew = self.session.slot.crew
+  if not crew then return nil end
+  local keys, week = self.session.card:keys()
+  local card = ns.CrewCard.fill(crew.code, week, keys, self.session.ledger:crewRecords())
+  local view = { week = week, count = card.count, joined = card.joined, squares = {} }
+  for i, square in ipairs(card.squares) do view.squares[i] = cardSquare(self, square) end
+  return view
 end
 
 function Core:professions(order, sortBy)
@@ -1183,7 +1250,10 @@ end
 -- WoW: bindType is the 14th return of C_Item.GetItemInfo.
 function Core:postSpare(link, level, inBags)
   local id, reason = self.session.spares:post(link, level, inBags)
-  if id then self.session:ownChanged("spare", "now") end
+  if id then
+    self.session:ownChanged("spare", "now")
+    self.session:cardProgress("count", "spares")
+  end
   return id, reason
 end
 
@@ -2244,6 +2314,7 @@ function Core:setLook(look)
   if hat ~= oldHat or pet ~= oldPet then
     self.session.ledger:writeOwn({ look = (hat or pet) and { hat = hat, pet = pet } or false })
     self.session:ownChanged("look", "now")
+    self.session:cardProgress("count", "looks")
   end
   return true
 end

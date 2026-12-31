@@ -26,6 +26,8 @@ The NPC ID comes from the GUID (`Creature-0-[server]-[instance]-[zone]-[npc]-[sp
 
 **Unlisted rares:** a creature not on the list counts as one when the game classifies it as rare: read off a dead target, or from a unit seen while readable (for loot and `PARTY_KILL`, which don't say). Its name goes with it.
 
+**For the Crew card:** the watch also remembers elites, apart from the rares, so a crowd of elites never pushes a rare out. A kill of anything seen as `elite`, `rareelite` or `worldboss` sets `info.elite`, and Snapshot calls `core:eliteKilled()`. A rare's kill carries `elite` and its `guid`, so one kill told by several signals counts once. The GUID stays on this computer ([crew-card.md](crew-card.md)).
+
 ## Saving
 
 `core:rareKilled(kill)` writes the kill into the own record, inside a Crew or not (a Character must have been reported), as catches are:

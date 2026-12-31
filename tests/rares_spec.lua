@@ -234,6 +234,17 @@ describe("The rare kill watch", function()
       local kill, info = ns.Rares.watch(fakeApi({ units = { target = unit } })):targetDied()
       assert.is_nil(kill)
       assert.equal("notRare", info.result)
+      assert.is_true(info.elite)
+    end)
+
+    it("tells of no elite when the target isn't one, lives, or reads secret", function()
+      local ns = load()
+      for _, changes in ipairs({ { classification = "normal" }, { dead = false }, { classification = SECRET } }) do
+        local unit = { guid = guid(4000), classification = "elite", name = "Mor'Ladim", dead = true, tapDenied = false }
+        for k, v in pairs(changes) do unit[k] = v end
+        local _, info = ns.Rares.watch(fakeApi({ units = { target = unit } })):targetDied()
+        assert.is_nil(info.elite)
+      end
     end)
 
     it("records nothing with no target", function()

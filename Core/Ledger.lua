@@ -427,6 +427,14 @@ function Ledger:records()
   return pairs(self.db.records)
 end
 
+function Ledger:crewRecords()
+  local records = {}
+  for _, record in self:records() do
+    if not record.left and not self:isYou(record) then records[#records + 1] = record end
+  end
+  return records
+end
+
 function Ledger:digest(limit, after, ask)
   local own = self:own()
   local versions, count = {}, 0

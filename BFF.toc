@@ -54,6 +54,7 @@ Core/Deaths.lua
 Core/CharacterFile.lua
 Core/Rares.lua
 Core/Goals.lua
+Core/CardProgress.lua
 Core/Diary.lua
 Core/Where.lua
 Core/Doing.lua
@@ -75,6 +76,7 @@ Link/Presence.lua
 
 Game/Snapshot.lua
 Game/Ruleset.lua
+Game/Statistics.lua
 Game/Bags.lua
 Game/Actions.lua
 Game/SyncLog.lua

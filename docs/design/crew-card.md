@@ -2,7 +2,7 @@
 
 Answers [Crew card: a weekly card of nine squares the whole Crew fills together](https://github.com/Shtian/bff-wow/issues/516).
 
-**Status:** being built. The rules and the record field are in (`Core/Missions.lua`, `Core/CrewCard.lua`), and nothing shows to players yet. The rules, the look, the icons and the prizes are chosen. Prototypes: `prototypes/crew-card.html` (the card, with walkthroughs) and `prototypes/crew-card-rewards.html` (the icons and the prizes), both built from `prototypes/crew-card/`. `/bffdev stats` checks what the game counts.
+**Status:** being built. The rules, the record field and the watching are in (`Core/Missions.lua`, `Core/CrewCard.lua`, `Core/CardProgress.lua`, `Game/Statistics.lua`), so squares are done and sent, but nothing shows to players yet. The rules, the look, the icons and the prizes are chosen. Prototypes: `prototypes/crew-card.html` (the card, with walkthroughs) and `prototypes/crew-card-rewards.html` (the icons and the prizes), both built from `prototypes/crew-card/`. `/bffdev stats` checks what the game counts.
 
 ## The idea in one line
 

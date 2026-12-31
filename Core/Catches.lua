@@ -151,6 +151,10 @@ function Catches.typeOf(itemId)
   return TYPE_OF[itemId]
 end
 
+function Catches.isNatPagles(id)
+  return BY_ID[id] ~= nil and BY_ID[id].kind == "quest"
+end
+
 local function isItemId(value)
   return type(value) == "number" and value > 0 and value == math.floor(value)
 end

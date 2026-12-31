@@ -83,6 +83,10 @@ local function gathering(self)
   return self.now() < self.gatheringUntil and self.gatheringWork or nil
 end
 
+function Doing:resting()
+  return self.facts.resting == true
+end
+
 function Doing:fighting()
   return self.facts.combat or self.now() < self.fightingUntil
 end

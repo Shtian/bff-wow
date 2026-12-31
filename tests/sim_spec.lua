@@ -8,6 +8,7 @@ local function boot(account, character, login)
   local env = game.env
   env.BFF_DB, env.BFF_CharacterDB = account, character
   env.GetServerTime = function() return 1800000000 + game.time end
+  env.GetCurrentRegion = function() return 1 end
   env.GetMaxLevelForPlayerExpansion = function() return 80 end
   env.time, env.date, env.print = os.time, os.date, noop
   env.C_AddOns = { GetAddOnMetadata = noop }
@@ -16,6 +17,7 @@ local function boot(account, character, login)
   env.C_UI = { Reload = function() game.reload = true end }
   ns.Ruleset = { read = function() return { guid = "Player-1-Me", realmName = "Test", faction = "Alliance" } end }
   ns.Bags, ns.Skin = {}, { HEADER_HEIGHT = 30 }
+  ns.Statistics = { start = function() end }
   ns.Snapshot = {
     start = function(core)
       core:updateOwn({ guid = "Player-1-Me", name = "Me", level = 25, classFilename = "MAGE",

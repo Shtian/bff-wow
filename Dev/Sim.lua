@@ -320,6 +320,7 @@ local function populate(core)
   if yourLevel > MAX_LEVEL then yourLevel = BASE_LEVEL end
   net = ns.FakeNet.new({
     clock = now, maxLevel = math.min(MAX_LEVEL, GetMaxLevelForPlayerExpansion()), finalBosses = SIM_FINALS,
+    region = GetCurrentRegion(),
   })
   local you = net:attach(core)
   yourId = core.session.ledger:memberId()
