@@ -1,0 +1,276 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Question: what should BFF's in-game icon (minimap button, AddOns list) look like
+  as a campfire, and what does it do on hover?
+  Four icons beside today's, and four hover effects that work with any of them.
+  Hover or focus an icon; click to put it in the scene. ?icon=fire|rings|friends|painted&hover=stoke|embers|kindle|glow
+  Fire, logs and figures are the Camp's own grids (scripts/camp-art.mjs). Run: open the file in a browser.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campfire icon prototype</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--foreground, CanvasText); font: 14px/1.45 var(--font-sans, system-ui, sans-serif); }
+  main { max-width: 860px; margin: 0 auto; }
+  canvas { display: block; }
+  .hovers { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .hovers button { font: inherit; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border, #8886); background: none; color: inherit; cursor: pointer; }
+  .hovers button[aria-pressed=true] { background: var(--foreground, CanvasText); color: var(--background, Canvas); border-color: transparent; }
+  button:focus-visible { outline: 2px solid var(--ring, #f0a21c); outline-offset: 2px; }
+  #what { margin: 8px 0 16px; color: var(--muted-foreground, GrayText); min-height: 1.45em; }
+  .icons { display: grid; grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); gap: 8px; }
+  .icons button { font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: 12px; padding: 12px 6px 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .icons button[aria-pressed=true] { border-color: var(--foreground, CanvasText); }
+  .icons b { font-weight: 600; }
+  .real { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted-foreground, GrayText); }
+  .scene { margin-top: 16px; display: grid; grid-template-columns: 300px 1fr; background: #12161a; border-radius: 12px; overflow: hidden; color: #e8e6e3; }
+  .map { position: relative; height: 250px; }
+  .map > canvas { position: absolute; left: 0; top: 0; }
+  #mapbtn { position: absolute; left: 25px; top: 142px; cursor: pointer; }
+  .side { padding: 24px 24px 24px 8px; display: flex; flex-direction: column; justify-content: center; gap: 20px; }
+  .tip { background: #0c0d18f2; border: 1px solid #6b6b78; border-radius: 4px; padding: 8px 10px; font: 13px/1.4 "Arial Narrow", sans-serif; max-width: 290px; opacity: .35; }
+  .tip.on { opacity: 1; }
+  .tip i { font-style: normal; color: #ffd100; } .tip span { color: #999; } .tip div:first-child { display: flex; justify-content: space-between; }
+  .list { max-width: 290px; font: 13px "Arial Narrow", sans-serif; }
+  .list div { display: flex; gap: 8px; align-items: center; padding: 5px 8px; background: #ffffff0a; margin-top: 2px; color: #ffd100; }
+  .list em { width: 20px; height: 20px; background: #3a3d44; }
+  @media (max-width: 620px) { .scene { grid-template-columns: 1fr; } .side { padding: 0 20px 20px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="hovers" id="hovers" role="group" aria-label="Hover effect"></div>
+  <p id="what"></p>
+  <div class="icons" id="icons"></div>
+  <div class="scene">
+    <div class="map"><canvas id="map"></canvas><canvas id="mapbtn"></canvas></div>
+    <div class="side">
+      <div class="tip" id="tip"><div><i>BFF</i><span>3.4.0</span></div>3 of 5 online · 2 can play with you now<br><span>Click: open BFF. Right-click: options.</span></div>
+      <div class="list" aria-label="AddOns list"><div><em></em>Another addon</div><div><canvas id="listicon"></canvas>BFF - Best Friends in Forever</div><div><em></em>Some other addon</div></div>
+    </div>
+  </div>
+</main>
+<script>
+const PAL = { K:"#0b0a12",S:"#e8b890",s:"#b98465",W:"#fff3c4",Y:"#ffe9a0",G:"#ffd14a",O:"#f0a21c",R:"#c9481c",B:"#5a3a24",b:"#3a2518",A:"#c89a5a",a:"#8f6a3a",p:"#e98f80",h:"#5e3b22",H:"#86562f" };
+const TEAL = { R:"#14707e",O:"#22a6b4",G:"#3fd6e0",Y:"#a8f2ee",W:"#fff3c4" };
+const FIRE = [
+  [".....R.....", "....RO.....", "....ROR....", "....ROOR.R.", "..R..ROR.R.", "..OR.OGROO.", ".ROOROGGOR.", ".ROGGYGGOR.", "ROGGYYWYGOR", "ROGYYWWYGOR", ".OGYWWWYGO.", "..ROGGGGR.."],
+  ["....R......", "....R......", ".....O...R.", "..R..OR.RO.", ".RO..OO.RO.", ".ROOROGGOR.", "..OGGYYGOR.", "R.OGGYWGO.R", "ROGYYYWYGOR", "ROGYWWWYGOR", ".OGYWWWYGO.", "..ROGGGGR.."],
+  [".........R.", "..R.....R..", "..OR...RO..", "..RO...OO..", "..ROOROGO..", "R.OOGOGOR..", "ROOGGYYGO.R", ".OGYYWYGORO", ".OGYWWYYGO.", "ROGYWWWYGOR", ".OGYYWWYGO.", "..ROGGGGR.."],
+  ["..R........", "...R...R...", "...OR..OR..", "...OO.RO...", ".R.OGROO.R.", ".OROGOOR.O.", ".OGGYGGOOR.", ".OGYWYYGGO.", "ROGYYWWYGOR", "ROGYYWWYGOR", ".OGYWWWYGO.", "..ROGGGGR.."],
+  [".......R...", "....R......", ".R..OR.....", ".O..OOR..R.", ".RO.OGO.RO.", "..OROGGROO.", "..OGGYYGO..", "R.OGGYWYGO.", "ROGYYWWYGOR", "ROGYWWYYGOR", ".OGYWWWYGO.", "..ROGGGGR.."],
+  ["....R......", ".....O.....", "....RO...R.", "....OO..RO.", "..RROGO.O..", "..OOGYGOOR.", ".ROGGYYGGO.", ".OGYYWYYGO.", "ROGYWWWYGOR", "ROGYYWWYGOR", ".OGYYWWYGO.", "..ROGGGGR.."],
+];
+const LOGS = ["..Ha.......aH..", ".aAHHR...RHHAa.", "bHBbHOROROHbBHb", "..bbBBBbBBBbb.."];
+const SIT = [
+  "....KKKK....", "...K1112K...", "..K111223K..", "..K2hHhh3K..", "..KSKSSKsK..", "..KpSSSspK..", "...K2332K...",
+  "..K12YG23K..", ".K11244233K.", ".KSHBYBBBsK.", ".KK124423KK.", "..KHbKKBbK..", "..KKK..KKK..",
+];
+const CLOTH = { 1:1, 2:.8, 3:.6, 4:.42 };
+const BAYER = [[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+const hex = c => [1,3,5].map(i => parseInt(c.slice(i, i+2), 16));
+const css = c => `rgb(${c.map(Math.round)})`;
+const tint = (c, k) => css(hex(c).map(v => v*k));
+const canvas = (w, h=w) => Object.assign(document.createElement("canvas"), { width:w, height:h });
+
+function put(g, rows, x, y, pal, mirror) {
+  rows.forEach((row, j) => [...row].forEach((ch, i) => {
+    const c = pal[ch]; if (!c) return;
+    g.fillStyle = c; g.fillRect(x + (mirror ? row.length-1-i : i), y+j, 1, 1);
+  }));
+}
+const low = (rows, h) => Array.from({length:h}, (_, i) => rows[Math.round(i*(rows.length-1)/(h-1))]);
+
+function night(g, n, cx, cy, reach, heat) {
+  const ramp = ["#0b1a4a","#16205a","#2c2359","#4d2a55","#7c3a3c","#a84e24"];
+  for (let y=0; y<n; y++) for (let x=0; x<n; x++) {
+    const d = Math.hypot(x-cx, y-cy)/reach;
+    const f = Math.max(0, Math.min(4.99, (1-d)*(3.6+1.4*heat)+.4*heat));
+    g.fillStyle = ramp[Math.floor(f) + ((f%1-.25)*2 > (BAYER[y%4][x%4]+.5)/16 ? 1 : 0)];
+    g.fillRect(x, y, 1, 1);
+  }
+}
+function embers(g, n, cx, top, t, amount) {
+  if (!amount) return;
+  [[-3,0],[2,.37],[0,.7],[4,.55]].forEach(([dx, off]) => {
+    const p = (t/1.5 + off) % 1;
+    if (p > amount) return;
+    g.fillStyle = p<.4 ? PAL.Y : p<.75 ? PAL.O : PAL.R;
+    g.fillRect(Math.round(cx+dx+Math.sin(p*7+off*9)), Math.round(top+4-p*(top+4)), 1, 1);
+  });
+}
+const SMOOTH = 72;
+function painted(g, v) {
+  const n = SMOOTH; g.save();
+  let r = g.createRadialGradient(36,42,2,36,42,40+4*v.heat);
+  r.addColorStop(0, `rgb(${120+70*v.heat},${50+25*v.heat},50)`); r.addColorStop(.5, "#26256a"); r.addColorStop(1, "#070d2c");
+  g.fillStyle = r; g.fillRect(0,0,n,n);
+  const log = (x1,y1,x2,y2) => {
+    g.lineCap = "round";
+    for (const [w,c,d] of [[14,"#100a12",0],[9,"#6e4022",0],[3.5,"#b87a40",-2]]) { g.strokeStyle=c; g.lineWidth=w; g.beginPath(); g.moveTo(x1,y1+d); g.lineTo(x2,y2+d); g.stroke(); }
+  };
+  log(15,52,56,62); log(57,52,16,62);
+  const s = Math.sin(v.t*5.2)*v.move, q = Math.sin(v.t*7.9+1)*v.move;
+  const flame = (k, w, dy) => {
+    const X = x => 36+(x-36)*w, Y = y => 60-(60-y)*k*v.size+dy;
+    const p = new Path2D();
+    p.moveTo(X(36),Y(60));
+    p.bezierCurveTo(X(18),Y(60),X(11),Y(46),X(18),Y(35));
+    p.quadraticCurveTo(X(21+s),Y(29),X(19+2*s),Y(20+2*q));
+    p.quadraticCurveTo(X(28),Y(25),X(29),Y(33));
+    p.bezierCurveTo(X(31),Y(24),X(41+2*s),Y(19),X(37+4*s),Y(5+3*q));
+    p.bezierCurveTo(X(51+s),Y(14),X(47),Y(26),X(49),Y(32));
+    p.quadraticCurveTo(X(53),Y(29),X(53+2*q),Y(23-2*s));
+    p.bezierCurveTo(X(63),Y(38),X(58),Y(60),X(36),Y(60));
+    return p;
+  };
+  const outer = flame(1,1,0);
+  g.lineJoin = "round"; g.strokeStyle = "#160a10"; g.lineWidth = 6; g.stroke(outer);
+  g.fillStyle = "#e0561c"; g.fill(outer);
+  g.save(); g.clip(outer);
+  g.fillStyle = "#f79a1e"; g.fill(flame(.84,.8,0));
+  g.fillStyle = "#ffd14a"; g.fill(flame(.62,.6,0));
+  g.fillStyle = "#fff6d2"; g.fill(flame(.38,.38,-1));
+  g.restore();
+  if (v.embers) [[-9,0],[7,.4],[1,.72]].forEach(([dx,o]) => {
+    const p=(v.t/1.5+o)%1; if (p>v.embers) return;
+    g.fillStyle = p<.5?"#ffe9a0":"#f0a21c"; g.globalAlpha = 1-p*p;
+    g.beginPath(); g.arc(36+dx+4*Math.sin(p*6+o*9), 26-p*26, 2.4-p, 0, 7); g.fill();
+  });
+  g.restore();
+}
+
+const bff = new Image(); bff.src = "data:image/png;base64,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";
+const ICONS = {
+  today: { name:"Today", n:64, draw: g => bff.complete && g.drawImage(bff,0,0) },
+  fire: { name:"The Camp's fire", n:18, draw(g, v) {
+    night(g,18,8.5,12,12,v.heat);
+    const f = low(FIRE[v.frame], v.rows);
+    put(g,LOGS,1,13,PAL); put(g,f,3,15-v.rows,PAL);
+    embers(g,18,8,3,v.t,v.embers);
+  }},
+  rings: { name:"Two flames", n:18, draw(g, v) {
+    night(g,18,8.5,12,12,v.heat);
+    const a = low(FIRE[(v.frame+2)%6], v.rows), b = low(FIRE[v.frame], v.rows);
+    put(g,LOGS,1,13,PAL);
+    put(g,a,1,15-v.rows,TEAL); put(g,b,6,15-v.rows,PAL,true);
+    embers(g,18,8,3,v.t,v.embers);
+  }},
+  friends: { name:"Friends by the fire", n:24, draw(g, v) {
+    night(g,24,11.5,16,15,v.heat);
+    const body = c => ({ ...PAL, ...Object.fromEntries(Object.entries(CLOTH).map(([k,m]) => [k, tint(c,m)])) });
+    put(g,SIT,1,5,body("#3fd6e0")); put(g,SIT,11,5,body("#ffd14a"),true);
+    put(g,LOGS,4,18,PAL); put(g,low(FIRE[v.frame],v.rows),6,20-v.rows,PAL);
+    embers(g,24,11,6,v.t,v.embers);
+  }},
+  painted: { name:"Painted fire", n:SMOOTH, draw: painted },
+};
+const HOVERS = {
+  stoke: ["Stoke", "The fire is still, then burns while you hover, and its light reaches further."],
+  embers: ["Embers", "The fire holds still and a few embers drift up."],
+  kindle: ["Kindle", "Burned low at rest. It flares up to full height on hover, then settles."],
+  glow: ["Glow", "Nothing moves. Only the light behind the fire warms."],
+};
+const query = new URLSearchParams(location.search);
+let icon = ICONS[query.get("icon")] ? query.get("icon") : "fire";
+let hover = HOVERS[query.get("hover")] ? query.get("hover") : "stoke";
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const heat = {}, hot = {}, since = {}, art = {}, views = [];
+for (const k in ICONS) { heat[k]=0; hot[k]=new Set(); since[k]=0; art[k]=canvas(ICONS[k].n); }
+
+function paint(k, now) {
+  const I = ICONS[k], g = art[k].getContext("2d"), h = heat[k], t = now-since[k];
+  const moving = h>0 && !calm.matches && (hover==="stoke"||hover==="kindle");
+  const kind = hover==="kindle";
+  I.draw(g, { t, heat:h, frame: moving ? Math.floor(t*8)%6 : 0, move: moving?h:0,
+    rows: kind ? 7+Math.round(5*h) : 12, size: kind ? .55+.45*h : 1,
+    embers: hover==="embers" && !calm.matches ? h : 0 });
+}
+function drawButton({ c, u, key }) {
+  const k = key(), I = ICONS[k], d = devicePixelRatio||1, W = Math.round(34*u*d);
+  if (c.width !== W) { c.width = c.height = W; c.style.width = c.style.height = 34*u+"px"; }
+  const g = c.getContext("2d"), s = W/34;
+  g.setTransform(s,0,0,s,0,0); g.clearRect(0,0,34,34);
+  const S = 17;
+  g.save(); g.beginPath(); g.arc(17,17,10.4,0,7); g.clip();
+  g.fillStyle = "#070d2c"; g.fillRect(0,0,34,34);
+  g.imageSmoothingEnabled = I.n>30 || S*s/I.n < 3; g.imageSmoothingQuality = "high";
+  const src = g.imageSmoothingEnabled && I.n<30 ? enlarge(art[k]) : art[k];
+  g.drawImage(src, 17-S/2-1.5, 17-S/2-1.5, S+3, S+3); g.restore();
+  for (const [w,col] of [[3.4,"#15110d"],[2.4,"#8a6f45"],[1,"#d0b27a"]]) { g.strokeStyle=col; g.lineWidth=w; g.beginPath(); g.arc(17,17,12,0,7); g.stroke(); }
+  g.fillStyle="#0e0d14"; g.fillRect(22.5,21.5,8,8); g.fillStyle="#e8e6e3"; g.font="7px Arial"; g.textAlign="center"; g.fillText("3",26.5,28);
+}
+const tmp = {};
+function enlarge(a) {
+  const c = tmp[a.width] ||= canvas(a.width*4), g = c.getContext("2d");
+  g.imageSmoothingEnabled = false; g.drawImage(a,0,0,c.width,c.width); return c;
+}
+function heatUp(el, id, key) {
+  const on = () => { const k=key(); if (!hot[k].size && !heat[k]) since[k]=clock; hot[k].add(id); wake(); };
+  const off = () => { for (const k in hot) hot[k].delete(id); wake(); };
+  el.addEventListener("pointerenter", on); el.addEventListener("pointerleave", off);
+  el.addEventListener("focus", () => el.matches(":focus-visible") && on()); el.addEventListener("blur", off);
+}
+let clock = 0, last = 0, running = false;
+function drawAll() {
+  for (const k in ICONS) paint(k, clock);
+  views.forEach(drawButton);
+  const l = document.getElementById("listicon"), I = ICONS[icon], d = devicePixelRatio||1;
+  l.width = l.height = 20*d; l.style.width = l.style.height = "20px";
+  const g = l.getContext("2d"), held = heat[icon]; heat[icon]=0; paint(icon,clock);
+  g.imageSmoothingQuality="high"; g.drawImage(I.n<30 ? enlarge(art[icon]) : art[icon],0,0,20*d,20*d); heat[icon]=held;
+  tip.classList.toggle("on", hot[icon].size>0);
+}
+function tick(ms) {
+  const dt = Math.min(.05,(ms-last)/1000); last = ms; clock += dt;
+  let busy = false;
+  for (const k in ICONS) {
+    const to = hot[k].size ? 1 : 0;
+    heat[k] = to ? Math.min(1,heat[k]+dt/.25) : Math.max(0,heat[k]-dt/.5);
+    if (to || heat[k]) busy = true;
+  }
+  drawAll();
+  if (busy) requestAnimationFrame(tick); else running = false;
+}
+function wake() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(tick); } }
+
+const tip = document.getElementById("tip"), box = document.getElementById("icons"), bar = document.getElementById("hovers");
+for (const k in HOVERS) { const b = document.createElement("button"); b.textContent = HOVERS[k][0]; b.dataset.k = k; b.onclick = () => { hover = k; sync(); }; bar.append(b); }
+for (const k in ICONS) {
+  const b = document.createElement("button"), big = canvas(1), small = canvas(1), row = document.createElement("span"), name = document.createElement("b");
+  name.textContent = ICONS[k].name; row.className = "real"; row.append(small,"in game");
+  b.append(big,name,row); b.dataset.k = k; b.onclick = () => { icon = k; sync(); };
+  views.push({ c:big, u:3.4, key:()=>k }, { c:small, u:1.15, key:()=>k });
+  heatUp(b,"card",()=>k); box.append(b);
+}
+const mapbtn = document.getElementById("mapbtn");
+views.push({ c:mapbtn, u:1.5, key:()=>icon }); heatUp(mapbtn,"map",()=>icon);
+function sync() {
+  for (const b of bar.children) b.setAttribute("aria-pressed", b.dataset.k===hover);
+  for (const b of box.children) b.setAttribute("aria-pressed", b.dataset.k===icon);
+  document.getElementById("what").textContent = HOVERS[hover][1];
+  try { history.replaceState(null,"",`?icon=${icon}&hover=${hover}`); } catch {}
+  wake(); drawAll();
+}
+(function map() {
+  const c = document.getElementById("map"), d = devicePixelRatio||1; c.width=300*d; c.height=250*d; c.style.width="300px"; c.style.height="250px";
+  const g = c.getContext("2d"); g.scale(d,d); g.save(); g.beginPath(); g.arc(160,125,100,0,7); g.clip();
+  g.fillStyle="#4b5a33"; g.fillRect(0,0,300,250);
+  let s = 7; const rnd = () => (s = s*16807%2147483647)/2147483647;
+  for (let i=0;i<260;i++) { g.fillStyle=["#3c4b2a","#57663a","#35442a","#626b41"][i%4]; g.globalAlpha=.5; g.beginPath(); g.arc(50+rnd()*220,20+rnd()*210,3+rnd()*11,0,7); g.fill(); }
+  g.globalAlpha=1; g.lineCap="round";
+  for (const [w,col] of [[15,"#2f5563"],[11,"#3f7283"]]) { g.strokeStyle=col; g.lineWidth=w; g.beginPath(); g.moveTo(215,10); g.bezierCurveTo(170,80,270,130,220,240); g.stroke(); }
+  g.strokeStyle="#9a8560"; g.lineWidth=5; g.beginPath(); g.moveTo(50,90); g.bezierCurveTo(120,80,130,170,280,150); g.stroke();
+  g.fillStyle="#ffe58a"; g.beginPath(); g.moveTo(160,116); g.lineTo(166,132); g.lineTo(160,128); g.lineTo(154,132); g.fill(); g.restore();
+  for (const [w,col] of [[9,"#17130f"],[6,"#75603f"],[2,"#b99c69"]]) { g.strokeStyle=col; g.lineWidth=w; g.beginPath(); g.arc(160,125,102,0,7); g.stroke(); }
+})();
+bff.onload = drawAll;
+sync();
+if (query.has("hot")) for (const k in hot) hot[k].add("query"), wake();
+</script>
+</body>
+</html>

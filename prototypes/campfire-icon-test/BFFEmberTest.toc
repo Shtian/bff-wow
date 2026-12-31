@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: BFF ember test
+## Notes: PROTOTYPE, throw away. A second minimap button with the Camp's fire as its icon; embers rise from it on hover.
+## IconTexture: Interface\AddOns\BFFEmberTest\Still
+## Author: Stian Haga
+## Version: 1
+## Dependencies: BFF
+## SavedVariables: BFFEmberTest_DB
+
+Button.lua
