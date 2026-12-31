@@ -21,9 +21,12 @@ local function started(values)
   _G.CreateFrame = function()
     return { RegisterEvent = function() end, SetScript = function(_, _, run) frame.onEvent = run end }
   end
-  local ns, told = {}, { count = 0 }
+  local ns, told = {}, { count = 0, moments = {} }
   assert(loadfile("Game/Statistics.lua"))("BFF", ns)
-  ns.Statistics.start({ statisticsChanged = function(_, moment) told.count, told.moment = told.count + 1, moment end })
+  ns.Statistics.start({
+    statisticsChanged = function() told.count = told.count + 1 end,
+    criteriaUpdated = function(_, moment) told.moments[#told.moments + 1] = moment end,
+  })
   return ns.Statistics, timers, frame, told
 end
 
@@ -58,21 +61,20 @@ describe("Reading the game's statistics", function()
   end)
 
   local function momentFacing(target, instanceType)
-    local _, timers, frame, told = started({ instanceType = instanceType })
-    timers[1].run()
+    local _, _, frame, told = started({ instanceType = instanceType })
     facing(target)
     frame.onEvent(frame, "CRITERIA_UPDATE")
-    facing({ UnitExists = false })
-    timers[2].run()
-    return told.moment
+    return told.moments[1]
   end
 
-  it("tells where you were and what you had targeted when it changed, not when it's read", function()
+  it("tells where you were and what you had targeted at once, before the numbers are read", function()
     local elite = { UnitExists = true, UnitPlayerControlled = false, UnitIsDead = false, UnitCanAttack = true, UnitClassification = "rareelite" }
     assert.same({ target = "elite", instanceType = "party" }, momentFacing(elite, "party"))
     elite.UnitCanAttack = false
     assert.is_nil(momentFacing(elite).target)
     elite.UnitCanAttack, elite.UnitClassification = true, "normal"
+    assert.is_nil(momentFacing(elite).target)
+    elite.UnitClassification, elite.UnitIsDead = "elite", "secret"
     assert.is_nil(momentFacing(elite).target)
   end)
 
@@ -92,6 +94,6 @@ describe("Reading the game's statistics", function()
     timers[1].run()
     frame.onEvent(frame, "PLAYER_REGEN_ENABLED")
     timers[2].run()
-    assert.is_nil(told.moment)
+    assert.same({}, told.moments)
   end)
 end)

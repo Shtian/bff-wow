@@ -106,13 +106,13 @@ end
 function CardView.of(deps)
   local quilt = deps.quilt
   local week = deps.weeks:at(deps.now)
-  local patch = quilt:patch(week)
+  local patch = quilt:thisWeeks()
   if not patch then return nil end
   local records = deps.ledger:crewRecords()
   local filled = CrewCard.fill(deps.code, week, patch.keys, records)
   local alone = #records == 1
   local view = {
-    week = week, count = quilt.countOf(patch), toFinish = CrewCard.TO_FINISH, isFinished = patch.finished ~= nil,
+    crew = deps.code, week = week, count = quilt.countOf(patch), toFinish = CrewCard.TO_FINISH, isFinished = patch.finished ~= nil,
     left = timeLeft(deps.weeks:startOf(week + 1), deps.now), squares = {}, quilt = {},
     foot = alone and "Friends who join your Crew get the same missions" or "Do one that's done to add your colour",
     joined = not alone and ("%d of %d have joined in"):format(filled.joined, #records) or nil,

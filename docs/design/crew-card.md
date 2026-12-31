@@ -176,7 +176,7 @@ To build: move the fills from `prototypes/crew-card/glyphs.js` into `GLYPHS` in 
 ## Where it shows
 
 - **Its own tab**, "Weekly missions", first in the sidebar's Trophies group: the week's prize in a small Camp scene, the missions, and the quilt under them. The name fits the sidebar at every window size (91 of 102px). The look and the motion are in DESIGN.md, Weekly missions; the layout was picked from three in `prototypes/crew-card-weekly.html`.
-- **What's new is sewn on when you open the tab:** the missions done since you last looked, and in a new week last week's patch. What you last saw stays on this computer (`looked` in the saved quilt).
+- **What's new is sewn on when you open the tab:** the missions done since you last looked, and the newest patch you haven't seen sewn on, usually last week's, also when a friend's news filled it late. What you last saw stays on this computer (`looked` in the saved quilt).
 - **The quilt starts with the first week somebody did something,** so nobody's first patch is a blank one. A quiet week after that is still sewn on, in linen.
 - **News.** A finished card is one Crew-wide Feed entry, without a toast. An epic gets the toast. A single square is only a line in While you were away.
 - **Trophies.** At 1, 3, 5, 10, 25 and 50 finished cards, and one for the first of each epic. Trophies stay, prizes don't.
@@ -259,7 +259,7 @@ How each of the ones that need new watching is decided:
 | `lolDungeon` | The LOL count goes up in a party instance |
 | `rest` | 10 minutes with `IsResting()`, added up over the week while logged in |
 
-**Emotes are tied to a moment.** "Wave 10 times" was only a key to press ten times. Now an emote counts by where you are, what you have targeted or what just happened, so doing it again in the same spot gives nothing. The game's count says that you did it, and the moment is read at the `CRITERIA_UPDATE` that came with it, not when the count is read a second later. The missions have new keys, since a key is never used for another mission.
+**Emotes are tied to a moment.** "Wave 10 times" was only a key to press ten times. Now an emote counts by where you are, what you have targeted or what just happened, so doing it again in the same spot gives nothing. The game's count says that you did it, and Core notes the moment (time, target, place, zone, your last death) at each `CRITERIA_UPDATE`, before the count is read a second later. It keeps the moments until the count can be read, and any of them will do: a second's generosity is better than a hug that didn't count. A hug and a death belong to the Character, and the first hug that lasts 30 seconds counts. Logging out after a hug counts as living. The missions have new keys, since a key is never used for another mission. The first beta's five are kept in `Missions.RETIRED`, so a week done with them still reads right; they're never drawn, and a finished week keeps the missions it was finished with.
 
 Postage (1148) comes as money with coin textures, so it isn't a number. The mission only needs it to change.
 
@@ -299,7 +299,7 @@ Core decides, UI renders (`docs/design/code-structure.md`).
 | `Core/CardProgress.lua` | Your own week: baselines per Character, counts, and which squares are now done. Takes facts, writes `card` |
 | `Game/Statistics.lua` | Reads the statistics the week's card needs, on `CRITERIA_UPDATE`, at most once a second. Guards secret values |
 | `UI/CardTab.lua` | The tab: prize box, missions and quilt, and when each thing is sewn on |
-| `UI/PrizeBox.lua`, `UI/Cloth.lua`, `UI/Sewing.lua` | The prize box; cloth, stitches and patches; last week's patch flying to the quilt |
+| `UI/PrizeBox.lua`, `UI/Cloth.lua`, `UI/Sewing.lua` | The prize box; cloth, stitches and patches; the new patch flying to the quilt |
 | `UI/CampPrizes.lua`, `UI/CampScene.lua` | Draw `camp().prize` |
 
 - `core:crewCard()` is the ready-to-render read: the squares with their words, glyph, colours, names and your count, the prize with its Camp scene, the quilt, and what's new since you looked. `core:crewCardSeen()` says you've looked.

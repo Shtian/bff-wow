@@ -46,8 +46,6 @@ end
 
 local function drawScene(box, view)
   box.scene:SetShown(view ~= nil)
-  if box.view == view then return end
-  box.view = view
   if view then box.scene:SetSize(box.scene:Fit(view.columns, ROWS)) end
   box.scene:Draw(view)
 end
@@ -57,7 +55,7 @@ function PrizeBox.new(parent)
   box:SetHeight(HEIGHT)
   Skin.fill(box, Skin.warm(0.045))
   box.edges = Skin.border(box, EDGE)
-  box.scene = ns.CampScene.new(box, { target = UNIT, names = false })
+  box.scene = ns.CampScene.new(box, { target = UNIT, crisp = false, names = false })
   box.scene:SetPoint("LEFT", 1, 0)
   box.over = Skin.label(box, "small", Skin.MUTED)
   box.over:SetWordWrap(false)
@@ -95,7 +93,7 @@ function PrizeBox.new(parent)
     local edge = isWon and WON_EDGE or EDGE
     for _, side in ipairs(self.edges) do side:SetColorTexture(edge[1], edge[2], edge[3], edge[4] or 1) end
     drawPips(self, count, isWon, self.left, self.room)
-    if isWon and self.wasWon == false then self.shine:Play() end
+    if isWon and self.wasWon == false and ns.Cloth.moves then self.shine:Play() end
     self.wasWon = isWon
   end
 

@@ -10,7 +10,6 @@ local AFTER_LOGIN = 5
 local ELITES = { elite = true, rareelite = true, worldboss = true }
 
 local ready = false
-local moment
 
 local function ask(name, ...)
   local fn = _G[name]
@@ -22,7 +21,9 @@ end
 
 local function targetNow()
   if not ask("UnitExists", "target") or ask("UnitPlayerControlled", "target") ~= false then return nil end
-  if ask("UnitIsDead", "target") then return ask("UnitIsTapDenied", "target") == false and "kill" or nil end
+  local isDead = ask("UnitIsDead", "target")
+  if isDead == nil then return nil end
+  if isDead then return ask("UnitIsTapDenied", "target") == false and "kill" or nil end
   local isFoe = ask("UnitCanAttack", "player", "target")
   return isFoe and ELITES[ask("UnitClassification", "target") or ""] and "elite" or nil
 end
@@ -55,16 +56,15 @@ function Statistics.start(core)
     if due then return end
     due = true
     C_Timer.After(delay, function()
-      local seen = moment
-      due, ready, moment = false, true, nil
-      core:statisticsChanged(seen)
+      due, ready = false, true
+      core:statisticsChanged()
     end)
   end
   local frame = CreateFrame("Frame")
   frame:RegisterEvent("CRITERIA_UPDATE")
   frame:RegisterEvent("PLAYER_REGEN_ENABLED")
   frame:SetScript("OnEvent", function(_, event)
-    if event == "CRITERIA_UPDATE" then moment = momentNow() end
+    if event == "CRITERIA_UPDATE" then core:criteriaUpdated(momentNow()) end
     readSoon(SETTLE)
   end)
   readSoon(AFTER_LOGIN)

@@ -67,6 +67,7 @@ local function mended(saved)
     local marks = saved[field]
     if not (isTable(marks) and isNumber(marks.w) and isTable(marks.d)) then saved[field] = nil end
   end
+  if saved.looked and not isNumber(saved.looked.sewn) then saved.looked = nil end
   local earlier = saved.earlier
   if not (isTable(earlier) and isNumber(earlier.w) and isPrize(earlier.prize)) then saved.earlier = nil end
   return saved
@@ -107,7 +108,7 @@ local function patchOf(self, week, isThisWeek)
   if not patches[week] then
     if not isThisWeek and not wasHere(self, week) then return nil end
     patches[week] = { keys = self.card:keysOf(week), done = {}, cloth = {} }
-  elseif isThisWeek then
+  elseif isThisWeek and not patches[week].finished then
     patches[week].keys = self.card:keysOf(week)
   end
   return patches[week]
@@ -212,7 +213,6 @@ local function marksOf(self, week)
   local marks = { w = week, d = {} }
   local patch = self.saved.patches[week]
   for key in pairs(patch and patch.done or {}) do marks.d[key] = true end
-  if next(marks.d) then marks.d[CrewCard.FIRE] = true end
   return marks
 end
 
@@ -220,8 +220,18 @@ local function markTold(self, week)
   self.saved.told = marksOf(self, week)
 end
 
+local function lastSewn(self)
+  local thisWeek, last = self.weeks:at(self.now()), 0
+  for week, patch in pairs(self.saved.patches) do
+    if week < thisWeek and next(patch.done) then last = math.max(last, week) end
+  end
+  return last
+end
+
 function Quilt:seen()
-  self.saved.looked = marksOf(self, self.weeks:at(self.now()))
+  local looked = marksOf(self, self.weeks:at(self.now()))
+  looked.sewn = lastSewn(self)
+  self.saved.looked = looked
 end
 
 function Quilt:isNew(key)
@@ -230,9 +240,8 @@ function Quilt:isNew(key)
 end
 
 function Quilt:newlySewn()
-  local looked, before = self.saved.looked, self.weeks:at(self.now()) - 1
-  local patch = self.saved.patches[before]
-  return looked and looked.w <= before and patch and next(patch.done) and before or nil
+  local looked, last = self.saved.looked, lastSewn(self)
+  return looked and last > looked.sewn and last or nil
 end
 
 function Quilt:update(quiet)
@@ -308,8 +317,8 @@ function Quilt.coloursOf(patch, key)
   return colours
 end
 
-function Quilt:patch(week)
-  return self.saved.patches[week]
+function Quilt:thisWeeks()
+  return self.ledger:own() and patchOf(self, self.weeks:at(self.now()), true) or nil
 end
 
 function Quilt:patches()

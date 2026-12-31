@@ -346,7 +346,7 @@ local function showProgress()
     showTile(tile)
     local t = age(tile)
     if tile.square.isDone and t < 0 and i ~= MIDDLE then waiting = waiting + 1 end
-    if tile.startsAt and t < REVEAL.ends then isMoving = true else tile.startsAt = nil end
+    if tile.square.isDone and tile.startsAt and t < REVEAL.ends then isMoving = true else tile.startsAt = nil end
   end
   view.current:Draw(card.current, view.current.unit, function(i) return share(0, REVEAL.cloth, age(tiles[i])) end, "bare")
   view.prize:Count(card.count - waiting, not isMoving)
@@ -382,7 +382,12 @@ function CardTab.draw(page)
   view, core = page:scrollView(), page.core
   local card = core:crewCard()
   if not card then return end
-  view.card = card
+  if view.crew ~= card.crew then
+    CardTab.leave()
+    view.crew = card.crew
+    if view.prize then view.prize.wasWon = nil end
+  end
+  view.card, Cloth.moves = card, page.campShown
   local inner = page.listWidth - 2 * INSET
   local y = drawHeading(1, "WEEKLY MISSIONS", card.left, 0)
   y = drawPrize(card, inner, y)

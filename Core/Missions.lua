@@ -88,6 +88,14 @@ Missions.RAIDS = {
   { key = "raidHyjal", words = "Clear Hyjal Summit", done = "cleared Hyjal Summit", glyph = "tree", need = 1, counts = "raid", raid = "Hyjal Summit" },
 }
 
+Missions.RETIRED = {
+  { key = "hugs", words = "Hug 5 people", glyph = "heart", need = 5, statistics = { 1042 } },
+  { key = "facepalm", words = "Facepalm 10 times", glyph = "sweat", need = 10, statistics = { 1047 } },
+  { key = "violin", words = "Play the world's smallest violin", glyph = "notes", need = 1, statistics = { 1067 } },
+  { key = "lol", words = "LOL 20 times", glyph = "laugh", need = 20, statistics = { 1066 } },
+  { key = "waves", words = "Wave 10 times", glyph = "wave", need = 10, statistics = { 1065 } },
+}
+
 local BY_KEY = {}
 local function keep(missions, group)
   for _, mission in ipairs(missions) do
@@ -98,6 +106,7 @@ end
 for _, group in ipairs(Missions.GROUPS) do keep(group.missions, group.name) end
 keep(Missions.EPICS, "epic")
 keep(Missions.RAIDS, "epic")
+keep(Missions.RETIRED, "silly")
 
 function Missions.byKey(key)
   return BY_KEY[key]

@@ -19,6 +19,7 @@ local STITCH_WIDE = 2
 local OWN_COLOURS = { fire = true, epic = true }
 
 Cloth.WEAVE = WEAVE
+Cloth.moves = true
 Cloth.PATCH_ART = PATCH_ART
 
 local function threadColor(thread)
@@ -72,7 +73,8 @@ function Cloth.glow(parent, layer, sublevel, alpha)
   local group = pulse(texture)
   function texture:SetGlowing(on)
     self:SetShown(on)
-    if on and not group:IsPlaying() then group:Play() elseif not on then group:Stop() end
+    local pulses = on and Cloth.moves
+    if pulses and not group:IsPlaying() then group:Play() elseif not pulses then group:Stop() end
   end
   return texture
 end

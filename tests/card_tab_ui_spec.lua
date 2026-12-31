@@ -45,6 +45,17 @@ describe("The Weekly missions tab", function()
     return false
   end
 
+  local function isSewing()
+    for _, w in ipairs(widgets) do
+      if rawget(w, "OnMouseDown") and w.shown then return true end
+    end
+    return false
+  end
+
+  local function isMoving()
+    return rawget(page.view.content, "OnUpdate") ~= nil
+  end
+
   local function finish(index)
     local session, key = ann.core.session, ann.core:crewCard().squares[index].key
     session.ledger:changeOwn(function(record)
@@ -107,6 +118,19 @@ describe("The Weekly missions tab", function()
     assert.is_true(shows("1 of 8"))
   end)
 
+  it("starts over for another Crew in the middle of it", function()
+    finish(1)
+    ns.CardTab.draw(page)
+    assert.is_true(isMoving())
+    local card = ann.core:crewCard()
+    card.crew, card.count = "another", 0
+    for _, square in ipairs(card.squares) do square.isDone, square.isNew = false, false end
+    page.core = { crewCard = function() return card end, crewCardSeen = function() end }
+    ns.CardTab.draw(page)
+    assert.is_false(isMoving())
+    assert.is_true(shows("0 of 8"))
+  end)
+
   it("says the prize is won only when the last mission is sewn on", function()
     for i = 1, 9 do
       if i ~= ns.CrewCard.MIDDLE then finish(i) end
@@ -125,13 +149,11 @@ describe("The Weekly missions tab", function()
     net:step(ns.CardWeek.new():startOf(ann.core:crewCard().week + 1) + 60)
     net:run(5)
     ns.CardTab.draw(page)
-    assert.is_true(shows("Week of 23 Dec: 1 of 8"))
+    assert.is_true(isSewing())
     frame(2.3)
     frame(1)
-    for _, w in ipairs(widgets) do
-      if w.text == "Week of 23 Dec: 1 of 8" then w.text = nil end
-    end
+    assert.is_false(isSewing())
     ns.CardTab.draw(page)
-    assert.is_false(shows("Week of 23 Dec: 1 of 8"))
+    assert.is_false(isSewing())
   end)
 end)

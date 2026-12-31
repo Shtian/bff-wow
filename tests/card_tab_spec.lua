@@ -366,6 +366,26 @@ describe("What's new on the card since you looked", function()
     assert.is_nil(ann.core:crewCard().sewnOn)
   end)
 
+  it("is a patch that a friend's late news filled after you looked, or from weeks ago", function()
+    local net, clients = newCrew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    ann.core:crewCardSeen()
+    ann:logout()
+    finish(bob, 1)
+    toReset(net, bob)
+    bob:logout()
+    ann:login()
+    net:run(60)
+    ann.core:crewCardSeen()
+    assert.is_nil(ann.core:crewCard().sewnOn)
+    bob:login()
+    net:run(120)
+    assert.equal(1, ann.core:crewCard().sewnOn)
+    toReset(net, ann)
+    toReset(net, ann)
+    assert.equal(1, ann.core:crewCard().sewnOn)
+  end)
+
   it("isn't a patch for someone who never looked", function()
     local net, clients = newCrew({ "Ann" })
     finish(clients[1], 1)
@@ -375,6 +395,20 @@ describe("What's new on the card since you looked", function()
 end)
 
 describe("The saved quilt", function()
+  it("keeps a finished week as it was when its missions have been replaced since", function()
+    local net, clients = newCrew({ "Ann" })
+    local ann = clients[1]
+    finishCard(ann)
+    local patch = ann:slot().quilt.patches[ann.core:crewCard().week]
+    local gone = patch.keys[1]
+    patch.keys[1], patch.done.waves, patch.cloth.waves = "waves", patch.done[gone], patch.cloth[gone]
+    patch.done[gone], patch.cloth[gone] = nil, nil
+    ann:reload()
+    net:run(60)
+    local card = ann.core:crewCard()
+    assert.same({ 8, "Wave 10 times", true }, { card.count, card.squares[1].words, card.squares[1].isDone })
+  end)
+
   it("keeps its good patches when another is damaged", function()
     local net, clients = newCrew({ "Ann" })
     local ann = clients[1]

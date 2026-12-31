@@ -460,8 +460,12 @@ function Core:updateOwn(character)
   end
 end
 
-function Core:statisticsChanged(moment)
-  self.session:cardProgress("readStatistics", moment)
+function Core:criteriaUpdated(moment)
+  self.session:cardProgress("momentPassed", moment)
+end
+
+function Core:statisticsChanged()
+  self.session:cardProgress("readStatistics")
 end
 
 function Core:diary()

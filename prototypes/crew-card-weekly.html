@@ -471,7 +471,7 @@ function finish(){stop();if(won||turn)open();const size=CREWS[crew].size,news={}
 function week(){if(turn)open();stop();WEEK.forEach((s,i)=>{if(s.id!=="fire"&&!done[s.id])done[s.id]=[i%CREWS[crew].size]});starts={};
  const squares=live();past.push({squares,full:true});won=false;turn=1;done={};draw();
  const main=el("main"),slot=main.querySelector(`[data-past="${past.length-1}"]`),veil=document.createElement("div"),fly=document.createElement("canvas");
- slot.style.visibility="hidden";veil.className="veil";veil.innerHTML=`<div><div class="serif">Last week's patch is sewn on</div><div class="small" style="margin-top:5px">Week of 30 Dec: 8 of 8</div></div>`;fly.className="fly";sewn(fly.getContext("2d"),squares,true);
+ slot.style.visibility="hidden";veil.className="veil";veil.innerHTML=`<div><div class="serif">A new patch for the quilt</div><div class="small" style="margin-top:5px">Week of 30 Dec: 8 of 8</div></div>`;fly.className="fly";sewn(fly.getContext("2d"),squares,true);
  const win=document.querySelector(".win"),w=win.getBoundingClientRect();main.scrollTop=1e4;main.append(veil);veil.style.inset=`${main.scrollTop}px 0 ${-main.scrollTop}px 0`;win.append(fly);
  const x=107+(592-224)/2,y=175,to=slot.getBoundingClientRect(),end=()=>{fly.remove();veil.remove();slot.style.visibility="";draw()};
  fly.style.left=x+"px";fly.style.top=y+"px";if(calm)return end();
