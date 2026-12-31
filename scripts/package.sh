@@ -13,7 +13,7 @@
 # the pending bump files at the top of its changelog. Bumpy makes no GitHub
 # release for a snapshot, so there's none to upload to.
 #
-# Needs bash 4+ (the packager's), git, curl, jq and svn (CurseForge
+# Needs bash 4+ (the packager's), git, curl, jq, node and svn (CurseForge
 # externals); gh for the upload. On macOS, run it in a Linux container.
 set -euo pipefail
 
@@ -61,13 +61,9 @@ zip="BFF-$tag.zip"
 # never pushed. On a retry bumpy's lightweight tag can sit on HEAD too; the
 # packager prefers the highest name, so v<version> still wins.
 work="$(mktemp -d)"
-# A beta rewrites CHANGELOG.md below, so it needs a clean one to put back.
-restore=(ChangelogText.lua)
-if $beta; then
-  git diff --quiet -- CHANGELOG.md || { echo "CHANGELOG.md has uncommitted changes, which a beta build would lose" >&2; exit 1; }
-  restore+=(CHANGELOG.md)
-fi
-trap 'git tag -d "$tag" >/dev/null 2>&1 || true; git checkout -- "${restore[@]}" 2>/dev/null || true; rm -rf "$work"' EXIT
+# CHANGELOG.md is rewritten below, so it needs a clean one to put back.
+git diff --quiet HEAD -- CHANGELOG.md || { echo "CHANGELOG.md has uncommitted changes, which a build would lose" >&2; exit 1; }
+trap 'git tag -d "$tag" >/dev/null 2>&1 || true; git checkout -- ChangelogText.lua CHANGELOG.md 2>/dev/null || true; rm -rf "$work"' EXIT
 git tag -f "$tag" >/dev/null
 
 # What's new reads the newest releases from ChangelogText.lua, which the
@@ -82,6 +78,11 @@ if $beta; then
   { head -n 1 CHANGELOG.md; echo; scripts/pending-changelog.sh "$version"; echo; tail -n +2 CHANGELOG.md; } >"$work/CHANGELOG.md"
   cp "$work/CHANGELOG.md" CHANGELOG.md
 fi
+
+# CurseForge renders bumpy's format badly, so the zip and CurseForge get a
+# rewritten one. Last, since changelog-text.sh reads bumpy's.
+node scripts/curseforge-changelog.mjs <CHANGELOG.md >"$work/curseforge.md"
+cp "$work/curseforge.md" CHANGELOG.md
 
 # The packager fetches the .pkgmeta externals, leaves out the ignored paths and
 # writes .release/BFF-v<version>.zip. Bumpy owns the GitHub release, so the
