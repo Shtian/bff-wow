@@ -334,9 +334,9 @@ local CIRCLE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 local TINY5 = "Interface\\AddOns\\BFF\\Media\\Tiny5.ttf"
 local TINY5_SHOWN = not ({ koKR = true, zhCN = true, zhTW = true })[GetLocale()]
 
-local function font(name, path, size)
+local function font(name, path, size, flags)
   local object = CreateFont(name)
-  object:SetFont(path, size, "")
+  object:SetFont(path, size, flags or "")
   object:SetTextColor(Skin.TEXT[1], Skin.TEXT[2], Skin.TEXT[3])
   return object
 end
@@ -352,6 +352,7 @@ Skin.fonts = {
   text = font("BFFFontText", NARROW, 14),
   small = font("BFFFontSmall", NARROW, 12),
   tiny = font("BFFFontTiny", NARROW, 11),
+  iconCount = font("BFFFontIconCount", NARROW, 12, "OUTLINE"),
   figure = font("BFFFontFigure", NARROW, 18),
   campName = font("BFFFontCampName", TINY5_SHOWN and TINY5 or NARROW, 12),
 }
@@ -604,13 +605,12 @@ end
 function Skin.badge(parent, fontName, textColor, plateColor)
   local plate = CreateFrame("Frame", nil, parent)
   plate:SetHeight(14)
-  plate.padding = 4
   Skin.fill(plate, plateColor or Skin.warm(0.08))
   plate.label = Skin.label(plate, fontName or "small", textColor or Skin.TEXT)
   plate.label:SetPoint("CENTER", 0, 0)
   function plate:SetText(text)
     self.label:SetText(text)
-    self:SetWidth(math.max(self.label:GetStringWidth() + 2 * self.padding, self:GetHeight()))
+    self:SetWidth(math.max(self.label:GetStringWidth() + 8, self:GetHeight()))
   end
   return plate
 end
