@@ -1,5 +1,5 @@
 ---
-bff: patch
+bff: minor
 ---
 
 Your Crew's quilt is in Our story, and in your backups.

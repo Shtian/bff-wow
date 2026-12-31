@@ -66,7 +66,7 @@ quilt = { patches = { [week number] = {
 ```
 
 - **Every patch is in it,** this week's too, and everyone's thread, also past the eight colours that show. A week nobody did anything in has only `start` and `keys`, by rule 4.
-- **`by` is who the Member is now.** Someone Removed keeps their thread, without `by`.
+- **`by` is who the Member is now,** once in each square. Someone Removed keeps their thread, without `by`.
 - **A damaged patch is left out,** and the saved quilt isn't changed.
 - **Not in it:** `told`, `looked` and `earlier`, which belong to this computer, and `card` in the records.
 - **It ranks nobody.** The threads are there for the backup and the colours. Nothing may count squares per Member, here or on the site.
@@ -259,6 +259,7 @@ It changes the saved data, and then BFF starts over as after a login. So the rul
     - The prize here is kept, but gold beats any other.
     - Threads are matched by Member, those of the side that did the square first in front. Threads without a Member can't be matched, so only as many are kept as it takes to be as long as the longer of the two.
     - Someone Removed here loses their name on the backup's threads, and your two ids count as one when the import makes them one.
+    - What the import brought is marked `imported` in the saved quilt, never in the link. A finished week or an epic so marked is no new trophy. In a patch so marked, this week's and last week's squares keep the imported times and threads beside what the records say, also those of a Member who Left.
     - The quilt is then checked once without news, so a week that friends' records complete right after the import isn't announced.
 
 Importing the same backup twice changes nothing.

@@ -6,6 +6,7 @@ ns.CardView = CardView
 
 local DAY = 24 * 60 * 60
 local NAMES = 3
+local UNKNOWN = { words = "A mission this BFF doesn't know", need = 1 }
 
 local function groupOf(key)
   local mission = Missions.byKey(key)
@@ -47,7 +48,7 @@ end
 
 local function describe(deps, filled, patch, alone)
   local key = filled.key
-  local mission = Missions.byKey(key)
+  local mission = Missions.byKey(key) or UNKNOWN
   local square = {
     key = key, group = groupOf(key), cloth = ns.Quilt.coloursOf(patch, key), isDone = patch.done[key] ~= nil,
     by = doers(deps, filled.by),
@@ -57,7 +58,7 @@ local function describe(deps, filled, patch, alone)
   if key == CrewCard.FIRE then return fireSquare(square, alone) end
   square.words, square.glyph, square.need = mission.words, mission.glyph, mission.need
   local you = square.by[1] ~= nil and square.by[1].you
-  square.count = not you and math.min(deps.card:of(key), mission.need) or nil
+  square.count = not you and mission ~= UNKNOWN and math.min(deps.card:of(key), mission.need) or nil
   local progress = square.count and mission.need > 1 and square.count > 0
     and ("%s of %s"):format(ns.Text.grouped(square.count), ns.Text.grouped(mission.need)) or nil
   if square.by[1] then

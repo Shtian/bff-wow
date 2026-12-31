@@ -73,10 +73,12 @@ local function copiedWin(win, key)
 end
 
 local function copiedCloth(cloth, whoIs)
-  local copy = {}
-  for i, thread in ipairs(cloth) do
+  local copy, had = {}, {}
+  for _, thread in ipairs(cloth) do
     local shade = math.max(1, math.min(SHADES, math.floor(thread.shade)))
-    copy[i] = { class = thread.class, shade = shade, by = thread.by and whoIs(thread.by) }
+    local by = thread.by and whoIs(thread.by)
+    if not (by and had[by]) then copy[#copy + 1] = { class = thread.class, shade = shade, by = by } end
+    if by then had[by] = true end
   end
   return copy
 end
@@ -162,42 +164,8 @@ local function patchOf(self, week, isThisWeek)
   return patches[week]
 end
 
-local function sew(self, week, patch)
-  local filled = CrewCard.fill(self.slot.crew.code, week, patch.keys, self.ledger:crewRecords())
-  local threads = self:threads()
-  for _, square in ipairs(filled.squares) do
-    if square.by[1] then
-      local cloth = {}
-      for i, done in ipairs(square.by) do cloth[i] = threads[done.id] end
-      patch.done[square.key], patch.cloth[square.key] = square.by[1].time, cloth
-    end
-  end
-  return filled
-end
-
-local function countOf(patch)
-  local count, last = 0, 0
-  for i, key in ipairs(patch.keys) do
-    if i ~= CrewCard.MIDDLE and patch.done[key] then count, last = count + 1, math.max(last, patch.done[key]) end
-  end
-  return count, last
-end
-
 local function isBefore(time, other)
   return time ~= nil and (other == nil or time < other)
-end
-
-local function firstWin(here, from)
-  return isBefore(from and from.time, here and here.time) and from or here
-end
-
-local function withMiddle(patch, middle)
-  local own = patch.keys[CrewCard.MIDDLE]
-  if patch.done[own] and own ~= middle and own ~= CrewCard.FIRE and middle ~= CrewCard.FIRE then
-    patch.done[middle], patch.done[own] = patch.done[own], nil
-    patch.cloth[middle], patch.cloth[own] = patch.cloth[own], nil
-  end
-  return patch
 end
 
 local function sewnTogether(first, second, personOf)
@@ -226,6 +194,50 @@ local function sewnTogether(first, second, personOf)
   return sewn
 end
 
+local function sewIn(self, patch, key, time, cloth)
+  if patch.imported then
+    local held, first, second = patch.done[key], patch.cloth[key] or {}, cloth
+    if isBefore(time, held) then first, second = second, first end
+    cloth = sewnTogether(first, second, function(id) return (self.ledger:resolve(id)) end)
+    time = math.min(time, held or time)
+  end
+  patch.done[key], patch.cloth[key] = time, cloth
+end
+
+local function sew(self, week, patch)
+  local filled = CrewCard.fill(self.slot.crew.code, week, patch.keys, self.ledger:crewRecords())
+  local threads = self:threads()
+  for _, square in ipairs(filled.squares) do
+    if square.by[1] then
+      local cloth = {}
+      for i, done in ipairs(square.by) do cloth[i] = threads[done.id] end
+      sewIn(self, patch, square.key, square.by[1].time, cloth)
+    end
+  end
+  return filled
+end
+
+local function countOf(patch)
+  local count, last = 0, 0
+  for i, key in ipairs(patch.keys) do
+    if i ~= CrewCard.MIDDLE and patch.done[key] then count, last = count + 1, math.max(last, patch.done[key]) end
+  end
+  return count, last
+end
+
+local function firstWin(here, from)
+  return isBefore(from and from.time, here and here.time) and from or here
+end
+
+local function withMiddle(patch, middle)
+  local own = patch.keys[CrewCard.MIDDLE]
+  if patch.done[own] and own ~= middle and own ~= CrewCard.FIRE and middle ~= CrewCard.FIRE then
+    patch.done[middle], patch.done[own] = patch.done[own], nil
+    patch.cloth[middle], patch.cloth[own] = patch.cloth[own], nil
+  end
+  return patch
+end
+
 local function mergedPatch(here, from, personOf)
   local keys = from.finished and not here.finished and from.keys or here.keys
   here, from = withMiddle(here, keys[CrewCard.MIDDLE]), withMiddle(from, keys[CrewCard.MIDDLE])
@@ -251,12 +263,23 @@ local function finishQuietly(patch, code, week)
   patch.prize = patch.prize or CrewCard.prize(code, week)
 end
 
+local function markImported(patch, held)
+  patch.imported = true
+  for _, field in ipairs({ "finished", "epic" }) do
+    local win, own = patch[field], held and held[field]
+    local isYours = own and not own.imported and own.time == (win and win.time)
+    if win and not isYours then win.imported = true end
+  end
+end
+
 function Quilt.merge(saved, patches, options)
   saved = mended(saved)
   for week, from in pairs(patches) do
-    local here = copied(saved.patches[week], options.whoIs)
+    local held = saved.patches[week]
+    local here = copied(held, options.whoIs)
     local patch = here and mergedPatch(here, from, options.personOf) or from
     if here then finishQuietly(patch, options.code, week) end
+    markImported(patch, held)
     saved.patches[week] = patch
   end
   return saved
@@ -464,7 +487,7 @@ local function won(self, field)
   local list = {}
   for week, patch in pairs(self.saved.patches) do
     if patch[field] then list[#list + 1] = { week = week, time = patch[field].time, seen = patch[field].seen,
-      quiet = patch[field].quiet == true, key = patch[field].key } end
+      quiet = patch[field].quiet == true or patch[field].imported == true, key = patch[field].key } end
   end
   table.sort(list, function(a, b)
     if a.time ~= b.time then return a.time < b.time end
