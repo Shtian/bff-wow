@@ -11,7 +11,12 @@ WhatsNew.HEADLINES = {
   {
     change = "Our story:", title = "Your Crew has a story now",
     text = "Watch it unfold on a map, day by day, and light your Crew's fire on the globe.",
-    button = "Open Our story", page = "story",
+    button = "Open Our story", page = "story", hasGlobe = true,
+  },
+  {
+    change = "The Crew card:", title = "Your Crew has a card to fill",
+    text = "Nine small things to do each week. Anyone can do any of them, and each week's card is sewn onto your Crew's quilt.",
+    button = "Open the Crew card", page = "card",
   },
 }
 local KIND_NAMES = { major = "Big change", minor = "New feature", patch = "Small change or fix" }
@@ -92,7 +97,7 @@ local function newestHeadline(releases)
       if found then
         return {
           over = "NEW IN BFF " .. release.version, title = found.title, text = found.text, button = found.button,
-          page = found.page,
+          page = found.page, hasGlobe = found.hasGlobe,
         }, found.change
       end
     end

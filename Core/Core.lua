@@ -404,9 +404,10 @@ function announce(self, entries, reactions, notices)
   local to = outlets(self)
   if not (to.chat or to.toast) then return end
   for _, entry in ipairs(entries) do
-    if not entry.seen then
+    local entryTo = entry.kind == "card" and { chat = to.chat, toast = false } or to
+    if not entry.seen and (entryTo.chat or entryTo.toast) then
       self.session.feed:markSeen(entry)
-      self.listener("feedEntry", liveEntry(self, entry), to)
+      self.listener("feedEntry", liveEntry(self, entry), entryTo)
     end
   end
   for _, item in ipairs(reactions or {}) do
@@ -753,32 +754,13 @@ function Core:quests(tab)
   })
 end
 
-local function cardSquare(self, square)
-  local mission = ns.Missions.byKey(square.key)
-  local you, by = false, {}
-  for i, done in ipairs(square.by) do
-    by[i] = done.id
-    you = you or done.id == self.session.ledger:memberId()
-  end
-  return {
-    key = square.key,
-    words = mission and mission.words,
-    glyph = mission and mission.glyph,
-    group = mission and mission.group or ns.CrewCard.FIRE,
-    by = by,
-    count = mission and not you and math.min(self.session.card:of(square.key), mission.need) or nil,
-    need = mission and mission.need,
-  }
-end
-
 function Core:crewCard()
-  local crew = self.session.slot.crew
-  if not crew then return nil end
-  local keys, week = self.session.card:keys()
-  local card = ns.CrewCard.fill(crew.code, week, keys, self.session.ledger:crewRecords())
-  local view = { week = week, count = card.count, joined = card.joined, squares = {} }
-  for i, square in ipairs(card.squares) do view.squares[i] = cardSquare(self, square) end
-  return view
+  local session = self.session
+  if not session.slot.crew then return nil end
+  return ns.CardView.of({
+    code = session.slot.crew.code, quilt = session.quilt, card = session.card, ledger = session.ledger,
+    now = self.now(), weeks = self.cardWeek, utcOffset = self.utcOffset,
+  })
 end
 
 function Core:professions(order, sortBy)
@@ -1004,11 +986,12 @@ end
 function awaySummary(self)
   local update = self.whatsNewState:takeAwayLine()
   if update and update.headline then self.storyNews:headlineSaid(self.now()) end
+  local newSquaresLine = self.session.slot.crew and self.session.quilt:takeNewSquares()
   if not self:isAwayPopupOn() then return end
   local view, told = self:catches(), self.session.slot.catchTypesTold
   local newTypesLine = told and ns.Catches.newTypesLine(view, told)
   self.session.slot.catchTypesTold = ns.Catches.markTold(told or {}, view)
-  local summary = self.session.feed:takeSummary(self.session.spares:takeNews(), newTypesLine)
+  local summary = self.session.feed:takeSummary(self.session.spares:takeNews(), newTypesLine, newSquaresLine)
   if summary and saysStoryRows(self) then summary.story = self.storyNews:takeRow(self.session, self.now()) end
   if not summary and update then summary = emptySummary(self) end
   if not summary then return end

@@ -2,7 +2,7 @@
 
 Answers [Crew card: a weekly card of nine squares the whole Crew fills together](https://github.com/Shtian/bff-wow/issues/516).
 
-**Status:** being built. The rules, the record field and the watching are in (`Core/Missions.lua`, `Core/CrewCard.lua`, `Core/CardProgress.lua`, `Game/Statistics.lua`), so squares are done and sent, but nothing shows to players yet. The rules, the look, the icons and the prizes are chosen. Prototypes: `prototypes/crew-card.html` (the card, with walkthroughs) and `prototypes/crew-card-rewards.html` (the icons and the prizes), both built from `prototypes/crew-card/`. `/bffdev stats` checks what the game counts.
+**Status:** being built. The rules, the record field and the watching are in (`Core/Missions.lua`, `Core/CrewCard.lua`, `Core/CardProgress.lua`, `Game/Statistics.lua`), and so are the tab, the quilt, the glyphs, the Feed entry and the Trophies (`Core/Quilt.lua`, `Core/CardView.lua`, `UI/CardTab.lua`). The prizes are next, and the card says nothing about them yet. The rules, the look, the icons and the prizes are chosen. Prototypes: `prototypes/crew-card.html` (the card, with walkthroughs) and `prototypes/crew-card-rewards.html` (the icons and the prizes), both built from `prototypes/crew-card/`. `/bffdev stats` checks what the game counts.
 
 ## The idea in one line
 
@@ -164,7 +164,7 @@ Every type of mission has its own pixel glyph, in the Feed glyphs' art (DESIGN.m
 - **Quests** borrow the game's own sign: handing in is the yellow question mark. Flagging a quest to do together is a scroll with an exclamation mark.
 - **Size.** The fill is at most 9×9 art pixels, 11×11 with its outline in the art's black.
 - **Colours.** Only `GLYPH_PAL` in `scripts/camp-art.mjs`. No new colours, no teal.
-- **On the card** a glyph is drawn at 3 UI units per art pixel, rounded to whole screen pixels, with square texels: 33 units, the Camp band's own pixel size. On toasts and in the Feed it's 2, as today. No box and no edge.
+- **On the card** a glyph is drawn at 3 UI units per art pixel, rounded to whole screen pixels, with square texels: 33 units, the Camp band's own pixel size. Where the panel is too narrow for that it's 2, with smaller words. On toasts and in the Feed it's 2, as today. No box and no edge.
 - **States.** Open is faded: 45% colour, 85% brightness. Done is full colour over the square's cloth. The glyph itself never changes for an epic: the square's gold edge says it, and gold stays news (One Ember Rule).
 - **Checked blind.** A reviewer who saw the glyphs shuffled and unnamed at card size read 34 of 47 without doubt. Twelve were redrawn after it, and four more after a look by the person who asked for them. What it taught: at 9×9 one plain thing beats a small scene (an arrow by a cliff, not a falling person), dark browns and greys sink into the back when faded, and some missions need a different subject (a sweating face for a facepalm, notes for a violin). `node blind.mjs <folder>` makes the sheets for another round.
 - **Not on the quilt.** A patch is 28 art pixels across, so it shows cloth only. Its tooltip has the words.
@@ -220,6 +220,8 @@ card = {
 - The prize needs nothing of its own: this week's and last week's squares say whether each card was finished, and the later one decides.
 - Patches are kept on each computer, like the Diary, so two quilts can differ a little, and a new Member's starts empty. They belong to the Crew's slot and are never dropped. The quilt grows downwards, and the tab scrolls.
 - **A patch settles late.** It follows incoming records through the week after, while `last` still travels, and is fixed after that.
+- **A patch keeps who did each square,** as a Member id on each thread of its cloth: `cloth = { fish = { { class = "MAGE", shade = 1, by = "<Member id>" } } }`, earliest first and everyone, though only eight colours show. After two weeks no record says it any more, so it can't be added later. The middle has everyone who did either version of the epic, or for the fire everyone who joined in. No screen counts or ranks it. In those two weeks the cloth follows the records held: if a Member Leaves or is Removed, a square somebody else did too loses their thread, and one only they did keeps its colour. After that the cloth is fixed. Remove takes a Member's id out of every patch, old ones too, and an old patch keeps the colour. When two ids turn out to be one Member, yours are renamed; a friend's old id is found with `Ledger:resolve`.
+- **Mission keys are for good.** Patches hold them, so a key is never renamed or used for another mission.
 - **Finished stays finished.** Once a client has seen a card or an epic finished, it stays so there, even if a Member leaves or is Removed.
 - **No protocol bump.** A client that doesn't know `card` keeps the field and passes it on (`wellFormed` in `Core/Ledger.lua` checks only the fields it knows). Its Member just isn't on the card until they update.
 - **Checked like any field:** `card` gets a shape in `RECORD_SHAPE`. Mission keys a client doesn't know are ignored, not refused, so a newer pool doesn't make a record unreadable.
@@ -280,6 +282,8 @@ Core decides, UI renders (`docs/design/code-structure.md`).
 | `Core/Missions.lua` | The pool as data: key, words, glyph, kind, group, how it's seen and how many it takes. No logic |
 | `Core/CardWeek.lua` | Pure: which week it is on the card, and when a week starts, per region |
 | `Core/CrewCard.lua` | Pure: the draw, the epic, the prize, and the card worked out from the records held. A port of `prototypes/crew-card/rules.js` |
+| `Core/Quilt.lua` | Each week as this computer has seen it: which squares are done, by whom and in which colours, whether the card and its epic are finished, and what is news. Saved in the slot as `quilt` |
+| `Core/CardView.lua` | The words, names, colours and patches `core:crewCard()` returns |
 | `Core/CardProgress.lua` | Your own week: baselines per Character, counts, and which squares are now done. Takes facts, writes `card` |
 | `Game/Statistics.lua` | Reads the statistics the week's card needs, on `CRITERIA_UPDATE`, at most once a second. Guards secret values |
 | `UI/CardTab.lua` | The tab: card and quilt |
@@ -305,6 +309,12 @@ Each step can be merged on its own. Nothing shows to players until step 4.
 A minor release with a headline in What's new. `CONTEXT.md`, `DESIGN.md`, `docs/design/camp.md` and `code-structure.md` change with the step that needs them. The sim gets a way to do a square as any Member, end the week and pick the prize.
 
 ## Dev
+
+With the sim running (`/bffdev`):
+
+- `/bffdev card` has a random simulated Member online do an open square, and `/bffdev card epic` the epic. The console's **Card square** button does it for the selected Member.
+- `/bffdev card finish` does squares until the card is finished.
+- `/bffdev card week` ends the week: everything on the card moves one week back, so the card is sewn onto the quilt and the squares are open again. The clock and the draw stay as they are.
 
 `/bffdev stats` (`Dev/StatsWatch.lua`) starts and stops watching every statistic. Each change is printed with its ID, and saved in `BFF_DB.devStats`. `/bffdev stats show` opens a report to copy: the card's 38 statistics for every Character it was run on, then the changes. `/bffdev stats clear` empties it. Tested in `tests/stats_watch_spec.lua`.
 

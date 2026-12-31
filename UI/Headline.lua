@@ -18,8 +18,8 @@ local function draw(block, headline, width, height, note)
   block.headline = headline
   block:SetSize(width, height)
   local beside = ns.StoryGlobe.SIDE * GLOBE_UNIT + BESIDE_GLOBE
-  local hasGlobe = width - beside - block.left - block.right >= SMALLEST_TEXT
-  block.globe:SetShown(hasGlobe)
+  local hasGlobe = headline.hasGlobe and width - beside - block.left - block.right >= SMALLEST_TEXT
+  block.globe:SetShown(hasGlobe or false)
   if hasGlobe then block.globe:Place(GLOBE_UNIT, headline.fire) end
   local room = width - block.left - block.right - (hasGlobe and beside or 0)
   block.over:SetText(headline.over)

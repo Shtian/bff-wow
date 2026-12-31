@@ -319,7 +319,7 @@ function drawPage(first)
     line:SetPoint("TOPLEFT", INSET, y)
     drawReply(line.reply, item.action, stories.backdrop and frame.hero or nil)
     local height = rowText(line.text, item)
-    if item.reaction then line.icon:SetGlyph(item.reaction) else line.icon:SetKind(item.kind, item.icon) end
+    if item.reaction then line.icon:SetGlyph(item.reaction) else line.icon:SetKind(item.kind, item.icon, nil, item.glyph) end
     line:SetHeight(height)
     line:Show()
     y = y - height

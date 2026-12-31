@@ -130,7 +130,7 @@ local function drawEntry(line, entry, width, font)
   if entry.canReact then
     line.react:SetReaction(entry.reaction, entry.reacted)
   end
-  line.node:SetKind(entry.kind, entry.icon, entry.edge)
+  line.node:SetKind(entry.kind, entry.icon, entry.edge, entry.glyph)
   line.text:SetFontObject(font)
   line.text:SetWidth(width)
   line.text:SetText(entry.text)

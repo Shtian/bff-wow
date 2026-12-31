@@ -10,6 +10,7 @@ A **Toast** is a third way to show a live Feed entry, next to the chat line: a s
 
 - The same entries as the chat line: other Members' new Feed entries after While you were away has settled (ding, death, new Character, max level, joined, left). Your own events don't toast.
 - Entries that arrive while settling go into the summary, as before, and don't toast.
+- A finished Crew card gets the chat line only. An epic gets both (`docs/design/crew-card.md`).
 - No events outside the Feed. "Member came online" stays the v2 notification it was.
 - No per-kind settings in v1.
 

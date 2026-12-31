@@ -335,7 +335,7 @@ end
 
 local STATE_OF = { heard = "online", quiet = "quiet" }
 
-local function memberNameOf(ledger, id, now)
+function Roster.nameOf(ledger, id, now)
   local record = id and ledger:record(id)
   if not record then return id end
   return Roster.memberName(record, now)
@@ -389,7 +389,7 @@ function Roster.presenceReport(ledger, now, peerKeys)
         inChannel = ledger:inChannel(id),
         channelNames = ns.Ledger.channelNamesOf(record),
         recordAge = math.max(0, now - record.version),
-        via = memberNameOf(ledger, ledger:via(id), now),
+        via = Roster.nameOf(ledger, ledger:via(id), now),
       }
     end
   end

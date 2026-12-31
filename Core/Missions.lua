@@ -68,24 +68,24 @@ Missions.GROUPS = {
 }
 
 Missions.EPICS = {
-  { key = "epicDungeons", words = "Clear 3 different dungeons", glyph = "door", need = 3, counts = "differentDungeons" },
-  { key = "epicRares", words = "Slay 3 rares", glyph = "wolf", need = 3, counts = "rares" },
-  { key = "epicRareElite", words = "Slay a rare elite", glyph = "elite", need = 1, counts = "rareElites" },
-  { key = "epicDeathless", words = "Gain 3 levels without dying", glyph = "shield", need = 3, counts = "deathlessLevels" },
-  { key = "epicQuests", words = "Hand in 40 quests", glyph = "turnIn", need = 40, statistics = { 98 } },
-  { key = "epicKills", words = "Kill 1,000 creatures", glyph = "sword", need = 1000, statistics = { 107 } },
-  { key = "epicFish", words = "Fish up 100 things", glyph = "fish", need = 100, statistics = { 1456 } },
-  { key = "epicPagle", words = "Catch one of Nat Pagle's fish", glyph = "hook", need = 1, counts = "pagleFish" },
-  { key = "epicSkill", words = "Raise professions by 75", glyph = "profession", need = 75, counts = "professionLevels" },
+  { key = "epicDungeons", words = "Clear 3 different dungeons", done = "cleared 3 different dungeons", glyph = "door", need = 3, counts = "differentDungeons" },
+  { key = "epicRares", words = "Slay 3 rares", done = "slew 3 rares", glyph = "wolf", need = 3, counts = "rares" },
+  { key = "epicRareElite", words = "Slay a rare elite", done = "slew a rare elite", glyph = "elite", need = 1, counts = "rareElites" },
+  { key = "epicDeathless", words = "Gain 3 levels without dying", done = "gained 3 levels without dying", glyph = "shield", need = 3, counts = "deathlessLevels" },
+  { key = "epicQuests", words = "Hand in 40 quests", done = "handed in 40 quests", glyph = "turnIn", need = 40, statistics = { 98 } },
+  { key = "epicKills", words = "Kill 1,000 creatures", done = "killed 1,000 creatures", glyph = "sword", need = 1000, statistics = { 107 } },
+  { key = "epicFish", words = "Fish up 100 things", done = "fished up 100 things", glyph = "fish", need = 100, statistics = { 1456 } },
+  { key = "epicPagle", words = "Catch one of Nat Pagle's fish", done = "caught one of Nat Pagle's fish", glyph = "hook", need = 1, counts = "pagleFish" },
+  { key = "epicSkill", words = "Raise professions by 75", done = "raised professions by 75", glyph = "profession", need = 75, counts = "professionLevels" },
 }
 
 Missions.RAIDS = {
-  { key = "raidAny", words = "Clear any raid", glyph = "boss", need = 1, counts = "raidClears" },
-  { key = "raidMoltenCore", words = "Clear Molten Core", glyph = "firelord", need = 1, counts = "raid", raid = "Molten Core" },
-  { key = "raidOnyxia", words = "Clear Onyxia's Lair", glyph = "dragon", need = 1, counts = "raid", raid = "Onyxia's Lair" },
-  { key = "raidZulGurub", words = "Clear Zul'Gurub", glyph = "tiger", need = 1, counts = "raid", raid = "Zul'Gurub" },
-  { key = "raidBarrow", words = "Clear The Barrow Deeps", glyph = "barrow", need = 1, counts = "raid", raid = "The Barrow Deeps" },
-  { key = "raidHyjal", words = "Clear Hyjal Summit", glyph = "tree", need = 1, counts = "raid", raid = "Hyjal Summit" },
+  { key = "raidAny", words = "Clear any raid", done = "cleared a raid", glyph = "boss", need = 1, counts = "raidClears" },
+  { key = "raidMoltenCore", words = "Clear Molten Core", done = "cleared Molten Core", glyph = "firelord", need = 1, counts = "raid", raid = "Molten Core" },
+  { key = "raidOnyxia", words = "Clear Onyxia's Lair", done = "cleared Onyxia's Lair", glyph = "dragon", need = 1, counts = "raid", raid = "Onyxia's Lair" },
+  { key = "raidZulGurub", words = "Clear Zul'Gurub", done = "cleared Zul'Gurub", glyph = "tiger", need = 1, counts = "raid", raid = "Zul'Gurub" },
+  { key = "raidBarrow", words = "Clear The Barrow Deeps", done = "cleared The Barrow Deeps", glyph = "barrow", need = 1, counts = "raid", raid = "The Barrow Deeps" },
+  { key = "raidHyjal", words = "Clear Hyjal Summit", done = "cleared Hyjal Summit", glyph = "tree", need = 1, counts = "raid", raid = "Hyjal Summit" },
 }
 
 local BY_KEY = {}

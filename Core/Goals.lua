@@ -209,8 +209,8 @@ function Goals.countedChanged(before, record)
   return false
 end
 
-function Goals.new(db, ledger, now, maxLevel)
-  local self = setmetatable({ db = db, ledger = ledger, now = now, maxLevel = maxLevel }, Goals)
+function Goals.new(db, ledger, now, maxLevel, quilt)
+  local self = setmetatable({ db = db, ledger = ledger, now = now, maxLevel = maxLevel, quilt = quilt }, Goals)
   self:load()
   return self
 end
@@ -397,6 +397,10 @@ function Goals:check(quiet)
   return record(self, quiet)
 end
 
+function Goals:isSettled()
+  return self.settle:isSettled()
+end
+
 function Goals:linkUp()
   self.settle:up()
   self.lateSettle:up()
@@ -519,6 +523,24 @@ local function professionTrophies(self, _, progress)
   return list
 end
 TRACK.professions.trophies = professionTrophies
+
+local function asTrophies(self, track, title, won, qualityOf)
+  for nth, item in ipairs(won) do
+    item.track, item.title, item.quality = track, title, qualityOf(item, nth)
+    item.arrived = item.seen
+    item.fresh = not item.quiet and self.now() - item.arrived < FRESH
+  end
+  return { track = track, title = title, trophies = won }
+end
+
+local function cardTrophies(self)
+  return {
+    asTrophies(self, "cards", "Crew cards finished", self.quilt:finishedCards(), function(_, nth) return quality(nth) end),
+    asTrophies(self, "epics", "Epics", self.quilt:firstEpics(), function(epic)
+      return CLEAR_QUALITIES[epic.isRaid and "raid" or "dungeon"]
+    end),
+  }
+end
 
 local function partyNames(self, members)
   local you = self.ledger:memberId()
@@ -660,6 +682,11 @@ function Goals:trophies()
       result.cabinet[#result.cabinet + 1] = { track = track, title = TRACK[track].name, trophies = list }
       for _, item in ipairs(list) do result.shelf[#result.shelf + 1] = item end
     end
+  end
+  for i, group in ipairs(cardTrophies(self)) do
+    order[group.track] = #Goals.TRACKS + 2 + i
+    if #group.trophies > 0 then result.cabinet[#result.cabinet + 1] = group end
+    for _, item in ipairs(group.trophies) do result.shelf[#result.shelf + 1] = item end
   end
   result.goalsReached = #result.shelf
   order.clears = #Goals.TRACKS + 1

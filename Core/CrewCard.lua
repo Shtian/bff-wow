@@ -138,6 +138,17 @@ local function whoDid(records, week, keys)
   return who
 end
 
+local function epicDone(records, week, middles, shown)
+  local first
+  for key in pairs(middles) do
+    local by = whoDid(records, week, { [key] = true })
+    local epic = by[1] and { key = key, by = by, time = by[1].time }
+    if epic and key == shown then return epic end
+    if epic and (not first or epic.time < first.time or epic.time == first.time and key < first.key) then first = epic end
+  end
+  return first
+end
+
 function CrewCard.fill(code, week, keys, records)
   local squares, onCard = {}, {}
   local count, finishedAt = 0, 0
@@ -154,14 +165,14 @@ function CrewCard.fill(code, week, keys, records)
   local middles = CrewCard.middles(code, week)
   local isEpic = keys[MIDDLE] ~= FIRE
   squares[MIDDLE] = { key = keys[MIDDLE], by = whoDid(records, week, isEpic and middles or onCard) }
-  local first = isEpic and squares[MIDDLE].by[1]
+  local epic = isEpic and epicDone(records, week, middles, keys[MIDDLE]) or nil
   for key in pairs(middles) do onCard[key] = true end
   return {
     week = week,
     squares = squares,
     count = count,
     finishedAt = count == CrewCard.TO_FINISH and finishedAt or nil,
-    epicAt = first and first.time or nil,
+    epic = epic,
     joined = #whoDid(records, week, onCard),
   }
 end
@@ -184,6 +195,22 @@ local function validWeek(week)
     if type(key) ~= "string" or type(time) ~= "number" then return false end
   end
   return true
+end
+
+local function hasAll(a, b)
+  for key in pairs(a and a.d or {}) do
+    if not (b and b.w == a.w and b.d[key]) then return false end
+  end
+  return true
+end
+
+local function sameWeek(a, b)
+  return hasAll(a, b) and hasAll(b, a)
+end
+
+function CrewCard.same(a, b)
+  if not (a and b) then return a == b end
+  return a.w == b.w and sameWeek(a, b) and sameWeek(a.last, b.last)
 end
 
 function CrewCard.valid(card)

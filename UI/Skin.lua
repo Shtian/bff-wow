@@ -131,6 +131,8 @@ Skin.TROPHY_HUES = {
   everyoneRank = SPARE,
   catches = CREW,
   rares = DEATH,
+  cards = CREW,
+  epics = Skin.GOLD,
 }
 Skin.TROPHY_QUALITIES = {
   uncommon = { 0.12, 1, 0 },
@@ -172,6 +174,8 @@ Skin.GOAL_ICONS = {
   everyoneRank = "Interface\\Icons\\INV_Misc_Note_06",
   catches = "Interface\\Icons\\INV_Misc_Fish_18",
   rares = "Interface\\Icons\\Ability_Hunter_SniperShot",
+  cards = "Interface\\Icons\\INV_Fabric_Linen_02",
+  epics = "Interface\\Icons\\INV_Misc_Gem_Topaz_02",
 }
 
 Skin.CLEAR_ICONS = {
@@ -196,6 +200,9 @@ Skin.FEED_GLYPHS = {
   professionSkill = "profession",
   professionMaxed = "professionMaxed",
   legacyPoints = "goal",
+  card = "patch",
+  epic = "patch",
+  squares = "patch",
 }
 local GLYPH_UNIT = 2
 
@@ -204,10 +211,11 @@ function Skin.screenPixel(frame)
   return factor / frame:GetEffectiveScale()
 end
 
-local function artUnit(frame, units)
+function Skin.artUnit(frame, units)
   local pixel = Skin.screenPixel(frame)
   return math.max(1, math.floor(units / pixel + 0.5)) * pixel
 end
+local artUnit = Skin.artUnit
 
 local function insetPicture(frame)
   local inset = artUnit(frame, 1)
@@ -251,8 +259,8 @@ function Skin.feedPicture(parent, size, glyphUnit)
     self.edge:Hide()
     self.picture:Hide()
   end
-  function frame:SetKind(kind, icon, edge)
-    local glyph = Skin.FEED_GLYPHS[kind]
+  function frame:SetKind(kind, icon, edge, ownGlyph)
+    local glyph = ownGlyph or Skin.FEED_GLYPHS[kind]
     local picture = icon or Skin.FEED_PICTURES[kind]
     if glyph or not picture then
       self:SetGlyph(glyph or Skin.FEED_GLYPHS.ding)

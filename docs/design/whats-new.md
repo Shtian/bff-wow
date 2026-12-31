@@ -26,7 +26,7 @@ What's new shows only what players notice. It leaves out internal entries, and a
 
 ## The headline
 
-A release can have one feature worth opening at once. `WhatsNew.HEADLINES` has its title, sentence, button and page, and the start of the change's title that it belongs to ("Our story:"). The title in the bump file stays an ordinary sentence, so nothing odd shows in `CHANGELOG.md` or on Discord. If several new releases have one, only the newest is used.
+A release can have one feature worth opening at once. `WhatsNew.HEADLINES` has its title, sentence, button and page, whether the globe stands beside it (`hasGlobe`, only for Our story), and the start of the change's title that it belongs to ("Our story:"). The title in the bump file stays an ordinary sentence, so nothing odd shows in `CHANGELOG.md` or on Discord. If several new releases have one, only the newest is used.
 
 - **What's new** shows it on a lit plate above everything else, while its release is new on that visit.
 - **While you were away** says it once (`db.headlineTold`, apart from `changesTold`, so the next small update has its own line). Alone, it takes the picture's place and the gold button opens its page, with What's new beside it. With other news it is the first line of the update's band, with a small button to the page. With the popup turned off it counts as said.
