@@ -1881,6 +1881,49 @@ function paint(rows, palette) {
 
 // The skin-and-outline layer: everything but cloth.
 const skin = (rows) => paint(rows, PAL);
+
+// The Crew card's prizes (docs/design/crew-card.md), from the prototype
+// (prototypes/crew-card/camp.js): a laid table, a small green dragon and
+// its golden twin, a striped tent in red and in blue, balloons, the bard's
+// lute and notes, a party hat, and the goal flare's frames in fel green.
+const PRIZE_TABLE = ["....RR...........N....", "...RrRR..GG..Y..NNN...", "..RRRRRR.GGN.Y.NAAAN..", "AAAAAAAAAAAAAAAAAAAAAA", "aNNaNNaNNaNNaNNaNNaNNa", ".BB................BB.", ".BB................BB.", ".BB................BB."];
+const WHELP = ["........N.N...", "........LLLL..", "..ll....LKLLL.", ".llll...LLLLNN", ".lllll..LLL...", "..lllll.LLl...", "...lllLLLLl...", "L...LLLNNLl...", "LL..LLLNNNl...", ".LLLLLLNNLl...", "..LLLLL.LLL..."];
+const WHELP_PAL = { ...PAL, l: "#3f9b48" };
+const WHELP_GOLD_PAL = { ...PAL, L: PAL.G, l: PAL.O, N: PAL.W };
+const FAIR_TENT = ["..........G..........", "..........R..........", ".........RNR.........", "........RRNRR........", ".......RRNNNRR.......", ".....RRRNNNNNRRR.....", "...RRRRNNNRNNNRRRR...", ".RRRRRNNNRRRNNNRRRRR.", "RRRRNNNNRRRRRNNNNRRRR", "R.RRN.NNR.RRN.NNR.RRR", ".RRNNRRNNbbbNNRRNNRR.", ".RRNNRRNbKKKbNRRNNRR.", ".RRNNRRNbKKKbNRRNNRR.", ".RRNNRRNbKKKbNRRNNRR.", ".RRNNRRNbKKKbNRRNNRR."];
+const BALLOON = [".RRR.", "RPRRR", "RRRRR", ".RRR.", "..r.."];
+const LUTE = [".......BB", "......AB.", ".AA..A...", "AAAAA....", "AAKAA....", "AAAAA....", ".AAA....."];
+const NOTE = ["..GG", "..G.", "GGG.", "GG.."];
+const PARTY_HAT = ["..G..", "..P..", ".PPF.", ".PFP.", "PFPPF", "FPPFP"];
+const FEL_PAL = { R: "#1f7a34", O: "#3fb04a", G: "#70e370", Y: "#b8f7a0", W: "#f0ffdc" };
+const prizeSprites = () => [
+  ["prizeTable", skin(outlined(PRIZE_TABLE))],
+  ["whelp", paint(outlined(WHELP), WHELP_PAL)], ["whelpGold", paint(outlined(WHELP), WHELP_GOLD_PAL)],
+  ["fairRed", skin(outlined(FAIR_TENT))], ["fairBlue", paint(outlined(FAIR_TENT), { ...PAL, R: PAL.f })],
+  ["balloonRed", skin(outlined(BALLOON))],
+  ["balloonGold", paint(outlined(BALLOON), { ...PAL, R: PAL.G, r: PAL.O })],
+  ["lute", skin(outlined(LUTE))], ["note", skin(NOTE)], ["partyHat", skin(outlined(PARTY_HAT))],
+  ...FLARE.map((rows, i) => [`fel${i + 1}`, paint(rows, FEL_PAL)]),
+];
+
+// Northern lights: three dithered curtains, a period wide so the texture
+// repeats across any band, in frames that loop.
+const AURORA = { period: 128, rows: 24, frames: 8, bands: ["#70e370", "#c799ff", "#7fc4ee"] };
+function aurora() {
+  const { period, rows, frames, bands } = AURORA;
+  const img = image(period, 256);
+  for (let k = 0; k < frames; k++) for (let x = 0; x < period; x++) bands.forEach((color, i) => {
+    const across = (2 * Math.PI * x) / period, turn = (2 * Math.PI * k) / frames;
+    const y = 3 + i * 4 + Math.round(2.5 * Math.sin(across + turn + i) + 1.5 * Math.sin(3 * across - turn));
+    const tall = 5 + Math.round(2 * Math.sin(5 * across + i * 2 + turn));
+    for (let j = 0; j < tall; j++) {
+      if ((x + y + j) % 2 || y + j < 0 || y + j >= rows) continue;
+      set(img, x, k * rows + y + j, color);
+      img.pixels[((k * rows + y + j) * period + x) * 4 + 3] = Math.round(255 * 0.6 * (1 - j / tall));
+    }
+  });
+  return img;
+}
 const cloth = (rows, tones) => rows.map((row) => [...row].map((ch) => tones[ch] || null));
 
 const hatSprite = (key) => "hat" + key[0].toUpperCase() + key.slice(1);
@@ -2547,6 +2590,7 @@ const SPRITES = [
     [`fireAutumn${i + 4}`, paint(rows, AUTUMN_FIRE_PAL)],
     [`flare${i + 4}`, paint(FLARE[i + 3], FLARE_PAL)],
   ]),
+  ...prizeSprites(),
 ];
 
 function hex(color) {
@@ -3298,6 +3342,8 @@ const vignettes = vignetteSheet();
 writeFileSync(join(root, "Media", "EmptyStates.tga"), tga(vignettes.img));
 const glyphs = glyphSheet();
 writeFileSync(join(root, "Media", "FeedGlyphs.tga"), tga(glyphs.img));
+const lights = aurora();
+writeFileSync(join(root, "Media", "CampAurora.tga"), tga(lights));
 const cardCloth = clothSheet();
 writeFileSync(join(root, "Media", "CardCloth.tga"), tga(cardCloth.img));
 
@@ -3305,6 +3351,7 @@ const luaColor = (color) => hex(color).map((v) => +(v / 255).toFixed(3)).join(",
 const skyColor = (look) => luaColor(look.sky[0]);
 // A Camp name sits on a tag in the outline's black, with a lighter lip along its top.
 const NAME_TAG = { fill: PAL.K, lip: "#1d1a26" };
+const PRIZE = { green: PAL.L, gold: PAL.G, pale: PAL.W, pink: PAL.P, blue: PAL.F, grey: PAL.Z, bardCloth: "#70b861" };
 const lines = placed.map((s) => `    ${s.name} = { ${s.x}, ${s.y}, ${s.w}, ${s.h} },`);
 const flameNames = (prefix) => FIRE.map((_, i) => `"${prefix}${i + 1}"`).join(", ");
 const vignetteLines = vignettes.art.map((v) =>
@@ -3336,6 +3383,15 @@ ${lines.join("\n")}
     normal = { ${flameNames("fire")} },
     autumn = { ${flameNames("fireAutumn")} },
     goal = { ${flameNames("flare")} },
+    fel = { ${flameNames("fel")} },
+    bonfire = { "bonfire1", "bonfire2", "bonfire3", "bonfire2", "bonfire1", "bonfire3" },
+  },
+  aurora = {
+    file = "Interface\\\\AddOns\\\\BFF\\\\Media\\\\CampAurora",
+    width = ${lights.width},
+    height = ${lights.height},
+    rows = ${AURORA.rows},
+    frames = ${AURORA.frames},
   },
   backdrop = {
     file = "Interface\\\\AddOns\\\\BFF\\\\Media\\\\CampBackdrop",
@@ -3434,6 +3490,9 @@ ${luaFrames(FIGHT, FIGHT_SLOTS)}
     lights = ${LIGHTS.length},
   },
   sky = { night = { ${skyColor(NIGHT)} }, day = { ${skyColor(DAY)} } },
+  prize = {
+${Object.entries(PRIZE).map(([name, color]) => `    ${name} = { ${luaColor(color)} },`).join("\n")}
+  },
   nameTag = { fill = { ${luaColor(NAME_TAG.fill)} }, lip = { ${luaColor(NAME_TAG.lip)} } },
   lidDefault = { ${luaColor(FIRELIGHT.lidDefault)} },
 }

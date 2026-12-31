@@ -103,6 +103,24 @@ describe("The Camp band's animation", function()
     end
   end
 
+  local CrewCard = load().CrewCard
+  local prizes = { CrewCard.GOLD, unpack(CrewCard.PRIZES) }
+  for _, prize in ipairs(prizes) do
+    it("allocates next to nothing per frame with a prize: " .. prize, function()
+      local core = clients[1].core
+      core:forceSeason("off")
+      core:forcePhase("night")
+      core:forcePrize(prize)
+      local view = core:camp(300)
+      core:forcePrize("auto")
+      local band = ns.CampScene.new(widget(), {})
+      band:Fit(view.columns, ns.CampScene.BAND_ROWS)
+      band:Draw(view)
+      local used = bytesPerFrame(band, clock)
+      assert.is_true(used <= BUDGET, ("%.0f bytes a frame"):format(used))
+    end)
+  end
+
   it("allocates next to nothing per frame with name tags, as in the BFF window", function()
     local band = drawn("winter", "night", true)
     local used = bytesPerFrame(band, clock)

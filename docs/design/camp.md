@@ -22,6 +22,9 @@ camp(columns) -> nil, or {
   more = 2, moreText = "+2 more", -- Members that didn't fit; nil when all did
   season = "winter" | "autumn" | "lunar" | "midsummer" | nil, -- see Seasons
   decor = { { key = "tree" | "pumpkin" | "pole", x } } | nil, -- the season's pieces that fit
+  prize = "feast" | ... | "gold" | nil, -- the Crew card's prize, see Prizes
+  guest = { key = "bard" | "whelp" | "whelpGold", x } | nil, -- the prize's guest, when there's room
+  stands = { { key = "table" | "fairTent" | "balloon", x, blue, gold } } | nil, -- what stands at the tree line
   lanternSeats = { { x, pet = "fox" | nil } } | nil, -- lantern seats while you're alone (below)
   saved = { tooltip = { title, lines, hint }, code, invite } | nil, -- what the lantern seats say and do
   walkIn = { memberId, seats = { { x, pet } } } | nil, -- the first friend's walk-in, still to play
@@ -178,6 +181,17 @@ At certain times of year the Camp is decorated: in the panel's Camp, While you w
 - **Setting.** "Seasonal decorations" (`seasons`), next to "Show the Camp" and greyed out while it's off, on by default, saved as `seasonsOff`.
 - **Layout.** A season's pieces (`decor`) are placed by `Camp.view` after everyone and after the tent, each on the side with more room, only where it fits (`Core.CAMP_LAYOUT.tree`, 11, `pumpkin`, 13, and `pole`, 15, each `decorGap`, 4, from its neighbour). So a piece takes no Member's seat or Grave and never the tent's room, and in the panel's Camp it shows only with the tent: it's dropped first. While you were away and the Pocket Camp have no tent and show it when there's room. The Pocket Camp never widens for it.
 - **Dev.** `/bffdev season <key|off|auto>` (`core:forceSeason`) forces a season, or none, until `auto` or a reload, to check the art outside its window. The setting still wins.
+
+### Prizes
+
+A finished Crew card gives the Camp a prize for a week ([crew-card.md](crew-card.md), "What a finished card gives"). `Core:prize()` says which, from the quilt, and nil with the Camp off. "Seasonal decorations" doesn't turn it off.
+
+- **Reads.** `camp()`, `pocketCamp()` and the away summary's `camp` carry `prize`, `guest` and `stands`.
+- **Layout.** The guest (a bard, 12 columns, or a whelp, 16) is placed after everyone and after the tent, only where it fits, and before the season's pieces. So nobody loses a seat and the tent keeps its room. Tables (24), fair tents (23) and balloons (7) stand at the tree line behind the Members, at set places moved inside the band and clear of the tent. A season's piece that would stand in front of a table or a fair tent is left out. The Pocket Camp has none of them, and never widens for a guest.
+- **Drawing.** `UI/CampPrizes.lua`, with its textures made the first time a prize shows. Everything it drew is hidden each time the band gets a new view. Its colours come from the art (`CampSheet.prize`). The party hats, also on druid forms and Ghost Wolf (`FORM[...].hat` says where each head is), the hops at the feast and the fire's frames are in `UI/CampScene.lua`. The flames go: goal flare, prize, season, normal.
+- **Northern lights** are one repeating texture (`Media/CampAurora.tga`, 128 columns wide, 8 frames) that starts clear of the sun or moon. The Pocket Camp has no sky and shows none.
+- **By day** the lights are paler and the fireworks a little so. They stay, since a prize you only see after 21:00 would be none for many.
+- **Dev.** `/bffdev prize <key|gold|off|auto>` (`core:forcePrize`).
 
 ### Winter
 

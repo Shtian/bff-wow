@@ -40,6 +40,7 @@ function CrewSession.new(host, id, slot, initialLogin, reloaded)
   })
   self.quilt = ns.Quilt.new({
     slot = slot, ledger = self.ledger, now = host.now, weeks = host.cardWeek, card = self.card, following = self.feed:isSettled(),
+    showsPrize = function() return host.setting("camp") end,
   })
   self.goals = ns.Goals.new(slot, self.ledger, host.now, host.maxLevel, self.quilt)
   self.diary = ns.Diary.new({
@@ -260,6 +261,7 @@ function CrewSession:cardProgress(fact, ...)
     self:ownChanged("card", "later")
   elseif self.quilt:isWeekOver() then
     self:checkCard()
+    self.listener("changed")
   end
 end
 

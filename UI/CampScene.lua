@@ -36,7 +36,7 @@ local SEASON_ART = {
   winter = { snow = true, flakes = true, lights = Sheet.winter },
   autumn = { fire = Sheet.flames.autumn, bats = true },
   lunar = { lanterns = true, fireworks = true },
-  midsummer = { fire = { "bonfire1", "bonfire2", "bonfire3", "bonfire2", "bonfire1", "bonfire3" }, fireflies = true },
+  midsummer = { fire = Sheet.flames.bonfire, fireflies = true },
 }
 local DECOR = {
   tree = { sprites = { "treePine" }, row = 4, width = LAYOUT.tree },
@@ -162,20 +162,21 @@ local AWAY = { x = -1, row = 1, every = 6 }
 local ALT = { x = -1, row = 1 }
 local SPARK_ROW = { seated = 13, asleep = 4 }
 local FORM = {
-  wolf = { puff = "spirit", trot = {
+  wolf = { puff = "spirit", hat = { x = 9, top = 0 }, trot = {
     { sprite = "wolfRun1", glow = "wolfGlow1" },
     { sprite = "wolfPass1", glow = "wolfPassGlow1" },
     { sprite = "wolfRun2", glow = "wolfGlow2" },
     { sprite = "wolfPass2", glow = "wolfPassGlow2" },
   } },
-  bear = { idle = { "bearStand1", "bearStand2" }, breathe = true, swipe = true },
-  cat = { idle = { "catElf1", "catElf2" }, horde = { "catLion1", "catLion2" } },
-  travel = { trot = {
+  bear = { hat = { x = 10, top = 0 }, rearingHat = { x = 5, top = 0 }, idle = { "bearStand1", "bearStand2" },
+    breathe = true, swipe = true },
+  cat = { hat = { x = 8, top = 2 }, idle = { "catElf1", "catElf2" }, horde = { "catLion1", "catLion2" } },
+  travel = { hat = { x = 10, top = 0 }, trot = {
     { sprite = "travelRun1" }, { sprite = "travelPass1" },
     { sprite = "travelRun2" }, { sprite = "travelPass2" },
   } },
-  seal = { idle = { "seal1", "seal2" } },
-  moonkin = { idle = { "moonkin1", "moonkin2" } },
+  seal = { hat = { x = 9, top = 0 }, idle = { "seal1", "seal2" } },
+  moonkin = { hat = { x = 3, top = 2 }, idle = { "moonkin1", "moonkin2" } },
 }
 local BREATHE_TICKS = 9
 local BLINK = { every = 24, ticks = 3 }
@@ -261,15 +262,14 @@ local function tint(t, classFilename)
   t:SetVertexColor(Skin.classColor(classFilename))
 end
 
-local FOREHEAD_ROW = 2
-local BROW_TO_FOREHEAD = 2
-local HAT_MARK_LIFT = 1
+local HAT = { foreheadRow = 2, browToForehead = 2, markLift = 1 }
+local Prize = { hat = { x = 3, mirroredX = 2, sunk = 2, overHat = 1, asleep = { x = 1, row = 8 } } }
 
 local function hatPlace(name, row)
   local hat = name and Sheet.hats[name]
   if not hat then return nil end
   local s = Sheet.sprites[hat.sprite]
-  local top = row + Sheet.sprites.seated[4] - FOREHEAD_ROW + hat.brow + BROW_TO_FOREHEAD
+  local top = row + Sheet.sprites.seated[4] - HAT.foreheadRow + hat.brow + HAT.browToForehead
   return hat.sprite, math.floor((LAYOUT.seated - s[3]) / 2), top - s[4], top
 end
 
@@ -574,6 +574,7 @@ end
 local function celebrating(scene, actor, f, late)
   late = late or 0
   if hopping(scene, actor, late) then return true end
+  if scene.view.prize == "feast" and ns.CampPrizes.hops(actor, f - late) then return true end
   local ding = playing(scene, "ding", actor.memberId, late)
   if ding and ding < STAR_RISES_FOR then return true end
   return (ding or playing(scene, "maxLevel", actor.memberId, late)) ~= nil and bounced(f - late)
@@ -918,6 +919,20 @@ function Fireside.lids(scene, parts, actor, x, row, bob)
   end
 end
 
+function Prize.drawHat(scene, parts, x, row)
+  if scene.view.prize ~= "hats" then
+    parts.party:Hide()
+    return nil
+  end
+  setSprite(parts.party, "partyHat", scene.unit)
+  put(scene, parts.party, x, row)
+  return row + Sheet.sprites.partyHat[4]
+end
+
+function Prize.hatRow(actor, row)
+  return row + Sheet.sprites.seated[4] - Prize.hat.sunk + (actor.hat and Prize.hat.overHat or 0)
+end
+
 local function drawHeadAndHat(scene, parts, actor, x, row, body, mirrored)
   local head, headX, headBottom, headTop = headPlace(actor.race, actor.sex, body, row, mirrored)
   if head then
@@ -927,6 +942,8 @@ local function drawHeadAndHat(scene, parts, actor, x, row, body, mirrored)
     parts.head:Hide()
   end
   local hatTop = drawHat(scene, parts, actor, x, row, mirrored)
+  local partyTop = Prize.drawHat(scene, parts, x + (mirrored and Prize.hat.mirroredX or Prize.hat.x), Prize.hatRow(actor, row))
+  hatTop = partyTop and math.max(hatTop or 0, partyTop) or hatTop
   local raised = head and headTop > row + Sheet.sprites.seated[4] and headTop
   if not raised then return hatTop end
   return math.max(hatTop or raised, raised)
@@ -935,6 +952,7 @@ end
 local function hideHeadAndHat(parts)
   parts.head:Hide()
   parts.hat:Hide()
+  parts.party:Hide()
 end
 
 local function drawArrival(scene, parts, actor, f, played)
@@ -964,9 +982,15 @@ local function drawArrival(scene, parts, actor, f, played)
   local top = ROW.standing + Sheet.sprites.seated[4]
   if not walking then
     setSprite(parts.mark, "hi", unit)
-    put(scene, parts.mark, x + HI.x, markRow(scene, "hi", top + HI.row + (headTop and HAT_MARK_LIFT or 0)))
+    put(scene, parts.mark, x + HI.x, markRow(scene, "hi", top + HI.row + (headTop and HAT.markLift or 0)))
   end
   return x, top, headTop
+end
+
+function Prize.drawFormHat(scene, parts, hat, left, body, mirrored)
+  local width = Sheet.sprites.partyHat[3]
+  return Prize.drawHat(scene, parts, left + (mirrored and body[3] - hat.x - width or hat.x),
+    ROW.standing + body[4] - hat.top - 1)
 end
 
 local function drawForm(scene, parts, actor, f)
@@ -975,7 +999,7 @@ local function drawForm(scene, parts, actor, f)
   local right = actor.x > 0
   local x, mirrored = actor.x, right
   local name, glow
-  local clawing = false
+  local clawing, hat = false, form.hat
   if form.trot then
     local step = math.floor(f / TROT.step)
     local p = (step + seed) % (TROT.span * 2)
@@ -989,7 +1013,7 @@ local function drawForm(scene, parts, actor, f)
     local phase = (f + seed * 9) % SWIPE.every
     if form.swipe and phase < SWIPE.rear + SWIPE.swipe + SWIPE.after then
       clawing = phase >= SWIPE.rear and phase < SWIPE.rear + SWIPE.swipe
-      name = clawing and "bearSwipe" or "bearRear"
+      name, hat = clawing and "bearSwipe" or "bearRear", form.rearingHat
     else
       local frames = form.horde and scene.horde and form.horde or form.idle
       local beat
@@ -1019,7 +1043,7 @@ local function drawForm(scene, parts, actor, f)
     put(scene, parts.front, mirrored and left + s[3] - CLAWS.x - claws[3] or left + CLAWS.x,
       ROW.standing + s[4] - CLAWS.row - claws[4])
   end
-  return ROW.standing + s[4]
+  return math.max(ROW.standing + s[4], Prize.drawFormHat(scene, parts, hat, left, s, mirrored) or 0)
 end
 
 local function drawPuff(scene, parts, actor)
@@ -1136,6 +1160,7 @@ local function drawActor(scene, parts, actor, f)
   parts.snow:Hide()
   Fireside.hide(parts)
   parts.hat:SetAlpha(1)
+  parts.party:SetAlpha(1)
   parts.head:SetAlpha(1)
   parts.pet:SetAlpha(1)
   parts.alt:SetAlpha(1)
@@ -1211,7 +1236,7 @@ local function drawActor(scene, parts, actor, f)
     end
     for _, z in ipairs(parts.sleep) do z:Hide() end
     top = row + Sheet.sprites[body][4]
-    local markTop = top + (headTop and HAT_MARK_LIFT or 0)
+    local markTop = top + (headTop and HAT.markLift or 0)
     if pose.tool then posePart(scene, parts.tool, actor, pose.tool, row) else parts.tool:Hide() end
     local torchTop = 0
     if pose.torch then torchTop = drawTorch(scene, parts, actor, f, row) else hideTorch(parts) end
@@ -1240,7 +1265,8 @@ local function drawActor(scene, parts, actor, f)
     end
     local fade = work and not hop and work.alpha
     if fade then
-      for _, part in ipairs({ parts.cloth, parts.clothHead, parts.skin, parts.skinHead, parts.head, parts.hat, parts.pet, parts.alt }) do
+      for _, part in ipairs({ parts.cloth, parts.clothHead, parts.skin, parts.skinHead, parts.head, parts.hat, parts.party,
+        parts.pet, parts.alt }) do
         part:SetAlpha(part:GetAlpha() * fade)
       end
     end
@@ -1253,6 +1279,7 @@ local function drawActor(scene, parts, actor, f)
     setSprite(parts.skin, skinOf("asleep" .. breath, actor.race), scene.unit)
     put(scene, parts.cloth, x, ROW.asleep)
     put(scene, parts.skin, x, ROW.asleep)
+    Prize.drawHat(scene, parts, x + Prize.hat.asleep.x, Prize.hat.asleep.row)
     local bed = ROW.asleep + Sheet.sprites.asleep[4]
     if seasonArt(scene.view).snow then
       setSprite(parts.snow, "bedSnow" .. breath, scene.unit)
@@ -1875,12 +1902,32 @@ local function drawSeason(scene, f)
   hideRest(scene.decorParts)
 end
 
+function Prize.skyClear(scene)
+  local moon = scene.skyLights and scene.view.phase == "night" and SKY.moons[scene.view.moon]
+  local name = moon or scene.skyLights and scene.view.phase == "day" and "sun1"
+  return name and skyBox(name).right + 1 or 0
+end
+
+function Prize.draw(scene, f)
+  if scene.prizeView ~= scene.view then
+    scene.prizeView = scene.view
+    if scene.prizeParts then ns.CampPrizes.hide(scene.prizeParts) end
+  end
+  if not scene.view.prize then return end
+  scene.prizeParts = scene.prizeParts or ns.CampPrizes.parts(scene.paper)
+  local canvas = scene.prizeCanvas
+  canvas.fire, canvas.columns, canvas.rows = scene.fire, scene.view.columns, rowsOf(scene)
+  canvas.clear, canvas.hasSky = Prize.skyClear(scene), scene.skyLights
+  ns.CampPrizes.draw(canvas, scene.prizeParts, scene.view, f)
+end
+
 local function drawFrame(scene, f)
   local view = scene.view
   local unit = scene.unit
   setSprite(scene.logs, "logs", unit)
   put(scene, scene.logs, -7, ROW.logs)
-  local flames = playing(scene, "goal", nil) and Sheet.flames.goal or seasonArt(view).fire or Sheet.flames.normal
+  local flames = playing(scene, "goal", nil) and Sheet.flames.goal or ns.CampPrizes.FLAMES[view.prize]
+    or seasonArt(view).fire or Sheet.flames.normal
   local flame = flames[f % #flames + 1]
   setSprite(scene.flame, flame, unit)
   put(scene, scene.flame, -math.floor(Sheet.sprites[flame][3] / 2), ROW.fire)
@@ -1959,6 +2006,7 @@ local function drawFrame(scene, f)
     scene.tent:Hide()
   end
   drawSeason(scene, f)
+  Prize.draw(scene, f)
 end
 
 local function onUpdate(band)
@@ -2035,6 +2083,7 @@ function CampScene.new(parent, options)
         head = texture(band.art, "ARTWORK", 2),
         lids = { Fireside.solid(band.art, 3), Fireside.solid(band.art, 3) },
         hat = texture(band.art, "ARTWORK", 4),
+        party = texture(band.art, "ARTWORK", 5),
         snow = texture(band.art, "ARTWORK", 4),
         sleep = {
           texture(band.art, "ARTWORK", 1),
@@ -2118,6 +2167,23 @@ function CampScene.new(parent, options)
     paint = function(t, name, x, row, mirrored)
       setSprite(t, name, scene.unit, mirrored)
       put(scene, t, x, row)
+    end,
+  }
+  scene.prizeCanvas = {
+    paint = scene.caveCanvas.paint,
+    fill = function(t, x, row, columns, rows) fillRect(scene, t, x, row, columns, rows) end,
+  }
+  scene.paper = {
+    sprite = scene.texture,
+    dot = function(layer, sublevel)
+      local t = band.art:CreateTexture(nil, layer, nil, sublevel)
+      t:SetColorTexture(1, 1, 1, 1)
+      return t
+    end,
+    sky = function()
+      local t = band.art:CreateTexture(nil, "BACKGROUND", nil, 3)
+      t:SetTexture(Sheet.aurora.file, "REPEAT", "CLAMP", "NEAREST")
+      return t
     end,
   }
   local sky = band:CreateTexture(nil, "BACKGROUND", nil, 0)

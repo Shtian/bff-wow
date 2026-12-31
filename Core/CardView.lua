@@ -104,6 +104,8 @@ function CardView.of(deps)
   }
   for i, square in ipairs(filled.squares) do view.squares[i] = describe(deps, square, patch, alone) end
   for i, sewn in ipairs(quilt:patches()) do view.quilt[i] = patchView(deps, sewn) end
+  local stake = quilt:prizeWords(week)
+  view.stake = stake and "This week: " .. stake or nil
   view.weeks = ("%d %s"):format(#view.quilt, #view.quilt == 1 and "week" or "weeks")
   return view
 end

@@ -53,7 +53,8 @@ function CampUi.env(clock, widget)
 end
 
 function CampUi.loadScene(ns, env)
-  for _, path in ipairs({ "UI/Skin.lua", "UI/CampSheet.lua", "UI/CampCave.lua", "UI/CampScene.lua" }) do
+  for _, path in ipairs({ "UI/Skin.lua", "UI/CampSheet.lua", "UI/CampCave.lua", "UI/CampPrizes.lua",
+    "UI/CampScene.lua" }) do
     local chunk = assert(loadfile(path))
     setfenv(chunk, env)
     chunk("BFF", ns)
