@@ -38,7 +38,7 @@ It's built around people, not characters or guilds. A Member is one real person 
 ## Brand Commitments
 
 - The name "BFF – Best Friends in Forever".
-- The icon: two braided rings, one gold and one teal, linked at a spark, on deep navy (`docs/assets/icon.png`, `Media/BFF.tga`).
+- The icon: two braided rings, one gold and one teal, linked at a spark, on deep navy (`docs/assets/icon.png`). In the game the icon is the Camp's fire (`Media/BFF.tga`).
 
 ## Evidence on Hand
 

@@ -223,7 +223,7 @@ A night palette: one warm accent glowing against cool, slightly violet near-blac
 - **Ember Gold** (ember-gold): window titles; news text (the Feed's max level, joined and goal entries, the label, plate and timer of toasts for them, the featured label in While you were away); a goal bar once complete; "can play"; the primary button; unseen-count badges; a New Feed entry's unread dot; checkbox ticks; and the Play times heatmap, where it's a scale rather than news. On brand surfaces it's the solid title colour and the numerals of a how-to; **Ember Gold Deep** (ember-gold-deep) is the gold half of the braid divider. In the game it's the spark's arms and an on switch's track, an ember rather than news.
 
 ### Secondary
-- **Brand Teal** (brand-teal): the icon's second ring. On brand surfaces: the teal half of the braid divider and of a frame's top line, and a faint light on slides without scenery. In the addon it appears only inside the icon itself (the minimap button and the game's addon list), never as a UI colour.
+- **Brand Teal** (brand-teal): the brand icon's second ring. On brand surfaces: the teal half of the braid divider and of a frame's top line, and a faint light on slides without scenery. The addon never uses it as a UI colour, and its own icon is the Camp's fire (In-game icon).
 
 ### Neutral
 - **Night Window** (night-window): every window's background, at 97% opacity in the game (toasts 88%). At 95%, bright world text read through a panel's empty space.
@@ -255,7 +255,7 @@ Hues and tiers are `Skin.TROPHY_HUES` and `Skin.TROPHY_QUALITIES`; don't use the
 
 **The Catch Colours Rule.** The Catches tab's progress bar fills in 60% Firelight Cream and turns gold when the Crew completes the list. The Catches tab (`docs/design/catches.md`) shows the game's items, and players read an item's worth by its quality colour, so items there keep it, in the quality colours above (`Skin.ITEM_QUALITIES`), and only on items: a caught tile's faded 1px edge (55%, as a Feed picture's; none for common), and an item's name, in a tile's tooltip and in Recent first catches. A rare find's Feed entry and toast do the same: the item's name, and the faded edge on its picture (none for common). Its compact row in While you were away colours the item name only. They aren't gold, since the item's colour is what makes them read like a game link. Common items' names stay Ash Text. Nothing else on the tab takes a quality colour: section counts, the bar and who caught what stay in the house colours, names in class colour and "You" in Ash Text. Gold stays news (One Ember): the 2px line under a tile first caught in the last 3 days, and the count and bar once every type is caught.
 
-**The Two Rings Rule.** Gold and teal appear together only where the icon does: brand surfaces, and the icon itself where the game shows it. The addon never uses teal as a UI colour.
+**The Two Rings Rule.** Gold and teal appear together only on brand surfaces, where the two-ring icon is. The addon never uses teal as a UI colour.
 
 ## Typography
 
@@ -343,7 +343,8 @@ Quiet and flat. Components are faint fills and hairlines, so the content and the
 
 ### Chips
 - **Navigation chip:** the selected tab gets a 13% cream chip (`Skin.CHIP`, also the selected chip in Quests and Settings) and the hovered one a 4% chip, inset 6px×2px with 2px stepped corners.
-- **Badge:** a 14px-high plate at 8% cream with Small text, for levels. At least as wide as it is tall, and hidden when there's no value (no "-"). The minimap button's online count sits on a Night Window plate with Ash Tiny text, off the icon's rings.
+- **Badge:** a 14px-high plate at 8% cream with Small text, for levels. At least as wide as it is tall, and hidden when there's no value (no "-"). The minimap button's online count sits on a Night Window plate with Ash Tiny text, in the corner off the icon's fire.
+- **In-game icon:** the Camp's fire on its logs under a night sky (`Media/BFF.tga`, from `scripts/icon-art.mjs`), on the minimap button and in the game's AddOns list. Still at rest. On hover the fire's light reaches further and a few embers rise (`Media/BFFEmbers.tga`), fading in over 0.25s and out over 0.5s, in place of the game's button highlight. Brand surfaces keep the two rings.
 - **News pill:** what's new on a tab in the sidebar (`Skin.newsPill`): a dark, 16px-high, round-ended pill with the Unread dot at its left and a word or a number in Firelight Cream Tiny text. "New" on a new page, the unseen count on Feed and Spares. With no word the dot stands alone, without the pill: Our story has something unread. Hidden while its page is open, so it's never on a selected entry.
 
 ### Cards / Containers
@@ -458,7 +459,7 @@ A 2px line fading in from gold, meeting a teal line at a small white spark: the 
 ### Don't:
 - **Don't** use Blizzard parchment, stone frames, ornate gilded borders or Blizzard frame templates for BFF's look.
 - **Don't** use teal in the addon (The Two Rings Rule).
-- **Don't** add shadows, gradients or glows to in-game frames (The Flat Ledger Rule), outside the Camp and its fire's light on the panel (The Lit Camp Rule, the Firelit Window Rule).
+- **Don't** add shadows, gradients or glows to in-game frames (The Flat Ledger Rule), outside the Camp, its fire's light on the panel (The Lit Camp Rule, the Firelit Window Rule) and the in-game icon.
 - **Don't** introduce a third typeface.
 - **Don't** fade a gold button to show it's disabled, or mark a row with a coloured side stripe.
 - **Don't** put icons in the sidebar or box a label in a chip.

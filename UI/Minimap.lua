@@ -53,9 +53,7 @@ local function onClick(owner, mouse)
   end
 end
 
-local function createBadge()
-  local button = icons:GetMinimapButton(NAME)
-  if not button then return end
+local function createBadge(button)
   local Skin = ns.Skin
   badge = Skin.badge(button, "tiny", Skin.TEXT, Skin.WINDOW)
   badge:SetFrameLevel(button:GetFrameLevel() + 5)
@@ -92,6 +90,10 @@ function Minimap.start(theCore)
     OnTooltipShow = showTooltip,
   })
   icons:Register(NAME, broker, core:minimapIcon())
-  createBadge()
+  local button = icons:GetMinimapButton(NAME)
+  if button then
+    ns.IconEmbers.attach(button)
+    createBadge(button)
+  end
   Minimap.refresh()
 end
