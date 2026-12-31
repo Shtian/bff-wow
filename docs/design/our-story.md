@@ -259,7 +259,7 @@ It changes the saved data, and then BFF starts over as after a login. So the rul
     - The prize here is kept, but gold beats any other.
     - Threads are matched by Member, those of the side that did the square first in front. Threads without a Member can't be matched, so only as many are kept as it takes to be as long as the longer of the two.
     - Someone Removed here loses their name on the backup's threads, and your two ids count as one when the import makes them one.
-    - What the import brought is marked `imported` in the saved quilt, never in the link. A finished week or an epic so marked is no new trophy. In a patch so marked, this week's and last week's squares keep the imported times and threads beside what the records say, also those of a Member who Left.
+    - The patches it brought, and every finished week and epic there is by then, are marked `imported` in the saved quilt, never in the link. A win so marked is no new trophy, also when an older week moves yours to the third. In a patch so marked, this week's and last week's squares keep the imported times and threads beside what the records say, also those of a Member who Left.
     - The quilt is then checked once without news, so a week that friends' records complete right after the import isn't announced.
 
 Importing the same backup twice changes nothing.

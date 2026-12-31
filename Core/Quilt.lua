@@ -168,7 +168,7 @@ local function isBefore(time, other)
   return time ~= nil and (other == nil or time < other)
 end
 
-local function sewnTogether(first, second, personOf)
+local function sewnTogether(first, second, personOf, keepsNameless)
   local everyone, known, longest = {}, 0, 0
   for _, cloth in ipairs({ first, second }) do
     local size, counted = 0, {}
@@ -180,7 +180,7 @@ local function sewnTogether(first, second, personOf)
     end
     longest = math.max(longest, size)
   end
-  local sewn, had, nameless = {}, {}, longest - known
+  local sewn, had, nameless = {}, {}, keepsNameless and math.huge or longest - known
   for _, cloth in ipairs({ first, second }) do
     for _, thread in ipairs(cloth) do
       local who = thread.by and personOf(thread.by)
@@ -198,7 +198,7 @@ local function sewIn(self, patch, key, time, cloth)
   if patch.imported then
     local held, first, second = patch.done[key], patch.cloth[key] or {}, cloth
     if isBefore(time, held) then first, second = second, first end
-    cloth = sewnTogether(first, second, function(id) return (self.ledger:resolve(id)) end)
+    cloth = sewnTogether(first, second, function(id) return (self.ledger:resolve(id)) end, true)
     time = math.min(time, held or time)
   end
   patch.done[key], patch.cloth[key] = time, cloth
@@ -263,25 +263,22 @@ local function finishQuietly(patch, code, week)
   patch.prize = patch.prize or CrewCard.prize(code, week)
 end
 
-local function markImported(patch, held)
-  patch.imported = true
-  for _, field in ipairs({ "finished", "epic" }) do
-    local win, own = patch[field], held and held[field]
-    local isYours = own and not own.imported and own.time == (win and win.time)
-    if win and not isYours then win.imported = true end
+local function winsAreOldNews(patches)
+  for _, patch in pairs(patches) do
+    for _, win in pairs({ patch.finished, patch.epic }) do win.imported = true end
   end
 end
 
 function Quilt.merge(saved, patches, options)
   saved = mended(saved)
   for week, from in pairs(patches) do
-    local held = saved.patches[week]
-    local here = copied(held, options.whoIs)
+    local here = copied(saved.patches[week], options.whoIs)
     local patch = here and mergedPatch(here, from, options.personOf) or from
     if here then finishQuietly(patch, options.code, week) end
-    markImported(patch, held)
+    patch.imported = true
     saved.patches[week] = patch
   end
+  if next(patches) then winsAreOldNews(saved.patches) end
   return saved
 end
 

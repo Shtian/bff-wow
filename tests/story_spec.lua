@@ -188,9 +188,9 @@ describe("The link to Our story", function()
     slot.records.oldid = { id = "oldid", version = 5, left = true, now = ann.memberId, characters = {} }
     slot.quilt.patches[week.this].cloth[slot.quilt.patches[week.this].keys[1]][1].by = "oldid"
     slot.quilt.earlier = { w = week.this - 1, prize = "fair" }
-    local before = ns.Ledger.copied(slot.quilt)
+    local before = jsonOf(ann)
     local quilt = storyOf(ann).crews[1].quilt
-    assert.same(before, slot.quilt)
+    assert.equal(before, jsonOf(ann))
     assert.same({ "patches" }, { next(quilt) and "patches", next(quilt, "patches") })
     local finished, epic = quilt.patches[tostring(week.finished)], quilt.patches[tostring(week.epic)]
     local this = quilt.patches[tostring(week.this)]

@@ -71,7 +71,7 @@ local function describe(deps, filled, patch, alone)
   square.progress = progress and "You: " .. progress or nil
   if square.isEpic then
     square.note = "An epic, a bonus. The other eight are enough" .. (deps.quilt:stake(deps.week) and " for the week's prize." or ".")
-  elseif square.isDone and not you then
+  elseif square.isDone and not you and mission ~= UNKNOWN then
     square.note = "Do it too, to add your colour."
   end
   return square
