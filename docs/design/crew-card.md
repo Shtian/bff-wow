@@ -2,7 +2,7 @@
 
 Answers [Crew card: a weekly card of nine squares the whole Crew fills together](https://github.com/Shtian/bff-wow/issues/516).
 
-**Status:** built, except that BFF can't see The Barrow Deeps and Hyjal Summit cleared yet (step 1). Until then their weeks ask for any raid. The rules, the record field and the watching are in (`Core/Missions.lua`, `Core/CrewCard.lua`, `Core/CardProgress.lua`, `Game/Statistics.lua`), and so are the tab, the quilt, the glyphs, the Feed entry and the Trophies (`Core/Quilt.lua`, `Core/CardView.lua`, `UI/CardTab.lua`) and the prizes (`UI/CampPrizes.lua`, [camp.md](camp.md), Prizes). The rules, the look, the icons and the prizes are chosen. Prototypes: `prototypes/crew-card.html` (the card, with walkthroughs) and `prototypes/crew-card-rewards.html` (the icons and the prizes), both built from `prototypes/crew-card/`. `/bffdev stats` checks what the game counts.
+**Status:** built. The rules, the record field and the watching are in (`Core/Missions.lua`, `Core/CrewCard.lua`, `Core/CardProgress.lua`, `Game/Statistics.lua`), and so are the tab, the quilt, the glyphs, the Feed entry and the Trophies (`Core/Quilt.lua`, `Core/CardView.lua`, `UI/CardTab.lua`) and the prizes (`UI/CampPrizes.lua`, [camp.md](camp.md), Prizes). The rules, the look, the icons and the prizes are chosen. Prototypes: `prototypes/crew-card.html` (the card, with walkthroughs) and `prototypes/crew-card-rewards.html` (the icons and the prizes), both built from `prototypes/crew-card/`. `/bffdev stats` checks what the game counts.
 
 ## The idea in one line
 
@@ -34,7 +34,7 @@ In `CONTEXT.md`:
 
 Each group is one shuffled ring per Crew, walked a few squares a week: two each from adventure, danger and craft, one each from camp and silly. Two missions of one kind in a group never meet on a card. (Across groups they can: "Gain a level" and "Gain a level without dying" are in different rings.) A mission is away at least five weeks. The draw must give the same card on every client, so the pool, its order and the shuffle are part of the protocol: changing any of them changes the card for clients on that version. A changed pool therefore starts at a week named in the code, for everyone who has updated.
 
-A raid BFF can't see cleared, because its final boss isn't in `Core/Dungeons.lua` yet, is drawn as "Clear any raid" until it is. Only the middle can differ between versions then, and it's a bonus.
+Every raid here needs its final boss in `Core/Dungeons.lua`, or BFF can't see it cleared. Add a new raid's boss before the raid. Only the middle can differ between versions then, and it's a bonus.
 
 On the Hardcore Ruleset, the missions that need a death are left out of the ring: `die`, `fall`, `drown` and `facepalmDeath`.
 
@@ -314,7 +314,7 @@ Core decides, UI renders (`docs/design/code-structure.md`).
 
 Each step can be merged on its own. Nothing shows to players until step 4.
 
-1. **Raids first.** The Barrow Deeps and Hyjal Summit have no `finals` in `Core/Dungeons.lua`, so BFF can't see them cleared today. The game's data files name Sonya Darkhallow (3490) in The Barrow Deeps and The Wild King (3349) in Hyjal Summit. That they are the final bosses is still to be confirmed.
+1. **Raids first.** The Barrow Deeps ends with Sonya Darkhallow (3490) and Hyjal Summit with The Wild King (3349), so BFF sees both cleared (`docs/research/boss-kills.md`, Forever's two raids).
 2. **Rules:** `Missions`, `CrewCard` and the record field, with tests.
 3. **Seeing missions done:** statistics and the new watching.
 4. **The tab,** the quilt, the glyphs, the Feed entry and the Trophies.

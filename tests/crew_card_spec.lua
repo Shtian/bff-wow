@@ -39,9 +39,7 @@ describe("Drawing the Crew card", function()
       local drawn = CrewCard.draw(code, tonumber(week), { sixty = sixty == "60" })
       local expected = {}
       for key in squares:gmatch("[^,]+") do
-        local raid = Missions.byKey(key) and Missions.byKey(key).raid
-        local unseen = raid and not ns.Clears.instance(raid).finals
-        expected[#expected + 1] = unseen and "raidAny" or key
+        expected[#expected + 1] = key
       end
       assert.same(expected, drawn, line)
       compared = compared + 1

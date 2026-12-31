@@ -77,21 +77,12 @@ local function ringOf(code, group, hardcore)
   return ring
 end
 
-local function canBeSeen(mission)
-  if not mission.raid then return true end
-  for _, name in pairs(ns.Clears.FINAL_BOSSES) do
-    if name == mission.raid then return true end
-  end
-  return false
-end
-
 local function epicOf(code, week, sixty)
   local block = math.floor(week / EPIC_EVERY)
   if randomFrom(code .. ":epic:" .. block)(EPIC_EVERY) ~= week % EPIC_EVERY then return FIRE end
   local raid = sixty and block % 2 == 0
   local ring = shuffled(raid and Missions.RAIDS or Missions.EPICS, randomFrom(code .. (raid and "raids" or "epics")))
-  local mission = ring[(raid and block / 2 or block) % #ring + 1]
-  return canBeSeen(mission) and mission.key or Missions.RAIDS[1].key
+  return ring[(raid and block / 2 or block) % #ring + 1].key
 end
 
 function CrewCard.draw(code, week, options)

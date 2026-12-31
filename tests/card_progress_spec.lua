@@ -500,7 +500,10 @@ describe("What BFF sees for the Crew card", function()
         assert.equal(1, doneBy(ann, middle.key), middle.key)
       end
     end
-    assert.is_true(seen["Molten Core"])
+    assert.same({
+      ["Molten Core"] = true, ["Onyxia's Lair"] = true, ["Zul'Gurub"] = true,
+      ["The Barrow Deeps"] = true, ["Hyjal Summit"] = true,
+    }, seen)
   end)
 end)
 
