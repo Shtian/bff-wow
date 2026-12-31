@@ -1,0 +1,7 @@
+## Interface: 16001
+## Title: BFF Stats Test
+## Notes: Shows which of the game's statistics count, for the Crew card. Safe to delete.
+## SavedVariables: BFFStatsTest_DB
+
+StatsWatch.lua
+Test.lua
