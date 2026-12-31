@@ -511,7 +511,7 @@ end
 function Core:story()
   if not self.session.slot.crew then return nil end
   local made = ns.Story.link(self.account, {
-    playing = self.session.id, now = self.now(), version = self.version, settings = changedSettings(self),
+    playing = self.session.id, now = self.now(), version = self.version, settings = changedSettings(self), weeks = self.cardWeek,
   })
   local dropped = {}
   for i, id in ipairs(made.dropped) do dropped[i] = labelOf(self.slots:slot(id), self.slots:ledger(id)) end

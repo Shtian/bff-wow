@@ -49,6 +49,28 @@ The fields are in the site's `docs/export.md`. These are the rules this side has
 7. **Never in it:** gold, XP, the quest log, the Crew chat's name and password, and where windows stand. Friends' Play times, quests, Spares, Claims and Reactions aren't either.
 8. **`ruleset.realm`** is the realm name, if BFF has one. A Crew from before Forever's rulesets is found by it.
 
+### The quilt
+
+Each Crew has its quilt from Weekly missions ([crew-card.md](crew-card.md)), from 3.5.0. The format is still `BFF1`: it is one more field.
+
+```lua
+quilt = { patches = { [week number] = {
+  start    = 1792555200,                 -- server time the week began, by the region's reset
+  keys     = { "fish40", "drown", ... }, -- the nine missions, the middle one fifth
+  done     = { [key] = time },
+  cloth    = { [key] = { { class = "MAGE", shade = 1, by = "<Member id>" } } },
+  finished = { time, seen, quiet },      -- only if finished
+  epic     = { key, time, seen, quiet }, -- only if an epic was done
+  prize    = "fair",                     -- only if one was won
+} } }
+```
+
+- **Every patch is in it,** this week's too, and everyone's thread, also past the eight colours that show. A week nobody did anything in has only `start` and `keys`, by rule 4.
+- **`by` is who the Member is now,** once in each square. Someone Removed keeps their thread, without `by`.
+- **A damaged patch is left out,** and the saved quilt isn't changed.
+- **Not in it:** `told`, `looked` and `earlier`, which belong to this computer, and `card` in the records.
+- **It ranks nobody.** The threads are there for the backup and the colours. Nothing may count squares per Member, here or on the site.
+
 **Friends' last spot and when they last played are left out,** also for Members who left. The site never reads them, and where a friend is now shouldn't leave the game without a reason. Decided 2026-12-28, and `export.md` says the same. Your own are in it.
 
 ### How long it gets
@@ -61,6 +83,8 @@ Measured on made-up Crews, with every Character playing every other day:
 | 5 Members with 2 Characters each, 3 months | 22,000 |
 | The same, a year | 51,000 |
 | 10 Members with 3 Characters each, a year | 133,000 |
+
+The quilt adds about 19,000 for 5 Members and 20,000 for 10, for a year where every mission of every week is done. Measured 2026-12-31 on 5 Members with 2 Characters each and a smaller Diary than above: 25,000 without the quilt, 44,000 with it, and 213,000 for five years.
 
 Chrome cuts a pasted link at 512,000 characters, and the site takes 700,000. So **one link can hold everything for years,** and "only what's new" isn't needed.
 
@@ -223,10 +247,20 @@ It changes the saved data, and then BFF starts over as after a login. So the rul
 6. **Removed Members:** what you chose here wins. A Member Removed in the backup but in the Crew here stays. The Diary of someone Removed here must not come back with the backup, but `removed` only has an id and a name, and the Diary goes by Character. So Remove notes the Characters' GUIDs in `removed[id].guids` from now on, and the import leaves those out of zones, milestones, clears, `left` and `former` before `Diary.merge`. For someone Removed before that, `diary.left[id]` and the `former` entries with that id are still left out, and the GUIDs in them are used the same way. Only if the backup has neither can their days come back, without a name.
 7. **Label and Together marks** only fill what is empty.
 8. **Spares:** if both sides used the same number for different items, `OwnCopies.merge` gives yours a new one. `spareItems`, `spareWinners` and `givenNames` must follow it, as in `Spares:ownTakenIn`, before the backup's fill the gaps. If you had joined as someone new, they wait in the slot as `sparesOf[<Member id>]` and are filled in when the two become one. `nextSpare` is the highest on either side, and above every number in the merged record. A Spare or Claim withdrawn since the backup may come back once, as between two computers.
-9. **The Feed and Play times** only come along for a Crew you didn't have.
+9. **The Feed and Play times** only come along for a Crew you didn't have. Entries about the whole Crew (trophies, finished weeks, epics) have no Member and arrive as seen, so they aren't news again.
 10. **Settings** only change if they're still at their default.
 11. **Which Character uses which Crew** is filled in where BFF has no answer.
 12. **Numbers used as names** are text in JSON. They become numbers again field by field, never for Member ids, which can be all digits.
+
+13. **The quilt** is merged week by week into the one here (`Quilt.merge`), never replaced. `start` is ignored, and a damaged patch is skipped.
+    - A week only one side has is taken whole.
+    - Each square is done at the earliest time. A finished week and an epic stay so, at the earliest time, with that one's `seen` and `quiet`. Two halves that make eight squares together finish the week, without news and with that week's prize.
+    - The missions are the finished patch's, otherwise those here. If the two middles are different epics, they are the same square.
+    - The prize here is kept, but gold beats any other.
+    - Threads are matched by Member, those of the side that did the square first in front. Threads without a Member can't be matched, so only as many are kept as it takes to be as long as the longer of the two.
+    - Someone Removed here loses their name on the backup's threads, and your two ids count as one when the import makes them one.
+    - The patches it brought, and every finished week and epic there is by then, are marked `imported` in the saved quilt, never in the link. A win so marked is no new trophy, also when an older week moves yours to the third. In a patch so marked, this week's and last week's squares keep the imported times and threads beside what the records say, also those of a Member who Left.
+    - The quilt is then checked once without news, so a week that friends' records complete right after the import isn't announced.
 
 Importing the same backup twice changes nothing.
 
@@ -255,6 +289,7 @@ Importing the same backup twice changes nothing.
 ## Tests
 
 1. A made-up Crew gives the JSON in `tests/fixtures/story-1.json`. The site gets the same file in `tests/exports`, so a change on either side fails a test.
+   `story-1-quilt.json` is the same for a Crew with a quilt: a finished week with the mission `quests` done and a thread without `by`, a week with an epic, and one not finished. `story-1.json` was released with 3.2.0 and never changes, so its Crew has no quilt.
 2. The link unpacks to that JSON, with only letters an address can hold.
 3. The active Crew is first, left Crews are last and say `left`.
 4. Catches, Rares and goals have names, also for a Member who left.
@@ -288,6 +323,7 @@ For the import:
 19. A damaged second Crew changes nothing in the first.
 20. Two different Spares with the same number keep their own bag item and winner.
 21. A Member Removed in the backup but here now stays. One Removed here stays away, also from the Diary.
+22. The quilt: a wiped disk gives the same one back, and each rule in 13, always imported twice. A backup without a quilt leaves the one here alone.
 
 And for the link: over each limit above, it is still one the site takes, or there is none.
 
