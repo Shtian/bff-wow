@@ -189,6 +189,20 @@ _Avoid_: Last online, last active
 A target the whole Crew reaches together, where every Member's progress counts and nobody is ranked or credited. Built in, as a ladder of ever-higher targets.
 _Avoid_: Challenge, quest, achievement, milestone
 
+**Crew card**:
+The week's nine squares, the same for the whole Crew. Each client draws it from the Crew code and the week, so nothing is sent to agree on it.
+_Avoid_: Bingo, board, challenge
+
+**Square**:
+One place on the Crew card, with one **mission** on it: a small thing to do that week, such as "Hug 5 people". Any Member can do any square.
+_Avoid_: Task, quest (a quest is the game's)
+
+**Patch**:
+A week's Crew card once the week is over, sewn onto the **quilt**.
+
+**Epic**:
+The harder goal that takes the Crew card's middle square one week in four. The card finishes without it.
+
 **Trophy**:
 A Crew goal rung the Crew has reached, an instance it has cleared (the Crew's first Clear of it), or a Rare it has slain (the Crew's first Rare kill of it), kept as a medal on the Trophies tab with when. It's **fresh** for 3 days, while it's still news. The **trophy cabinet** is every trophy: the dungeons and raids, cleared or not, the Rares, slain or not, then the goal rungs by track.
 _Avoid_: Achievement, badge, award

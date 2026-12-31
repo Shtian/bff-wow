@@ -87,6 +87,7 @@ Taking over an id also moves it in this install's Feed entries, clears the compa
 | `legacyPoints`, `generation` | The highest. A higher `generation` fires `crewChanged`, so the channel link moves too |
 | `joinedAt` | The earliest |
 | `playTimes` | An hour counts if either install played it, week by week |
+| `card` | Every square either copy has, week by week, at the earliest time |
 | `crewChat` | The newest `setAt` |
 | `bff` | This install's |
 | `characters`, each one | The one played last. `deaths` as for fish counts |

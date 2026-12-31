@@ -487,6 +487,7 @@ local RECORD_SHAPE = {
   joinedAt = isOptional(isNumber),
   bff = isOptional(isText),
   playTimes = isOptional(ns.PlayTimes.valid),
+  card = isOptional(ns.CrewCard.valid),
   generation = isOptional(isCount),
   crewChat = isOptional(ns.CrewChat.valid),
   legacyPoints = isOptional(isCount),
