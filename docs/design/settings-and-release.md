@@ -156,7 +156,13 @@ Bumpy owns the tag, the GitHub release and its notes. The BigWigs packager only 
 
 When `CF_API_KEY` and `CURSEFORGE_PROJECT_ID` are both set, step 2 runs without `-d` and with `-p <project id>`, so the packager also uploads the zip to CurseForge. That happens before step 4, so a failed CurseForge upload stops the publish with the GitHub release still a draft. If either is missing, the script says so and builds only. The packager also uploads to GitHub, WoWInterface and Wago when it finds their tokens, so the script unsets those: bumpy owns the GitHub release, and BFF isn't on the other two.
 
-On CurseForge the file is a `release` (the build tag `v<version>` has no alpha or beta in it). Its changelog is `CHANGELOG.md` (`manual-changelog`), and its game versions come from the `.toc`'s interfaces: Forever (CurseForge's game version type 88568) for `16001`, retail for `120105`. When CurseForge doesn't list the exact version, the packager picks the closest lower one.
+On CurseForge the file is a `release` (the build tag `v<version>` has no alpha or beta in it). Its changelog is `CHANGELOG.md` (`manual-changelog`) as rewritten for the build (see CurseForge changelog), and its game versions come from the `.toc`'s interfaces: Forever (CurseForge's game version type 88568) for `16001`, retail for `120105`. When CurseForge doesn't list the exact version, the packager picks the closest lower one.
+
+### CurseForge changelog
+
+CurseForge shows bumpy's `<sub>` date as text and puts each bullet on a line above its entry, so `scripts/package.sh` rewrites `CHANGELOG.md` for the build with `scripts/curseforge-changelog.mjs` and puts the checkout's copy back afterwards. It refuses to run while `CHANGELOG.md` has uncommitted changes. The rewritten one, on CurseForge and in the zip, has the newest 10 releases and a link to the full changelog on GitHub. Each release has its date in the heading and its entries under Big update (`major`), New (`minor`) and Improvements and fixes (`patch`), with the title in bold and the detail under it. "Internal:" entries are left out unless they're major, as in What's new.
+
+To see it: `node scripts/curseforge-changelog.mjs < CHANGELOG.md`.
 
 ### Betas
 
@@ -174,7 +180,7 @@ Either way the first job fails unless the repo owner started it (added the label
 For a prerelease version `scripts/package.sh`:
 
 - builds with the tag `v2.17.0-beta-a1b2c3d`, so the `.toc`'s version says so and the packager uploads a CurseForge **beta** file (a tag with "beta" in it). The CurseForge app only offers it to players who chose beta files for BFF; everyone else stays on releases.
-- puts the pending entries at the top of the zip's `CHANGELOG.md` (`scripts/pending-changelog.sh`, from `bumpy status --json` so it reads bump files as bumpy does; it leaves out `none` entries, and "Internal:" ones unless they're major, as What's new does), so CurseForge shows what the beta brings. `ChangelogText.lua` is written first, from the released entries only. The checkout's `CHANGELOG.md` is put back afterwards, so the script refuses to run while it has uncommitted changes.
+- puts the pending entries at the top of the zip's `CHANGELOG.md` (`scripts/pending-changelog.sh`, from `bumpy status --json` so it reads bump files as bumpy does; it leaves out `none` entries, and "Internal:" ones unless they're major, as What's new does), so CurseForge shows what the beta brings. `ChangelogText.lua` is written first, from the released entries only.
 - uploads to CurseForge only, and fails if `CF_API_KEY` or `CURSEFORGE_PROJECT_ID` isn't set. There's no GitHub release to upload to, so WowUp's GitHub source never sees a beta, and no Discord post.
 
 In game, a beta's version isn't `X.Y.Z`, so `Changelog.version` returns nil for it: What's new is off on a beta, and a beta never writes its version to its own record. That's on purpose: friends on the release never hear "BFF 2.17.0 is out" before it is. The flip side: a beta player isn't told "BFF X is out" in chat either, not even for a hotfix released while they're on the beta, since their own version is nil too. The CurseForge app still offers them the release, and after updating, What's new shows everything since the last release they were on. `tests/newer_bff_spec.lua` and `tests/changelog_spec.lua` pin all of this.
