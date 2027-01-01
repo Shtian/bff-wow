@@ -8,9 +8,9 @@ A **Toast** is a third way to show a live Feed entry, next to the chat line: a s
 
 ## What makes a toast
 
-- The same entries as the chat line: other Members' new Feed entries after While you were away has settled (ding, death, new Character, max level, joined, left). Your own events don't toast.
+- The same entries as the chat line: other Members' new Feed entries after While you were away has settled (ding, death, new Character, max level, joined, left). Your own events don't toast, except a weekly mission you finish.
 - Entries that arrive while settling go into the summary, as before, and don't toast.
-- A finished Crew card gets the chat line only. An epic gets both (`docs/design/crew-card.md`).
+- A finished Crew card and an epic get both, whoever finished them. So does each mission you finish yourself, as a notice that isn't a Feed entry (`docs/design/crew-card.md`, News).
 - No events outside the Feed. "Member came online" stays the v2 notification it was.
 - No per-kind settings in v1.
 
@@ -24,7 +24,7 @@ Two independent settings, both on by default. Core fires `feedEntry` when **eith
 - Each toast shows for **10 s** and fades out over the last 0.6 s. Hovering stops its clock, and leaving starts it again where it stopped.
 - **At most 3** at once. The newest sits where toasts are placed and pushes older ones away. They grow downward when placed in the top half of the screen and upward in the bottom half.
 - A burst that doesn't fit (a lockdown flush, the end of combat) fills the free slots and ends in one **"+N more in the Feed"** toast, with a small grey chat bubble. Later entries add to it, and give it its full time again, while it shows. With the screen full and no such toast, entries wait for a slot.
-- **Left-click** opens the panel on the Feed tab. **Right-click** dismisses.
+- **Left-click** opens the panel on the Feed tab, or on the tab the toast is about (`opens`): Spares for a Spare notice, Weekly missions for a mission, an epic or a finished week. **Right-click** dismisses.
 - **Combat:** nothing new shows in combat. Entries wait and show once it ends. Toasts already on screen fade as usual, and clicking one still opens the Feed, since the panel isn't protected.
 - **Turning toasts off** clears those on screen and those waiting.
 - **Sound:** plays when toasts show, at most once every 2 s, on the Master channel so it's heard with game sounds muted. Only toasts play it; the chat line and the While you were away popup stay silent.

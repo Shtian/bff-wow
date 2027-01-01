@@ -55,6 +55,14 @@ local function told(client, kind)
   return list
 end
 
+local function missionsTold(client)
+  local list = {}
+  for _, event in ipairs(client.events) do
+    if event[1] == "missionDone" then list[#list + 1] = event end
+  end
+  return list
+end
+
 local function kept(client, kind)
   local list = {}
   for _, day in ipairs(client.core:feed().days) do
@@ -168,7 +176,7 @@ describe("The Crew card tab", function()
 end)
 
 describe("A finished Crew card", function()
-  it("is one Feed entry without a toast, on every client", function()
+  it("is one Feed entry with a toast, on every client", function()
     local net, clients = newCrew({ "Ann", "Bob" })
     local ann, bob = clients[1], clients[2]
     finishCard(ann, 9)
@@ -179,7 +187,9 @@ describe("A finished Crew card", function()
     for _, client in ipairs(clients) do
       assert.equal(1, #kept(client, "card"))
       assert.is_true(client.core:crewCard().isFinished)
-      for _, event in ipairs(told(client, "card")) do assert.is_false(event[3].toast) end
+      assert.equal(1, #told(client, "card"))
+      assert.same({ chat = true, toast = true }, told(client, "card")[1][3])
+      assert.equal("card", told(client, "card")[1][2].opens)
     end
   end)
 
@@ -246,6 +256,7 @@ describe("An epic", function()
     assert.equal(1, #yours)
     assert.equal(1, #theirs)
     assert.is_true(theirs[1][3].toast)
+    assert.equal("card", theirs[1][2].opens)
     assert.is_truthy(yours[1][2].text:find("^You "))
     assert.is_truthy(theirs[1][2].text:find("^Ann "))
     assert.equal(0, ann.core:crewCard().count)
@@ -276,6 +287,62 @@ describe("An epic", function()
     for _, list in ipairs({ ns.Missions.EPICS, ns.Missions.RAIDS }) do
       for _, mission in ipairs(list) do assert.is_string(mission.done, mission.key) end
     end
+  end)
+end)
+
+describe("A mission you did", function()
+  it("is told to you alone, and isn't a Feed entry", function()
+    local net, clients = newCrew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    finish(ann, 1)
+    net:run(70)
+    local mission = ns.Missions.byKey(ann.core:crewCard().squares[1].key)
+    local events = missionsTold(ann)
+    assert.equal(1, #events)
+    assert.equal(mission.glyph, events[1][2].glyph)
+    assert.is_truthy(events[1][2].text:find(mission.words, 1, true))
+    assert.equal("card", events[1][2].opens)
+    assert.same({ chat = true, toast = true }, events[1][3])
+    assert.same({}, kept(ann, "mission"))
+    assert.same({}, missionsTold(bob))
+  end)
+
+  it("is told when a friend did it first", function()
+    local net, clients = newCrew({ "Ann", "Bob" })
+    finish(clients[2], 1)
+    net:run(70)
+    finish(clients[1], 1)
+    assert.equal(1, #missionsTold(clients[1]))
+  end)
+
+  it("gives way to the news that the week is finished", function()
+    local _, clients = newCrew({ "Ann" })
+    local ann = clients[1]
+    finishCard(ann)
+    assert.equal(1, #told(ann, "card"))
+    assert.equal(7, #missionsTold(ann))
+  end)
+
+  it("gives way to the news of the epic, but not when a friend did the epic first", function()
+    local net, clients = epicCrew({ "Ann", "Bob" })
+    local ann, bob = clients[1], clients[2]
+    finishEpic(ann)
+    net:run(70)
+    assert.same({}, missionsTold(ann))
+    finishEpic(bob)
+    assert.equal(1, #told(bob, "epic"))
+    assert.equal(1, #missionsTold(bob))
+  end)
+
+  it("follows the chat line and toast settings", function()
+    local _, clients = newCrew({ "Ann" })
+    local ann = clients[1]
+    ann.core:setChatLines(false)
+    finish(ann, 1)
+    assert.same({ chat = false, toast = true }, missionsTold(ann)[1][3])
+    ann.core:setToasts(false)
+    finish(ann, 2)
+    assert.equal(1, #missionsTold(ann))
   end)
 end)
 

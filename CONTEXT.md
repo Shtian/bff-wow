@@ -104,7 +104,7 @@ A Member's one-click acknowledgement of another Member's Feed entry. Each kind o
 _Avoid_: Like, emote, kudos
 
 **Live event**:
-A new Feed entry from another Member, a Reaction to one of your entries, or a Spare notice, announced as it happens by a chat line, a Toast or both.
+A new Feed entry from another Member, a Reaction to one of your entries, a Spare notice, or a weekly mission you just finished, announced as it happens by a chat line, a Toast or both.
 _Avoid_: Notification, alert, live news
 
 **Camp**:

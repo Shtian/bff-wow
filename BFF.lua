@@ -179,7 +179,7 @@ local function onCoreEvent(event, arg, more)
     say(MESSAGES[arg]:format(more and (more.crew or more.name) or "the Crew"))
   elseif event == "newerBff" then
     say(arg.text)
-  elseif event == "feedEntry" or event == "reaction" or event == "spare" then
+  elseif event == "feedEntry" or event == "reaction" or event == "spare" or event == "missionDone" then
     if more.chat then chatLine(arg) end
     if more.toast then ns.Toasts.show(arg) end
   elseif event == "pocketCampAnimation" then
