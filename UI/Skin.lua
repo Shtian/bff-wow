@@ -727,9 +727,11 @@ local function look(button)
   Skin.color(button.label, gold and Skin.WARM or enabled and Skin.TEXT or Skin.DIM)
 end
 
+local BUTTON_WIDTH, BUTTON_PAD = 96, 12
+
 function Skin.button(parent, text, onClick, primary)
   local button = CreateFrame("Button", nil, parent)
-  button:SetSize(96, 24)
+  button:SetSize(BUTTON_WIDTH, 24)
   button.primary = primary == true
   button.background = Skin.fill(button, Skin.SECONDARY)
   button.lines = Skin.border(button, Skin.BORDER)
@@ -750,6 +752,10 @@ function Skin.button(parent, text, onClick, primary)
   function button:SetPrimary(on)
     self.primary = on
     look(self)
+  end
+  function button:SetFittedText(words)
+    self:SetText(words)
+    self:SetWidth(math.max(BUTTON_WIDTH, self.label:GetStringWidth() + 2 * BUTTON_PAD))
   end
   return button
 end
@@ -837,6 +843,31 @@ function Skin.editBox(parent, width)
   Skin.fill(box, { 0, 0, 0, 0.35 })
   Skin.border(box, Skin.BORDER)
   box:SetScript("OnEscapePressed", box.ClearFocus)
+  return box
+end
+
+-- WoW: the click that focuses an EditBox places its cursor after OnEditFocusGained,
+-- undoing a selection made there.
+function Skin.linkBox(window, width, url)
+  local box = Skin.editBox(window, width)
+  box:SetFontObject(Skin.fonts.small)
+  box:SetText(url)
+  box:SetCursorPosition(0)
+  box:SetScript("OnTextChanged", function(self, userInput)
+    if userInput then
+      self:SetText(url)
+      self:HighlightText()
+    end
+  end)
+  -- WoW: script handlers pass their own arguments, which HighlightText reads as start and stop.
+  local function selectAll(self) self:HighlightText() end
+  box:SetScript("OnEditFocusGained", selectAll)
+  box:SetScript("OnMouseUp", selectAll)
+  box:SetScript("OnEditFocusLost", function(self)
+    self:HighlightText(0, 0)
+    self:SetCursorPosition(0)
+  end)
+  box:SetScript("OnEscapePressed", function() window:Hide() end)
   return box
 end
 

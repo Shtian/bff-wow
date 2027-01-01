@@ -53,11 +53,11 @@ local function drawHeadline(headline, y, width)
     headlinePlate = ns.Headline.new(view.content, { left = 14, right = 10, hasButton = true })
     light(headlinePlate)
   end
-  headlinePlate:Draw(headline, width, HEADLINE_HEIGHT)
+  local height = headlinePlate:Draw(headline, width, HEADLINE_HEIGHT)
   headlinePlate:ClearAllPoints()
   headlinePlate:SetPoint("TOPLEFT", view.content, "TOPLEFT", INSET, y)
   headlinePlate:Show()
-  return y - HEADLINE_HEIGHT - HEADLINE_GAP
+  return y - height - HEADLINE_GAP
 end
 
 local function createPlate()

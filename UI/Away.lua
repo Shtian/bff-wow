@@ -157,6 +157,7 @@ local function create()
   frame.changes = Skin.button(frame, "What's new", function() openPage("whatsnew") end)
   frame.changes:SetPoint("RIGHT", frame.open, "LEFT", -8, 0)
   frame.dismiss = Skin.button(frame, "Dismiss", function() frame:Hide() end)
+  frame.dismiss:SetPoint("RIGHT", frame.open, "LEFT", -8, 0)
   frame.count = Skin.label(frame, "small", Skin.MUTED)
   frame.count:SetPoint("LEFT", frame, "BOTTOMLEFT", INSET, INSET + 12)
   frame.back = Skin.button(frame, "Previous", function() drawPage(frame.first - frame.stories.pageSize) end)
@@ -180,8 +181,7 @@ end
 local function drawHeadline(update)
   frame.hero:Hide()
   frame.camp:Draw(nil)
-  frame.headlineHero:Draw(update.headline, WIDTH - 2, HERO_HEIGHT, update.lines[2])
-  return HERO_HEIGHT, true
+  return frame.headlineHero:Draw(update.headline, WIDTH - 2, HERO_HEIGHT, update.lines[2]), true
 end
 
 local function drawHero(summary)
@@ -440,10 +440,9 @@ end
 
 local function drawButtons(updateOnly, headlineOnly)
   frame.opens = headlineOnly and frame.headline.page or updateOnly and "whatsnew" or "feed"
-  frame.open:SetText(headlineOnly and frame.headline.button or updateOnly and "What's new" or "Open Feed")
+  frame.open:SetFittedText(headlineOnly and frame.headline.button or updateOnly and "What's new" or "Open Feed")
   frame.changes:SetShown(headlineOnly)
-  frame.dismiss:ClearAllPoints()
-  frame.dismiss:SetPoint("RIGHT", headlineOnly and frame.changes or frame.open, "LEFT", -8, 0)
+  frame.dismiss:SetShown(not headlineOnly)
 end
 
 local function drawStoryRow(story)

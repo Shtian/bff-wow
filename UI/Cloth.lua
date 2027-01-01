@@ -19,12 +19,15 @@ local QUILT_CLOTH = "Interface\\AddOns\\BFF\\Media\\QuiltCloth"
 local TASSEL = "Interface\\AddOns\\BFF\\Media\\Tassel"
 local TILE_ART = 8
 local STITCH_WIDE = 2
+local QUILT_EDGE = { side = 4, top = 5 }
+local QUILT_PITCH = PATCH_ART + 1
+local HEM_INSET = 4
+local HEM_STITCHES = { 0.65, 0.32, 0.24, 1 }
 local OWN_COLOURS = { fire = true, epic = true }
 
 Cloth.WEAVE = WEAVE
 Cloth.moves = true
 Cloth.PATCH_ART = PATCH_ART
-Cloth.TASSEL_ART = TILE_ART
 
 local function threadColor(thread)
   local r, g, b = Skin.classColor(thread.class)
@@ -133,13 +136,29 @@ local function layTiles(texture, columns, rows, unit, mirrored)
   texture:SetTexCoord(mirrored and across or 0, mirrored and 0 or across, 0, rows / TILE_ART)
 end
 
+function Cloth.patchesAcross(width, unit)
+  local ends = 2 * (QUILT_EDGE.side + TILE_ART) - 1
+  return math.max(1, math.floor((width / unit - ends) / QUILT_PITCH))
+end
+
+function Cloth.cutCalico(calico, column, row, unit)
+  Cloth.cut(calico, (column + row) % 2 == 0 and "calico" or "calicoTwo")
+  calico:SetSize(PATCH_ART * unit, PATCH_ART * unit)
+end
+
 function Cloth.blanket(parent)
   local blanket = CreateFrame("Frame", nil, parent)
   Skin.snapToPixels(blanket)
   blanket.cloth = tiled(blanket, QUILT_CLOTH, "BACKGROUND", 1)
   blanket.left = tiled(blanket, TASSEL, "BACKGROUND", 1)
   blanket.right = tiled(blanket, TASSEL, "BACKGROUND", 1)
-  function blanket:Lay(columns, rows, unit)
+  blanket.hem = CreateFrame("Frame", nil, blanket)
+  blanket.hem:SetAllPoints(blanket.cloth)
+  blanket.stitches = Cloth.stitches(blanket.hem, HEM_INSET)
+  function blanket:Lay(patchesAcross, patchesDown, unit)
+    local columns = patchesAcross * QUILT_PITCH - 1 + 2 * QUILT_EDGE.side
+    local rows = patchesDown * QUILT_PITCH - 1 + 2 * QUILT_EDGE.top
+    self.unit = unit
     self:SetSize((columns + 2 * TILE_ART) * unit, rows * unit)
     layTiles(self.cloth, columns, rows, unit)
     self.cloth:SetPoint("TOPLEFT", TILE_ART * unit, 0)
@@ -149,6 +168,14 @@ function Cloth.blanket(parent)
     self.left:SetPoint("TOPLEFT", 0, top)
     layTiles(self.right, TILE_ART, tassels, unit)
     self.right:SetPoint("TOPRIGHT", 0, top)
+    self.stitches:Draw(columns * unit, rows * unit, 1, HEM_STITCHES)
+    return (columns + 2 * TILE_ART) * unit, rows * unit
+  end
+  function blanket:Place(piece, column, row)
+    piece:ClearAllPoints()
+    piece:SetPoint("TOPLEFT", (QUILT_EDGE.side + TILE_ART + column * QUILT_PITCH) * self.unit,
+      -(QUILT_EDGE.top + row * QUILT_PITCH) * self.unit)
+    piece:Show()
   end
   return blanket
 end

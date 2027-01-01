@@ -23,9 +23,6 @@ local NARROW = {
 local NARROW_BELOW = 130
 local FOOT = 26
 local STITCH_INSET = 3
-local QUILT_EDGE = { side = 4, top = 5 }
-local QUILT_PITCH = Cloth.PATCH_ART + 1
-local HEM_INSET = 4
 local NEEDLE = { x = 19, y = 5, width = 14, height = 13 }
 local QUILT_ROWS = 2
 local QUILT_UNIT = 2
@@ -33,7 +30,6 @@ local OPEN_GREY, OPEN_SHADE = 0.55, 0.85
 local CLOTH_ALPHA = 0.7
 local EPIC_OPEN = Skin.alpha(GOLD, 0.45)
 local STITCHES = Skin.alpha(Skin.WARM, 0.9)
-local QUILT_STITCHES = { 0.65, 0.32, 0.24, 1 }
 
 local REVEAL = { wait = 0.35, every = 0.42, cloth = 0.65, stitchAt = 0.45, stitch = 0.55, tickAt = 0.95, tick = 0.25, ends = 1.25 }
 local SETTLED = 1e6
@@ -280,9 +276,6 @@ end
 
 local function createQuilt()
   local quilt = Cloth.blanket(view.content)
-  quilt.hem = CreateFrame("Frame", nil, quilt)
-  quilt.hem:SetAllPoints(quilt.cloth)
-  quilt.stitches = Cloth.stitches(quilt.hem, HEM_INSET)
   quilt.needle = CreateFrame("Frame", nil, quilt)
   local needle = Cloth.texture(quilt.needle, "OVERLAY")
   needle:SetAllPoints()
@@ -294,21 +287,11 @@ local function drawQuilt(card, width, y)
   view.quilt = view.quilt or createQuilt()
   local quilt = view.quilt
   local unit = Skin.artUnit(view, QUILT_UNIT)
-  local size, pitch = Cloth.PATCH_ART * unit, QUILT_PITCH * unit
-  local ends = 2 * (QUILT_EDGE.side + Cloth.TASSEL_ART) - 1
-  local columns = math.max(1, math.floor((width / unit - ends) / QUILT_PITCH))
+  local columns = Cloth.patchesAcross(width, unit)
   local sewn = #card.quilt + 1
   local rows = math.max(QUILT_ROWS, math.ceil(sewn / columns))
-  local tall = rows * QUILT_PITCH - 1 + 2 * QUILT_EDGE.top
-  quilt:Lay(columns * QUILT_PITCH - 1 + 2 * QUILT_EDGE.side, tall, unit)
-  quilt:SetPoint("TOPLEFT", INSET + math.floor((width - quilt:GetWidth()) / 2), y)
-  quilt.stitches:Draw(quilt.cloth:GetWidth(), tall * unit, 1, QUILT_STITCHES)
-  local left, top = (QUILT_EDGE.side + Cloth.TASSEL_ART) * unit, QUILT_EDGE.top * unit
-  local function place(piece, column, row)
-    piece:ClearAllPoints()
-    piece:SetPoint("TOPLEFT", left + column * pitch, -top - row * pitch)
-    piece:Show()
-  end
+  local wide, tall = quilt:Lay(columns, rows, unit)
+  quilt:SetPoint("TOPLEFT", INSET + math.floor((width - wide) / 2), y)
   for i = 1, rows * columns do
     local column, row = (i - 1) % columns, math.floor((i - 1) / columns)
     if i <= sewn then
@@ -317,13 +300,12 @@ local function drawQuilt(card, width, y)
       patch.patch, patch.unit = card.quilt[i] or card.current, unit
       if card.quilt[i] then patch:Draw(card.quilt[i], unit) end
       patch:SetParent(quilt)
-      place(patch, column, row)
+      quilt:Place(patch, column, row)
     else
       local calico = calicos[i - sewn] or Cloth.texture(quilt, "ARTWORK", 1)
       calicos[i - sewn] = calico
-      Cloth.cut(calico, (column + row) % 2 == 0 and "calico" or "calicoTwo")
-      calico:SetSize(size, size)
-      place(calico, column, row)
+      Cloth.cutCalico(calico, column, row, unit)
+      quilt:Place(calico, column, row)
     end
   end
   view.current = patches[sewn]
@@ -332,7 +314,7 @@ local function drawQuilt(card, width, y)
   quilt.needle:SetPoint("TOPLEFT", view.current, NEEDLE.x * unit, -NEEDLE.y * unit)
   Skin.hideFrom(patches, sewn + 1)
   Skin.hideFrom(calicos, rows * columns - sewn + 1)
-  return y - tall * unit
+  return y - tall
 end
 
 local function showProgress()

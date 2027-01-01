@@ -61,6 +61,7 @@ Core/Diary.lua
 Core/Where.lua
 Core/Doing.lua
 Core/WhatsNew.lua
+Core/Greeting.lua
 Core/Stray.lua
 Core/Pocket.lua
 Core/Slots.lua
@@ -116,6 +117,7 @@ UI/ProfessionsTab.lua
 UI/DungeonsTab.lua
 UI/QuestsTab.lua
 UI/CatchesTab.lua
+UI/QuiltPicture.lua
 UI/Headline.lua
 UI/WhatsNewTab.lua
 UI/ImportBackup.lua
@@ -128,6 +130,8 @@ UI/MapPins.lua
 UI/AwaySheet.lua
 UI/AwayScene.lua
 UI/Away.lua
+UI/GatheringScene.lua
+UI/GreetingWindow.lua
 UI/ToastQueue.lua
 UI/Toasts.lua
 UI/Report.lua
