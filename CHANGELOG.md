@@ -97,6 +97,19 @@
 
 
 
+
+## 3.6.0
+<sub>2027-01-01</sub>
+
+- *(minor)*
+  A New Year thank you and a boat trip for your Crew.
+
+  The first time you log in after updating, you'll find a note from me and a link to All of us. Sail past the isles, count hats on the beach or leaf through the almanac.
+- *(patch)*
+  The popup about Weekly missions looks right.
+
+  Its button is now wide enough for its words, and a small quilt fills the empty space beside the text. The same goes for the top of What's new.
+
 ## 3.5.1
 <sub>2026-12-31</sub>
 
