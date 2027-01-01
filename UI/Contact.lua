@@ -16,31 +16,6 @@ local LINKS = {
 
 local frame
 
--- WoW: the click that focuses an EditBox places its cursor after OnEditFocusGained,
--- undoing a selection made there.
-local function linkBox(parent, url)
-  local box = ns.Skin.editBox(parent, WIDTH - 2 * INSET)
-  box:SetFontObject(ns.Skin.fonts.small)
-  box:SetText(url)
-  box:SetCursorPosition(0)
-  box:SetScript("OnTextChanged", function(self, userInput)
-    if userInput then
-      self:SetText(url)
-      self:HighlightText()
-    end
-  end)
-  -- WoW: script handlers pass their own arguments, which HighlightText reads as start and stop.
-  local function selectAll(self) self:HighlightText() end
-  box:SetScript("OnEditFocusGained", selectAll)
-  box:SetScript("OnMouseUp", selectAll)
-  box:SetScript("OnEditFocusLost", function(self)
-    self:HighlightText(0, 0)
-    self:SetCursorPosition(0)
-  end)
-  box:SetScript("OnEscapePressed", function() frame:Hide() end)
-  return box
-end
-
 local function create()
   local Skin = ns.Skin
   frame = Skin.window("BFFContact", WIDTH, "Get in touch")
@@ -58,7 +33,7 @@ local function create()
     local label = Skin.label(frame, "small", Skin.MUTED)
     label:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -gap)
     label:SetText(link.label)
-    local box = linkBox(frame, link.url)
+    local box = Skin.linkBox(frame, WIDTH - 2 * INSET, link.url)
     box:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -4)
     above, gap = box, 10
   end

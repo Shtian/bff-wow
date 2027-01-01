@@ -224,7 +224,7 @@ local function stoodOn(self, mapId)
   if character then self.session.diary:zone(guid, self.now(), mapId, character.level) end
 end
 
-local announce, shareWhere, shareDoing, awaySummary, tellNewerBff, settingIn, changedSettings, labelOf
+local announce, shareWhere, shareDoing, greet, awaySummary, tellNewerBff, settingIn, changedSettings, labelOf
 
 local function becameOneMember(self, folded)
   for _, id in ipairs({ folded.stays, folded.goes }) do
@@ -274,7 +274,7 @@ local function crewHost(self)
       shareDoing(self)
     end,
     settled = function()
-      awaySummary(self)
+      if not greet(self) then awaySummary(self) end
       tellNewerBff(self)
     end,
     newerBff = function() tellNewerBff(self) end,
@@ -351,6 +351,7 @@ function Core.new(deps)
   self.host = crewHost(self)
   openSession(self, self.slots.openedId, self.initialLogin, not self.initialLogin)
   self.whatsNewState = ns.WhatsNew.new(self.account, deps.version, deps.changelog, fresh)
+  self.greeting = ns.Greeting.new(self.account, fresh)
   self.storyNews = ns.StoryNews.new(self.account, fresh)
   self.cardBadge = ns.NewBadge.new(self.account, "weeklyMissions", fresh)
   self:raiseGeneration()
@@ -1021,6 +1022,38 @@ local function sendAway(self, summary)
   summary.date = ns.Text.dateRange(summary.earliest or now, now, self.utcOffset)
   self.listener("awaySummary", summary)
   self.listener("changed")
+end
+
+local function sendGreeting(self, greeting, faction)
+  local sent = { place = ns.Greeting.place(faction), members = self:setting("camp") and ns.Greeting.gathering(shownRows(self, self.now())) or {} }
+  for key, value in pairs(greeting) do sent[key] = value end
+  self.listener("greeting", sent)
+end
+
+function greet(self)
+  local greeting = self.greeting:due(self.now())
+  if not greeting then return false end
+  if not self:isAwayPopupOn() then
+    self.greeting:said()
+    return false
+  end
+  self.newsWaits = true
+  sendGreeting(self, greeting, self.facts.faction)
+  return true
+end
+
+function Core:greetingShown()
+  if self.newsWaits then self.greeting:said() end
+end
+
+function Core:greetingClosed()
+  if not self.newsWaits then return end
+  self.newsWaits = nil
+  awaySummary(self)
+end
+
+function Core:previewGreeting(faction)
+  sendGreeting(self, ns.Greeting.NEW_YEAR, faction or self.facts.faction)
 end
 
 function awaySummary(self)

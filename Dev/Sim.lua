@@ -1360,6 +1360,13 @@ local function showRares(rest)
   end
 end
 
+local function sampleHeadline(version, headline, more)
+  return {
+    title = "BFF UPDATED TO " .. version, lines = { headline.title }, more = more,
+    headline = ns.WhatsNew.headlineFor(headline, version),
+  }
+end
+
 local SAMPLE_UPDATES = {
   [""] = {
     title = "BFF UPDATED TO 2.16.1",
@@ -1376,15 +1383,8 @@ local SAMPLE_UPDATES = {
       .. " The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold and Shaper's Terrace." },
     more = "4 more changes",
   },
-  story = {
-    title = "BFF UPDATED TO 3.2.0",
-    lines = { ns.WhatsNew.HEADLINES[1].title },
-    more = "3 more changes",
-    headline = {
-      over = "NEW IN BFF 3.2.0", title = ns.WhatsNew.HEADLINES[1].title, text = ns.WhatsNew.HEADLINES[1].text,
-      button = ns.WhatsNew.HEADLINES[1].button, page = ns.WhatsNew.HEADLINES[1].page, hasGlobe = true,
-    },
-  },
+  story = sampleHeadline("3.2.0", ns.WhatsNew.HEADLINES[1], "3 more changes"),
+  missions = sampleHeadline("3.5.0", ns.WhatsNew.HEADLINES[2], "9 more changes"),
   major = {
     title = "BFF UPDATED TO 3.0.0",
     lines = { "BFF now talks to your Crew in a new way.", "Make sure the whole Crew updates too" },
@@ -1495,7 +1495,7 @@ SlashCmdList.BFFDEV = function(input)
     local withNews = rest:match("^news%f[%A]") ~= nil
     local sample = SAMPLE_UPDATES[withNews and rest:match("^news%s*(.-)$") or rest]
     if not sample then
-      return print("BFF dev: /bffdev update [news] [more/long/story/major]")
+      return print("BFF dev: /bffdev update [news] [more/long/story/missions/major]")
     end
     if not withNews then return ns.core:previewAwayUpdate(sample) end
     if not Sim.away(ns.core) then
@@ -1505,6 +1505,7 @@ SlashCmdList.BFFDEV = function(input)
     print("BFF dev: you were away; the popup shows the sample update with the news once sync settles (about 10 s).")
     return
   end
+  if command == "greeting" then return ns.core:previewGreeting(({ alliance = "Alliance", horde = "Horde" })[rest]) end
   if command == "toast" then
     for i = 1, tonumber(count) or 1 do
       ns.Toasts.show(SAMPLE_TOASTS[(i - 1) % #SAMPLE_TOASTS + 1])

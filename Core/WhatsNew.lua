@@ -11,12 +11,12 @@ WhatsNew.HEADLINES = {
   {
     change = "Our story:", title = "Your Crew has a story now",
     text = "Watch it unfold on a map, day by day, and light your Crew's fire on the globe.",
-    button = "Open Our story", page = "story", hasGlobe = true,
+    button = "Open Our story", page = "story", picture = "globe",
   },
   {
-    change = "Weekly missions:", title = "Your Crew has missions now",
+    change = "Weekly missions:", title = "Your Crew has missions",
     text = "Eight small things to do each week. Anyone can do any of them, and every week becomes a patch on your Crew's quilt.",
-    button = "Open Weekly missions", page = "card",
+    button = "Open Weekly missions", page = "card", picture = "quilt",
   },
 }
 local KIND_NAMES = { major = "Big change", minor = "New feature", patch = "Small change or fix" }
@@ -90,16 +90,18 @@ local function headlineOf(entry)
   end
 end
 
+function WhatsNew.headlineFor(headline, version)
+  return {
+    over = "NEW IN BFF " .. version, title = headline.title, text = headline.text, button = headline.button,
+    page = headline.page, picture = headline.picture,
+  }
+end
+
 local function newestHeadline(releases)
   for _, release in ipairs(releases) do
     for _, entry in ipairs(release.entries) do
       local found = headlineOf(entry)
-      if found then
-        return {
-          over = "NEW IN BFF " .. release.version, title = found.title, text = found.text, button = found.button,
-          page = found.page, hasGlobe = found.hasGlobe,
-        }, found.change
-      end
+      if found then return WhatsNew.headlineFor(found, release.version), found.change end
     end
   end
 end

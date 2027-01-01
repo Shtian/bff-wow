@@ -22,14 +22,29 @@ What's new shows only what players notice. It leaves out internal entries, and a
 - **A fresh install** (empty saved data) starts with the version installed seen: there's nothing to catch up on.
 - **Saved data from before What's new** starts with the release before the one installed seen, so only that release is new.
 - **A visit:** opening What's new marks every change seen at once. The releases that were new stay marked until the view is left, as the Feed's New entries do, so you can read them.
-- **While you were away** says it once per update (`db.changesTold`), after a login once sync has settled. An update with no other news still opens the popup, with only that section. With Camp on, your Character sits by the fire in the seasonal illustration. Short notes appear beside the fire with the remaining change count in the footer. Longer notes sit below the picture at full width. With the popup turned off, only the dot says it, and the update counts as told: turning the popup back on doesn't bring up an old one. When the update is the popup's only section, its primary button is What's new rather than Open Feed, and the small What's new button by the section label is hidden. An update with a headline says that first ([below](#the-headline)). `/bffdev update [more/long/story/major]` (dev checkout only) opens that popup with sample update text, since a dev checkout has no changelog text. `/bffdev update news [more/long/story/major]` instead does what the console's **Away** button does and puts the sample update in that popup, under the news.
+- **While you were away** says it once per update (`db.changesTold`), after a login once sync has settled. An update with no other news still opens the popup, with only that section. With Camp on, your Character sits by the fire in the seasonal illustration. Short notes appear beside the fire with the remaining change count in the footer. Longer notes sit below the picture at full width. With the popup turned off, only the dot says it, and the update counts as told: turning the popup back on doesn't bring up an old one. When the update is the popup's only section, its primary button is What's new rather than Open Feed, and the small What's new button by the section label is hidden. An update with a headline says that first ([below](#the-headline)). `/bffdev update [more/long/story/missions/major]` (dev checkout only) opens that popup with sample update text, since a dev checkout has no changelog text. `/bffdev update news [more/long/story/missions/major]` instead does what the console's **Away** button does and puts the sample update in that popup, under the news.
 
 ## The headline
 
-A release can have one feature worth opening at once. `WhatsNew.HEADLINES` has its title, sentence, button and page, whether the globe stands beside it (`hasGlobe`, only for Our story), and the start of the change's title that it belongs to ("Our story:"). The title in the bump file stays an ordinary sentence, so nothing odd shows in `CHANGELOG.md` or on Discord. If several new releases have one, only the newest is used.
+A release can have one feature worth opening at once. `WhatsNew.HEADLINES` has its title, sentence, button and page, the picture beside it (`picture`: `globe` for Our story, `quilt` for Weekly missions), and the start of the change's title that it belongs to ("Our story:"). The title in the bump file stays an ordinary sentence, so nothing odd shows in `CHANGELOG.md` or on Discord. If several new releases have one, only the newest is used.
 
 - **What's new** shows it on a lit plate above everything else, while its release is new on that visit.
-- **While you were away** says it once (`db.headlineTold`, apart from `changesTold`, so the next small update has its own line). Alone, it takes the picture's place and the gold button opens its page, with What's new beside it. With other news it is the first line of the update's band, with a small button to the page. With the popup turned off it counts as said.
+- **While you were away** says it once (`db.headlineTold`, apart from `changesTold`, so the next small update has its own line). Alone, it takes the picture's place and the gold button opens its page, with What's new beside it and no Dismiss (the window's close button does that). With other news it is the first line of the update's band, with a small button to the page. With the popup turned off it counts as said.
+
+## The New Year greeting
+
+A note to the players, not about a change: their own Crew round a fire under fireworks, a thank you for feedback and bug reports, and the link to **All of us** (`https://bffcamp.com/together`) in a box to copy. `Core/Greeting.lua` has the words and when it's said, and `UI/GreetingWindow.lua` the window. `UI/GatheringScene.lua` draws the picture: the backdrop (`Media/NewYear.tga`, two of 240×100 art pixels under each other in a 256×256 sheet, drawn at 2 units each), the Camp's fire and a figure per Member, who wave and hop now and then.
+
+- **Where:** outside Ironforge for the Alliance and Orgrimmar for the Horde, by the Character you're playing (`Greeting.place`).
+- **Who is there:** everyone the Roster shows, awake even when offline, you first, then online Members, then the most recently seen, 15 at most. With the Camp turned off there is only the fire.
+- **Seats** (`Greeting.seats`): up to 4 sit in one row with their pets; 5 and 6 in two rows; from 7 the figures are a size smaller. Nobody has a pet from 5, since there's no room.
+
+- **Only in a Crew:** sync settles only there. Someone without a Crew isn't told, and it isn't counted as said.
+- **Said once** per account (`db.greetingSaid`, the greeting's key), in January 2027 only, after a login once sync has settled. It counts as said once its window is open (`greetingShown()`), so a game closed in combat before that says it at the next login.
+- **Not on a fresh install:** they haven't sent any feedback yet.
+- **With the popup turned off** it isn't shown, and counts as said.
+- **Before the news:** Core makes While you were away's summary only when the greeting closes (`greetingClosed()`), so closing the game while reading it loses no news. That comes a frame after the window closes, so the Escape that closed it can't close both. In combat both wait until it ends, and `greetingClosed()` waits too.
+- `/bffdev greeting [alliance/horde]` opens it (dev checkout only), without counting it as said.
 
 ## The view
 

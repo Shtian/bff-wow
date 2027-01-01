@@ -164,6 +164,10 @@ local function candidates(rows, onlineOnly, sleepers)
   return seated
 end
 
+function Camp.everyone(rows)
+  return candidates(rows)
+end
+
 local function news(entries, now)
   local graves, sparks, total = {}, {}, 0
   for _, entry in ipairs(entries) do

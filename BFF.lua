@@ -85,7 +85,7 @@ local function chatLine(entry)
   say(text)
 end
 
-local pendingAway
+local pendingGreeting, pendingAway, newsPending
 local eventFrame = CreateFrame("Frame")
 
 local function showAway(summary)
@@ -94,6 +94,24 @@ local function showAway(summary)
     eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
   else
     ns.Away.show(summary)
+  end
+end
+
+local function greetingClosed()
+  if InCombatLockdown() then
+    newsPending = true
+    eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+  else
+    ns.core:greetingClosed()
+  end
+end
+
+local function showGreeting(greeting)
+  if InCombatLockdown() then
+    pendingGreeting = greeting
+    eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+  else
+    ns.GreetingWindow.show(greeting, function() ns.core:greetingShown() end, greetingClosed)
   end
 end
 
@@ -174,6 +192,8 @@ local function onCoreEvent(event, arg, more)
     ns.Panel.petCue(arg)
     ns.Away.petCue(arg)
     ns.PocketCamp.petCue(arg)
+  elseif event == "greeting" then
+    showGreeting(arg)
   elseif event == "awaySummary" then
     showAway(arg)
   elseif event == "spareGone" then
@@ -339,9 +359,11 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     end
   elseif event == "PLAYER_REGEN_ENABLED" then
     eventFrame:UnregisterEvent("PLAYER_REGEN_ENABLED")
-    local summary = pendingAway
-    pendingAway = nil
-    if summary then ns.Away.show(summary) end
+    local greeting, summary, news = pendingGreeting, pendingAway, newsPending
+    pendingGreeting, pendingAway, newsPending = nil, nil, nil
+    if greeting then showGreeting(greeting) end
+    if summary then showAway(summary) end
+    if news then greetingClosed() end
   end
 end)
 
