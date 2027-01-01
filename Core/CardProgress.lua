@@ -378,6 +378,5 @@ function CardProgress:markDone()
     for _, key in ipairs(new) do changed = CrewCard.markDone(record, week, key, self.now()) or changed end
     return changed
   end)
-  if marked then return new, week end
-  return nil
+  return marked and new or nil
 end

@@ -296,7 +296,7 @@ describe("A mission you did", function()
     local ann, bob = clients[1], clients[2]
     finish(ann, 1)
     net:run(70)
-    local mission = ns.Missions.byKey(ann.core:crewCard().squares[1].key)
+    local mission = ann.core:crewCard().squares[1]
     local events = missionsTold(ann)
     assert.equal(1, #events)
     assert.equal(mission.glyph, events[1][2].glyph)
@@ -332,6 +332,31 @@ describe("A mission you did", function()
     finishEpic(bob)
     assert.equal(1, #told(bob, "epic"))
     assert.equal(1, #missionsTold(bob))
+  end)
+
+  it("gives way to the epic's news when one moment does both", function()
+    local _, clients = epicCrew({ "Ann" })
+    local ann = clients[1]
+    local card = ann.core.session.card
+    local epic, other = ann.core:crewCard().squares[MIDDLE].key, ann.core:crewCard().squares[1].key
+    card.of = function(_, asked) return (asked == epic or asked == other) and 1e6 or 0 end
+    ann.core.session:cardProgress("count", "nothing")
+    assert.equal(1, #told(ann, "epic"))
+    assert.same({}, missionsTold(ann))
+  end)
+
+  it("is still told when it finishes the week before sync settles", function()
+    local net, clients = newCrew({ "Ann", "Bob" })
+    local ann = clients[1]
+    finishCard(ann, 9)
+    net:run(70)
+    ann:logout()
+    net:step(net:now() + 600)
+    ann:login()
+    local before = #missionsTold(ann)
+    finish(ann, 9)
+    assert.same({}, told(ann, "card"))
+    assert.equal(1, #missionsTold(ann) - before)
   end)
 
   it("follows the chat line and toast settings", function()

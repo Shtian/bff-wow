@@ -106,7 +106,7 @@ Display name and Look aren't in the list: they're part of your Member record and
 
 The panel's size and position (`panelPlace`, #109) is saved through Core, not the game's window-layout cache, which is applied before the panel is created. `setPanelPlace(width, height, left, top)` saves where a move or resize left it, `resetPanelPlace()` goes back to the default, and `panelPlace(screenWidth, screenHeight)` says where it opens on this screen: shrunk to fit and moved onto it, with nil `left` and `top` for centred. The grip in the panel's bottom right corner resizes it (double-click resets), and the Settings page has its Reset under Notifications and display, greyed out while the panel is at its default.
 
-Core also decides where each Live event goes: `feedEntry`, `reaction`, `spare` and `missionDone` carry `outlets = { chat, toast }` from the chat-line and toast settings, and App shows them as told. With both off nothing is announced or marked seen, so they wait for While you were away.
+Core also decides where each Live event goes: `feedEntry`, `reaction`, `spare` and `missionDone` carry `outlets = { chat, toast }` from the chat-line and toast settings, and App shows them as told. With both off nothing is announced or marked seen, so they wait for While you were away, except `missionDone`, which isn't kept.
 
 ## Releases
 
