@@ -98,6 +98,13 @@
 
 
 
+
+## 3.7.0
+<sub>2027-01-02</sub>
+
+- *(minor)*
+  Weekly missions now pop up as they happen: a toast and a chat line when you finish one, and a toast when the Crew finishes the whole week. Click it to open Weekly missions.
+
 ## 3.6.0
 <sub>2027-01-01</sub>
 
