@@ -60,7 +60,7 @@ Core (Feed) builds each entry's text, so the popup, the Feed tab and the chat li
 
 A rare find reads like a game item link, not gold: `itemLook` (Core's creation option, `Skin.itemLook` in game) gives the item's name in its quality colour, its icon and its quality colour for the picture's faded edge. Until the game has the item cached, the text uses the English name and the picture a fish.
 
-The Crew card makes two Crew-wide entries, with no Member and no Reaction: `card` when it's finished, with a chat line but no toast, and `epic` when the epic is done, with both. A single square isn't an entry: While you were away counts the ones you missed in one line ("3 weekly missions done by Simone and Simbad"), after everything else. See `docs/design/crew-card.md`.
+The Crew card makes two Crew-wide entries, with no Member and no Reaction: `card` when it's finished and `epic` when the epic is done, each with a chat line and a toast. A single square isn't an entry: While you were away counts the ones you missed in one line ("3 weekly missions done by Simone and Simbad"), after everything else. See `docs/design/crew-card.md`.
 
 ## Storage
 
@@ -125,7 +125,7 @@ Kept deep: Core decides what is seen and what the settings allow, so UI and App 
   - `initialLogin`: `isInitialLogin` from `PLAYER_ENTERING_WORLD`. A reload already creates a new Core, so no input method is needed.
   - `maxLevel`: from `GetMaxLevelForPlayerExpansion()`. The summary passes it on for the popup's level bars.
 - **Listener events:**
-  - `feedEntry(entry)`: fires only when the chat-line setting is on, and Core marks the entry as seen as it fires. App prints `entry.text`.
+  - `feedEntry(entry, outlets)`: fires when chat lines or toasts are on, and Core marks the entry as seen as it fires. App shows it where `outlets` says.
   - `awaySummary(summary)`: fires once per initial login when the summary has settled, only when the popup setting is on and the summary isn't empty. Core marks those entries as seen as it fires. App waits for combat to end and then shows it.
   - `rowsChanged` is renamed to **`changed`**: "re-read whatever you show". The panel, the Feed tab and the minimap badge all redraw from it, so the Feed needs no redraw event of its own.
 - **Read:** `feed()` returns the Feed tab's entries grouped by day, plus the unseen count. Each day has its finished title, and each entry a `highlight` flag (the news, in gold) and a `new` flag (New in the open Feed visit).
@@ -139,7 +139,7 @@ Kept deep: Core decides what is seen and what the settings allow, so UI and App 
 - D joins a Crew that already has A, B and C at various levels: D's Feed stays empty, and A, B and C each get one "D joined the Crew".
 - B returns after 200 days offline, so C pruned B's record at 180 days: C makes no "joined" entry.
 - A dings while C is in lockdown; C gets one chat line when the DATA arrives after lockdown clears, and the entry isn't in C's next summary.
-- With chat lines off, A's ding stays unseen and shows in C's next summary.
+- With chat lines and toasts off, A's ding stays unseen and shows in C's next summary.
 - `/reload` after login shows no second summary.
 - A Removed Member's entries disappear from `feed()`.
 - A crash lowers A's death count: no entry on any client.

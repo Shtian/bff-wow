@@ -180,7 +180,7 @@ To build: move the fills from `prototypes/crew-card/glyphs.js` into `GLYPHS` in 
 - **What's new is sewn on when you open the tab:** the missions done since you last looked, and the newest patch you haven't seen sewn on, usually last week's, also when a friend's news filled it late. What you last saw stays on this computer (`looked` in the saved quilt).
 - **The quilt is a whole blanket from the first week:** calico squares wait where patches will go, so it never looks like an empty bag, which the first two betas did. This week's patch has the needle still in it, and no outline. The look was picked in four rounds in `prototypes/crew-card-quilt.html`.
 - **The quilt starts with the first week somebody did something,** so nobody's first patch is a blank one. A quiet week after that is still sewn on, in linen.
-- **News.** A finished card is one Crew-wide Feed entry, without a toast. An epic gets the toast. A single square is only a line in While you were away.
+- **News.** A finished card and an epic are each one Crew-wide Feed entry, with a chat line and a toast. A mission you finish yourself gets a chat line and a toast too, only for you and only on the computer that saw you do it, also when a friend did it first; it's no Feed entry (Core's `missionDone`). When the same moment finishes the week or does the epic, only that news is told. Before sync settles that news waits for While you were away, so the mission is told. A friend's single square is only a line in While you were away. Clicking any of these toasts opens the tab.
 - **Trophies.** At 1, 3, 5, 10, 25 and 50 finished cards, and one for the first of each epic. Trophies stay, prizes don't.
 
 ## What a finished card gives
@@ -282,7 +282,8 @@ Postage (1148) comes as money with coin textures, so it isn't a number. The miss
 | Alone in the Crew | Friends who join your Crew get the same missions |
 | Hover a square | The mission, who did it and when |
 | Hover a patch | Week of 28 Dec: 7 of 8, and the epic |
-| Feed, finished | The Crew did all of this week's missions! The fair comes to town. |
+| Feed and toast, finished | The Crew did all of this week's missions! The fair comes to town. |
+| Chat line and toast, your own mission | Mission done: Take 5 flights |
 | Feed and toast, epic | Simba and Simbad cleared Onyxia's Lair. Epic! |
 | While you were away | 3 weekly missions done by Simone and Simbad |
 

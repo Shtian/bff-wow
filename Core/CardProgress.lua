@@ -364,7 +364,7 @@ end
 
 function CardProgress:markDone()
   local own = self.ledger:own()
-  if not own then return false end
+  if not own then return nil end
   local keys, week = self:keys()
   local new = {}
   local already = CrewCard.squaresOf(own.card, week) or {}
@@ -372,10 +372,11 @@ function CardProgress:markDone()
     local mission = Missions.byKey(key)
     if mission and not already[key] and self:of(key) >= mission.need then new[#new + 1] = key end
   end
-  if #new == 0 then return false end
-  return self.ledger:changeOwn(function(record)
+  if #new == 0 then return nil end
+  local marked = self.ledger:changeOwn(function(record)
     local changed = false
     for _, key in ipairs(new) do changed = CrewCard.markDone(record, week, key, self.now()) or changed end
     return changed
   end)
+  return marked and new or nil
 end

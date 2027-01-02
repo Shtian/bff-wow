@@ -137,9 +137,14 @@ function CrewSession:checkGoals(quiet)
 end
 
 function CrewSession:checkCard(quiet)
-  if not self.slot.crew or self:leaving() then return end
+  if not self.slot.crew or self:leaving() then return false end
   local news = self.quilt:update(quiet or not self.goals:isSettled())
   if #news > 0 then self.host.announce(self.feed:cardNews(news)) end
+  return #news > 0 and self.feed:isSettled()
+end
+
+local function tellOwnMissions(self, keys)
+  for _, key in ipairs(keys) do self.host.missionDone(ns.Missions.byKey(key)) end
 end
 
 function CrewSession:crewChatValue()
@@ -256,8 +261,10 @@ end
 function CrewSession:cardProgress(fact, ...)
   if not self.slot.crew or self:leaving() then return end
   self.card[fact](self.card, ...)
-  if self.card:markDone() then
-    self:checkCard()
+  local done = self.card:markDone()
+  if done then
+    local toldCrewNews = self:checkCard()
+    if not toldCrewNews then tellOwnMissions(self, done) end
     self:ownChanged("card", "later")
   elseif self.quilt:isWeekOver() then
     self:checkCard()

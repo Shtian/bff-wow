@@ -224,7 +224,7 @@ local function stoodOn(self, mapId)
   if character then self.session.diary:zone(guid, self.now(), mapId, character.level) end
 end
 
-local announce, shareWhere, shareDoing, greet, awaySummary, tellNewerBff, settingIn, changedSettings, labelOf
+local announce, missionDone, shareWhere, shareDoing, greet, awaySummary, tellNewerBff, settingIn, changedSettings, labelOf
 
 local function becameOneMember(self, folded)
   for _, id in ipairs({ folded.stays, folded.goes }) do
@@ -268,6 +268,7 @@ local function crewHost(self)
     spot = function(row) return shownSpot(self, row) end,
     scene = function() return sceneOf(self) end,
     announce = function(entries, reactions, notices) announce(self, entries, reactions, notices) end,
+    missionDone = function(mission) missionDone(self, mission) end,
     catches = function() return self:catches() end,
     shareLive = function()
       shareWhere(self)
@@ -398,7 +399,15 @@ local function liveEntry(self, entry)
       end
     end
   end
+  if described.kind == "card" or described.kind == "epic" then described.opens = "card" end
   return described
+end
+
+function missionDone(self, mission)
+  local to = outlets(self)
+  if not (to.chat or to.toast) then return end
+  self.listener("missionDone",
+    { kind = "mission", text = "Mission done: " .. mission.words, glyph = mission.glyph, opens = "card" }, to)
 end
 
 function announce(self, entries, reactions, notices)
@@ -407,10 +416,9 @@ function announce(self, entries, reactions, notices)
   local to = outlets(self)
   if not (to.chat or to.toast) then return end
   for _, entry in ipairs(entries) do
-    local entryTo = entry.kind == "card" and { chat = to.chat, toast = false } or to
-    if not entry.seen and (entryTo.chat or entryTo.toast) then
+    if not entry.seen then
       self.session.feed:markSeen(entry)
-      self.listener("feedEntry", liveEntry(self, entry), entryTo)
+      self.listener("feedEntry", liveEntry(self, entry), to)
     end
   end
   for _, item in ipairs(reactions or {}) do
